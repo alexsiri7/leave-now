@@ -2,7 +2,41 @@
     <string name="app_name">Leave Now</string>
 
     <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="saved_title">Saved stops</string>
+    <string name="saved_empty">No saved stops yet. Search for one you travel from.</string>
+    <string name="search_stops">Search stops</string>
+
+    <string name="search_label">Stop or station name</string>
+    <string name="search">Search</string>
+    <string name="search_no_matches">No stops found.</string>
+    <string name="towards">Towards %s</string>
+
+    <string name="choose_none">This has no bus, Tube, Overground, Elizabeth line or DLR stop to save.</string>
+    <string name="saved_as">Saved as %s</string>
+
+    <string name="edit_new_title">Save stop</string>
+    <string name="edit_saved_title">Edit stop</string>
+    <string name="mode_changes">Saving changes this stop from %1$s to %2$s.</string>
+    <string name="name_label">Name</string>
+    <string name="name_error">Enter a name.</string>
+    <string name="exact_walk_label">Exact walk time in seconds (optional)</string>
+    <string name="exact_walk_error">Enter a whole number of seconds, or leave this empty.</string>
+    <string name="entry_overhead_label">Extra time to get in, in seconds</string>
+    <string name="entry_overhead_error">Enter a whole number of seconds, 0 or more.</string>
     <string name="save">Save</string>
+    <string name="remove">Remove</string>
+    <string name="remove_question">Remove this stop?</string>
+
+    <plurals name="failure_rate_limited">
+        <item quantity="one">TfL is limiting requests. Try again in %d second.</item>
+        <item quantity="other">TfL is limiting requests. Try again in %d seconds.</item>
+    </plurals>
+    <string name="failure_invalid_key">TfL rejected the app key.</string>
+    <string name="failure_server_error">TfL has a problem. Try again later.</string>
+    <string name="failure_unreachable">Can\'t reach TfL. Check your connection.</string>
+    <string name="failure_unexpected">TfL sent an answer the app can\'t read.</string>
 
     <string name="settings_title">Settings</string>
 
