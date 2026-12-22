@@ -1,6 +1,6 @@
 # TfL API: what the live service does
 
-Observed on 2026-12-22, 07:19 to 07:32 UTC (a weekday morning peak), against `https://api.tfl.gov.uk` with no app key. Everything below was seen in that window unless a source is named. Recorded responses are in [`app/src/test/resources/tfl`](../app/src/test/resources/tfl).
+Observed on 2026-12-22, 07:19 to 07:32 UTC (a weekday morning peak), against `https://api.tfl.gov.uk` with no app key. Everything below was seen in that window unless a source or another time is named. Recorded responses are in [`app/src/test/resources/tfl`](../app/src/test/resources/tfl).
 
 ## Which endpoint to use
 
@@ -98,15 +98,15 @@ The area code is the first three digits: `490` is London, and TfL also lists bus
 - `940G…` or `910G…` with `tube`, `dlr`, `overground` or `elizabeth-line`: a station
 - three digits other than `910` or `940`, not followed by `G`, with `bus`: one bus stop
 
-Do not choose by `stopType`: `490000333Z` is `NaptanRailAccessArea`, yet it is a bus stop with live arrivals. Platform and entrance children (`9400…`, `4900…`) do not work with Arrivals. Some entrances list `tube`, but none lists `bus`.
+Do not choose by `stopType`: `490000333Z` (seen about 14:25 UTC) is `NaptanRailAccessArea`, yet it is a bus stop with live arrivals. Platform and entrance children (`9400…`, `4900…`) do not work with Arrivals. Some entrances list `tube`, but none lists `bus`.
 
 **The root of the answer can be a parent of what was asked for.** `490G000803` returns the whole hub (`HUBCHX`), and the station `910GLIVST` returns `HUBLST`, so find the requested ID in the tree first.
 
-**One station ID can serve two modes.** `910GLIVST` and `910GSTFD` are both Overground and Elizabeth line. Liverpool Street also has `910GLIVSTLL`, for the Elizabeth line only.
+**One station ID can serve two modes** (seen about 14:25 UTC). `910GLIVST` and `910GSTFD` are both Overground and Elizabeth line. Liverpool Street also has `910GLIVSTLL`, for the Elizabeth line only.
 
 **`lineModeGroups` on the station gives the `lineIds` for ArrivalDepartures**, such as `weaver` for `overground` at `910GLIVST`.
 
-**To tell bus directions apart**, use `stopLetter`, `indicator` (`Stop G`) and the `Towards` entry in `additionalProperties`. Some stops have no `Towards`; `CompassPoint` in the same list gives the heading (`N`). Search results for a single stop usually carry `towards` as well, but not always; groups do not.
+**To tell bus directions apart**, use `stopLetter`, `indicator` (`Stop G`) and the `Towards` entry in `additionalProperties`. Some stops have no `Towards`; `CompassPoint` in the same list gives the heading (`N`). A stop without a letter can hold an arrow instead, such as `->N`, and two neighbours can both be heading `N` with no `Towards`: `490019793V` and `490019793Z` at Stratford City (17:53 UTC). A few stops have none of these, such as `490000333Z`. Only the ID tells those apart. Search results for a single stop usually carry `towards` as well, but not always; groups do not.
 
 Search returns `200` with an empty `matches` when nothing is found. `?modes=` limits results by mode, but a hub that matches is still listed with all its modes.
 
@@ -160,9 +160,10 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `search-kings-cross`, `search-canary-wharf` | a hub, single bus stops and bus groups |
 | `search-covent-garden`, `search-hampstead-heath` | a Tube and an Overground station usable directly |
 | `stop-point-canary-wharf-hub`, `stop-point-trafalgar-square-hub` | resolving a hub; two bus directions in one group |
-| `stop-point-liverpool-street-hub` | a station serving two modes, `lineModeGroups`, a bus stop with no `Towards`, a platform and an entrance |
-| `stop-point-bus-stop`, `stop-point-bus-stop-access-area` | one bus stop; one whose `stopType` is not a bus stop |
+| `stop-point-liverpool-street-hub` (about 14:25 UTC) | a station serving two modes, `lineModeGroups`, a bus stop with no `Towards`, a platform and an entrance |
+| `stop-point-bus-stop`, `stop-point-bus-stop-access-area` (about 14:25 UTC) | one bus stop; one whose `stopType` is not a bus stop |
 | `stop-point-loughton-station` (15:49 UTC) | bus stops outside London inside a Tube station, with their group, platforms and an entrance |
+| `stop-point-stratford-city-bus-station` (17:53 UTC) | bus stops with an arrow or nothing as `stopLetter`, two facing the same way |
 | `arrivals-bus`, `arrivals-tube`, `arrivals-dlr` | predictions for each mode |
 | `arrivals-tube-vehicle-000` | several `000` trains with one `id` and no destination |
 | `arrivals-overground`, `arrivals-elizabeth` | Arrivals at a through station |

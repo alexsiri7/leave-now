@@ -53,9 +53,13 @@ private fun StopPoint.options(): List<StopOption> {
  */
 private val busStopId = Regex("(?!910|940)\\d{3}[^G].*")
 
-private fun StopPoint.direction(): String? {
-    val heading = property("Towards")?.let { "towards $it" } ?: compassHeadings[property("CompassPoint")]
-    return listOfNotNull(stopLetter?.let { "Stop $it" }, heading).joinToString().ifEmpty { null }
+private fun StopPoint.direction(): String {
+    // An unlettered stop can hold an arrow such as "->N" instead, which is not on the street.
+    val letter = stopLetter?.takeUnless { it.startsWith("->") }?.let { "Stop $it" }
+    val towards = property("Towards")?.let { "towards $it" }
+    // Neighbouring stops can share a compass point, so on its own it does not tell them apart.
+    val stopId = if (letter == null && towards == null) "ID $id" else null
+    return listOfNotNull(letter, towards ?: compassHeadings[property("CompassPoint")], stopId).joinToString()
 }
 
 private fun StopPoint.property(key: String): String? =

@@ -72,10 +72,23 @@ class StopSelectionTest {
     }
 
     @Test
-    fun `a bus stop that TfL labels a rail access area is still a bus stop`() {
+    fun `a bus stop that TfL labels a rail access area is still a bus stop, told apart by ID without a direction`() {
         assertEquals(
-            listOf(Triple("490000333Z", BUS, null)),
+            listOf(Triple("490000333Z", BUS, "ID 490000333Z")),
             summary("stop-point-bus-stop-access-area", "490000333Z"),
+        )
+    }
+
+    @Test
+    fun `stops without a letter show no made-up one, and are told apart when they face the same way`() {
+        assertEquals(
+            listOf(
+                Triple("490019793S", BUS, "Stop S, towards Stratford International"),
+                Triple("490019793U", BUS, "Stop U, northbound"),
+                Triple("490019793V", BUS, "northbound, ID 490019793V"),
+                Triple("490019793Z", BUS, "northbound, ID 490019793Z"),
+            ),
+            summary("stop-point-stratford-city-bus-station", "490G00019793"),
         )
     }
 
