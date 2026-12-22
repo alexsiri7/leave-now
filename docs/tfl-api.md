@@ -113,6 +113,7 @@ None of these is certain to be there, or to differ. From the 21,029 bus stops li
 - **`stopLetter` is not always a letter.** It can hold an arrow (`->N`, `>N`), a position (`before`, with the `indicator` `just before`) or a house number (`155` with `opp 155`, `167` with `o/s 167`). It can also be absent.
 - **Some stops have no `Towards`.** `CompassPoint` in `additionalProperties` gives the heading (`N`), but can be absent too. `490000333Z`, which is not in that list, has no letter either (about 14:25 UTC).
 - **Two stops of one pair can share them.** `490008169N` and `490008169S` have the same `Towards` and opposite headings. `490004046W` and `490004046ZZ` are both `Stop C`, also with the same `Towards`. `490012953W` and `490012953W1` share `Towards` and heading, so only the ID tells them apart.
+- **The two directions of a stop can come separately**, with no group to join them. `2400A035790A` and `2400A035800A` (Leyton Cross) have the same name and `Towards`, no letter, and different headings. `/StopPoint/{id}` returns each one alone (18:36 UTC), so nothing in the answer shows that the other exists.
 
 Search returns `200` with an empty `matches` when nothing is found. `?modes=` limits results by mode, but a hub that matches is still listed with all its modes.
 
@@ -171,6 +172,7 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `stop-point-loughton-station` (15:49 UTC) | bus stops outside London inside a Tube station, with their group, platforms and an entrance |
 | `stop-point-stratford-city-bus-station` (17:53 UTC) | bus stops with an arrow or nothing as `stopLetter`, two facing the same way |
 | `stop-point-highlands-avenue`, `stop-point-st-thomas-drive` (18:18 UTC) | stops with the same `Towards`: with opposite headings; with the same heading |
+| `stop-point-leyton-cross-south-west`, `stop-point-leyton-cross-north-east` (18:37 UTC) | two directions of one stop that have no group and are returned separately |
 | `arrivals-bus`, `arrivals-tube`, `arrivals-dlr` | predictions for each mode |
 | `arrivals-tube-vehicle-000` | several `000` trains with one `id` and no destination |
 | `arrivals-overground`, `arrivals-elizabeth` | Arrivals at a through station |

@@ -104,10 +104,22 @@ class StopSelectionTest {
     }
 
     @Test
+    fun `two directions that TfL returns separately, without a letter, are told apart by heading`() {
+        assertEquals(
+            listOf(Triple("2400A035790A", BUS, "south-westbound, towards Bexley Village")),
+            summary("stop-point-leyton-cross-south-west", "2400A035790A"),
+        )
+        assertEquals(
+            listOf(Triple("2400A035800A", BUS, "north-eastbound, towards Bexley Village")),
+            summary("stop-point-leyton-cross-north-east", "2400A035800A"),
+        )
+    }
+
+    @Test
     fun `stops with the same heading and Towards are told apart by ID, also when opened on their own`() {
         assertEquals(
             listOf(
-                Triple("490012953E", BUS, "towards Hatch End"),
+                Triple("490012953E", BUS, "eastbound, towards Hatch End"),
                 Triple("490012953W", BUS, "westbound, towards Pinner, ID 490012953W"),
                 Triple("490012953W1", BUS, "westbound, towards Pinner, ID 490012953W1"),
             ),

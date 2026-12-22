@@ -59,16 +59,21 @@ private val busStopId = Regex("(?!910|940)\\d{3}[^G].*")
 /** By ID, not stopType: TfL labels some working bus stops NaptanRailAccessArea. */
 private val StopPoint.isBusStop get() = TransportMode.BUS.tflId in modes && busStopId.matches(id)
 
-/** The shortest wording that no other stop of the same name shares; the ID is the last resort. */
+/**
+ * The shortest wording that no other stop of the same name in TfL's answer shares; the ID is the last resort.
+ * TfL can return the two directions of a stop separately, so a stop without a letter always shows its heading.
+ */
 private fun StopPoint.directionAmong(busStops: List<StopPoint>): String {
     val sameName = busStops.filter { it.commonName == commonName && it.id != id }
     val wordings = listOf<StopPoint.() -> String>(
-        { wording(letter, towards ?: heading) },
-        { wording(letter, heading, towards) },
+        { if (letter == null) fullWording else wording(letter, towards ?: heading) },
+        { fullWording },
     )
     return wordings.firstOrNull { it().isNotEmpty() && sameName.none { other -> other.it() == it() } }?.invoke(this)
-        ?: wording(letter, heading, towards, "ID $id")
+        ?: wording(fullWording.ifEmpty { null }, "ID $id")
 }
+
+private val StopPoint.fullWording get() = wording(letter, heading, towards)
 
 private fun wording(vararg parts: String?) = listOfNotNull(*parts).joinToString()
 
