@@ -1,0 +1,52 @@
+# On-device Data
+
+## Purpose
+
+This is a personal app for one person commuting in London. It has no accounts, no server of its own and no adverts, so where the user lives, works and walks stays on their phone.
+
+## Requirements
+
+### Requirement: Everything is stored on the device
+
+Saved stops, walk times, settings and alarms SHALL be stored only on the device and SHALL survive restarts and app updates. The app MUST NOT include analytics, advertising or an account.
+
+#### Scenario: Restart
+- GIVEN saved stops and a changed pace
+- WHEN the phone restarts
+- THEN both are unchanged
+
+### Requirement: TfL is the only service contacted
+
+The app SHALL send journey and stop requests only to TfL's API, over HTTPS.
+
+#### Scenario: A day's use
+- GIVEN the app is used to search, view departures and run an alarm
+- WHEN its own network requests are inspected
+- THEN every one goes to TfL's API
+
+### Requirement: The TfL key is the user's setting
+
+The user SHALL be able to enter their TfL API key in settings. The key MUST NOT appear in the repository, in the built app or in logs. Without a key the app SHALL still work within TfL's anonymous limits.
+
+#### Scenario: No key entered
+- GIVEN no key has been entered
+- WHEN the user opens a saved stop
+- THEN departures are requested without a key
+
+### Requirement: Location only on demand
+
+The app SHALL read the phone's location only when it needs a distance to a stop while the user is using the app, and MUST NOT request background location. If location is refused, saved stops with an exact walk time SHALL work fully.
+
+#### Scenario: Location refused
+- GIVEN location permission is refused and a saved stop has an exact walk time
+- WHEN the user starts an alarm there
+- THEN the alarm works
+
+### Requirement: Safety buffer setting
+
+The user SHALL be able to set the safety buffer added to every walk time. It SHALL default to 60 seconds.
+
+#### Scenario: Larger buffer
+- GIVEN the buffer is changed to 120 seconds
+- WHEN departures are next shown
+- THEN catchable departures are judged with 120 seconds
