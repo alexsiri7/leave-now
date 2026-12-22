@@ -12,6 +12,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
@@ -224,6 +225,22 @@ class StopsViewModelTest {
     }
 
     @Test
+    fun `two directions of one bus stop saved with their default names can be told apart`() {
+        openOption("HUBCAW", "490016668K", TransportMode.BUS)
+        act { save() }
+        openOption("HUBCAW", "490016668L", TransportMode.BUS)
+        act { save() }
+
+        assertEquals(
+            listOf(
+                "Canary Wharf Station, Stop K, towards Limehouse",
+                "Canary Wharf Station, Stop L, towards Island Gardens",
+            ),
+            awaitSaved { it.size == 2 }.map { it.name },
+        )
+    }
+
+    @Test
     fun `an invalid field is not saved`() {
         saveHomeStop()
         val before = storedStops()
@@ -263,26 +280,63 @@ class StopsViewModelTest {
         assertTrue(search().status is Screen.Search.Status.Results)
     }
 
+    /** A request TfL never answers. */
+    private class HangingRequest {
+        private val started = CompletableDeferred<Unit>()
+        private val cancelled = CompletableDeferred<Unit>()
+
+        suspend fun hang(): Nothing {
+            started.complete(Unit)
+            try {
+                awaitCancellation()
+            } finally {
+                cancelled.complete(Unit)
+            }
+        }
+
+        fun awaitStarted() = runBlocking { withTimeout(10_000) { started.await() } }
+
+        fun awaitCancelled() = runBlocking { withTimeout(10_000) { cancelled.await() } }
+    }
+
     @Test
     fun `going back abandons the request in flight`() {
-        val requestStarted = CompletableDeferred<Unit>()
-        val requestCancelled = CompletableDeferred<Unit>()
+        val request = HangingRequest()
         engine = MockEngine {
-            if (it.url.encodedPath == "/StopPoint/Search") return@MockEngine respondJson(fixture("search-canary-wharf"))
-            requestStarted.complete(Unit)
-            try {
-                CompletableDeferred<Nothing>().await()
-            } finally {
-                requestCancelled.complete(Unit)
-            }
+            if (it.url.encodedPath != "/StopPoint/Search") request.hang()
+            respondJson(fixture("search-canary-wharf"))
         }
         restart()
         openResult("HUBCAW")
-        runBlocking { withTimeout(10_000) { requestStarted.await() } }
+        request.awaitStarted()
 
         act { back() }
 
-        runBlocking { withTimeout(10_000) { requestCancelled.await() } }
+        request.awaitCancelled()
         assertTrue(viewModel.state.value.screen is Screen.Search)
+    }
+
+    @Test
+    fun `a new search abandons the one before it`() {
+        val request = HangingRequest()
+        engine = MockEngine {
+            if (it.url.parameters["query"] == "Canary") request.hang()
+            respondJson(fixture("search-canary-wharf"))
+        }
+        restart()
+        act {
+            openSearch()
+            changeQuery("Canary")
+            search()
+        }
+        request.awaitStarted()
+
+        act {
+            changeQuery("Canary Wharf")
+            search()
+        }
+
+        request.awaitCancelled()
+        awaitScreen<Screen.Search> { it.status is Screen.Search.Status.Results }
     }
 }

@@ -33,6 +33,7 @@
         <item quantity="one">TfL is limiting requests. Try again in %d second.</item>
         <item quantity="other">TfL is limiting requests. Try again in %d seconds.</item>
     </plurals>
+    <string name="failure_rate_limited_no_wait">TfL is limiting requests. Try again later.</string>
     <string name="failure_invalid_key">TfL rejected the app key.</string>
     <string name="failure_server_error">TfL has a problem. Try again later.</string>
     <string name="failure_unreachable">Can\'t reach TfL. Check your connection.</string>

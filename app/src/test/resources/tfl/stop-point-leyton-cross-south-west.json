@@ -1,0 +1,34 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "2400A035790A",
+  "indicator": "adj",
+  "modes": [
+    "bus"
+  ],
+  "icsCode": "1010484",
+  "smsCode": "48054",
+  "stopType": "NaptanPublicBusCoachTram",
+  "status": true,
+  "id": "2400A035790A",
+  "commonName": "Leyton Cross",
+  "placeType": "StopPoint",
+  "additionalProperties": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+      "category": "Direction",
+      "key": "CompassPoint",
+      "sourceSystemKey": "Naptan490",
+      "value": "SW"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+      "category": "Direction",
+      "key": "Towards",
+      "sourceSystemKey": "CountDown",
+      "value": "Bexley Village"
+    }
+  ],
+  "children": [],
+  "lat": 51.4324,
+  "lon": 0.186597
+}

@@ -1,0 +1,207 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "HUBSRA",
+  "modes": [
+    "bus",
+    "dlr",
+    "elizabeth-line",
+    "international-rail",
+    "national-rail",
+    "overground",
+    "tube"
+  ],
+  "stopType": "TransportInterchange",
+  "id": "HUBSRA",
+  "commonName": "Stratford",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490G00019793",
+      "modes": [
+        "bus"
+      ],
+      "stopType": "NaptanBusCoachStation",
+      "id": "490G00019793",
+      "commonName": "Stratford City Bus Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490019793S",
+          "indicator": "Stop S",
+          "stopLetter": "S",
+          "modes": [
+            "bus"
+          ],
+          "stopType": "NaptanPublicBusCoachTram",
+          "id": "490019793S",
+          "commonName": "Stratford City Bus Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "N"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Stratford International"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "NearestPlaces",
+              "key": "SourceSystemPlaceId",
+              "sourceSystemKey": "StaticObjects",
+              "value": "BikePoints_785"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "NearestPlaces",
+              "key": "SourceSystemPlaceId",
+              "sourceSystemKey": "StaticObjects",
+              "value": "BikePoints_790"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "NearestPlaces",
+              "key": "SourceSystemPlaceId",
+              "sourceSystemKey": "StaticObjects",
+              "value": "TaxiRank_5944"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "NearestPlaces",
+              "key": "SourceSystemPlaceId",
+              "sourceSystemKey": "StaticObjects",
+              "value": "TaxiRank_5718"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "NearestPlaces",
+              "key": "SourceSystemPlaceId",
+              "sourceSystemKey": "StaticObjects",
+              "value": "TaxiRank_5697"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "NearestPlaces",
+              "key": "SourceSystemPlaceId",
+              "sourceSystemKey": "StaticObjects",
+              "value": "TaxiRank_5942"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "NearestPlaces",
+              "key": "SourceSystemPlaceId",
+              "sourceSystemKey": "StaticObjects",
+              "value": "TaxiRank_5945"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "NearestPlaces",
+              "key": "SourceSystemPlaceId",
+              "sourceSystemKey": "StaticObjects",
+              "value": "TaxiRank_5946"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "NearestPlaces",
+              "key": "SourceSystemPlaceId",
+              "sourceSystemKey": "StaticObjects",
+              "value": "TaxiRank_5459"
+            }
+          ],
+          "children": [],
+          "lat": 51.54332,
+          "lon": -0.00397
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490019793U",
+          "indicator": "Stop U",
+          "stopLetter": "U",
+          "modes": [
+            "bus"
+          ],
+          "stopType": "NaptanPublicBusCoachTram",
+          "id": "490019793U",
+          "commonName": "Stratford City Bus Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "N"
+            }
+          ],
+          "children": [],
+          "lat": 51.54341,
+          "lon": -0.00402
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490019793V",
+          "indicator": "->N1",
+          "modes": [
+            "bus"
+          ],
+          "stopType": "NaptanPublicBusCoachTram",
+          "id": "490019793V",
+          "commonName": "Stratford City Bus Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "N"
+            }
+          ],
+          "children": [],
+          "lat": 51.54527,
+          "lon": -0.004
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490019793Z",
+          "indicator": "->N",
+          "stopLetter": "->N",
+          "modes": [
+            "bus"
+          ],
+          "stopType": "NaptanPublicBusCoachTram",
+          "id": "490019793Z",
+          "commonName": "Stratford City Bus Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "N"
+            }
+          ],
+          "children": [],
+          "lat": 51.54383,
+          "lon": -0.00399
+        }
+      ],
+      "lat": 51.5434,
+      "lon": -0.00417
+    }
+  ],
+  "lat": 51.541508,
+  "lon": -0.00241
+}

@@ -169,7 +169,7 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
         val saved = state.value.savedStops?.find { it.naptanId == option.naptanId }
         val stop = SavedStop(
             naptanId = option.naptanId,
-            name = saved?.name ?: option.stopName,
+            name = saved?.name ?: option.defaultName,
             latitude = option.latitude,
             longitude = option.longitude,
             mode = option.mode,
@@ -178,6 +178,9 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
         )
         return Screen.Edit(parent, stop, option.direction, savedMode = saved?.mode)
     }
+
+    /** The saved list shows only name and mode, so the name has to tell the directions apart. */
+    private val StopOption.defaultName get() = listOfNotNull(stopName, direction).joinToString()
 
     private fun show(screen: Screen) = mutableState.update { it.copy(screen = screen) }
 

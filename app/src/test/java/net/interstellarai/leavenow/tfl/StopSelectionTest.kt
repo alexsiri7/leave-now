@@ -72,11 +72,77 @@ class StopSelectionTest {
     }
 
     @Test
-    fun `a bus stop that TfL labels a rail access area is still a bus stop`() {
+    fun `a bus stop that TfL labels a rail access area is still a bus stop, told apart by ID without a direction`() {
         assertEquals(
-            listOf(Triple("490000333Z", BUS, null)),
+            listOf(Triple("490000333Z", BUS, "ID 490000333Z")),
             summary("stop-point-bus-stop-access-area", "490000333Z"),
         )
+    }
+
+    @Test
+    fun `stops without a letter show no made-up one, and are told apart when they face the same way`() {
+        assertEquals(
+            listOf(
+                Triple("490019793S", BUS, "Stop S, towards Stratford International"),
+                Triple("490019793U", BUS, "Stop U, northbound"),
+                Triple("490019793V", BUS, "northbound, ID 490019793V"),
+                Triple("490019793Z", BUS, "northbound, ID 490019793Z"),
+            ),
+            summary("stop-point-stratford-city-bus-station", "490G00019793"),
+        )
+    }
+
+    @Test
+    fun `stops going towards the same place are told apart by heading`() {
+        assertEquals(
+            listOf(
+                Triple("490008169N", BUS, "northbound, towards Enfield Town Or Southgate"),
+                Triple("490008169S", BUS, "southbound, towards Enfield Town Or Southgate"),
+            ),
+            summary("stop-point-highlands-avenue", "490G00008169"),
+        )
+    }
+
+    @Test
+    fun `two directions that TfL returns separately, without a letter, are told apart by heading`() {
+        assertEquals(
+            listOf(Triple("2400A035790A", BUS, "south-westbound, towards Bexley Village")),
+            summary("stop-point-leyton-cross-south-west", "2400A035790A"),
+        )
+        assertEquals(
+            listOf(Triple("2400A035800A", BUS, "north-eastbound, towards Bexley Village")),
+            summary("stop-point-leyton-cross-north-east", "2400A035800A"),
+        )
+    }
+
+    @Test
+    fun `stops with the same heading and Towards are told apart by ID, also when opened on their own`() {
+        assertEquals(
+            listOf(
+                Triple("490012953E", BUS, "eastbound, towards Hatch End"),
+                Triple("490012953W", BUS, "westbound, towards Pinner, ID 490012953W"),
+                Triple("490012953W1", BUS, "westbound, towards Pinner, ID 490012953W1"),
+            ),
+            summary("stop-point-st-thomas-drive", "490G00012953"),
+        )
+        assertEquals(
+            listOf(Triple("490012953W", BUS, "westbound, towards Pinner, ID 490012953W")),
+            summary("stop-point-st-thomas-drive", "490012953W"),
+        )
+    }
+
+    @Test
+    fun `only a letter on the street is shown as one`() {
+        fun direction(stopLetter: String, indicator: String) =
+            StopPoint("490000000A", "A", 51.5, -0.1, listOf("bus"), stopLetter, indicator)
+                .optionsFor("490000000A").single().direction
+
+        listOf("K" to "Stop K", "K" to "stop K", "D1" to "D1", "11-12" to "Stops 11-12", "Yard" to "The Yard")
+            .forEach { (letter, indicator) -> assertEquals("Stop $letter", direction(letter, indicator)) }
+        listOf(
+            "->N" to "Stop ->N", ">SE" to ">SE", "before" to "just before", "after" to "just after",
+            "155" to "opp 155", "72" to "o/s 72",
+        ).forEach { (letter, indicator) -> assertEquals("ID 490000000A", direction(letter, indicator)) }
     }
 
     @Test

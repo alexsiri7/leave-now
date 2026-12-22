@@ -21,6 +21,7 @@ internal data class StopPoint(
     val lon: Double,
     val modes: List<String> = emptyList(),
     val stopLetter: String? = null,
+    val indicator: String? = null,
     val additionalProperties: List<AdditionalProperty> = emptyList(),
     val children: List<StopPoint> = emptyList(),
 )
@@ -29,8 +30,10 @@ internal data class StopPoint(
 internal data class AdditionalProperty(val key: String, val value: String = "")
 
 /** TfL may answer with a parent of [requestedId], so only what is under that ID counts. */
-internal fun StopPoint.optionsFor(requestedId: String): List<StopOption> =
-    find(requestedId)?.selfAndDescendants().orEmpty().flatMap { it.options() }
+internal fun StopPoint.optionsFor(requestedId: String): List<StopOption> {
+    val busStops = selfAndDescendants().filter { it.isBusStop }
+    return find(requestedId)?.selfAndDescendants().orEmpty().flatMap { it.options(busStops) }
+}
 
 private fun StopPoint.find(wantedId: String): StopPoint? =
     if (id == wantedId) this else children.firstNotNullOfOrNull { it.find(wantedId) }
@@ -38,13 +41,13 @@ private fun StopPoint.find(wantedId: String): StopPoint? =
 private fun StopPoint.selfAndDescendants(): List<StopPoint> =
     listOf(this) + children.flatMap { it.selfAndDescendants() }
 
-private fun StopPoint.options(): List<StopOption> {
-    // By ID, not stopType: TfL labels some working bus stops NaptanRailAccessArea.
+private fun StopPoint.options(busStops: List<StopPoint>): List<StopOption> {
     val isStation = id.startsWith("940G") || id.startsWith("910G")
-    val isBusStop = busStopId.matches(id)
     return TransportMode.entries
         .filter { it.tflId in modes && if (it == TransportMode.BUS) isBusStop else isStation }
-        .map { StopOption(id, commonName, lat, lon, it, if (it == TransportMode.BUS) direction() else null) }
+        .map {
+            StopOption(id, commonName, lat, lon, it, if (it == TransportMode.BUS) directionAmong(busStops) else null)
+        }
 }
 
 /**
@@ -53,10 +56,36 @@ private fun StopPoint.options(): List<StopOption> {
  */
 private val busStopId = Regex("(?!910|940)\\d{3}[^G].*")
 
-private fun StopPoint.direction(): String? {
-    val heading = property("Towards")?.let { "towards $it" } ?: compassHeadings[property("CompassPoint")]
-    return listOfNotNull(stopLetter?.let { "Stop $it" }, heading).joinToString().ifEmpty { null }
+/** By ID, not stopType: TfL labels some working bus stops NaptanRailAccessArea. */
+private val StopPoint.isBusStop get() = TransportMode.BUS.tflId in modes && busStopId.matches(id)
+
+/**
+ * The shortest wording that no other stop of the same name in TfL's answer shares; the ID is the last resort.
+ * TfL can return the two directions of a stop separately, so a stop without a letter always shows its heading.
+ */
+private fun StopPoint.directionAmong(busStops: List<StopPoint>): String {
+    val sameName = busStops.filter { it.commonName == commonName && it.id != id }
+    val wordings = listOf<StopPoint.() -> String>(
+        { if (letter == null) fullWording else wording(letter, towards ?: heading) },
+        { fullWording },
+    )
+    return wordings.firstOrNull { it().isNotEmpty() && sameName.none { other -> other.it() == it() } }?.invoke(this)
+        ?: wording(fullWording.ifEmpty { null }, "ID $id")
 }
+
+private val StopPoint.fullWording get() = wording(letter, heading, towards)
+
+private fun wording(vararg parts: String?) = listOfNotNull(*parts).joinToString()
+
+/** `stopLetter` can also hold an arrow (`->N`, `>N`), a position (`before`) or a house number (`opp 155`). */
+private val StopPoint.letter: String?
+    get() = stopLetter
+        ?.takeIf { it.matches(Regex("[A-Z0-9].*")) && indicator?.matches(Regex("(opp|o/s) .*")) != true }
+        ?.let { "Stop $it" }
+
+private val StopPoint.towards get() = property("Towards")?.let { "towards $it" }
+
+private val StopPoint.heading get() = compassHeadings[property("CompassPoint")]
 
 private fun StopPoint.property(key: String): String? =
     additionalProperties.firstOrNull { it.key == key }?.value?.ifBlank { null }
