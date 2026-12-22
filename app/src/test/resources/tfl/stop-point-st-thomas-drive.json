@@ -1,0 +1,111 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "490G00012953",
+  "modes": [
+    "bus"
+  ],
+  "stopType": "NaptanOnstreetBusCoachStopPair",
+  "id": "490G00012953",
+  "commonName": "St Thomas' Drive",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490012953E",
+      "indicator": "->E",
+      "stopLetter": "->E",
+      "modes": [
+        "bus"
+      ],
+      "stopType": "NaptanPublicBusCoachTram",
+      "id": "490012953E",
+      "commonName": "St Thomas' Drive",
+      "placeType": "StopPoint",
+      "additionalProperties": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "CompassPoint",
+          "sourceSystemKey": "Naptan490",
+          "value": "E"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "Towards",
+          "sourceSystemKey": "CountDown",
+          "value": "Hatch End"
+        }
+      ],
+      "children": [],
+      "lat": 51.60529,
+      "lon": -0.38004
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490012953W",
+      "indicator": "->W",
+      "stopLetter": "->W",
+      "modes": [
+        "bus"
+      ],
+      "stopType": "NaptanPublicBusCoachTram",
+      "id": "490012953W",
+      "commonName": "St Thomas' Drive",
+      "placeType": "StopPoint",
+      "additionalProperties": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "CompassPoint",
+          "sourceSystemKey": "Naptan490",
+          "value": "W"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "Towards",
+          "sourceSystemKey": "CountDown",
+          "value": "Pinner"
+        }
+      ],
+      "children": [],
+      "lat": 51.60575,
+      "lon": -0.37829
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490012953W1",
+      "indicator": "->W1",
+      "modes": [
+        "bus"
+      ],
+      "stopType": "NaptanPublicBusCoachTram",
+      "id": "490012953W1",
+      "commonName": "St Thomas' Drive",
+      "placeType": "StopPoint",
+      "additionalProperties": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "CompassPoint",
+          "sourceSystemKey": "Naptan490",
+          "value": "W"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "Towards",
+          "sourceSystemKey": "CountDown",
+          "value": "Pinner"
+        }
+      ],
+      "children": [],
+      "lat": 51.60603,
+      "lon": -0.37775
+    }
+  ],
+  "lat": 51.60529,
+  "lon": -0.38004
+}

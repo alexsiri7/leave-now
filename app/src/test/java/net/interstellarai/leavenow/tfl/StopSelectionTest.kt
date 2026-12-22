@@ -93,6 +93,47 @@ class StopSelectionTest {
     }
 
     @Test
+    fun `stops going towards the same place are told apart by heading`() {
+        assertEquals(
+            listOf(
+                Triple("490008169N", BUS, "northbound, towards Enfield Town Or Southgate"),
+                Triple("490008169S", BUS, "southbound, towards Enfield Town Or Southgate"),
+            ),
+            summary("stop-point-highlands-avenue", "490G00008169"),
+        )
+    }
+
+    @Test
+    fun `stops with the same heading and Towards are told apart by ID, also when opened on their own`() {
+        assertEquals(
+            listOf(
+                Triple("490012953E", BUS, "towards Hatch End"),
+                Triple("490012953W", BUS, "westbound, towards Pinner, ID 490012953W"),
+                Triple("490012953W1", BUS, "westbound, towards Pinner, ID 490012953W1"),
+            ),
+            summary("stop-point-st-thomas-drive", "490G00012953"),
+        )
+        assertEquals(
+            listOf(Triple("490012953W", BUS, "westbound, towards Pinner, ID 490012953W")),
+            summary("stop-point-st-thomas-drive", "490012953W"),
+        )
+    }
+
+    @Test
+    fun `only a letter on the street is shown as one`() {
+        fun direction(stopLetter: String, indicator: String) =
+            StopPoint("490000000A", "A", 51.5, -0.1, listOf("bus"), stopLetter, indicator)
+                .optionsFor("490000000A").single().direction
+
+        listOf("K" to "Stop K", "K" to "stop K", "D1" to "D1", "11-12" to "Stops 11-12", "Yard" to "The Yard")
+            .forEach { (letter, indicator) -> assertEquals("Stop $letter", direction(letter, indicator)) }
+        listOf(
+            "->N" to "Stop ->N", ">SE" to ">SE", "before" to "just before", "after" to "just after",
+            "155" to "opp 155", "72" to "o/s 72",
+        ).forEach { (letter, indicator) -> assertEquals("ID 490000000A", direction(letter, indicator)) }
+    }
+
+    @Test
     fun `bus stops outside the 490 area are offered, but not their group, platforms or entrance`() {
         assertEquals(
             listOf(

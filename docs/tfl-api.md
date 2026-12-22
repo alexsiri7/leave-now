@@ -91,22 +91,28 @@ A search result is not always an ID that departures accept.
 
 Nothing in the empty response says that the ID was the wrong kind, so check the prefix before saving a stop.
 
-The area code is the first three digits: `490` is London, and TfL also lists bus stops in areas outside it, such as `150`, `210`, `240` and `400`. Their IDs are not all the same shape. At 15:49 UTC the same day, `1500IM2417`, `150042012001` and `210021903892` answered Arrivals with predictions.
+The area code is the first three digits: `490` is London, and TfL also lists bus stops in areas outside it, such as `150`, `210`, `240` and `400`. Their IDs are not all the same shape. This was seen at 15:49 UTC the same day, when `1500IM2417`, `150042012001` and `210021903892` answered Arrivals with predictions.
 
 **To resolve a `HUB…` or bus group ID**, call `/StopPoint/{id}` and walk `children`, which nest. Choose by ID prefix and `modes`:
 
 - `940G…` or `910G…` with `tube`, `dlr`, `overground` or `elizabeth-line`: a station
 - three digits other than `910` or `940`, not followed by `G`, with `bus`: one bus stop
 
-Do not choose by `stopType`: `490000333Z` (seen about 14:25 UTC) is `NaptanRailAccessArea`, yet it is a bus stop with live arrivals. Platform and entrance children (`9400…`, `4900…`) do not work with Arrivals. Some entrances list `tube`, but none lists `bus`.
+Do not choose by `stopType`: `490000333Z` (seen about 14:25 UTC) is `NaptanRailAccessArea`, yet it is a bus stop with live arrivals. Platform and entrance children (`9400…`, `4900…`) do not work with Arrivals. At Liverpool Street some entrances list `tube`, but none lists `bus` (18:18 UTC).
 
-**The root of the answer can be a parent of what was asked for.** `490G000803` returns the whole hub (`HUBCHX`), and the station `910GLIVST` returns `HUBLST`, so find the requested ID in the tree first.
+**The root of the answer can be a parent of what was asked for.** `490G000803` returns the whole hub (`HUBCHX`), and the station `910GLIVST` returns `HUBLST` (18:18 UTC), so find the requested ID in the tree first.
 
 **One station ID can serve two modes** (seen about 14:25 UTC). `910GLIVST` and `910GSTFD` are both Overground and Elizabeth line. Liverpool Street also has `910GLIVSTLL`, for the Elizabeth line only.
 
-**`lineModeGroups` on the station gives the `lineIds` for ArrivalDepartures**, such as `weaver` for `overground` at `910GLIVST`.
+**`lineModeGroups` on the station gives the `lineIds` for ArrivalDepartures**, such as `weaver` for `overground` at `910GLIVST` (18:18 UTC).
 
-**To tell bus directions apart**, use `stopLetter`, `indicator` (`Stop G`) and the `Towards` entry in `additionalProperties`. Some stops have no `Towards`; `CompassPoint` in the same list gives the heading (`N`). A stop without a letter can hold an arrow instead, such as `->N`, and two neighbours can both be heading `N` with no `Towards`: `490019793V` and `490019793Z` at Stratford City (17:53 UTC). A few stops have none of these, such as `490000333Z`. Only the ID tells those apart. Search results for a single stop usually carry `towards` as well, but not always; groups do not.
+**To tell bus directions apart**, use `stopLetter`, `indicator` (`Stop G`) and the `Towards` entry in `additionalProperties`. Search results for a single stop usually carry `towards` as well, but not always: `490000138N` had none (18:18 UTC). Groups do not.
+
+None of these is certain to be there, or to differ. From all 21,029 bus stops TfL listed between 18:11 and 18:17 UTC:
+
+- **`stopLetter` is not always a letter.** It can hold an arrow (`->N`, `>N`), a position (`before`, with the `indicator` `just before`) or a house number (`155`, with `opp 155` or `o/s 155`). It can also be absent.
+- **Some stops have no `Towards`.** `CompassPoint` in `additionalProperties` gives the heading (`N`), but can be absent too. `490000333Z` has none of the three.
+- **Two stops of one pair can share them.** `490008169N` and `490008169S` have the same `Towards` and opposite headings. `490004046W` and `490004046ZZ` are both `Stop C`, also with the same `Towards`. `490012953W` and `490012953W1` share `Towards` and heading, so only the ID tells them apart.
 
 Search returns `200` with an empty `matches` when nothing is found. `?modes=` limits results by mode, but a hub that matches is still listed with all its modes.
 
@@ -164,6 +170,7 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `stop-point-bus-stop`, `stop-point-bus-stop-access-area` (about 14:25 UTC) | one bus stop; one whose `stopType` is not a bus stop |
 | `stop-point-loughton-station` (15:49 UTC) | bus stops outside London inside a Tube station, with their group, platforms and an entrance |
 | `stop-point-stratford-city-bus-station` (17:53 UTC) | bus stops with an arrow or nothing as `stopLetter`, two facing the same way |
+| `stop-point-highlands-avenue`, `stop-point-st-thomas-drive` (18:18 UTC) | stops with the same `Towards`: with opposite headings; with the same heading |
 | `arrivals-bus`, `arrivals-tube`, `arrivals-dlr` | predictions for each mode |
 | `arrivals-tube-vehicle-000` | several `000` trains with one `id` and no destination |
 | `arrivals-overground`, `arrivals-elizabeth` | Arrivals at a through station |

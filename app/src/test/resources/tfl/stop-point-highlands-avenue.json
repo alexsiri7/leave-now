@@ -1,0 +1,80 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "490G00008169",
+  "modes": [
+    "bus"
+  ],
+  "stopType": "NaptanOnstreetBusCoachStopPair",
+  "id": "490G00008169",
+  "commonName": "Highlands Avenue",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490008169N",
+      "indicator": "->N",
+      "stopLetter": "->N",
+      "modes": [
+        "bus"
+      ],
+      "stopType": "NaptanPublicBusCoachTram",
+      "id": "490008169N",
+      "commonName": "Highlands Avenue",
+      "placeType": "StopPoint",
+      "additionalProperties": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "CompassPoint",
+          "sourceSystemKey": "Naptan490",
+          "value": "N"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "Towards",
+          "sourceSystemKey": "CountDown",
+          "value": "Enfield Town Or Southgate"
+        }
+      ],
+      "children": [],
+      "lat": 51.64447,
+      "lon": -0.10961
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490008169S",
+      "indicator": "->S",
+      "stopLetter": "->S",
+      "modes": [
+        "bus"
+      ],
+      "stopType": "NaptanPublicBusCoachTram",
+      "id": "490008169S",
+      "commonName": "Highlands Avenue",
+      "placeType": "StopPoint",
+      "additionalProperties": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "CompassPoint",
+          "sourceSystemKey": "Naptan490",
+          "value": "S"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "Towards",
+          "sourceSystemKey": "CountDown",
+          "value": "Enfield Town Or Southgate"
+        }
+      ],
+      "children": [],
+      "lat": 51.64517,
+      "lon": -0.10941
+    }
+  ],
+  "lat": 51.64517,
+  "lon": -0.10941
+}
