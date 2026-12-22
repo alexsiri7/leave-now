@@ -1,0 +1,88 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.SearchResponse, Tfl.Api.Presentation.Entities",
+  "query": "King's Cross",
+  "total": 6,
+  "matches": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1000129",
+      "modes": [
+        "national-rail",
+        "international-rail",
+        "bus",
+        "tube"
+      ],
+      "zone": "1",
+      "id": "HUBKGX",
+      "name": "King's Cross & St Pancras International",
+      "lat": 51.531683,
+      "lon": -0.123538
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1000129",
+      "topMostParentId": "490000129D",
+      "towards": "Farringdon Or Holborn Circus",
+      "modes": [
+        "bus"
+      ],
+      "zone": "1",
+      "id": "490000129D",
+      "name": "King's Cross Station",
+      "lat": 51.53045,
+      "lon": -0.12328
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1000129",
+      "topMostParentId": "490000129E",
+      "towards": "Angel Islington",
+      "modes": [
+        "bus"
+      ],
+      "zone": "1",
+      "id": "490000129E",
+      "name": "King's Cross Station",
+      "lat": 51.5305,
+      "lon": -0.12307
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1000129",
+      "topMostParentId": "490000129R",
+      "towards": "Euston",
+      "modes": [
+        "bus"
+      ],
+      "zone": "1",
+      "id": "490000129R",
+      "name": "King's Cross Station",
+      "lat": 51.53047,
+      "lon": -0.12169
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1019931",
+      "topMostParentId": "490G00019931",
+      "modes": [
+        "bus"
+      ],
+      "id": "490G00019931",
+      "name": "King's Cross Road",
+      "lat": 51.53111,
+      "lon": -0.11856
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1010929",
+      "topMostParentId": "490G000700",
+      "modes": [
+        "bus"
+      ],
+      "id": "490G000700",
+      "name": "King's Cross Road / Pentonville Road",
+      "lat": 51.53055,
+      "lon": -0.11791
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.SearchResponse, Tfl.Api.Presentation.Entities",
+  "query": "Canary Wharf",
+  "total": 5,
+  "matches": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1000038",
+      "modes": [
+        "tube",
+        "elizabeth-line",
+        "bus",
+        "dlr"
+      ],
+      "zone": "2",
+      "id": "HUBCAW",
+      "name": "Canary Wharf",
+      "lat": 51.503734,
+      "lon": -0.019121
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1000038",
+      "topMostParentId": "490000038F",
+      "towards": "Isle Of Dogs Or Leamouth",
+      "modes": [
+        "bus"
+      ],
+      "zone": "2",
+      "id": "490000038F",
+      "name": "Canary Wharf Station",
+      "lat": 51.50547,
+      "lon": -0.02091
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1000038",
+      "topMostParentId": "490000038G",
+      "towards": "Limehouse",
+      "modes": [
+        "bus"
+      ],
+      "zone": "2",
+      "id": "490000038G",
+      "name": "Canary Wharf Station",
+      "lat": 51.50472,
+      "lon": -0.02105
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1016729",
+      "topMostParentId": "490G00016729",
+      "modes": [
+        "bus"
+      ],
+      "id": "490G00016729",
+      "name": "Canada Square South / Canary Wharf Stn",
+      "lat": 51.50448,
+      "lon": -0.01879
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1014457",
+      "topMostParentId": "490G000825",
+      "modes": [
+        "bus"
+      ],
+      "id": "490G000825",
+      "name": "Westferry Circus / Canary Wharf Pier",
+      "lat": 51.50537,
+      "lon": -0.027
+    }
+  ]
+}

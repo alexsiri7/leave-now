@@ -1,0 +1,151 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "HUBCHX",
+  "modes": [
+    "bus",
+    "national-rail",
+    "tube"
+  ],
+  "icsCode": "1000045",
+  "stopType": "TransportInterchange",
+  "hubNaptanCode": "HUBCHX",
+  "status": true,
+  "id": "HUBCHX",
+  "commonName": "Charing Cross",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490G000803",
+      "modes": [
+        "bus"
+      ],
+      "icsCode": "1013766",
+      "stopType": "NaptanOnstreetBusCoachStopCluster",
+      "stationNaptan": "490G000803",
+      "hubNaptanCode": "HUBCHX",
+      "status": true,
+      "id": "490G000803",
+      "commonName": "Trafalgar Square / Charing Cross Stn",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490013766G",
+          "indicator": "Stop G",
+          "stopLetter": "G",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1013766",
+          "stopType": "NaptanPublicBusCoachTram",
+          "stationNaptan": "490G000803",
+          "hubNaptanCode": "HUBCHX",
+          "status": true,
+          "id": "490013766G",
+          "commonName": "Trafalgar Square / Charing Cross Stn",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "E"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Aldwych"
+            }
+          ],
+          "children": [],
+          "lat": 51.50864,
+          "lon": -0.12623
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490013766K",
+          "indicator": "Stop K",
+          "stopLetter": "K",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1013766",
+          "stopType": "NaptanPublicBusCoachTram",
+          "stationNaptan": "490G000803",
+          "hubNaptanCode": "HUBCHX",
+          "status": true,
+          "id": "490013766K",
+          "commonName": "Trafalgar Square / Charing Cross Stn",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "W"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Westminster"
+            }
+          ],
+          "children": [],
+          "lat": 51.50801,
+          "lon": -0.12634
+        }
+      ],
+      "lat": 51.50864,
+      "lon": -0.12623
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "910GCHRX",
+      "modes": [
+        "national-rail"
+      ],
+      "icsCode": "1000045",
+      "stopType": "NaptanRailStation",
+      "stationNaptan": "910GCHRX",
+      "hubNaptanCode": "HUBCHX",
+      "status": true,
+      "id": "910GCHRX",
+      "commonName": "London Charing Cross Rail Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [],
+      "lat": 51.508027,
+      "lon": -0.124802
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZLUCHX",
+      "modes": [
+        "tube"
+      ],
+      "icsCode": "1000045",
+      "stopType": "NaptanMetroStation",
+      "stationNaptan": "940GZZLUCHX",
+      "hubNaptanCode": "HUBCHX",
+      "status": true,
+      "id": "940GZZLUCHX",
+      "commonName": "Charing Cross Underground Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [],
+      "lat": 51.50741,
+      "lon": -0.127277
+    }
+  ],
+  "lat": 51.507819,
+  "lon": -0.126137
+}
