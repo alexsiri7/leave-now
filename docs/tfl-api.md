@@ -1,0 +1,167 @@
+# TfL API: what the live service does
+
+Observed on 2026-12-22, 07:19 to 07:32 UTC (a weekday morning peak), against `https://api.tfl.gov.uk` with no app key. Everything below was seen in that window unless a source is named. Recorded responses are in [`app/src/test/resources/tfl`](../app/src/test/resources/tfl).
+
+## Which endpoint to use
+
+| Mode (`modeName`) | Live departures | ID it needs | How far ahead |
+| --- | --- | --- | --- |
+| `bus` | `/StopPoint/{id}/Arrivals` | one stop, one direction: `490013766E` | 30 min |
+| `tube` | `/StopPoint/{id}/Arrivals` | station: `940GZZLU…` | 30 min |
+| `dlr` | `/StopPoint/{id}/Arrivals` | station: `940GZZDL…` | 28 min at most, often under 15 |
+| `overground` | `/StopPoint/{id}/ArrivalDepartures?lineIds={line}` | station: `910G…` | 2 h |
+| `elizabeth-line` | `/StopPoint/{id}/ArrivalDepartures?lineIds=elizabeth` | station: `910G…` | 2 h |
+
+Line status, all modes: `/Line/Mode/{modes}/Status`, or `/Line/{ids}/Status` for named lines.
+
+`/Line/{ids}/Arrivals/{stopPointId}` returns the same predictions as `/StopPoint/{id}/Arrivals`, limited to the named lines. It takes the same IDs and worked for all five modes.
+
+## Predictions
+
+### Bus, Tube and DLR: Arrivals
+
+`timeToStation` is usable. It is whole seconds, and always equalled `expectedArrival - timestamp`. Three things to handle:
+
+- **The array is not sorted.** Sort by `timeToStation`.
+- **`timeToStation` counts from `timestamp`, not from now.** Responses are cached, so `timestamp` was between about 20 and 85 seconds old. Successive requests can even return an older copy. Compute the countdown from `expectedArrival`.
+- **No predictions is `200` with `[]`**, the same answer as for an ID that is valid but the wrong kind (see [Stop IDs](#stop-ids)).
+
+Tube and DLR stations with several platforms for one direction can list the same train once per platform. At Canary Wharf DLR each Bank train appears for platforms 5 and 6, a second or so apart.
+
+Some Tube trains have no known destination: `destinationName` is absent and `towards` is `Check Front of Train`. `direction` can be absent too, and for buses `destinationNaptanId` is always empty.
+
+### Overground and Elizabeth line: ArrivalDepartures
+
+Arrivals does answer for both, but it is not safe for departures:
+
+- **Trains starting at the station look as if they are about to arrive.** At Highbury & Islington, Windrush departures due from 40 minutes ahead had `timeToStation` 1 or 2. The real departure time was visible only as `timeToLive`, about 15 seconds early. Liverpool Street did the same for the Weaver line. The app would show these as due now.
+- **Other departures are missing.** The Windrush departures at 07:24, 07:30, 07:41 and 07:54 were not in Arrivals at all. At Abbey Wood it listed 23 arriving trains and none of the 24 departures.
+- **Cancelled trains are not marked.** Three Windrush arrivals that ArrivalDepartures reported as `Cancelled` were in Arrivals as ordinary predictions.
+- **Rows come and go.** Over 23 successful polls the Highbury & Islington list switched between about 72, 55 and 38 rows.
+
+At a through station, such as Canary Wharf on the Elizabeth line, the two endpoints agreed closely.
+
+ArrivalDepartures has its own shape:
+
+- `lineIds` is required: without it the answer is `404`. It accepts several lines, but **rows have no line field**, so ask for one line per request when the line matters.
+- It serves only these two modes. `victoria` and `dlr` gave `400` with the plain text `line id victoria is invalid`.
+- There is no `timeToStation`. Use `estimatedTimeOfDeparture - now`. `minutesAndSecondsToDeparture` is a string without zero padding (`5:0`) and can be empty.
+- A train that ends here has no `scheduledTimeOfDeparture`; leave it out of departures. A train that starts here has no `scheduledTimeOfArrival`.
+- `departureStatus` was `OnTime`, `Delayed` or `Cancelled`, sometimes with a `cause`. A cancelled train has no `estimatedTimeOfDeparture`, but its `minutesAndSecondsToDeparture` can still count down, so check the status first.
+- **A `Delayed` train can also lack `estimatedTimeOfDeparture`**, with `minutesAndSecondsToDeparture` empty. It has not been cancelled, but there is no countdown to show: only `scheduledTimeOfDeparture`, which may already have passed.
+- `platformName` is `Platform Unknown` for trains further ahead.
+- There is no `id` and no `vehicleId`.
+- Two of 22 polls at Highbury & Islington returned about 20 fewer rows than the ones around them. One missing refresh does not mean a train is gone.
+
+## Following one vehicle: `vehicleId` and `id`
+
+| Mode | `vehicleId` | `id` |
+| --- | --- | --- |
+| Bus | registration plate, such as `LTZ1482` | one per vehicle, line and stop |
+| Tube | 3-digit set number; not unique | one per set number, line and station |
+| DLR | always `""` | one per station, shared by every train |
+| Overground, Elizabeth line (Arrivals only) | 15 digits starting with the date, such as `202612228736593`; one per train that day | one per train and station |
+
+`id` never changed for the same vehicle, line and stop during 11 minutes of polling every 28 seconds or so. It says nothing that `vehicleId`, `lineId` and `naptanId` do not, so it is not a way around a weak `vehicleId`.
+
+The forum reports hold:
+
+- **Bus IDs are registration plates:** [confirmed](https://techforum.tfl.gov.uk/t/how-do-i-uniquely-identify-a-vehicle/461). Every bus kept its plate through polling and none dropped out early.
+- **Tube set numbers repeat across lines:** confirmed. 127 set numbers were in use on more than one line at once; `003` was on the Central, District and Northern lines.
+- **[`000` for several trains](https://techforum.tfl.gov.uk/t/northern-line-000-vehicleids-in-the-unified-arrivals-feed/1351):** confirmed, but on the Metropolitan and District lines. No Northern line train had it in this window. At Harrow-on-the-Hill four `000` trains shared one `id`.
+- **[DLR has no vehicle identity](https://techforum.tfl.gov.uk/t/dlr-arrivals-ids-all-the-same/3425):** confirmed. 270 predictions on the whole line had 45 different `id` values, one per station.
+
+Two more Tube traps:
+
+- **One train can be listed under two lines at once.** At King's Cross five set numbers appeared as both `metropolitan` and `hammersmith-city`, on the same platform, usually within 2 seconds of each other, with a different `id` for each line. Most had no destination yet. A list of departures would show the train twice.
+- **Trains can go missing for a poll and return**, and the same set number can be listed twice at a station for the outward and return trips.
+
+For Overground and the Elizabeth line, follow a train by line, destination and `scheduledTimeOfDeparture`, because ArrivalDepartures gives no identity. The scheduled time stayed fixed while the estimate moved.
+
+## Stop IDs
+
+A search result is not always an ID that departures accept.
+
+| Search result ID | What it is | Departures |
+| --- | --- | --- |
+| `940G…`, `910G…` | station with one kind of service | works directly |
+| `490` + digits + letters, such as `490013766E` | one bus stop, one direction | works directly |
+| `490G…` | group of bus stops | `200` with `[]`: resolve it |
+| `HUB…` | interchange of several stations and stops | `200` with `[]`: resolve it |
+
+Nothing in the empty response says that the ID was the wrong kind, so check the prefix before saving a stop.
+
+**To resolve a `HUB…` or `490G…` ID**, call `/StopPoint/{id}` and walk `children`, which nest. Choose by `stopType`:
+
+- `NaptanMetroStation`: Tube or DLR station (`modes` tells which)
+- `NaptanRailStation`: Overground, Elizabeth line or National Rail station
+- `NaptanPublicBusCoachTram`: one bus stop
+
+Asking for a group inside a hub, such as `490G000803`, returns the whole hub (`HUBCHX`), so find the requested ID in the tree first. Platform and entrance children (`9400…`, `4900…`) do not work with Arrivals.
+
+**To tell bus directions apart**, use `stopLetter`, `indicator` (`Stop G`) and the `Towards` entry in `additionalProperties`. Search results for a single stop carry `towards` as well; groups do not.
+
+Search returns `200` with an empty `matches` when nothing is found. `?modes=` limits results by mode, but a hub that matches is still listed with all its modes.
+
+## Journeys
+
+`/Journey/JourneyResults/{from}/to/{to}` accepts station and stop IDs, `lat,lon`, and `icsId` values from search.
+
+- **`HUB…` IDs do not work here.** They are read as free text and give the answer below. Use the `icsId` instead.
+- **Free text usually gives `300`**, with a `DisambiguationResult` instead of journeys. Offer its `disambiguationOptions` and repeat the request with the chosen `parameterValue`.
+- **Times have no zone** (`2026-12-22T07:21:00`), unlike Arrivals, which uses UTC with `Z`. They look like London local time. London was on UTC during sampling, so this could not be confirmed; test it in summer.
+- **`duration` is minutes; `distance` is metres** on walking legs. On transit legs `distance` was a small number that is not the ride length.
+- **National Rail appears by default.** Pass `mode=tube,bus,overground,elizabeth-line,dlr,walking` to leave it out.
+- **A bus stop ID is treated as a place to start from.** From stop `490013766E` the planner offered the Tube at Charing Cross.
+- **To look up departures for a leg:** for rail use `departurePoint.naptanId`; for buses use `departurePoint.individualStopId`. On bus legs `naptanId` is sometimes absent or a `490G…` group, and on rail legs `individualStopId` is a platform, which returns `[]`.
+- The line is `routeOptions[].lineIdentifier.id`.
+- Coordinates are turned into the nearest street address in `commonName`. Do not log it.
+
+## Line status
+
+`/Line/Mode/{modes}/Status` is the right endpoint. It returns every line with `lineStatuses`, each holding `statusSeverity`, `statusSeverityDescription` and, when service is not good, `reason`. `statusSeverity` 10 is Good Service. A line can have more than one status.
+
+`/Line/Mode/{modes}/Disruption` does not return `lineStatuses`. It lists disruptions with a `description` and **no line ID**, only the line's name inside the text.
+
+Bus status works too, but is 580 kB for 676 routes. Ask for the routes on screen with `/Line/{ids}/Status`.
+
+## App key and limits
+
+**It works without a key, at 50 requests in 60 seconds.** Once about 50 had been answered within a minute, the next was refused:
+
+```
+HTTP/2 429
+retry-after: 15
+
+{ "statusCode": 429, "message": "Rate limit is exceeded. Try again in 15 seconds." }
+```
+
+The limit is a rolling window: requests began to succeed again as older ones aged out. The count includes every endpoint. A board refreshed every 30 seconds uses 2 requests a minute per stop and line.
+
+With a key, TfL publishes [500 requests a minute](https://api-portal.tfl.gov.uk/faq). This was not tested.
+
+**A wrong key also gives `429`**, with the plain text `Invalid app_key is provided.` and no `retry-after`. Backing off will never fix that, so tell the two apart by the header and show the user that the key is wrong.
+
+Other errors: an unknown stop or line is `404` with a JSON body holding `message`. Error bodies are not always JSON, so read the status code before parsing.
+
+## Fixtures
+
+Every value is as TfL sent it. Trimming only removed array entries and fields, and some files were sorted by time. Do not rely on file order for arrivals: `arrivals-bus`, `arrivals-dlr`, `arrivals-tube-vehicle-000` and `line-arrivals-bus` are not in `timeToStation` order. The `departures-*` files are in scheduled order.
+
+| File | Shows |
+| --- | --- |
+| `search-kings-cross`, `search-canary-wharf` | a hub, single bus stops and bus groups |
+| `search-covent-garden`, `search-hampstead-heath` | a Tube and an Overground station usable directly |
+| `stop-point-canary-wharf-hub`, `stop-point-trafalgar-square-hub` | resolving a hub; two bus directions in one group |
+| `arrivals-bus`, `arrivals-tube`, `arrivals-dlr` | predictions for each mode |
+| `arrivals-tube-vehicle-000` | several `000` trains with one `id` and no destination |
+| `arrivals-overground`, `arrivals-elizabeth` | Arrivals at a through station |
+| `arrivals-overground-terminus` | trains starting here shown as 1 second away |
+| `arrivals-hub-empty` | `[]` for a hub ID |
+| `line-arrivals-bus`, `line-arrivals-tube` | the per-line endpoint |
+| `departures-overground` | cancelled trains, and trains ending or starting here |
+| `departures-elizabeth`, `departures-elizabeth-terminus` | delayed trains, one with a cause; a terminus, with a delayed train that has no estimate |
+| `journey-stop-to-stop`, `journey-coordinates`, `journey-bus` | journeys (map paths, walking steps, obstacles and the `lines` list removed) |
+| `journey-disambiguation` | the `300` answer to free text |
+| `line-status`, `line-disruption` | good service, severe delays and a suspended line |
+| `error-unknown-stop` | a `404` body |

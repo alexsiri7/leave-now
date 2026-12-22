@@ -1,0 +1,171 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "HUBCAW",
+  "modes": [
+    "bus",
+    "dlr",
+    "elizabeth-line",
+    "tube"
+  ],
+  "icsCode": "1000038",
+  "stopType": "TransportInterchange",
+  "hubNaptanCode": "HUBCAW",
+  "status": true,
+  "id": "HUBCAW",
+  "commonName": "Canary Wharf",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490G000917",
+      "modes": [
+        "bus"
+      ],
+      "icsCode": "1016668",
+      "stopType": "NaptanOnstreetBusCoachStopPair",
+      "stationNaptan": "490G000917",
+      "hubNaptanCode": "HUBCAW",
+      "status": true,
+      "id": "490G000917",
+      "commonName": "Canary Wharf Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490016668K",
+          "indicator": "Stop K",
+          "stopLetter": "K",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1016668",
+          "stopType": "NaptanPublicBusCoachTram",
+          "stationNaptan": "490G000917",
+          "hubNaptanCode": "HUBCAW",
+          "status": true,
+          "id": "490016668K",
+          "commonName": "Canary Wharf Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "E"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Limehouse"
+            }
+          ],
+          "children": [],
+          "lat": 51.50287,
+          "lon": -0.01819
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490016668L",
+          "indicator": "Stop L",
+          "stopLetter": "L",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1016668",
+          "stopType": "NaptanPublicBusCoachTram",
+          "stationNaptan": "490G000917",
+          "hubNaptanCode": "HUBCAW",
+          "status": true,
+          "id": "490016668L",
+          "commonName": "Canary Wharf Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "W"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Island Gardens"
+            }
+          ],
+          "children": [],
+          "lat": 51.5028,
+          "lon": -0.01982
+        }
+      ],
+      "lat": 51.5028,
+      "lon": -0.01982
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "910GCANWHRF",
+      "modes": [
+        "elizabeth-line"
+      ],
+      "icsCode": "1002163",
+      "stopType": "NaptanRailStation",
+      "stationNaptan": "910GCANWHRF",
+      "hubNaptanCode": "HUBCAW",
+      "status": true,
+      "id": "910GCANWHRF",
+      "commonName": "Canary Wharf",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [],
+      "lat": 51.506203,
+      "lon": -0.018834
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZDLCAN",
+      "modes": [
+        "dlr"
+      ],
+      "icsCode": "1003008",
+      "stopType": "NaptanMetroStation",
+      "stationNaptan": "940GZZDLCAN",
+      "hubNaptanCode": "HUBCAW",
+      "status": true,
+      "id": "940GZZDLCAN",
+      "commonName": "Canary Wharf DLR Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [],
+      "lat": 51.504838,
+      "lon": -0.020997
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZLUCYF",
+      "modes": [
+        "tube"
+      ],
+      "icsCode": "1000038",
+      "stopType": "NaptanMetroStation",
+      "stationNaptan": "940GZZLUCYF",
+      "hubNaptanCode": "HUBCAW",
+      "status": true,
+      "id": "940GZZLUCYF",
+      "commonName": "Canary Wharf Underground Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [],
+      "lat": 51.503488,
+      "lon": -0.018246
+    }
+  ],
+  "lat": 51.503734,
+  "lon": -0.019121
+}

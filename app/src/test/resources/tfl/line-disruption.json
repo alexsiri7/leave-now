@@ -1,0 +1,20 @@
+[
+  {
+    "$type": "Tfl.Api.Presentation.Entities.Disruption, Tfl.Api.Presentation.Entities",
+    "category": "RealTime",
+    "type": "routeInfo",
+    "categoryDescription": "RealTime",
+    "description": "Northern Line: Severe delays between Finchley Central and High Barnet due to an earlier fire alert at Woodside Park. Tickets will be accepted on London Buses. GOOD SERVICE on the rest of the line. ",
+    "affectedRoutes": [],
+    "affectedStops": []
+  },
+  {
+    "$type": "Tfl.Api.Presentation.Entities.Disruption, Tfl.Api.Presentation.Entities",
+    "category": "RealTime",
+    "type": "lineBlocking",
+    "categoryDescription": "RealTime",
+    "description": "Liberty Line: No service while we fix a faulty train. ",
+    "affectedRoutes": [],
+    "affectedStops": []
+  }
+]
