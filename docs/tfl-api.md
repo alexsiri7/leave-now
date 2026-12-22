@@ -47,7 +47,8 @@ ArrivalDepartures has its own shape:
 - It serves only these two modes. `victoria` and `dlr` gave `400` with the plain text `line id victoria is invalid`.
 - There is no `timeToStation`. Use `estimatedTimeOfDeparture - now`. `minutesAndSecondsToDeparture` is a string without zero padding (`5:0`) and can be empty.
 - A train that ends here has no `scheduledTimeOfDeparture`; leave it out of departures. A train that starts here has no `scheduledTimeOfArrival`.
-- `departureStatus` was `OnTime`, `Delayed` or `Cancelled`, sometimes with a `cause`. A cancelled train has no `estimatedTimeOfDeparture`, but its `minutesAndSecondsToDeparture` still counts down, so check the status first.
+- `departureStatus` was `OnTime`, `Delayed` or `Cancelled`, sometimes with a `cause`. A cancelled train has no `estimatedTimeOfDeparture`, but its `minutesAndSecondsToDeparture` can still count down, so check the status first.
+- **A `Delayed` train can also lack `estimatedTimeOfDeparture`**, with `minutesAndSecondsToDeparture` empty. It has not been cancelled, but there is no countdown to show: only `scheduledTimeOfDeparture`, which may already have passed.
 - `platformName` is `Platform Unknown` for trains further ahead.
 - There is no `id` and no `vehicleId`.
 - Two of 22 polls at Highbury & Islington returned about 20 fewer rows than the ones around them. One missing refresh does not mean a train is gone.
@@ -145,7 +146,7 @@ Other errors: an unknown stop or line is `404` with a JSON body holding `message
 
 ## Fixtures
 
-Every value is as TfL sent it. Trimming only removed array entries and fields, and arrivals and departures were sorted by time.
+Every value is as TfL sent it. Trimming only removed array entries and fields, and some files were sorted by time. Do not rely on file order for arrivals: `arrivals-bus`, `arrivals-dlr`, `arrivals-tube-vehicle-000` and `line-arrivals-bus` are not in `timeToStation` order. The `departures-*` files are in scheduled order.
 
 | File | Shows |
 | --- | --- |
@@ -159,7 +160,7 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `arrivals-hub-empty` | `[]` for a hub ID |
 | `line-arrivals-bus`, `line-arrivals-tube` | the per-line endpoint |
 | `departures-overground` | cancelled trains, and trains ending or starting here |
-| `departures-elizabeth`, `departures-elizabeth-terminus` | delayed trains with a cause; a terminus |
+| `departures-elizabeth`, `departures-elizabeth-terminus` | delayed trains, one with a cause; a terminus, with a delayed train that has no estimate |
 | `journey-stop-to-stop`, `journey-coordinates`, `journey-bus` | journeys (map paths, walking steps, obstacles and the `lines` list removed) |
 | `journey-disambiguation` | the `300` answer to free text |
 | `line-status`, `line-disruption` | good service, severe delays and a suspended line |
