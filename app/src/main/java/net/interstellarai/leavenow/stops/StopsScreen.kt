@@ -40,12 +40,12 @@ import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 
 @Composable
-fun StopsScreen(viewModel: StopsViewModel, modifier: Modifier = Modifier) {
+fun StopsScreen(viewModel: StopsViewModel, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsState()
     BackHandler(enabled = state.screen.parent != null, onBack = viewModel::back)
     Column(modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(12.dp)) {
         when (val screen = state.screen) {
-            Screen.Saved -> SavedStops(state.savedStops, viewModel)
+            Screen.Saved -> SavedStops(state.savedStops, viewModel, onOpenSettings)
             is Screen.Search -> Search(screen, viewModel)
             is Screen.Choose -> Choose(screen, state.savedStops.orEmpty(), viewModel)
             is Screen.Edit -> Edit(screen, viewModel)
@@ -54,9 +54,10 @@ fun StopsScreen(viewModel: StopsViewModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SavedStops(stops: List<SavedStop>?, viewModel: StopsViewModel) {
+private fun SavedStops(stops: List<SavedStop>?, viewModel: StopsViewModel, onOpenSettings: () -> Unit) {
     Title(stringResource(R.string.saved_title))
     Button(viewModel::openSearch) { Text(stringResource(R.string.search_stops)) }
+    TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
     if (stops == null) return
     if (stops.isEmpty()) Text(stringResource(R.string.saved_empty))
     LazyColumn {

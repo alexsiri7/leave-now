@@ -1,0 +1,22 @@
+package net.interstellarai.leavenow.location
+
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+private const val EARTH_RADIUS_METRES = 6_371_000.0
+
+data class Coordinates(val latitude: Double, val longitude: Double) {
+    /** Haversine distance. */
+    fun straightLineMetresTo(other: Coordinates): Double {
+        val fromLatitude = Math.toRadians(latitude)
+        val toLatitude = Math.toRadians(other.latitude)
+        val halfLatitudeChange = (toLatitude - fromLatitude) / 2
+        val halfLongitudeChange = Math.toRadians(other.longitude - longitude) / 2
+        val haversine = sin(halfLatitudeChange).pow(2) +
+            cos(fromLatitude) * cos(toLatitude) * sin(halfLongitudeChange).pow(2)
+        return 2 * EARTH_RADIUS_METRES * asin(sqrt(haversine))
+    }
+}
