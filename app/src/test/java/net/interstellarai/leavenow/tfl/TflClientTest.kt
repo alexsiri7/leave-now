@@ -1,0 +1,105 @@
+package net.interstellarai.leavenow.tfl
+
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.io.IOException
+
+class TflClientTest {
+    private val requests = mutableListOf<Url>()
+
+    private fun respondingWith(fixture: String) = MockEngine {
+        requests += it.url
+        respondJson(fixture(fixture))
+    }
+
+    private fun failureOf(engine: MockEngine, appKey: String? = null): TflException =
+        assertThrows(TflException::class.java) {
+            runBlocking { TflClient(engine) { appKey }.searchStops("Bank") }
+        }
+
+    private fun failureFor(status: HttpStatusCode, body: String = "", retryAfter: String? = null) = failureOf(
+        MockEngine {
+            respond(body, status, retryAfter?.let { headersOf(HttpHeaders.RetryAfter, it) } ?: headersOf())
+        },
+    ).failure
+
+    @Test
+    fun `searches TfL over HTTPS for the five modes, without a key when none is set`() = runBlocking {
+        val results = TflClient(respondingWith("search-kings-cross")).searchStops("King's Cross & St/Pancras")
+
+        assertEquals(
+            listOf("HUBKGX", "490000129D", "490000129E", "490000129R", "490G00019931", "490G000700"),
+            results.map { it.id },
+        )
+        assertEquals("Farringdon Or Holborn Circus", results[1].towards)
+        val url = requests.single()
+        assertEquals("https://api.tfl.gov.uk/StopPoint/Search", url.toString().substringBefore('?'))
+        assertEquals("King's Cross & St/Pancras", url.parameters["query"])
+        assertEquals("bus,tube,overground,elizabeth-line,dlr", url.parameters["modes"])
+        assertFalse("app_key" in url.parameters)
+    }
+
+    @Test
+    fun `a blank key is not sent`() = runBlocking {
+        TflClient(respondingWith("search-kings-cross")) { " " }.searchStops("Bank")
+
+        assertFalse("app_key" in requests.single().parameters)
+    }
+
+    @Test
+    fun `resolves a stop, sending the key when one is set`() = runBlocking {
+        val options = TflClient(respondingWith("stop-point-bus-stop")) { "SECRET" }.stopOptions("490000038F")
+
+        assertEquals("Stop F, towards Isle Of Dogs Or Leamouth", options.single().direction)
+        assertEquals("https://api.tfl.gov.uk/StopPoint/490000038F?app_key=SECRET", requests.single().toString())
+    }
+
+    @Test
+    fun `a failure never carries the key`() {
+        val error = failureOf(MockEngine { throw HttpRequestTimeoutException(it.url.toString(), 30_000) }, "SECRET")
+
+        assertEquals(TflFailure.Unreachable, error.failure)
+        assertFalse(error.stackTraceToString().contains("SECRET"))
+    }
+
+    @Test
+    fun `tells failures apart`() {
+        assertEquals(
+            TflFailure.RateLimited(15),
+            failureFor(HttpStatusCode.TooManyRequests, "{}", retryAfter = "15"),
+        )
+        assertEquals(
+            TflFailure.InvalidKey,
+            failureFor(HttpStatusCode.TooManyRequests, "Invalid app_key is provided."),
+        )
+        assertEquals(TflFailure.ServerError, failureFor(HttpStatusCode.BadGateway, "<html>"))
+        assertEquals(TflFailure.Unexpected, failureFor(HttpStatusCode.NotFound, fixture("error-unknown-stop")))
+        assertEquals(TflFailure.Unexpected, failureFor(HttpStatusCode.OK, "<html>"))
+        assertEquals(TflFailure.Unexpected, failureOf(MockEngine { respondJson("""{"matches": 1}""") }).failure)
+        assertEquals(TflFailure.Unreachable, failureOf(MockEngine { throw IOException("no route") }).failure)
+    }
+
+    @Test
+    fun `does not follow a redirect`() {
+        var calls = 0
+        val error = failureOf(
+            MockEngine {
+                calls++
+                respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "http://example.com/"))
+            },
+        )
+
+        assertEquals(TflFailure.Unexpected, error.failure)
+        assertEquals(1, calls)
+    }
+}
