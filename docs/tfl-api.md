@@ -108,10 +108,10 @@ Do not choose by `stopType`: `490000333Z` (seen about 14:25 UTC) is `NaptanRailA
 
 **To tell bus directions apart**, use `stopLetter`, `indicator` (`Stop G`) and the `Towards` entry in `additionalProperties`. Search results for a single stop usually carry `towards` as well, but not always: `490000138N` had none (18:18 UTC). Groups do not.
 
-None of these is certain to be there, or to differ. From all 21,029 bus stops TfL listed between 18:11 and 18:17 UTC:
+None of these is certain to be there, or to differ. From the 21,029 bus stops listed under `/StopPoint/Type/NaptanPublicBusCoachTram` between 18:11 and 18:17 UTC:
 
-- **`stopLetter` is not always a letter.** It can hold an arrow (`->N`, `>N`), a position (`before`, with the `indicator` `just before`) or a house number (`155`, with `opp 155` or `o/s 155`). It can also be absent.
-- **Some stops have no `Towards`.** `CompassPoint` in `additionalProperties` gives the heading (`N`), but can be absent too. `490000333Z` has none of the three.
+- **`stopLetter` is not always a letter.** It can hold an arrow (`->N`, `>N`), a position (`before`, with the `indicator` `just before`) or a house number (`155` with `opp 155`, `167` with `o/s 167`). It can also be absent.
+- **Some stops have no `Towards`.** `CompassPoint` in `additionalProperties` gives the heading (`N`), but can be absent too. `490000333Z`, which is not in that list, has no letter either (about 14:25 UTC).
 - **Two stops of one pair can share them.** `490008169N` and `490008169S` have the same `Towards` and opposite headings. `490004046W` and `490004046ZZ` are both `Stop C`, also with the same `Towards`. `490012953W` and `490012953W1` share `Towards` and heading, so only the ID tells them apart.
 
 Search returns `200` with an empty `matches` when nothing is found. `?modes=` limits results by mode, but a hub that matches is still listed with all its modes.
