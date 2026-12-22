@@ -85,6 +85,10 @@ class TflClientTest {
             failureFor(HttpStatusCode.TooManyRequests, "{}", retryAfter = "15"),
         )
         assertEquals(
+            TflFailure.RateLimited(15),
+            failureFor(HttpStatusCode.TooManyRequests, "{}", retryAfter = "15", appKey = "valid"),
+        )
+        assertEquals(
             TflFailure.InvalidKey,
             failureFor(HttpStatusCode.TooManyRequests, "Invalid app_key is provided.", appKey = "wrong"),
         )
