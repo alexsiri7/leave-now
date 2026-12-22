@@ -10,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -73,7 +74,9 @@ class SettingsViewModelTest {
 
     private fun save() {
         viewModel.save()
-        runBlocking { withTimeout(5_000) { viewModel.form.first { it == null } } }
+        // The form closes before the key is cleared, on a storage thread here, so wait for the whole save.
+        runBlocking { withTimeout(5_000) { viewModel.viewModelScope.coroutineContext.job.children.toList().joinAll() } }
+        assertNull(viewModel.form.value)
     }
 
     private fun stored() = runBlocking { store.settings.first() }
