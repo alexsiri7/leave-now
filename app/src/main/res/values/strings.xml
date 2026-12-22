@@ -1,1 +1,30 @@
-<resources><string name="app_name">Leave Now</string></resources>
+<resources>
+    <string name="app_name">Leave Now</string>
+
+    <string name="back">Back</string>
+    <string name="save">Save</string>
+
+    <string name="settings_title">Settings</string>
+
+    <string name="pace_title">Walking pace</string>
+    <string name="pace_normal">Normal</string>
+    <string name="pace_brisk">Brisk</string>
+    <string name="pace_leisurely">Leisurely</string>
+    <string name="speed_label">%s speed in m/s</string>
+    <string name="speed_error">Enter a speed from %1$.1f to %2$.1f m/s.</string>
+
+    <string name="buffer_title">Safety buffer</string>
+    <string name="buffer_explanation">Added to every walk time.</string>
+    <string name="buffer_label">Buffer in seconds</string>
+    <string name="buffer_error">Enter a whole number of seconds from %1$d to %2$d.</string>
+
+    <string name="key_title">TfL key</string>
+    <string name="key_explanation">Optional. Without a key, TfL allows fewer requests.</string>
+    <string name="key_label">Key</string>
+
+    <string name="location_title">Location</string>
+    <string name="location_allowed">Precise location is allowed. It is read only when a distance to a stop is needed while you use the app.</string>
+    <string name="location_missing">Precise location is not allowed. Without it, only stops with an exact walk time can be judged.</string>
+    <string name="location_allow">Allow location</string>
+    <string name="location_open_settings">Open Android settings</string>
+</resources>
