@@ -91,15 +91,20 @@ A search result is not always an ID that departures accept.
 
 Nothing in the empty response says that the ID was the wrong kind, so check the prefix before saving a stop.
 
-**To resolve a `HUB…` or `490G…` ID**, call `/StopPoint/{id}` and walk `children`, which nest. Choose by `stopType`:
+**To resolve a `HUB…` or `490G…` ID**, call `/StopPoint/{id}` and walk `children`, which nest. Choose by ID prefix and `modes`:
 
-- `NaptanMetroStation`: Tube or DLR station (`modes` tells which)
-- `NaptanRailStation`: Overground, Elizabeth line or National Rail station
-- `NaptanPublicBusCoachTram`: one bus stop
+- `940G…` or `910G…` with `tube`, `dlr`, `overground` or `elizabeth-line`: a station
+- `490…` but not `490G…`, with `bus`: one bus stop
 
-Asking for a group inside a hub, such as `490G000803`, returns the whole hub (`HUBCHX`), so find the requested ID in the tree first. Platform and entrance children (`9400…`, `4900…`) do not work with Arrivals.
+Do not choose by `stopType`: `490000333Z` is `NaptanRailAccessArea`, yet it is a bus stop with live arrivals. Platform and entrance children (`9400…`, `4900…`) do not work with Arrivals. Some entrances list `tube`, but none lists `bus`.
 
-**To tell bus directions apart**, use `stopLetter`, `indicator` (`Stop G`) and the `Towards` entry in `additionalProperties`. Search results for a single stop carry `towards` as well; groups do not.
+**The root of the answer can be a parent of what was asked for.** `490G000803` returns the whole hub (`HUBCHX`), and the station `910GLIVST` returns `HUBLST`, so find the requested ID in the tree first.
+
+**One station ID can serve two modes.** `910GLIVST` and `910GSTFD` are both Overground and Elizabeth line. Liverpool Street also has `910GLIVSTLL`, for the Elizabeth line only.
+
+**`lineModeGroups` on the station gives the `lineIds` for ArrivalDepartures**, such as `weaver` for `overground` at `910GLIVST`.
+
+**To tell bus directions apart**, use `stopLetter`, `indicator` (`Stop G`) and the `Towards` entry in `additionalProperties`. Some stops have no `Towards`; `CompassPoint` in the same list gives the heading (`N`). Search results for a single stop usually carry `towards` as well, but not always; groups do not.
 
 Search returns `200` with an empty `matches` when nothing is found. `?modes=` limits results by mode, but a hub that matches is still listed with all its modes.
 
@@ -153,6 +158,8 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `search-kings-cross`, `search-canary-wharf` | a hub, single bus stops and bus groups |
 | `search-covent-garden`, `search-hampstead-heath` | a Tube and an Overground station usable directly |
 | `stop-point-canary-wharf-hub`, `stop-point-trafalgar-square-hub` | resolving a hub; two bus directions in one group |
+| `stop-point-liverpool-street-hub` | a station serving two modes, `lineModeGroups`, a bus stop with no `Towards`, a platform and an entrance |
+| `stop-point-bus-stop`, `stop-point-bus-stop-access-area` | one bus stop; one whose `stopType` is not a bus stop |
 | `arrivals-bus`, `arrivals-tube`, `arrivals-dlr` | predictions for each mode |
 | `arrivals-tube-vehicle-000` | several `000` trains with one `id` and no destination |
 | `arrivals-overground`, `arrivals-elizabeth` | Arrivals at a through station |
