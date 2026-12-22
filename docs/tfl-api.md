@@ -85,16 +85,18 @@ A search result is not always an ID that departures accept.
 | Search result ID | What it is | Departures |
 | --- | --- | --- |
 | `940G…`, `910G…` | station with one kind of service | works directly |
-| `490` + digits + letters, such as `490013766E` | one bus stop, one direction | works directly |
-| `490G…` | group of bus stops | `200` with `[]`: resolve it |
+| area code + more, no `G` after the code, such as `490013766E` or `1500IM2417` | one bus stop, one direction | works directly |
+| area code + `G…`, such as `490G…` or `150G…` | group of bus stops | `200` with `[]`: resolve it |
 | `HUB…` | interchange of several stations and stops | `200` with `[]`: resolve it |
 
 Nothing in the empty response says that the ID was the wrong kind, so check the prefix before saving a stop.
 
-**To resolve a `HUB…` or `490G…` ID**, call `/StopPoint/{id}` and walk `children`, which nest. Choose by ID prefix and `modes`:
+The area code is the first three digits: `490` is London, and TfL also lists bus stops in areas outside it, such as `150`, `210`, `240` and `400`. Their IDs are not all the same shape. At 15:49 UTC the same day, `1500IM2417`, `150042012001` and `210021903892` answered Arrivals with predictions.
+
+**To resolve a `HUB…` or bus group ID**, call `/StopPoint/{id}` and walk `children`, which nest. Choose by ID prefix and `modes`:
 
 - `940G…` or `910G…` with `tube`, `dlr`, `overground` or `elizabeth-line`: a station
-- `490…` but not `490G…`, with `bus`: one bus stop
+- three digits other than `910` or `940`, not followed by `G`, with `bus`: one bus stop
 
 Do not choose by `stopType`: `490000333Z` is `NaptanRailAccessArea`, yet it is a bus stop with live arrivals. Platform and entrance children (`9400…`, `4900…`) do not work with Arrivals. Some entrances list `tube`, but none lists `bus`.
 
@@ -160,6 +162,7 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `stop-point-canary-wharf-hub`, `stop-point-trafalgar-square-hub` | resolving a hub; two bus directions in one group |
 | `stop-point-liverpool-street-hub` | a station serving two modes, `lineModeGroups`, a bus stop with no `Towards`, a platform and an entrance |
 | `stop-point-bus-stop`, `stop-point-bus-stop-access-area` | one bus stop; one whose `stopType` is not a bus stop |
+| `stop-point-loughton-station` (15:49 UTC) | bus stops outside London inside a Tube station, with their group, platforms and an entrance |
 | `arrivals-bus`, `arrivals-tube`, `arrivals-dlr` | predictions for each mode |
 | `arrivals-tube-vehicle-000` | several `000` trains with one `id` and no destination |
 | `arrivals-overground`, `arrivals-elizabeth` | Arrivals at a through station |

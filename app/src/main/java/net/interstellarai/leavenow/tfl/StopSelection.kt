@@ -41,11 +41,17 @@ private fun StopPoint.selfAndDescendants(): List<StopPoint> =
 private fun StopPoint.options(): List<StopOption> {
     // By ID, not stopType: TfL labels some working bus stops NaptanRailAccessArea.
     val isStation = id.startsWith("940G") || id.startsWith("910G")
-    val isBusStop = id.startsWith("490") && !id.startsWith("490G")
+    val isBusStop = busStopId.matches(id)
     return TransportMode.entries
         .filter { it.tflId in modes && if (it == TransportMode.BUS) isBusStop else isStation }
         .map { StopOption(id, commonName, lat, lon, it, if (it == TransportMode.BUS) direction() else null) }
 }
+
+/**
+ * A three-digit area code (490 is London), not followed by the G of a group.
+ * 910 and 940 are not areas: they hold rail and Tube stations and platforms.
+ */
+private val busStopId = Regex("(?!910|940)\\d{3}[^G].*")
 
 private fun StopPoint.direction(): String? {
     val heading = property("Towards")?.let { "towards $it" } ?: compassHeadings[property("CompassPoint")]

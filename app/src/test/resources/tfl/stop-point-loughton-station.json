@@ -1,0 +1,181 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "940GZZLULGN",
+  "modes": [
+    "tube",
+    "bus"
+  ],
+  "stopType": "NaptanMetroStation",
+  "id": "940GZZLULGN",
+  "commonName": "Loughton Underground Station",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "1500ZZLULGN0",
+      "indicator": "entrance",
+      "modes": [],
+      "stopType": "NaptanMetroAccessArea",
+      "id": "1500ZZLULGN0",
+      "commonName": "Loughton Underground Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [],
+      "lat": 51.641633,
+      "lon": 0.055325
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "150G00000960",
+      "modes": [
+        "bus"
+      ],
+      "stopType": "NaptanOnstreetBusCoachStopCluster",
+      "id": "150G00000960",
+      "commonName": "Loughton Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "150042015006",
+          "indicator": "Stop C",
+          "stopLetter": "C",
+          "modes": [
+            "bus"
+          ],
+          "stopType": "NaptanPublicBusCoachTram",
+          "id": "150042015006",
+          "commonName": "Loughton Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "SE"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Buckhurst Hill"
+            }
+          ],
+          "children": [],
+          "lat": 51.642145,
+          "lon": 0.054843
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "150042015007",
+          "indicator": "Stop A",
+          "stopLetter": "A",
+          "modes": [
+            "bus"
+          ],
+          "stopType": "NaptanPublicBusCoachTram",
+          "id": "150042015007",
+          "commonName": "Loughton Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "SE"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Debden"
+            }
+          ],
+          "children": [],
+          "lat": 51.642319,
+          "lon": 0.054663
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "1500IM358",
+          "indicator": "Stop B",
+          "stopLetter": "B",
+          "modes": [
+            "bus"
+          ],
+          "stopType": "NaptanPublicBusCoachTram",
+          "id": "1500IM358",
+          "commonName": "Loughton Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "SE"
+            }
+          ],
+          "children": [],
+          "lat": 51.641953,
+          "lon": 0.055036
+        }
+      ],
+      "lat": 51.642145,
+      "lon": 0.054843
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "9400ZZLULGN",
+      "modes": [
+        "tube"
+      ],
+      "stopType": "NaptanMetroAccessArea",
+      "id": "9400ZZLULGN",
+      "commonName": "Loughton Underground Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [],
+      "lat": 51.641443,
+      "lon": 0.055476
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "9400ZZLULGN1",
+      "modes": [
+        "tube"
+      ],
+      "stopType": "NaptanMetroPlatform",
+      "id": "9400ZZLULGN1",
+      "commonName": "Loughton Underground Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [],
+      "lat": 51.640874,
+      "lon": 0.056129
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "9400ZZLULGN2",
+      "modes": [
+        "tube"
+      ],
+      "stopType": "NaptanMetroPlatform",
+      "id": "9400ZZLULGN2",
+      "commonName": "Loughton Underground Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [],
+      "lat": 51.640848,
+      "lon": 0.05607
+    }
+  ],
+  "lat": 51.641443,
+  "lon": 0.055476
+}

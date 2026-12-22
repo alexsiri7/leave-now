@@ -78,4 +78,17 @@ class StopSelectionTest {
             summary("stop-point-bus-stop-access-area", "490000333Z"),
         )
     }
+
+    @Test
+    fun `bus stops outside the 490 area are offered, but not their group, platforms or entrance`() {
+        assertEquals(
+            listOf(
+                Triple("940GZZLULGN", TUBE, null),
+                Triple("150042015006", BUS, "Stop C, towards Buckhurst Hill"),
+                Triple("150042015007", BUS, "Stop A, towards Debden"),
+                Triple("1500IM358", BUS, "Stop B, south-eastbound"),
+            ),
+            summary("stop-point-loughton-station", "940GZZLULGN"),
+        )
+    }
 }
