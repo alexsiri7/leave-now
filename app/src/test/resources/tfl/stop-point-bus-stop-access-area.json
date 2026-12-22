@@ -1,0 +1,18 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "490000333Z",
+  "modes": [
+    "bus"
+  ],
+  "icsCode": "1000333",
+  "smsCode": "91386",
+  "stopType": "NaptanRailAccessArea",
+  "status": true,
+  "id": "490000333Z",
+  "commonName": "Highbury Barn",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [],
+  "lat": 51.55294,
+  "lon": -0.09878
+}

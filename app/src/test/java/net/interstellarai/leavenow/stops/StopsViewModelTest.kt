@@ -1,0 +1,288 @@
+package net.interstellarai.leavenow.stops
+
+import android.app.Application
+import androidx.lifecycle.viewModelScope
+import androidx.test.core.app.ApplicationProvider
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import net.interstellarai.leavenow.tfl.TflClient
+import net.interstellarai.leavenow.tfl.TflFailure
+import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.tfl.fixture
+import net.interstellarai.leavenow.tfl.respondJson
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.concurrent.Executors
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class StopsViewModelTest {
+    private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private lateinit var database: LeaveNowDatabase
+    private lateinit var viewModel: StopsViewModel
+
+    private val fixtures = mapOf(
+        "/StopPoint/Search" to "search-canary-wharf",
+        "/StopPoint/HUBCAW" to "stop-point-canary-wharf-hub",
+        "/StopPoint/490000038F" to "stop-point-bus-stop",
+        "/StopPoint/910GLIVST" to "stop-point-liverpool-street-hub",
+    )
+    private var engine = MockEngine { respondJson(fixture(fixtures.getValue(it.url.encodedPath))) }
+
+    @Before
+    fun start() {
+        Dispatchers.setMain(main)
+        launchApp()
+    }
+
+    @After
+    fun stop() {
+        quitApp()
+        Dispatchers.resetMain()
+        main.close()
+    }
+
+    private fun launchApp() {
+        database = LeaveNowDatabase.open(ApplicationProvider.getApplicationContext())
+        viewModel = StopsViewModel(database.savedStops(), TflClient(engine))
+    }
+
+    private fun quitApp() {
+        runBlocking { viewModel.viewModelScope.coroutineContext.job.cancelAndJoin() }
+        database.close()
+    }
+
+    private fun restart() {
+        quitApp()
+        launchApp()
+    }
+
+    private fun act(action: StopsViewModel.() -> Unit) =
+        runBlocking { withContext(Dispatchers.Main) { viewModel.action() } }
+
+    private fun awaitState(condition: (StopsState) -> Boolean): StopsState =
+        runBlocking { withTimeout(10_000) { viewModel.state.first(condition) } }
+
+    private inline fun <reified S : Screen> awaitScreen(crossinline condition: (S) -> Boolean = { true }): S =
+        awaitState { state -> (state.screen as? S)?.let { condition(it) } == true }.screen as S
+
+    private fun awaitSaved(condition: (List<SavedStop>) -> Boolean): List<SavedStop> =
+        awaitState { it.savedStops?.let(condition) == true }.savedStops!!
+
+    private fun storedStops(): List<SavedStop> = runBlocking { database.savedStops().observeAll().first() }
+
+    private fun search(query: String = "Canary Wharf"): Screen.Search {
+        act {
+            openSearch()
+            changeQuery(query)
+            search()
+        }
+        return awaitScreen { it.status is Screen.Search.Status.Results || it.status is Screen.Search.Status.Failed }
+    }
+
+    private fun openResult(id: String) {
+        val results = search().status as Screen.Search.Status.Results
+        act { openResult(results.results.first().copy(id = id)) }
+    }
+
+    private fun openOption(resultId: String, stopId: String, mode: TransportMode): Screen.Edit {
+        openResult(resultId)
+        val options = awaitScreen<Screen.Choose> { it.status is Screen.Choose.Status.Options }
+            .status as Screen.Choose.Status.Options
+        act { chooseOption(options.options.single { it.naptanId == stopId && it.mode == mode }) }
+        return awaitScreen()
+    }
+
+    private fun saveHomeStop() {
+        openResult("490000038F")
+        awaitScreen<Screen.Edit>()
+        act {
+            changeName(" Home, southbound ")
+            save()
+        }
+        awaitSaved { it.isNotEmpty() }
+    }
+
+    @Test
+    fun `saving the home stop - it is listed under its name after a restart`() {
+        saveHomeStop()
+
+        restart()
+
+        assertEquals(
+            listOf(SavedStop("490000038F", "Home, southbound", 51.50547, -0.02091, TransportMode.BUS, null, 0)),
+            awaitSaved { true },
+        )
+    }
+
+    @Test
+    fun `edits survive a restart, and the exact walk time can be cleared`() {
+        saveHomeStop()
+        act {
+            openSaved(state.value.savedStops!!.single())
+            changeName("Home")
+            changeExactWalk("200")
+            changeEntryOverhead("15")
+            save()
+        }
+        awaitSaved { it.single().name == "Home" }
+
+        restart()
+
+        val edited = awaitSaved { true }.single()
+        assertEquals(listOf("Home", 200, 15), listOf(edited.name, edited.exactWalkSeconds, edited.entryOverheadSeconds))
+
+        act {
+            openSaved(edited)
+            changeExactWalk("")
+            save()
+        }
+        assertNull(awaitSaved { it.single() != edited }.single().exactWalkSeconds)
+    }
+
+    @Test
+    fun `a removed stop is gone after a restart`() {
+        saveHomeStop()
+        act {
+            openSaved(state.value.savedStops!!.single())
+            remove()
+        }
+        awaitSaved { it.isEmpty() }
+
+        restart()
+
+        assertEquals(emptyList<SavedStop>(), awaitSaved { true })
+    }
+
+    @Test
+    fun `all five modes are saved with their default entry overhead`() {
+        openOption("HUBCAW", "490016668K", TransportMode.BUS)
+        act { save() }
+        openOption("HUBCAW", "940GZZLUCYF", TransportMode.TUBE)
+        act { save() }
+        openOption("HUBCAW", "940GZZDLCAN", TransportMode.DLR)
+        act { save() }
+        openOption("HUBCAW", "910GCANWHRF", TransportMode.ELIZABETH_LINE)
+        act { save() }
+        openOption("910GLIVST", "910GLIVST", TransportMode.OVERGROUND)
+        act { save() }
+        awaitSaved { it.size == 5 }
+
+        restart()
+
+        assertEquals(
+            mapOf(
+                TransportMode.BUS to 0,
+                TransportMode.TUBE to 90,
+                TransportMode.DLR to 0,
+                TransportMode.ELIZABETH_LINE to 0,
+                TransportMode.OVERGROUND to 0,
+            ),
+            awaitSaved { true }.associate { it.mode to it.entryOverheadSeconds },
+        )
+    }
+
+    @Test
+    fun `choosing a stop that is already saved keeps its name and times, and takes the chosen mode`() {
+        openOption("910GLIVST", "910GLIVST", TransportMode.OVERGROUND)
+        act {
+            changeName("Work")
+            changeExactWalk("300")
+            changeEntryOverhead("60")
+            save()
+        }
+        awaitSaved { it.isNotEmpty() }
+
+        val edit = openOption("910GLIVST", "910GLIVST", TransportMode.ELIZABETH_LINE)
+
+        assertEquals(TransportMode.OVERGROUND, edit.savedMode)
+        assertEquals(TransportMode.ELIZABETH_LINE, edit.mode)
+        assertEquals(listOf("Work", "300", "60"), listOf(edit.name, edit.exactWalkSeconds, edit.entryOverheadSeconds))
+    }
+
+    @Test
+    fun `an invalid field is not saved`() {
+        saveHomeStop()
+        val before = storedStops()
+        val invalidEdits = listOf<StopsViewModel.() -> Unit>(
+            { changeName("  ") },
+            { changeExactWalk("3.5") },
+            { changeExactWalk("-1") },
+            { changeEntryOverhead("") },
+            { changeEntryOverhead("-1") },
+        )
+        invalidEdits.forEach { edit ->
+            act {
+                openSaved(before.single())
+                edit()
+                save()
+            }
+            assertTrue((viewModel.state.value.screen as Screen.Edit).showErrors)
+        }
+        assertEquals(before, storedStops())
+    }
+
+    @Test
+    fun `a rate-limited search says so, and searching again works`() {
+        var limited = true
+        engine = MockEngine {
+            if (limited) {
+                respond("{}", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.RetryAfter, "15"))
+            } else {
+                respondJson(fixture("search-canary-wharf"))
+            }
+        }
+        restart()
+
+        assertEquals(Screen.Search.Status.Failed(TflFailure.RateLimited(15)), search().status)
+
+        limited = false
+        assertTrue(search().status is Screen.Search.Status.Results)
+    }
+
+    @Test
+    fun `going back abandons the request in flight`() {
+        val requestStarted = CompletableDeferred<Unit>()
+        val requestCancelled = CompletableDeferred<Unit>()
+        engine = MockEngine {
+            if (it.url.encodedPath == "/StopPoint/Search") return@MockEngine respondJson(fixture("search-canary-wharf"))
+            requestStarted.complete(Unit)
+            try {
+                CompletableDeferred<Nothing>().await()
+            } finally {
+                requestCancelled.complete(Unit)
+            }
+        }
+        restart()
+        openResult("HUBCAW")
+        runBlocking { withTimeout(10_000) { requestStarted.await() } }
+
+        act { back() }
+
+        runBlocking { withTimeout(10_000) { requestCancelled.await() } }
+        assertTrue(viewModel.state.value.screen is Screen.Search)
+    }
+}

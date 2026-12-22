@@ -1,0 +1,32 @@
+package net.interstellarai.leavenow.stops
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+import net.interstellarai.leavenow.tfl.TransportMode
+
+@Entity(tableName = "saved_stop")
+data class SavedStop(
+    @PrimaryKey val naptanId: String,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val mode: TransportMode,
+    val exactWalkSeconds: Int?,
+    val entryOverheadSeconds: Int,
+)
+
+@Dao
+interface SavedStopDao {
+    @Query("SELECT * FROM saved_stop ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<SavedStop>>
+
+    @Upsert
+    suspend fun save(stop: SavedStop)
+
+    @Query("DELETE FROM saved_stop WHERE naptanId = :naptanId")
+    suspend fun remove(naptanId: String)
+}

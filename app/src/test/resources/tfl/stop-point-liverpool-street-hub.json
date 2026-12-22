@@ -1,0 +1,195 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "HUBLST",
+  "modes": [
+    "bus",
+    "elizabeth-line",
+    "national-rail",
+    "overground",
+    "tube"
+  ],
+  "icsCode": "1000138",
+  "stopType": "TransportInterchange",
+  "hubNaptanCode": "HUBLST",
+  "status": true,
+  "id": "HUBLST",
+  "commonName": "Liverpool Street",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "910GLIVST",
+      "modes": [
+        "national-rail",
+        "overground",
+        "elizabeth-line"
+      ],
+      "icsCode": "1000138",
+      "stopType": "NaptanRailStation",
+      "stationNaptan": "910GLIVST",
+      "hubNaptanCode": "HUBLST",
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "national-rail",
+          "lineIdentifier": [
+            "c2c",
+            "greater-anglia"
+          ]
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "elizabeth-line",
+          "lineIdentifier": [
+            "elizabeth"
+          ]
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "overground",
+          "lineIdentifier": [
+            "weaver"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "910GLIVST",
+      "commonName": "London Liverpool Street Rail Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [],
+      "lat": 51.517991,
+      "lon": -0.081426
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "910GLIVSTLL",
+      "modes": [
+        "elizabeth-line"
+      ],
+      "icsCode": "1000138",
+      "stopType": "NaptanRailStation",
+      "stationNaptan": "910GLIVSTLL",
+      "hubNaptanCode": "HUBLST",
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "elizabeth-line",
+          "lineIdentifier": [
+            "elizabeth"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "910GLIVSTLL",
+      "commonName": "Liverpool Street",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [],
+      "lat": 51.517721,
+      "lon": -0.082043
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZLULVT",
+      "modes": [
+        "tube"
+      ],
+      "icsCode": "1000138",
+      "stopType": "NaptanMetroStation",
+      "stationNaptan": "940GZZLULVT",
+      "hubNaptanCode": "HUBLST",
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "tube",
+          "lineIdentifier": [
+            "central",
+            "circle",
+            "hammersmith-city",
+            "metropolitan"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "940GZZLULVT",
+      "commonName": "Liverpool Street Underground Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490000138N1",
+          "indicator": "Stop G",
+          "stopLetter": "G",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1000138",
+          "stopType": "NaptanPublicBusCoachTram",
+          "stationNaptan": "940GZZLULVT",
+          "hubNaptanCode": "HUBLST",
+          "status": true,
+          "id": "490000138N1",
+          "commonName": "Liverpool Street Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "N"
+            }
+          ],
+          "children": [],
+          "lat": 51.5196,
+          "lon": -0.07927
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "4900ZZLULVT3",
+          "modes": [
+            "tube"
+          ],
+          "icsCode": "1000138",
+          "stopType": "NaptanMetroEntrance",
+          "stationNaptan": "940GZZLULVT",
+          "hubNaptanCode": "HUBLST",
+          "status": true,
+          "id": "4900ZZLULVT3",
+          "commonName": "Primrose Street",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": [],
+          "lat": 51.51714,
+          "lon": -0.08276
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9400ZZLULVT1",
+          "modes": [
+            "tube"
+          ],
+          "icsCode": "1000138",
+          "stopType": "NaptanMetroPlatform",
+          "stationNaptan": "940GZZLULVT",
+          "hubNaptanCode": "HUBLST",
+          "status": true,
+          "id": "9400ZZLULVT1",
+          "commonName": "Liverpool Street Underground Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": [],
+          "lat": 51.51811,
+          "lon": -0.082127
+        }
+      ],
+      "lat": 51.517372,
+      "lon": -0.083182
+    }
+  ],
+  "lat": 51.51794,
+  "lon": -0.083162
+}
