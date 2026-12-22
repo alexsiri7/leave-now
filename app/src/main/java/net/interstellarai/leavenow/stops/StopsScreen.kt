@@ -216,11 +216,9 @@ private fun StopRow(name: String, details: List<String>, onClick: () -> Unit) {
 @Composable
 private fun Failure(failure: TflFailure) {
     val message = when (failure) {
-        is TflFailure.RateLimited -> pluralStringResource(
-            R.plurals.failure_rate_limited,
-            failure.retryAfterSeconds,
-            failure.retryAfterSeconds,
-        )
+        is TflFailure.RateLimited -> failure.retryAfterSeconds
+            ?.let { pluralStringResource(R.plurals.failure_rate_limited, it, it) }
+            ?: stringResource(R.string.failure_rate_limited_no_wait)
         TflFailure.InvalidKey -> stringResource(R.string.failure_invalid_key)
         TflFailure.ServerError -> stringResource(R.string.failure_server_error)
         TflFailure.Unreachable -> stringResource(R.string.failure_unreachable)

@@ -67,7 +67,7 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
                 request()
                 key?.let { parameter("app_key", it) }
             }
-            response.failure() ?: return response.body<T>()
+            response.failure(keySent = key != null) ?: return response.body<T>()
         } catch (_: IOException) {
             TflFailure.Unreachable
         } catch (_: ContentConvertException) {
@@ -79,11 +79,13 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
     }
 }
 
-private fun HttpResponse.failure(): TflFailure? = when {
+private fun HttpResponse.failure(keySent: Boolean): TflFailure? = when {
     status.isSuccess() -> null
     // TfL also answers 429 to a wrong key, but then without retry-after.
-    status == HttpStatusCode.TooManyRequests ->
-        headers[HttpHeaders.RetryAfter]?.toIntOrNull()?.let(TflFailure::RateLimited) ?: TflFailure.InvalidKey
+    status == HttpStatusCode.TooManyRequests -> {
+        val retryAfterSeconds = headers[HttpHeaders.RetryAfter]?.toIntOrNull()
+        if (keySent && retryAfterSeconds == null) TflFailure.InvalidKey else TflFailure.RateLimited(retryAfterSeconds)
+    }
     status.value in 500..599 -> TflFailure.ServerError
     else -> TflFailure.Unexpected
 }

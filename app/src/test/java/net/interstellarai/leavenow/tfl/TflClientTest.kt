@@ -27,10 +27,16 @@ class TflClientTest {
             runBlocking { TflClient(engine) { appKey }.searchStops("Bank") }
         }
 
-    private fun failureFor(status: HttpStatusCode, body: String = "", retryAfter: String? = null) = failureOf(
+    private fun failureFor(
+        status: HttpStatusCode,
+        body: String = "",
+        retryAfter: String? = null,
+        appKey: String? = null,
+    ) = failureOf(
         MockEngine {
             respond(body, status, retryAfter?.let { headersOf(HttpHeaders.RetryAfter, it) } ?: headersOf())
         },
+        appKey,
     ).failure
 
     @Test
@@ -80,8 +86,9 @@ class TflClientTest {
         )
         assertEquals(
             TflFailure.InvalidKey,
-            failureFor(HttpStatusCode.TooManyRequests, "Invalid app_key is provided."),
+            failureFor(HttpStatusCode.TooManyRequests, "Invalid app_key is provided.", appKey = "wrong"),
         )
+        assertEquals(TflFailure.RateLimited(null), failureFor(HttpStatusCode.TooManyRequests))
         assertEquals(TflFailure.ServerError, failureFor(HttpStatusCode.BadGateway, "<html>"))
         assertEquals(TflFailure.Unexpected, failureFor(HttpStatusCode.NotFound, fixture("error-unknown-stop")))
         assertEquals(TflFailure.Unexpected, failureFor(HttpStatusCode.OK, "<html>"))

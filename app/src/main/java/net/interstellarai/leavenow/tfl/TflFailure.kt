@@ -1,7 +1,8 @@
 package net.interstellarai.leavenow.tfl
 
 sealed interface TflFailure {
-    data class RateLimited(val retryAfterSeconds: Int) : TflFailure
+    /** [retryAfterSeconds] is null when TfL did not say how long to wait. */
+    data class RateLimited(val retryAfterSeconds: Int?) : TflFailure
     data object InvalidKey : TflFailure
     data object ServerError : TflFailure
     data object Unreachable : TflFailure
