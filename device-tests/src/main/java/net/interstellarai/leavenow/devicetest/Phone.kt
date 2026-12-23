@@ -1,0 +1,96 @@
+package net.interstellarai.leavenow.devicetest
+
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
+
+const val APP = "net.interstellarai.leavenow"
+const val BUFFER_SECONDS = 60
+
+/** Drives the app from outside its process, and reads what Android itself reports about it. */
+class Phone {
+    private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    val appProcess get() = shell("pidof $APP").trim()
+
+    /** Pending in Android's alarm manager. */
+    val systemAlarmIsSet get() = Regex("""Alarm\{.* ${Regex.escape(APP)}\}""") in shell("dumpsys alarm")
+    val alarmServiceRuns get() = "ServiceRecord{" in shell("dumpsys activity services $APP/.alarm.AlarmService")
+    val soundsAnAlarm
+        get() = shell("dumpsys audio").lines().any { "usage=USAGE_ALARM" in it && "state:started" in it }
+    val settingsAreOpen
+        get() = shell("dumpsys activity activities").lines()
+            .any { "topResumedActivity" in it && "com.android.settings" in it }
+
+    fun shell(command: String): String = device.executeShellCommand(command)
+
+    fun allowNotifications() = shell("pm grant $APP android.permission.POST_NOTIFICATIONS")
+
+    fun allowExactAlarms(allowed: Boolean = true) =
+        shell("appops set $APP SCHEDULE_EXACT_ALARM ${if (allowed) "allow" else "deny"}")
+
+    fun goHome() = device.pressHome()
+
+    fun goBack() = device.pressBack()
+
+    fun killApp() {
+        val process = appProcess
+        shell("run-as $APP kill -9 $process")
+        waitFor("the app to be killed") { appProcess != process }
+    }
+
+    fun find(selector: BySelector): UiObject2 =
+        checkNotNull(device.wait(Until.findObject(selector), PATIENCE_MILLIS)) { "Not on the screen: $selector" }
+
+    fun tap(text: String) = find(By.text(text)).click()
+
+    fun shows(text: String) = device.hasObject(By.text(text))
+
+    /** From the notification shade, whose buttons Android shows only once a notification is expanded. */
+    fun tapInNotification(title: Pattern, button: String) {
+        device.openNotification()
+        val shade = find(By.res("com.android.systemui", "notification_stack_scroller"))
+        waitFor("a notification with $title") {
+            device.hasObject(By.text(title)) || shade.scroll(Direction.DOWN, 0.5f).let { false }
+        }
+        if (!device.wait(Until.hasObject(By.text(button)), 5_000)) {
+            find(By.text(title)).parent.parent.findObject(By.res("android", "expand_button"))?.click()
+        }
+        tap(button)
+    }
+
+    /** Leaves the board of a stop open where the only bus must be left for in [leaveInSeconds]. */
+    fun openBoard(leaveInSeconds: Int, walkSeconds: Int = 60) {
+        val arrival = System.currentTimeMillis() + (leaveInSeconds + walkSeconds + BUFFER_SECONDS) * 1000L
+        shell("settings put global leave_now_test_arrival $arrival")
+        shell("am start -W -n $APP/.MainActivity")
+        tap("Search stops")
+        find(By.clazz("android.widget.EditText")).text = "Test"
+        tap("Search")
+        tap("Test Stop")
+        find(By.text("Save stop"))
+        device.findObjects(By.clazz("android.widget.EditText"))[1].text = "$walkSeconds"
+        tap("Save")
+        find(By.text("Saved stops"))
+        tap("Test Stop")
+        find(By.text("Set alarm"))
+    }
+
+    companion object {
+        /** For an emulator without hardware acceleration. */
+        private const val PATIENCE_MILLIS = 60_000L
+
+        fun waitFor(what: String, millis: Long = PATIENCE_MILLIS, condition: () -> Boolean) {
+            val deadline = System.currentTimeMillis() + millis
+            while (!condition()) {
+                check(System.currentTimeMillis() < deadline) { "Waited in vain for $what" }
+                Thread.sleep(500)
+            }
+        }
+    }
+}

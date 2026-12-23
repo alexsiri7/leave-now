@@ -18,4 +18,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "leave-now"
-include(":app")
+include(":app", ":device-tests")

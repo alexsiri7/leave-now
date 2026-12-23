@@ -114,8 +114,9 @@ class AlarmService : Service() {
                 sound.stop()
             } else {
                 soundUntilTimeout()
-                alarms.end()
+                // First, because ending the alarm also ends this.
                 showMissed(triggered)
+                alarms.end()
             }
         }
 
