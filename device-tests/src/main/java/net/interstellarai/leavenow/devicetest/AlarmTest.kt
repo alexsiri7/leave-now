@@ -18,6 +18,7 @@ class AlarmTest {
     @Before
     fun startAfresh() {
         phone.shell("pm clear $APP")
+        phone.shell("cmd statusbar collapse")
         phone.allowExactAlarms(false)
     }
 
@@ -52,16 +53,16 @@ class AlarmTest {
 
     @Test
     fun cancellingFromTheNotificationEndsTheAlarm() {
-        val leaveInSeconds = 90
-        val due = System.currentTimeMillis() + leaveInSeconds * 1000L
-        startAlarm(leaveInSeconds)
+        startAlarm(leaveInSeconds = 90)
+        // Later than the alarm was due.
+        val afterDue = System.currentTimeMillis() + 100_000
         assertTrue(phone.alarmServiceRuns)
 
         phone.tapInNotification(countdown, "Cancel")
         waitFor("the service to stop") { !phone.alarmServiceRuns }
         assertFalse(phone.systemAlarmIsSet)
 
-        Thread.sleep((due + 10_000 - System.currentTimeMillis()).coerceAtLeast(0))
+        Thread.sleep((afterDue - System.currentTimeMillis()).coerceAtLeast(0))
         assertFalse(phone.soundsAnAlarm)
     }
 

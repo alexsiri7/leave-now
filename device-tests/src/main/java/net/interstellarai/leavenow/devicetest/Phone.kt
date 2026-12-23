@@ -51,23 +51,22 @@ class Phone {
 
     fun shows(text: String) = device.hasObject(By.text(text))
 
-    /** From the notification shade, whose buttons Android shows only once a notification is expanded. */
+    /** By the button's description, because Android can show its text in capitals. */
     fun tapInNotification(title: Pattern, button: String) {
         device.openNotification()
         val shade = find(By.res("com.android.systemui", "notification_stack_scroller"))
         waitFor("a notification with $title") {
             device.hasObject(By.text(title)) || shade.scroll(Direction.DOWN, 0.5f).let { false }
         }
-        if (!device.wait(Until.hasObject(By.text(button)), 5_000)) {
-            find(By.text(title)).parent.parent.findObject(By.res("android", "expand_button"))?.click()
-        }
-        tap(button)
+        // Android expands only the first notification by itself, and shows buttons only on an expanded one.
+        if (!device.wait(Until.hasObject(By.desc(button)), 10_000)) tapDescription("Expand")
+        tapDescription(button)
     }
+
+    private fun tapDescription(description: String) = find(By.desc(description)).click()
 
     /** Leaves the board of a stop open where the only bus must be left for in [leaveInSeconds]. */
     fun openBoard(leaveInSeconds: Int, walkSeconds: Int = 60) {
-        val arrival = System.currentTimeMillis() + (leaveInSeconds + walkSeconds + BUFFER_SECONDS) * 1000L
-        shell("settings put global leave_now_test_arrival $arrival")
         shell("am start -W -n $APP/.MainActivity")
         tap("Search stops")
         find(By.clazz("android.widget.EditText")).text = "Test"
@@ -77,7 +76,10 @@ class Phone {
         device.findObjects(By.clazz("android.widget.EditText"))[1].text = "$walkSeconds"
         tap("Save")
         find(By.text("Saved stops"))
-        tap("Test Stop")
+        // Only now, because getting here can take a slow emulator minutes.
+        val arrival = System.currentTimeMillis() + (leaveInSeconds + walkSeconds + BUFFER_SECONDS) * 1000L
+        shell("settings put global leave_now_test_arrival $arrival")
+        find(By.textStartsWith("Test Stop")).click()
         find(By.text("Set alarm"))
     }
 
