@@ -23,13 +23,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.IOException
 
-@Serializable
 data class StopSearchResult(
     val id: String,
     val name: String,
-    /** TfL's own mode IDs, which can include modes the app does not cover. */
-    val modes: List<String> = emptyList(),
-    val towards: String? = null,
+    /** In [TransportMode] order; empty when the app covers none of the stop's modes. */
+    val modes: List<TransportMode>,
+    val towards: String?,
 )
 
 /**
@@ -54,7 +53,7 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
     }
 
     suspend fun searchStops(query: String): List<StopSearchResult> =
-        fetch<SearchResponse, _>({ it.matches }) {
+        fetch<SearchResponse, _>({ response -> response.matches.map { it.toSearchResult() } }) {
             url { appendPathSegments("StopPoint", "Search") }
             parameter("query", query)
             parameter("modes", TransportMode.entries.joinToString(",") { it.tflId })
@@ -124,4 +123,16 @@ private fun HttpResponse.failure(keySent: Boolean): TflFailure? = when {
 }
 
 @Serializable
-private data class SearchResponse(val matches: List<StopSearchResult>)
+private data class SearchResponse(val matches: List<MatchedStop>)
+
+@Serializable
+internal data class MatchedStop(
+    val id: String,
+    val name: String,
+    /** TfL's own mode IDs, which can include modes the app does not cover. */
+    val modes: List<String> = emptyList(),
+    val towards: String? = null,
+)
+
+internal fun MatchedStop.toSearchResult() =
+    StopSearchResult(id, name, TransportMode.entries.filter { it.tflId in modes }, towards)
