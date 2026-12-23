@@ -22,6 +22,60 @@ class DeparturesTest {
         assertEquals(Departure(listOf("87"), "Aldwych", emptyList(), at("07:23:47")), buses.first())
     }
 
+    /** Values seen live on 2026-12-23. */
+    @Test
+    fun `a bus goes to its own destination, not where its stop leads`() {
+        fun row(towards: String) =
+            """{"lineName":"25","expectedArrival":"2026-12-22T07:30:00Z","towards":"$towards","destinationName":"Holborn Circus"}"""
+
+        val buses = predictions("[${row("Bow Church Or Stratford")},${row("null")}]", TransportMode.BUS)
+
+        assertEquals(listOf("Holborn Circus", "Holborn Circus"), buses.map { it.destination })
+    }
+
+    @Test
+    fun `a Tube train that is towards no place goes to its named destination`() {
+        fun row(towards: String) =
+            """{"lineName":"Metropolitan","expectedArrival":"2026-12-22T07:30:00Z","towards":"$towards","destinationName":"Uxbridge Underground Station"}"""
+
+        for (towards in listOf("Check Front of Train", "Out Of Service", "Circle Line")) {
+            assertEquals("Uxbridge", predictions("[${row(towards)}]", TransportMode.TUBE).single().destination)
+        }
+    }
+
+    @Test
+    fun `Tube and DLR trains that end here are left out`() {
+        fun row(destination: String) =
+            """{"lineName":"L","expectedArrival":"2026-12-22T07:30:00Z","naptanId":"940GZZLUMDN","destinationNaptanId":"$destination","destinationName":"$destination"}"""
+
+        for (mode in listOf(TransportMode.TUBE, TransportMode.DLR)) {
+            val trains = predictions("[${row("940GZZLUMDN")},${row("940GZZLUEGW")}]", mode)
+
+            assertEquals(listOf("940GZZLUEGW"), trains.map { it.destination })
+        }
+    }
+
+    /** Both seen live on 2026-12-23: the first was predicted at Baker Street next, the second came from Bayswater. */
+    @Test
+    fun `a Circle line train starting its circle at Edgware Road is listed, and one ending it is not`() {
+        fun row(platform: String) =
+            """{"lineName":"Circle","expectedArrival":"2026-12-22T07:30:00Z","platformName":"$platform","naptanId":"940GZZLUERC","destinationNaptanId":"940GZZLUERC","towards":"Edgware Road (Circle)"}"""
+
+        val trains = predictions("[${row("Eastbound - Platform 1")},${row("Platform 3")}]", TransportMode.TUBE)
+
+        assertEquals(listOf(listOf("Eastbound - Platform 1")), trains.map { it.platforms })
+    }
+
+    @Test
+    fun `trains with different vehicle IDs stay two, though due at once for one destination`() {
+        fun row(vehicle: String, platform: Int) =
+            """{"lineName":"Northern","vehicleId":"$vehicle","platformName":"Platform $platform","expectedArrival":"2026-12-22T07:30:00Z","towards":"Morden via Bank"}"""
+
+        val trains = predictions("[${row("072", 1)},${row("164", 2)}]", TransportMode.TUBE)
+
+        assertEquals(listOf(listOf("Platform 1"), listOf("Platform 2")), trains.map { it.platforms })
+    }
+
     @Test
     fun `a DLR train listed for two platforms is one departure`() {
         val trains = predictions(fixture("arrivals-dlr"), TransportMode.DLR)
@@ -87,6 +141,28 @@ class DeparturesTest {
             trains.filter { it.status != Status.Expected },
         )
         assertEquals(5, trains.size)
+    }
+
+    @Test
+    fun `a delayed train with an estimate has the estimated time`() {
+        val trains = departures("departures-elizabeth", "Elizabeth line")
+
+        // Scheduled for 07:21:00.
+        assertEquals(
+            Departure(listOf("Elizabeth line"), "Abbey Wood", listOf("Platform A"), at("07:24:46"), Status.Expected),
+            trains[1],
+        )
+    }
+
+    @Test
+    fun `a train that does not stop here is left out`() {
+        val row = """[{"departureStatus":"NotStoppingAtStation","scheduledTimeOfDeparture":"2026-12-22T08:00:00Z",
+            "estimatedTimeOfDeparture":"2026-12-22T08:00:00Z"}]"""
+
+        assertEquals(
+            emptyList<Departure>(),
+            tflJson.decodeFromString<List<ArrivalDeparture>>(row).toDepartures("Weaver"),
+        )
     }
 
     @Test

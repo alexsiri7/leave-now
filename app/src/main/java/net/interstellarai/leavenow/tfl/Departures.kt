@@ -23,15 +23,35 @@ data class Departure(
 internal data class Prediction(
     val lineName: String,
     val expectedArrival: Instant,
+    val naptanId: String = "",
     val vehicleId: String = "",
     val platformName: String = "",
+    val destinationNaptanId: String = "",
     val destinationName: String = "",
+    /**
+     * For the Tube, usually the destination with its route, such as `Morden via Bank`.
+     * For a bus, where its stop's side of the road leads, which is often not where that bus goes.
+     */
     val towards: String = "",
 ) {
     /** Null when TfL does not tell this vehicle from others. */
     val knownVehicle get() = vehicleId.takeUnless { it.isBlank() || it == "000" }
-    val destination get() = destinationLabel(towards) ?: destinationLabel(destinationName)
+    val trainDestination
+        get() = destinationLabel(towards).takeUnless { it in NOT_A_DESTINATION } ?: destinationLabel(destinationName)
+
+    /**
+     * A Circle line train from Hammersmith passes Edgware Road eastbound, goes round the circle and ends there,
+     * so that is already its destination when it first calls.
+     */
+    val endsHere
+        get() = destinationNaptanId.isNotEmpty() && destinationNaptanId == naptanId &&
+            !(naptanId == EDGWARE_ROAD_CIRCLE && platformName.startsWith("Eastbound"))
 }
+
+/** What `towards` can hold for the Tube in place of a destination. */
+private val NOT_A_DESTINATION = setOf("Check Front of Train", "Out Of Service", "Circle Line")
+
+private const val EDGWARE_ROAD_CIRCLE = "940GZZLUERC"
 
 /** A row of ArrivalDepartures: Overground and Elizabeth line. */
 @Serializable
@@ -44,22 +64,27 @@ internal data class ArrivalDeparture(
     val departureStatus: String = "",
 )
 
-internal fun List<Prediction>.toDepartures(mode: TransportMode): List<Departure> {
+internal fun List<Prediction>.toDepartures(mode: TransportMode): List<Departure> =
+    sortedBy { it.expectedArrival }.run {
+        if (mode == TransportMode.BUS) map { it.toBusDeparture() } else toTrainDepartures()
+    }
+
+/** Without a platform: for a bus TfL puts the stop's own letter there, the same on every row. */
+private fun Prediction.toBusDeparture() =
+    Departure(listOf(lineName), destinationLabel(destinationName), platforms = emptyList(), expectedArrival)
+
+/** Takes them soonest first. */
+private fun List<Prediction>.toTrainDepartures(): List<Departure> {
     val trains = mutableListOf<MutableList<Prediction>>()
-    for (prediction in sortedBy { it.expectedArrival }) {
+    for (prediction in filterNot { it.endsHere }) {
         val train = trains.find { it.all(prediction::isSameTrainAs) }
         if (train == null) trains += mutableListOf(prediction) else train += prediction
     }
     return trains.map { train ->
         Departure(
             lines = train.map { it.lineName }.distinct(),
-            destination = train.firstNotNullOfOrNull { it.destination },
-            // For a bus this is the stop's own letter, the same on every row.
-            platforms = if (mode == TransportMode.BUS) {
-                emptyList()
-            } else {
-                train.mapNotNull { platformLabel(it.platformName) }.distinct().sorted()
-            },
+            destination = train.firstNotNullOfOrNull { it.trainDestination },
+            platforms = train.mapNotNull { platformLabel(it.platformName) }.distinct().sorted(),
             time = train.first().expectedArrival,
         )
     }
@@ -67,6 +92,8 @@ internal fun List<Prediction>.toDepartures(mode: TransportMode): List<Departure>
 
 internal fun List<ArrivalDeparture>.toDepartures(lineName: String): List<Departure> = mapNotNull { row ->
     val scheduled = row.scheduledTimeOfDeparture ?: return@mapNotNull null
+    // In TfL's published schema, but not seen in a live answer.
+    if (row.departureStatus == "NotStoppingAtStation") return@mapNotNull null
     val estimate = row.estimatedTimeOfDeparture
     val (time, status) = when {
         row.departureStatus == "Cancelled" -> scheduled to Departure.Status.Cancelled
@@ -90,7 +117,7 @@ private fun Prediction.isSameTrainAs(other: Prediction): Boolean {
     val samePlatform = platformName == other.platformName
     return if (lineName == other.lineName) {
         val vehiclesDiffer = knownVehicle != null && other.knownVehicle != null && knownVehicle != other.knownVehicle
-        !samePlatform && destination == other.destination && !vehiclesDiffer
+        !samePlatform && trainDestination == other.trainDestination && !vehiclesDiffer
     } else {
         samePlatform && knownVehicle != null && knownVehicle == other.knownVehicle
     }
