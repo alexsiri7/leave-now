@@ -89,6 +89,32 @@ class TflClientTest {
         assertFalse(error.stackTraceToString().contains("SECRET"))
     }
 
+    @Test
+    fun `an exception nothing foresaw is an unexpected failure without the key`() {
+        val error = failureOf(MockEngine { throw IllegalStateException(it.url.toString()) }, "SECRET")
+
+        assertEquals(TflFailure.Unexpected, error.failure)
+        assertFalse(error.stackTraceToString().contains("SECRET"))
+    }
+
+    @Test
+    fun `an answer that is too deep, has too many stops or is too long is an unexpected failure`() {
+        fun stop(children: String = "") =
+            """{"id":"490000000A","commonName":"A","lat":51.5,"lon":-0.1,"children":[$children]}"""
+        val (start, end) = stop("|").split("|")
+        val answers = mapOf(
+            "deep" to start.repeat(20_000) + end.repeat(20_000),
+            "many stops" to stop(List(500) { stop() }.joinToString()),
+            "long" to stop() + " ".repeat(2 * 1024 * 1024),
+        )
+        for ((name, answer) in answers) {
+            val error = assertThrows(name, TflException::class.java) {
+                runBlocking { TflClient(MockEngine { respondJson(answer) }).stopOptions("490000000A") }
+            }
+            assertEquals(name, TflFailure.Unexpected, error.failure)
+        }
+    }
+
     /** Request URLs carry the key, and the plugin would log them. */
     @Test
     fun `Ktor's Logging plugin is not available to install`() {
