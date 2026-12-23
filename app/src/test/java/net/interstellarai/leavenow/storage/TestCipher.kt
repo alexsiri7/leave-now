@@ -1,4 +1,4 @@
-package net.interstellarai.leavenow.settings
+package net.interstellarai.leavenow.storage
 
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -9,7 +9,7 @@ fun testSecretKey(): SecretKey = KeyGenerator.getInstance("AES").run {
     generateKey()
 }
 
-fun testCipher(): TflKeyCipher {
+fun testCipher(): StorageCipher {
     val secretKey = testSecretKey()
-    return TflKeyCipher { secretKey }
+    return StorageCipher { secretKey }
 }

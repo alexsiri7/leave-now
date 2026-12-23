@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.settings.SettingsStore
 import net.interstellarai.leavenow.settings.TflKey
-import net.interstellarai.leavenow.settings.testCipher
+import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.tfl.fixture
 import net.interstellarai.leavenow.tfl.respondJson
 import org.junit.Assert.assertEquals

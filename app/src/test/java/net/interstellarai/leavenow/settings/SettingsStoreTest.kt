@@ -14,6 +14,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import net.interstellarai.leavenow.storage.StorageCipher
+import net.interstellarai.leavenow.storage.testCipher
+import net.interstellarai.leavenow.storage.testSecretKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -103,12 +106,12 @@ class SettingsStoreTest {
         withReopened { it.edit { stored -> stored[stringPreferencesKey("tfl_key")] = "example" } }
         assertTrue("example" in file.readText(Charsets.ISO_8859_1))
 
-        val failing = TflKeyCipher { throw ProviderException("Keystore failed") }
+        val failing = StorageCipher { throw ProviderException("Keystore failed") }
         withReopened(EncryptStoredTflKey(failing)) {
             assertEquals(TflKey("example"), SettingsStore(it, failing).settings.first().tflKey)
         }
 
-        val working = TflKeyCipher { secretKey }
+        val working = StorageCipher { secretKey }
         withReopened(EncryptStoredTflKey(working)) {
             assertEquals(TflKey("example"), SettingsStore(it, working).settings.first().tflKey)
         }
