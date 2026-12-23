@@ -58,7 +58,7 @@ fun SettingsScreen(form: SettingsForm, viewModel: SettingsViewModel, modifier: M
         Paces(form, viewModel)
         Buffer(form, viewModel)
         Key(viewModel.key, form.keyNotStored)
-        Save(refused = form.showErrors && !form.isValid, viewModel::save)
+        Save(refused = form.showErrors && form.toSettings(key = "") == null, viewModel::save)
         LocationAccess()
     }
 }

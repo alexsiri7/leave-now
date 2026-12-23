@@ -1,9 +1,7 @@
 package net.interstellarai.leavenow.settings
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsFormTest {
@@ -36,15 +34,6 @@ class SettingsFormTest {
         assertEquals(0, savedBuffer("0"))
         assertEquals(600, savedBuffer("600"))
         listOf("-1", "601", "1.5", "").forEach { assertNull(it, savedBuffer(it)) }
-    }
-
-    @Test
-    fun `the form is valid only while every field is`() {
-        assertTrue(form.isValid)
-        assertFalse(form.copy(bufferSeconds = "601").isValid)
-        PaceProfile.entries.forEach {
-            assertFalse(form.copy(metresPerSecond = form.metresPerSecond + (it to "145")).isValid)
-        }
     }
 
     @Test
