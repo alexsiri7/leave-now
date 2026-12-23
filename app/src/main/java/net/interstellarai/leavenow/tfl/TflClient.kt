@@ -80,7 +80,7 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
                 key?.let { parameter("app_key", it) }
             }.execute { response ->
                 response.failure(keySent = key != null)?.let { throw TflException(it) }
-                convert(json.decodeFromString<T>(response.text()))
+                convert(tflJson.decodeFromString<T>(response.text()))
             }
         } catch (e: CancellationException) {
             throw e
@@ -90,7 +90,7 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
             TflFailure.Unreachable
         } catch (_: Exception) {
             TflFailure.Unexpected
-        // Decoding a stop recurses into its children.
+        // Decoding a stop and walking its tree recurse into its children.
         } catch (_: StackOverflowError) {
             TflFailure.Unexpected
         }
@@ -98,7 +98,7 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
     }
 }
 
-private val json = Json { ignoreUnknownKeys = true }
+internal val tflJson = Json { ignoreUnknownKeys = true }
 
 /** The largest hubs seen answer with under 250 kB. A bigger body than this could exhaust memory. */
 private const val MAX_RESPONSE_BYTES = 2L * 1024 * 1024
