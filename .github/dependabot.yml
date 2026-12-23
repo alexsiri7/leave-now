@@ -1,0 +1,20 @@
+version: 2
+
+registries:
+  # Dependabot cannot follow how settings.gradle.kts shares its repositories, and without
+  # this it silently skips everything that only Google's repository holds.
+  google:
+    type: maven-repository
+    url: https://maven.google.com
+
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    registries: [google]
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

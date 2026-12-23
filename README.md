@@ -23,6 +23,8 @@ After adding or updating a dependency, on Linux as in CI, run:
 
 Review the diff before committing: a new key, or an artifact that used to be signed and no longer is, needs an explanation. Gradle never removes old entries, so delete those of versions no longer used. If CI still reports a missing entry, repeat the command with an empty `GRADLE_USER_HOME`.
 
+Dependabot opens pull requests each week for newer versions of libraries, plugins, Gradle and the GitHub Actions (`.github/dependabot.yml`). It does not update the verification metadata, so CI is expected to fail on a library or plugin update until you run the command above on its branch, review the diff and push it. These are version updates, not vulnerability alerts.
+
 `androidx`, `com.android` and `com.google.android`, with their subgroups, come only from Google's repository, and everything else only from Maven Central. `settings.gradle.kts` sets this once, for plugins and libraries alike. A library that Google publishes only in its own repository under another group, such as `com.google.firebase`, needs that group added to the filter. A plugin published only on the Gradle plugin portal needs that repository added back, limited to its groups.
 
 When the Gradle wrapper downloads a Gradle distribution, it refuses a zip that does not match `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties`. It does not check a distribution that is already installed in `GRADLE_USER_HOME`. To update Gradle, take the new version's binary-only (`-bin`) checksum from https://gradle.org/release-checksums/ and run:
