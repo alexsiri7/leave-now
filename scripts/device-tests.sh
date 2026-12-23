@@ -44,7 +44,7 @@ trap '"$adb" shell "locksettings clear --old $pin; pm clear $app" || true' EXIT
 # Otherwise the permission given by appops is lost.
 "$adb" shell appops write-settings
 "$adb" reboot
-sleep 5
+"$adb" wait-for-disconnect
 wait_until 900 shell_is_up
 wait_until 300 alarm_sounds
 is_locked
