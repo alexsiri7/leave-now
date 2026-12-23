@@ -38,7 +38,7 @@ class BoardViewModel(
     suspend fun show(stop: SavedStop) = coroutineScope {
         // The user may have moved, or corrected a rejected key, since this stop was last shown.
         mutableState.update { shown ->
-            shown?.takeIf { it.stop == stop }?.copy(failure = null, location = null) ?: BoardState(stop)
+            shown?.showing(stop)?.copy(failure = null, location = null) ?: BoardState(stop)
         }
         launch { settings.collect { latest -> updateBoard { it.copy(settings = latest) } } }
         if (stop.exactWalkSeconds == null) {
@@ -59,8 +59,7 @@ class BoardViewModel(
                 delay(REFRESH_EVERY)
             } else {
                 updateBoard { it.copy(failure = failure) }
-                // No retry can fix the key.
-                if (failure == TflFailure.InvalidKey) return
+                if (!failure.isRetried) return
                 retryAfter = nextRetry(retryAfter, failure)
                 delay(retryAfter)
             }
@@ -82,6 +81,13 @@ class BoardViewModel(
 
     private fun updateBoard(change: (BoardState) -> BoardState) = mutableState.update { it?.let(change) }
 }
+
+internal val TflFailure.isRetried
+    get() = when (this) {
+        // Only the user can fix the key.
+        TflFailure.InvalidKey -> false
+        is TflFailure.RateLimited, TflFailure.ServerError, TflFailure.Unreachable, TflFailure.Unexpected -> true
+    }
 
 /** Always longer than [previous], which is zero for the first retry. */
 internal fun nextRetry(previous: Duration, failure: TflFailure): Duration {

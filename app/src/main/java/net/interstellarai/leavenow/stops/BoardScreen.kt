@@ -61,7 +61,7 @@ internal fun Board(
         }
     }
     val shown by viewModel.state.collectAsState()
-    val state = shown?.takeIf { it.stop == stop } ?: BoardState(stop)
+    val state = shown?.showing(stop) ?: BoardState(stop)
     LazyColumn {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -97,10 +97,9 @@ private fun Freshness(state: BoardState, now: Instant, onOpenSettings: () -> Uni
     state.loaded?.let { Text(age(now - it.at)) }
     state.failure?.let {
         Failure(it)
+        if (it.isRetried) Text(stringResource(R.string.board_retrying))
         if (it == TflFailure.InvalidKey) {
             TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
-        } else {
-            Text(stringResource(R.string.board_retrying))
         }
     }
     if (state.loaded?.departures?.isEmpty() == true) Text(stringResource(R.string.board_empty))

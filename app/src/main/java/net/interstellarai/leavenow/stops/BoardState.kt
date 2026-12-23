@@ -37,6 +37,10 @@ data class BoardState(
         val catchable: Boolean?,
     )
 
+    /** This board for [other], keeping the departures if they are that stop's too, as after an edit. */
+    fun showing(other: SavedStop): BoardState =
+        if (stop.naptanId == other.naptanId && stop.mode == other.mode) copy(stop = other) else BoardState(other)
+
     val walk: Walk
         get() {
             val seconds = settings?.let {

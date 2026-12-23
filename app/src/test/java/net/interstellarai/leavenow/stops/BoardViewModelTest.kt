@@ -184,6 +184,24 @@ class BoardViewModelTest {
     }
 
     @Test
+    fun `shown again or edited while TfL is unreachable, a stop keeps its last departures and their load time`() = runTest {
+        val board = board()
+        show(board).cancelAndJoin()
+        failWith(TflFailure.Unreachable)
+
+        for (stop in listOf(home, home.copy(name = "Home, southbound", exactWalkSeconds = 300))) {
+            wait(40)
+            val showing = show(board, stop)
+
+            val state = board.state.value!!
+            assertEquals(BoardState.Loaded(listOf(bus), start), state.loaded)
+            assertEquals(TflFailure.Unreachable, state.failure)
+            assertEquals(BoardState.Walk.Known(stop.exactWalkSeconds!!), state.walk)
+            showing.cancelAndJoin()
+        }
+    }
+
+    @Test
     fun `departures already gone are dropped, but not a delayed train past its scheduled time`() = runTest {
         val delayed = departure(-2, Departure.Status.NoEstimate)
         answer = { listOf(departure(-3), delayed, departure(-1, Departure.Status.Cancelled), bus) }
