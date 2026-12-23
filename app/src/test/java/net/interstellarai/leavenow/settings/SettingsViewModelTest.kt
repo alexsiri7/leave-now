@@ -20,6 +20,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import net.interstellarai.leavenow.storage.StorageCipher
+import net.interstellarai.leavenow.storage.testSecretKey
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -60,7 +62,7 @@ class SettingsViewModelTest {
         dataStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + storage)) {
             folder.root.resolve("settings.preferences_pb")
         }
-        store = SettingsStore(dataStore, TflKeyCipher { keystoreFailure?.let { throw it } ?: secretKey })
+        store = SettingsStore(dataStore, StorageCipher { keystoreFailure?.let { throw it } ?: secretKey })
         viewModel = SettingsViewModel(store)
     }
 

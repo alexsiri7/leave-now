@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.stops
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -20,8 +21,20 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
     private var request: Job? = null
 
     init {
-        viewModelScope.launch {
+        launchReadingStops {
             dao.observeAll().collect { stops -> mutableState.update { it.copy(savedStops = stops) } }
+        }
+    }
+
+    /** For everything that can be the first to use the database, and so find it locked. */
+    private fun launchReadingStops(read: suspend () -> Unit): Job = viewModelScope.launch {
+        try {
+            read()
+        } catch (e: DatabaseLockedException) {
+            Log.w("StopsViewModel", "Saved stops cannot be unlocked", e)
+            request?.cancel()
+            // Leaves a search opened in the meantime, since choosing a stop reads the database.
+            mutableState.update { it.copy(savedStopsLocked = true, screen = Screen.Saved) }
         }
     }
 
@@ -54,10 +67,10 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
         val search = state.value.screen as? Screen.Search ?: return
         request?.cancel()
         show(Screen.Choose(search, result.name, Screen.Choose.Status.Loading))
-        request = viewModelScope.launch {
+        request = launchReadingStops {
             val status = try {
                 val options = tfl.stopOptions(result.id)
-                options.singleOrNull()?.let { return@launch show(editScreen(it, parent = search)) }
+                options.singleOrNull()?.let { return@launchReadingStops show(editScreen(it, parent = search)) }
                 Screen.Choose.Status.Options(options)
             } catch (e: TflException) {
                 Screen.Choose.Status.Failed(e.failure)
@@ -69,7 +82,7 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
     fun chooseOption(option: StopOption) {
         val choose = state.value.screen as? Screen.Choose ?: return
         request?.cancel()
-        request = viewModelScope.launch { show(editScreen(option, parent = choose)) }
+        request = launchReadingStops { show(editScreen(option, parent = choose)) }
     }
 
     fun openSaved(stop: SavedStop) =

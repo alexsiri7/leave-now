@@ -45,6 +45,7 @@ dependencies {
 
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
+    implementation(libs.sqlcipher.android)
     implementation(libs.datastore.preferences)
 
     implementation(libs.kotlinx.serialization.json)

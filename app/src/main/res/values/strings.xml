@@ -6,6 +6,7 @@
 
     <string name="saved_title">Saved stops</string>
     <string name="saved_empty">No saved stops yet. Search for one you travel from.</string>
+    <string name="saved_locked">This phone could not unlock your saved stops. Nothing was deleted. Close the app and open it again to retry.</string>
     <string name="search_stops">Search stops</string>
 
     <string name="search_label">Stop or station name</string>

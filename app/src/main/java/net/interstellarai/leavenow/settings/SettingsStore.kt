@@ -15,6 +15,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import net.interstellarai.leavenow.storage.StorageCipher
+import net.interstellarai.leavenow.storage.StorageCipherException
+import net.interstellarai.leavenow.storage.keystoreCipher
+
+val keystoreTflKeyCipher = keystoreCipher("tfl_key")
 
 val Context.settingsDataStore by preferencesDataStore(
     "settings",
@@ -24,7 +29,7 @@ val Context.settingsDataStore by preferencesDataStore(
 private val PLAIN_TFL_KEY = stringPreferencesKey("tfl_key")
 private val ENCRYPTED_TFL_KEY = byteArrayPreferencesKey("tfl_key_encrypted")
 
-class SettingsStore(private val dataStore: DataStore<Preferences>, private val cipher: TflKeyCipher) {
+class SettingsStore(private val dataStore: DataStore<Preferences>, private val cipher: StorageCipher) {
     val settings: Flow<Settings> = dataStore.data.map { stored ->
         Settings(
             metresPerSecond = PaceProfile.entries.associateWith { profile ->
@@ -40,7 +45,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val c
     /** Unless [keyChanged], the stored key is left alone: it may be one that [settings] could not read just now. */
     suspend fun save(settings: Settings, keyChanged: Boolean) {
         val newKey = settings.tflKey.takeIf { keyChanged }
-        val encryptedKey = withContext(Dispatchers.IO) { newKey?.let(cipher::encrypt) }
+        val encryptedKey = withContext(Dispatchers.IO) { newKey?.let { cipher.encrypt(it.value.encodeToByteArray()) } }
         dataStore.edit { stored ->
             settings.metresPerSecond.forEach { (profile, speed) -> stored[profile.metresPerSecondKey] = speed }
             stored[ACTIVE_PACE] = settings.activeProfile.storedId
@@ -55,8 +60,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val c
     private fun Preferences.tflKey(): TflKey? {
         val encrypted = this[ENCRYPTED_TFL_KEY] ?: return this[PLAIN_TFL_KEY]?.let(::TflKey)
         return try {
-            cipher.decrypt(encrypted)
-        } catch (_: TflKeyCipherException) {
+            TflKey(cipher.decrypt(encrypted).decodeToString())
+        } catch (_: StorageCipherException) {
             null
         }
     }
@@ -70,14 +75,14 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val c
 }
 
 /** Encrypts a key that an earlier version stored as plain text. If that fails, it is tried again at the next start. */
-class EncryptStoredTflKey(private val cipher: TflKeyCipher) : DataMigration<Preferences> {
+class EncryptStoredTflKey(private val cipher: StorageCipher) : DataMigration<Preferences> {
     override suspend fun shouldMigrate(currentData: Preferences) = PLAIN_TFL_KEY in currentData
 
     override suspend fun migrate(currentData: Preferences): Preferences {
-        val key = TflKey(currentData[PLAIN_TFL_KEY] ?: return currentData)
+        val key = currentData[PLAIN_TFL_KEY] ?: return currentData
         val encrypted = try {
-            cipher.encrypt(key)
-        } catch (_: TflKeyCipherException) {
+            cipher.encrypt(key.encodeToByteArray())
+        } catch (_: StorageCipherException) {
             return currentData
         }
         return currentData.toMutablePreferences().apply {

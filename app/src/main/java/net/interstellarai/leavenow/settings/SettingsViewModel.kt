@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import net.interstellarai.leavenow.storage.StorageCipherException
 
 class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
     private val mutableForm = MutableStateFlow<SettingsForm?>(null)
@@ -48,7 +49,7 @@ class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
         viewModelScope.launch {
             try {
                 store.save(settings, keyChanged)
-            } catch (_: TflKeyCipherException) {
+            } catch (_: StorageCipherException) {
                 updateForm { it.copy(keyNotStored = true) }
                 return@launch
             }

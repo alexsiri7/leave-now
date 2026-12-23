@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.tfl.TransportMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -36,7 +37,7 @@ class LeaveNowDatabaseTest {
             version1.version = 1
         }
 
-        val database = LeaveNowDatabase.open(context)
+        val database = LeaveNowDatabase.open(context, testCipher()) { CopyWithoutEncrypting }
         val stops = runBlocking { database.savedStops().observeAll().first() }
         database.close()
 
