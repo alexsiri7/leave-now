@@ -66,7 +66,11 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
         }
     }
 
-    fun chooseOption(option: StopOption) = updateScreen<Screen.Choose> { editScreen(option, parent = it) }
+    fun chooseOption(option: StopOption) {
+        val choose = state.value.screen as? Screen.Choose ?: return
+        request?.cancel()
+        request = viewModelScope.launch { show(editScreen(option, parent = choose)) }
+    }
 
     fun openSaved(stop: SavedStop) =
         show(Screen.Edit(Screen.Saved, stop, direction = null, savedMode = stop.mode))
@@ -95,8 +99,8 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
     }
 
     /** An ID that is already saved keeps the user's name and times, since saving replaces that stop. */
-    private fun editScreen(option: StopOption, parent: Screen): Screen.Edit {
-        val saved = state.value.savedStops?.find { it.naptanId == option.naptanId }
+    private suspend fun editScreen(option: StopOption, parent: Screen): Screen.Edit {
+        val saved = dao.find(option.naptanId)
         val stop = SavedStop(
             naptanId = option.naptanId,
             name = saved?.name ?: option.defaultName,
