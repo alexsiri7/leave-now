@@ -37,7 +37,7 @@ The version code is the number of commits on `main`, so rewriting its history ca
 
 ## Signing
 
-CI signs the APK with one key, kept in the Doppler project `shared`, config `stg_leave_now`, as `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. The `stg` is only where it sits: this is the app's permanent key. Pull requests never receive it and build unsigned.
+CI signs the APK with one key, kept in the Doppler project `shared`, config `stg_leave_now`, as `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. The `stg` is only where it sits: this is the app's permanent key. Pull requests never receive it and build unsigned. On `main`, a separate CI job that runs no Gradle or test code fetches the key and signs the APK the build job produced.
 
 **Never replace the key.** Android refuses an update signed with a different one, and reinstalling the app erases its data.
 
