@@ -7,6 +7,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,6 +96,13 @@ class TflClientTest {
 
         assertEquals(TflFailure.Unexpected, error.failure)
         assertFalse(error.stackTraceToString().contains("SECRET"))
+    }
+
+    @Test
+    fun `cancellation is not turned into a failure`() {
+        assertThrows(CancellationException::class.java) {
+            runBlocking { TflClient(MockEngine { throw CancellationException() }).searchStops("Bank") }
+        }
     }
 
     @Test
