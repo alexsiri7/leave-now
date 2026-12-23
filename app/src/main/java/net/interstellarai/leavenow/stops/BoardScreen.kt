@@ -1,0 +1,165 @@
+package net.interstellarai.leavenow.stops
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.TflFailure
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+@Composable
+internal fun Board(
+    stop: SavedStop,
+    viewModel: BoardViewModel,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    var now by remember { mutableStateOf(Clock.System.now()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(stop, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            launch {
+                while (true) {
+                    now = Clock.System.now()
+                    delay(1.seconds)
+                }
+            }
+            viewModel.show(stop)
+        }
+    }
+    val shown by viewModel.state.collectAsState()
+    val state = shown?.takeIf { it.stop == stop } ?: BoardState(stop)
+    LazyColumn {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TitleWithBack(stop.name, onBack)
+                TextButton(onEdit) { Text(stringResource(R.string.edit_saved_title)) }
+                WalkTime(state, onOpenSettings)
+                Freshness(state, now, onOpenSettings)
+            }
+        }
+        items(state.rows(now)) { DepartureRow(it) }
+    }
+}
+
+@Composable
+private fun WalkTime(state: BoardState, onOpenSettings: () -> Unit) {
+    when (val walk = state.walk) {
+        is BoardState.Walk.Known -> state.settings?.let {
+            Text(stringResource(R.string.board_walk, walk.seconds, it.bufferSeconds))
+        }
+        BoardState.Walk.WorkingOut -> Text(stringResource(R.string.board_walk_working_out))
+        BoardState.Walk.LocationRefused -> {
+            Text(stringResource(R.string.board_location_refused))
+            TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
+        }
+        BoardState.Walk.LocationUnavailable -> Text(stringResource(R.string.board_location_unavailable))
+    }
+}
+
+/** How old the departures below are, and why they are not newer. */
+@Composable
+private fun Freshness(state: BoardState, now: Instant, onOpenSettings: () -> Unit) {
+    if (state.loaded == null && state.failure == null) CircularProgressIndicator()
+    state.loaded?.let { Text(age(now - it.at)) }
+    state.failure?.let {
+        Failure(it)
+        if (it == TflFailure.InvalidKey) {
+            TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
+        } else {
+            Text(stringResource(R.string.board_retrying))
+        }
+    }
+    if (state.loaded?.departures?.isEmpty() == true) Text(stringResource(R.string.board_empty))
+}
+
+@Composable
+private fun age(age: Duration) =
+    if (age.inWholeMinutes < 1) {
+        stringResource(R.string.board_updated_seconds, age.inWholeSeconds)
+    } else {
+        stringResource(R.string.board_updated_minutes, age.inWholeMinutes)
+    }
+
+@Composable
+private fun DepartureRow(row: BoardState.Row) {
+    val departure = row.departure
+    val color =
+        if (row.catchable == false) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f) else Color.Unspecified
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            val destination = departure.destination ?: stringResource(R.string.board_destination_unknown)
+            Text(destination, color = color, style = MaterialTheme.typography.titleMedium)
+            Text(
+                (departure.lines + departure.platforms).joinToString(" · "),
+                color = color,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(countdown(row), color = color, style = MaterialTheme.typography.titleMedium)
+            if (departure.status != Departure.Status.Expected) {
+                Text(scheduled(departure.time), color = color, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (row.catchable == true) {
+                Text(stringResource(R.string.board_catchable), color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+    HorizontalDivider()
+}
+
+@Composable
+private fun countdown(row: BoardState.Row): String {
+    val secondsLeft = row.secondsLeft
+    return when {
+        row.departure.status == Departure.Status.Cancelled -> stringResource(R.string.board_cancelled)
+        secondsLeft == null -> stringResource(R.string.board_no_estimate)
+        secondsLeft < 0 -> stringResource(R.string.board_time_passed)
+        secondsLeft < 60 -> stringResource(R.string.board_due)
+        else -> stringResource(R.string.board_minutes, secondsLeft / 60)
+    }
+}
+
+@Composable
+private fun scheduled(time: Instant) = stringResource(
+    R.string.board_scheduled,
+    DateUtils.formatDateTime(LocalContext.current, time.toEpochMilliseconds(), DateUtils.FORMAT_SHOW_TIME),
+)

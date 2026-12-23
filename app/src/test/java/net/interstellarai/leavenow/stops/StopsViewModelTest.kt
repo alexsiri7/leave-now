@@ -152,7 +152,7 @@ class StopsViewModelTest {
     fun `edits survive a restart, and the exact walk time can be cleared`() {
         saveHomeStop()
         act {
-            openSaved(state.value.savedStops!!.single())
+            editSaved(state.value.savedStops!!.single())
             changeName("Home")
             changeExactWalk("200")
             changeEntryOverhead("15")
@@ -166,7 +166,7 @@ class StopsViewModelTest {
         assertEquals(listOf("Home", 200, 15), listOf(edited.name, edited.exactWalkSeconds, edited.entryOverheadSeconds))
 
         act {
-            openSaved(edited)
+            editSaved(edited)
             changeExactWalk("")
             save()
         }
@@ -177,7 +177,7 @@ class StopsViewModelTest {
     fun `a removed stop is gone after a restart`() {
         saveHomeStop()
         act {
-            openSaved(state.value.savedStops!!.single())
+            editSaved(state.value.savedStops!!.single())
             remove()
         }
         awaitSaved { it.isEmpty() }
@@ -185,6 +185,25 @@ class StopsViewModelTest {
         restart()
 
         assertEquals(emptyList<SavedStop>(), awaitSaved { true })
+    }
+
+    @Test
+    fun `editing from the board returns to it, and removing returns to the list`() {
+        saveHomeStop()
+        val stop = viewModel.state.value.savedStops!!.single()
+        val board = Screen.Board(stop.naptanId)
+        fun screenAfter(action: StopsViewModel.() -> Unit): Screen {
+            act {
+                openBoard(stop)
+                editSaved(stop)
+                action()
+            }
+            return viewModel.state.value.screen
+        }
+
+        assertEquals(board, screenAfter { back() })
+        assertEquals(board, screenAfter { save() })
+        assertEquals(Screen.Saved, screenAfter { remove() })
     }
 
     @Test
@@ -338,7 +357,7 @@ class StopsViewModelTest {
         )
         invalidEdits.forEach { edit ->
             act {
-                openSaved(before.single())
+                editSaved(before.single())
                 edit()
                 save()
             }

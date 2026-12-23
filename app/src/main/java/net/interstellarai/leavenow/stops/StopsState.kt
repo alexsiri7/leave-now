@@ -24,6 +24,11 @@ sealed interface Screen {
         override val parent = null
     }
 
+    /** The stop itself is in [StopsState.savedStops], so an edit shows at once. */
+    data class Board(val naptanId: String) : Screen {
+        override val parent = Saved
+    }
+
     data class Search(val query: String = "", val status: Status = Status.Idle) : Screen {
         override val parent = Saved
 
