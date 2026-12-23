@@ -31,15 +31,26 @@ internal data class AdditionalProperty(val key: String, val value: String = "")
 
 /** TfL may answer with a parent of [requestedId], so only what is under that ID counts. */
 internal fun StopPoint.optionsFor(requestedId: String): List<StopOption> {
-    val busStops = selfAndDescendants().filter { it.isBusStop }
-    return find(requestedId)?.selfAndDescendants().orEmpty().flatMap { it.options(busStops) }
+    val stops = selfAndDescendants()
+    val busStops = stops.filter { it.isBusStop }
+    return stops.find { it.id == requestedId }?.selfAndDescendants().orEmpty().flatMap { it.options(busStops) }
 }
 
-private fun StopPoint.find(wantedId: String): StopPoint? =
-    if (id == wantedId) this else children.firstNotNullOfOrNull { it.find(wantedId) }
+/** Naming compares every bus stop with every other. The largest hubs seen hold about 50 stops. */
+private const val MAX_STOPS = 500
 
-private fun StopPoint.selfAndDescendants(): List<StopPoint> =
-    listOf(this) + children.flatMap { it.selfAndDescendants() }
+/** Parents before children, in TfL's order. */
+private fun StopPoint.selfAndDescendants(): List<StopPoint> {
+    val found = mutableListOf<StopPoint>()
+    val pending = mutableListOf(this)
+    while (pending.isNotEmpty()) {
+        check(found.size < MAX_STOPS) { "More than $MAX_STOPS stops" }
+        val stop = pending.removeAt(pending.lastIndex)
+        found += stop
+        pending += stop.children.asReversed()
+    }
+    return found
+}
 
 private fun StopPoint.options(busStops: List<StopPoint>): List<StopOption> {
     val isStation = id.startsWith("940G") || id.startsWith("910G")

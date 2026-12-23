@@ -1,22 +1,24 @@
 package net.interstellarai.leavenow.tfl
 
 import io.ktor.client.HttpClient
-import io.ktor.client.call.NoTransformationFoundException
-import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.get
+import io.ktor.client.request.accept
 import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendPathSegments
 import io.ktor.http.isSuccess
-import io.ktor.serialization.ContentConvertException
-import io.ktor.serialization.kotlinx.json.json
+import io.ktor.utils.io.exhausted
+import io.ktor.utils.io.readBuffer
+import kotlinx.coroutines.CancellationException
+import kotlinx.io.readString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.IOException
@@ -40,48 +42,72 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
         expectSuccess = false
         // A redirect could leave TfL or drop to plain HTTP.
         followRedirects = false
-        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
         install(HttpTimeout) {
             // Broad searches can take over 15 seconds to answer; OkHttp alone gives up after 10.
             requestTimeoutMillis = 30_000
             socketTimeoutMillis = 30_000
         }
-        defaultRequest { url("https://api.tfl.gov.uk/") }
+        defaultRequest {
+            url("https://api.tfl.gov.uk/")
+            accept(ContentType.Application.Json)
+        }
     }
 
     suspend fun searchStops(query: String): List<StopSearchResult> =
-        fetch<SearchResponse> {
+        fetch<SearchResponse, _>({ it.matches }) {
             url { appendPathSegments("StopPoint", "Search") }
             parameter("query", query)
             parameter("modes", TransportMode.entries.joinToString(",") { it.tflId })
-        }.matches
+        }
 
     /** Resolves any search result to the stops that live departures accept. */
     suspend fun stopOptions(id: String): List<StopOption> {
         // The ID comes from a response, and "../" in it would send the key to another endpoint.
         if (!STOP_ID.matches(id)) throw TflException(TflFailure.Unexpected)
-        return fetch<StopPoint> {
+        return fetch<StopPoint, _>({ it.optionsFor(id) }) {
             url { appendPathSegments("StopPoint", id, encodeSlash = true) }
-        }.optionsFor(id)
+        }
     }
 
-    private suspend inline fun <reified T> fetch(request: HttpRequestBuilder.() -> Unit): T {
+    private suspend inline fun <reified T, R> fetch(
+        crossinline convert: (T) -> R,
+        crossinline request: HttpRequestBuilder.() -> Unit,
+    ): R {
         val key = appKey()?.ifBlank { null }
         val failure = try {
-            val response = http.get {
+            return http.prepareGet {
                 request()
                 key?.let { parameter("app_key", it) }
+            }.execute { response ->
+                response.failure(keySent = key != null)?.let { throw TflException(it) }
+                convert(tflJson.decodeFromString<T>(response.text()))
             }
-            response.failure(keySent = key != null) ?: return response.body<T>()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: TflException) {
+            throw e
         } catch (_: IOException) {
             TflFailure.Unreachable
-        } catch (_: ContentConvertException) {
+        } catch (_: Exception) {
             TflFailure.Unexpected
-        } catch (_: NoTransformationFoundException) {
+        // Decoding a stop recurses into its children.
+        } catch (_: StackOverflowError) {
             TflFailure.Unexpected
         }
         throw TflException(failure)
     }
+}
+
+internal val tflJson = Json { ignoreUnknownKeys = true }
+
+/** The largest hubs seen answer with under 250 kB. A bigger body than this could exhaust memory. */
+private const val MAX_RESPONSE_BYTES = 2L * 1024 * 1024
+
+private suspend fun HttpResponse.text(): String {
+    val channel = bodyAsChannel()
+    val text = channel.readBuffer(MAX_RESPONSE_BYTES).readString()
+    check(channel.exhausted()) { "TfL's answer is over $MAX_RESPONSE_BYTES bytes" }
+    return text
 }
 
 private val STOP_ID = Regex("[A-Za-z0-9]+")

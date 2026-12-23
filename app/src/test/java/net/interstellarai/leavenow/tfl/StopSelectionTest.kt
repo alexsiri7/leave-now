@@ -1,6 +1,5 @@
 package net.interstellarai.leavenow.tfl
 
-import kotlinx.serialization.json.Json
 import net.interstellarai.leavenow.tfl.TransportMode.BUS
 import net.interstellarai.leavenow.tfl.TransportMode.DLR
 import net.interstellarai.leavenow.tfl.TransportMode.ELIZABETH_LINE
@@ -10,10 +9,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class StopSelectionTest {
-    private val json = Json { ignoreUnknownKeys = true }
-
     private fun options(fixture: String, id: String) =
-        json.decodeFromString<StopPoint>(fixture(fixture)).optionsFor(id)
+        tflJson.decodeFromString<StopPoint>(fixture(fixture)).optionsFor(id)
 
     private fun summary(fixture: String, id: String) =
         options(fixture, id).map { Triple(it.naptanId, it.mode, it.direction) }
