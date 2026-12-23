@@ -19,8 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import net.interstellarai.leavenow.location.CurrentLocation
 import net.interstellarai.leavenow.settings.SettingsScreen
 import net.interstellarai.leavenow.settings.SettingsViewModel
+import net.interstellarai.leavenow.stops.BoardViewModel
 import net.interstellarai.leavenow.stops.StopsScreen
 import net.interstellarai.leavenow.stops.StopsViewModel
 
@@ -29,6 +31,12 @@ class MainActivity : ComponentActivity() {
 
     private val stops: StopsViewModel by viewModels {
         viewModelFactory { initializer { StopsViewModel(app.database.savedStops(), app.tfl) } }
+    }
+
+    private val board: BoardViewModel by viewModels {
+        viewModelFactory {
+            initializer { BoardViewModel(app.tfl::departures, CurrentLocation(app)::read, app.settings.settings) }
+        }
     }
 
     private val settings: SettingsViewModel by viewModels {
@@ -47,7 +55,7 @@ class MainActivity : ComponentActivity() {
                     val modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()
                     val form by settings.form.collectAsState()
                     form?.let { SettingsScreen(it, settings, modifier) }
-                        ?: StopsScreen(stops, settings::open, modifier)
+                        ?: StopsScreen(stops, board, settings::open, modifier)
                 }
             }
         }

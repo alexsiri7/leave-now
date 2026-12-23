@@ -58,6 +58,14 @@ class StopSelectionTest {
     }
 
     @Test
+    fun `the lines of a station are only its own, for the mode asked`() {
+        val hub = tflJson.decodeFromString<StopPoint>(fixture("stop-point-liverpool-street-hub"))
+
+        assertEquals(listOf("weaver"), hub.lineIdsFor("910GLIVST", OVERGROUND))
+        assertEquals(emptyList<String>(), hub.lineIdsFor("910GLIVSTLL", OVERGROUND))
+    }
+
+    @Test
     fun `platforms and entrances are left out, and the compass point stands in for a missing Towards`() {
         assertEquals(
             listOf(

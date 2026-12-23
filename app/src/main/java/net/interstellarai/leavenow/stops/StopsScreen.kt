@@ -36,17 +36,26 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.location.preciseLocationAllowed
 import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 
 @Composable
-fun StopsScreen(viewModel: StopsViewModel, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun StopsScreen(
+    viewModel: StopsViewModel,
+    board: BoardViewModel,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val state by viewModel.state.collectAsState()
     BackHandler(enabled = state.screen.parent != null, onBack = viewModel::back)
     Column(modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(12.dp)) {
         when (val screen = state.screen) {
             Screen.Saved -> SavedStops(state, viewModel, onOpenSettings)
+            is Screen.Board -> state.savedStops?.find { it.naptanId == screen.naptanId }?.let { stop ->
+                Board(stop, board, viewModel::back, onEdit = { viewModel.editSaved(stop) }, onOpenSettings)
+            }
             is Screen.Search -> Search(screen, viewModel)
             is Screen.Choose -> Choose(screen, state.savedStops.orEmpty(), viewModel)
             is Screen.Edit -> Edit(screen, viewModel)
@@ -62,9 +71,15 @@ private fun SavedStops(state: StopsState, viewModel: StopsViewModel, onOpenSetti
     if (state.savedStopsLocked) Text(stringResource(R.string.saved_locked))
     val stops = state.savedStops ?: return
     if (stops.isEmpty()) Text(stringResource(R.string.saved_empty))
+    val locationAllowed = preciseLocationAllowed()
     LazyColumn {
         items(stops) { stop ->
-            StopRow(stop.name, listOf(stringResource(stop.mode.label))) { viewModel.openSaved(stop) }
+            val needsLocation = stop.exactWalkSeconds == null && !locationAllowed
+            val details = listOfNotNull(
+                stringResource(stop.mode.label),
+                if (needsLocation) stringResource(R.string.saved_needs_location) else null,
+            )
+            StopRow(stop.name, details) { viewModel.openBoard(stop) }
         }
     }
 }
@@ -236,7 +251,7 @@ private fun StopRow(name: String, details: List<String>, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Failure(failure: TflFailure) {
+internal fun Failure(failure: TflFailure) {
     val message = when (failure) {
         is TflFailure.RateLimited -> failure.retryAfterSeconds
             ?.let { pluralStringResource(R.plurals.failure_rate_limited, it, it) }
@@ -250,7 +265,7 @@ private fun Failure(failure: TflFailure) {
 }
 
 @Composable
-private fun TitleWithBack(text: String, onBack: () -> Unit) {
+internal fun TitleWithBack(text: String, onBack: () -> Unit) {
     TextButton(onBack) { Text(stringResource(R.string.back)) }
     Title(text)
 }

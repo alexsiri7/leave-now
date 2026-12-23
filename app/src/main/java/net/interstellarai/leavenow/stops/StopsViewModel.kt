@@ -85,8 +85,10 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
         request = launchReadingStops { show(editScreen(option, parent = choose)) }
     }
 
-    fun openSaved(stop: SavedStop) =
-        show(Screen.Edit(Screen.Saved, stop, direction = null, savedMode = stop.mode))
+    fun openBoard(stop: SavedStop) = show(Screen.Board(stop.naptanId))
+
+    fun editSaved(stop: SavedStop) =
+        show(Screen.Edit(Screen.Board(stop.naptanId), stop, direction = null, savedMode = stop.mode))
 
     fun changeName(name: String) = updateScreen<Screen.Edit> { it.copy(name = name) }
 
@@ -96,13 +98,14 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
         updateScreen<Screen.Edit> { it.copy(entryOverheadSeconds = seconds) }
 
     fun save() {
-        val stop = (state.value.screen as? Screen.Edit ?: return).toSavedStop()
+        val edit = state.value.screen as? Screen.Edit ?: return
+        val stop = edit.toSavedStop()
         if (stop == null) {
             updateScreen<Screen.Edit> { it.copy(showErrors = true) }
             return
         }
         viewModelScope.launch { dao.save(stop) }
-        show(Screen.Saved)
+        show(edit.parent as? Screen.Board ?: Screen.Saved)
     }
 
     fun remove() {

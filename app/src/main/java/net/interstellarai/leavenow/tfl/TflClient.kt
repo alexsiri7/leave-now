@@ -22,6 +22,7 @@ import kotlinx.io.readString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 data class StopSearchResult(
     val id: String,
@@ -37,6 +38,9 @@ data class StopSearchResult(
  * Do not install Ktor's Logging plugin: request URLs contain the user's app key.
  */
 class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> String? = { null }) {
+    /** By station. The lines at a station do not change while the app runs. */
+    private val overgroundLineIds = ConcurrentHashMap<String, List<String>>()
+
     private val http = HttpClient(engine) {
         expectSuccess = false
         // A redirect could leave TfL or drop to plain HTTP.
@@ -60,12 +64,37 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
         }
 
     /** Resolves any search result to the stops that live departures accept. */
-    suspend fun stopOptions(id: String): List<StopOption> {
+    suspend fun stopOptions(id: String): List<StopOption> = stopPoint(id) { it.optionsFor(id) }
+
+    /** Soonest first. Empty when TfL predicts none. */
+    suspend fun departures(id: String, mode: TransportMode): List<Departure> = when (mode) {
+        TransportMode.BUS, TransportMode.TUBE, TransportMode.DLR ->
+            fetch<List<Prediction>, _>({ it.toDepartures(mode) }) { stopPointUrl(id, "Arrivals") }
+        TransportMode.ELIZABETH_LINE -> arrivalDepartures(id, "elizabeth", lineName = "Elizabeth line")
+        // One request per line, because the rows do not say which line they are for.
+        TransportMode.OVERGROUND -> overgroundLineIds(id).flatMap { lineId ->
+            arrivalDepartures(id, lineId, lineName = lineId.replaceFirstChar(Char::uppercase))
+        }
+    }.sortedBy { it.time }
+
+    private suspend fun arrivalDepartures(id: String, lineId: String, lineName: String): List<Departure> =
+        fetch<List<ArrivalDeparture>, _>({ it.toDepartures(lineName) }) {
+            stopPointUrl(id, "ArrivalDepartures")
+            parameter("lineIds", lineId)
+        }
+
+    private suspend fun overgroundLineIds(id: String): List<String> =
+        overgroundLineIds[id] ?: stopPoint(id) { it.lineIdsFor(id, TransportMode.OVERGROUND) }
+            .ifEmpty { throw TflException(TflFailure.Unexpected) }
+            .also { overgroundLineIds[id] = it }
+
+    private suspend fun <R> stopPoint(id: String, convert: (StopPoint) -> R): R =
+        fetch<StopPoint, _>(convert) { stopPointUrl(id) }
+
+    private fun HttpRequestBuilder.stopPointUrl(id: String, vararg endpoint: String) {
         // The ID comes from a response, and "../" in it would send the key to another endpoint.
         if (!STOP_ID.matches(id)) throw TflException(TflFailure.Unexpected)
-        return fetch<StopPoint, _>({ it.optionsFor(id) }) {
-            url { appendPathSegments("StopPoint", id, encodeSlash = true) }
-        }
+        url { appendPathSegments("StopPoint", id, *endpoint, encodeSlash = true) }
     }
 
     private suspend inline fun <reified T, R> fetch(

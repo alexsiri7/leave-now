@@ -32,7 +32,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,9 +41,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.location.hasPreciseLocation
+import net.interstellarai.leavenow.location.preciseLocationAllowed
 import android.provider.Settings as AndroidSettings
 
 @Composable
@@ -59,7 +58,7 @@ fun SettingsScreen(form: SettingsForm, viewModel: SettingsViewModel, modifier: M
         Paces(form, viewModel)
         Buffer(form, viewModel)
         Key(viewModel.key, form.keyNotStored)
-        Button(viewModel::save) { Text(stringResource(R.string.save)) }
+        Save(refused = form.showErrors && form.toSettings(key = "") == null, viewModel::save)
         LocationAccess()
     }
 }
@@ -136,18 +135,22 @@ private fun Key(state: TextFieldState, notStored: Boolean) {
     )
 }
 
+/** The reason is beside the button, because the marked field can be scrolled out of view. */
+@Composable
+private fun Save(refused: Boolean, onSave: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Button(onSave) { Text(stringResource(R.string.save)) }
+        if (refused) Text(stringResource(R.string.settings_refused), color = MaterialTheme.colorScheme.error)
+    }
+}
+
 @Composable
 private fun LocationAccess() {
     val context = LocalContext.current
-    var allowed by remember { mutableStateOf(context.hasPreciseLocation()) }
+    val allowed = preciseLocationAllowed()
     var refused by rememberSaveable { mutableStateOf(false) }
     val request = rememberLauncherForActivityResult(RequestMultiplePermissions()) {
-        allowed = context.hasPreciseLocation()
-        refused = !allowed
-    }
-    LifecycleResumeEffect(Unit) {
-        allowed = context.hasPreciseLocation()
-        onPauseOrDispose {}
+        refused = !context.hasPreciseLocation()
     }
 
     SectionTitle(R.string.location_title)
