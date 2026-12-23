@@ -10,7 +10,6 @@ import androidx.test.uiautomator.Until
 import java.util.regex.Pattern
 
 const val APP = "net.interstellarai.leavenow"
-const val BUFFER_SECONDS = 60
 
 /** Drives the app from outside its process, and reads what Android itself reports about it. */
 class Phone {
@@ -83,8 +82,8 @@ class Phone {
         tap("Save")
         find(By.text("Saved stops"))
         // Only now, because getting here can take a slow emulator minutes.
-        val arrival = System.currentTimeMillis() + (leaveInSeconds + walkSeconds + BUFFER_SECONDS) * 1000L
-        shell("settings put global leave_now_test_arrival $arrival")
+        val beforeBuffer = System.currentTimeMillis() + (leaveInSeconds + walkSeconds) * 1000L
+        shell("settings put global leave_now_test_arrival_before_buffer $beforeBuffer")
         find(By.textStartsWith("Test Stop")).click()
         find(By.text("Set alarm"))
     }

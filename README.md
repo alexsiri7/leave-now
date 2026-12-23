@@ -11,7 +11,7 @@ Needs JDK 21 and the Android SDK.
 
 Keep logic such as walk time, catchability and alarm state free of Android types, so it runs in JVM unit tests under `app/src/test`.
 
-What only Android can show, such as the alarm surviving a killed process or a restart, is tested on a device by `:device-tests`. The tests run outside the app's process, against a `deviceTest` build of the app that makes up TfL's answers. They erase the app's data and set a lock-screen PIN for a while, so use an emulator, without a PIN of its own. With only that one connected:
+What only Android can show, such as the alarm surviving a killed process or a restart, is tested on a device by `:device-tests`. The tests run outside the app's process, against a `deviceTest` build of the app that makes up TfL's answers. They erase the app's data and set a lock-screen PIN for a while, so use an emulator, without a PIN of its own. CI uses Android 14 (API 34) with the `default` system image: Google's own apps can push the app's notification off the screen. With only that emulator connected, and `ANDROID_HOME` set to the Android SDK:
 
 ```bash
 scripts/device-tests.sh

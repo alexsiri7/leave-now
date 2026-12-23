@@ -6,6 +6,8 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
+import net.interstellarai.leavenow.settings.DEFAULT_BUFFER_SECONDS
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** Answers for TfL with one stop, and one bus due when the test says. */
@@ -21,7 +23,8 @@ class DeviceTestApplication : LeaveNowApplication() {
     }
 
     private fun arrivals(): String {
-        val arrival = Instant.fromEpochMilliseconds(Settings.Global.getLong(contentResolver, "leave_now_test_arrival"))
+        val beforeBuffer = Settings.Global.getLong(contentResolver, "leave_now_test_arrival_before_buffer")
+        val arrival = Instant.fromEpochMilliseconds(beforeBuffer) + DEFAULT_BUFFER_SECONDS.seconds
         return """
             [{
                 "vehicleId": "LTZ1505",
