@@ -43,6 +43,20 @@ The user SHALL be able to enter their TfL API key in settings. The key MUST NOT 
 - WHEN the user saves another setting without touching the key
 - THEN the stored key is kept and works again once the phone can decrypt it
 
+### Requirement: Saved stops are stored encrypted
+
+The database that holds saved stops SHALL be encrypted, with a key protected by Android Keystore. The one exception is a plain database from an earlier version that the phone cannot convert: it SHALL be kept and stay in use, and converting it tried again at the next start. An encrypted database that cannot be unlocked MUST NOT be deleted or replaced. Alarm and walk-recording data SHALL be kept in the same private storage, excluded from backup.
+
+#### Scenario: Stops saved by an earlier version
+- GIVEN an earlier version saved stops in a plain database and the phone can encrypt it
+- WHEN the updated app first reads the saved stops
+- THEN every stop is unchanged and the plain database is gone
+
+#### Scenario: Database cannot be unlocked
+- GIVEN an encrypted database that the phone temporarily cannot unlock
+- WHEN the user opens the app
+- THEN the app says so and deletes nothing, and the saved stops are back once the phone can unlock it
+
 ### Requirement: Location only on demand
 
 The app SHALL read the phone's location only when it needs a distance to a stop while the user is using the app, and MUST NOT request background location. If location is refused, saved stops with an exact walk time SHALL work fully.

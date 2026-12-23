@@ -21,7 +21,13 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
 
     init {
         viewModelScope.launch {
-            dao.observeAll().collect { stops -> mutableState.update { it.copy(savedStops = stops) } }
+            try {
+                dao.observeAll().collect { stops -> mutableState.update { it.copy(savedStops = stops) } }
+            } catch (_: DatabaseLockedException) {
+                request?.cancel()
+                // Leaves a search opened in the meantime, since choosing a stop reads the database.
+                mutableState.update { it.copy(savedStopsLocked = true, screen = Screen.Saved) }
+            }
         }
     }
 

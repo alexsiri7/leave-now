@@ -11,6 +11,8 @@ val ACCEPTED_WALK_SECONDS = 0..3600
 data class StopsState(
     /** Null until the database has answered. */
     val savedStops: List<SavedStop>? = null,
+    /** The database cannot be opened, so nothing that needs it may be offered. */
+    val savedStopsLocked: Boolean = false,
     val screen: Screen = Screen.Saved,
 )
 

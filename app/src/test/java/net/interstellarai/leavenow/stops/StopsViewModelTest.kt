@@ -15,6 +15,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.job
@@ -23,6 +24,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import net.interstellarai.leavenow.storage.StorageCipher
+import net.interstellarai.leavenow.storage.testSecretKey
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
@@ -37,6 +40,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.security.ProviderException
 import java.util.concurrent.Executors
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,6 +48,9 @@ import java.util.concurrent.Executors
 @Config(application = Application::class)
 class StopsViewModelTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val secretKey = testSecretKey()
+    private var keystoreFails = false
+    private val cipher = StorageCipher { if (keystoreFails) throw ProviderException("Keystore failed") else secretKey }
     private lateinit var database: LeaveNowDatabase
     private lateinit var viewModel: StopsViewModel
 
@@ -69,7 +76,7 @@ class StopsViewModelTest {
     }
 
     private fun launchApp(wrapDao: (SavedStopDao) -> SavedStopDao = { it }) {
-        database = LeaveNowDatabase.open(ApplicationProvider.getApplicationContext())
+        database = LeaveNowDatabase.open(ApplicationProvider.getApplicationContext(), cipher) { CopyWithoutEncrypting }
         viewModel = StopsViewModel(wrapDao(database.savedStops()), TflClient(engine))
     }
 
@@ -224,6 +231,26 @@ class StopsViewModelTest {
         assertEquals(TransportMode.OVERGROUND, edit.savedMode)
         assertEquals(TransportMode.ELIZABETH_LINE, edit.mode)
         assertEquals(listOf("Work", "300", "60"), listOf(edit.name, edit.exactWalkSeconds, edit.entryOverheadSeconds))
+    }
+
+    @Test
+    fun `a database that cannot be unlocked is reported, and closes a search opened before that was known`() {
+        saveHomeStop()
+        keystoreFails = true
+        val searchIsOpen = CompletableDeferred<Unit>()
+
+        restart { dao ->
+            object : SavedStopDao by dao {
+                override fun observeAll() = flow {
+                    searchIsOpen.await()
+                    emitAll(dao.observeAll())
+                }
+            }
+        }
+        act { openSearch() }
+        searchIsOpen.complete(Unit)
+
+        assertEquals(Screen.Saved, awaitState { it.savedStopsLocked }.screen)
     }
 
     /** The saved list never loads. */
