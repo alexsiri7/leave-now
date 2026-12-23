@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.SQLException
 import android.util.AtomicFile
 import android.util.Log
+import androidx.core.util.tryWrite
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration
@@ -151,19 +152,14 @@ private class EncryptedOpenHelper(
 
     private fun storedKey(): ByteArray = cipher.decrypt(keyFile.readFully())
 
+    /** [AtomicFile] only logs a failed sync or rename, so this syncs itself and returns the key that the file holds. */
     private fun storeNewKey(): ByteArray {
-        val key = ByteArray(KEY_BYTES).also(SecureRandom()::nextBytes)
-        val encryptedKey = cipher.encrypt(key)
-        val file = keyFile
-        val output = file.startWrite()
-        try {
-            output.write(encryptedKey)
-            file.finishWrite(output)
-        } catch (e: IOException) {
-            file.failWrite(output)
-            throw e
+        val encryptedKey = cipher.encrypt(ByteArray(KEY_BYTES).also(SecureRandom()::nextBytes))
+        keyFile.tryWrite {
+            it.write(encryptedKey)
+            it.fd.sync()
         }
-        return key
+        return storedKey()
     }
 
     private inline fun orLocked(key: () -> ByteArray): ByteArray = try {
