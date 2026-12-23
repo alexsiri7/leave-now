@@ -171,9 +171,9 @@ class SettingsViewModelTest {
         keystoreFailure = ProviderException("Keystore failed")
         open()
         assertEquals("", viewModel.key.text.toString())
+        keystoreFailure = null
         viewModel.changeBuffer("120")
         save()
-        keystoreFailure = null
 
         assertEquals(120, stored().bufferSeconds)
         assertEquals(TflKey("example"), stored().tflKey)
