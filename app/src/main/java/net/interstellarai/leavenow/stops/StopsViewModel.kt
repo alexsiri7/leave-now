@@ -111,23 +111,10 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
         show(Screen.Saved)
     }
 
-    /** An ID that is already saved keeps the user's name and times, since saving replaces that stop. */
     private suspend fun editScreen(option: StopOption, parent: Screen): Screen.Edit {
         val saved = dao.find(option.naptanId)
-        val stop = SavedStop(
-            naptanId = option.naptanId,
-            name = saved?.name ?: option.defaultName,
-            latitude = option.latitude,
-            longitude = option.longitude,
-            mode = option.mode,
-            exactWalkSeconds = saved?.exactWalkSeconds,
-            entryOverheadSeconds = saved?.entryOverheadSeconds ?: option.mode.defaultEntryOverheadSeconds,
-        )
-        return Screen.Edit(parent, stop, option.direction, savedMode = saved?.mode)
+        return Screen.Edit(parent, option.toSavedStop(saved), option.direction, savedMode = saved?.mode)
     }
-
-    /** The saved list shows only name and mode, so the name has to tell the directions apart. */
-    private val StopOption.defaultName get() = listOfNotNull(stopName, direction).joinToString()
 
     private fun show(screen: Screen) = mutableState.update { it.copy(screen = screen) }
 
