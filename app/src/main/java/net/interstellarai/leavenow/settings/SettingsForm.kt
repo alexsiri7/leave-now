@@ -22,6 +22,8 @@ data class SettingsForm(
 
     fun speedIsValid(profile: PaceProfile) = parsedSpeed(profile) != null
 
+    val isValid get() = bufferIsValid && PaceProfile.entries.all(::speedIsValid)
+
     /** The settings as edited, or null while a field is invalid. */
     fun toSettings(key: String): Settings? = Settings(
         metresPerSecond = PaceProfile.entries.associateWith { parsedSpeed(it) ?: return null },
