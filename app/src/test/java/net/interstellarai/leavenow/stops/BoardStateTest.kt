@@ -97,4 +97,15 @@ class BoardStateTest {
         assertEquals(listOf(false, false), board.verdicts())
         assertEquals(listOf(null, null), board.rows(now).map { it.secondsLeft })
     }
+
+    @Test
+    fun `the same stop ID under another mode starts without the old mode's departures`() {
+        val station = exact.copy(naptanId = "910GLIVST", mode = TransportMode.OVERGROUND)
+        val board = board(departure(10.minutes), stop = station)
+
+        assertEquals(
+            BoardState(station.copy(mode = TransportMode.ELIZABETH_LINE)),
+            board.showing(station.copy(mode = TransportMode.ELIZABETH_LINE)),
+        )
+    }
 }

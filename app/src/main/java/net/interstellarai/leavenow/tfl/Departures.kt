@@ -37,19 +37,39 @@ internal data class Prediction(
     /** Null when TfL does not tell this vehicle from others. */
     val knownVehicle get() = vehicleId.takeUnless { it.isBlank() || it == "000" }
     val trainDestination
-        get() = destinationLabel(towards).takeUnless { it in NOT_A_DESTINATION } ?: destinationLabel(destinationName)
+        get() = destinationLabel(towards).takeUnless { it in NOT_A_DESTINATION }
+            ?: destinationLabel(destinationName).takeUnless { isDestinationHere }
+
+    private val isDestinationHere get() = destinationNaptanId.isNotEmpty() && destinationNaptanId == naptanId
+
+    val endsHere get() = isDestinationHere && !leavesAgain
 
     /**
-     * A Circle line train from Hammersmith passes Edgware Road eastbound, goes round the circle and ends there,
-     * so that is already its destination when it first calls.
+     * For a train whose destination is this station. Near the end of its journey, [towards] can already name
+     * the next one while the destination is still that of the old.
      */
-    val endsHere
-        get() = destinationNaptanId.isNotEmpty() && destinationNaptanId == naptanId &&
-            !(naptanId == EDGWARE_ROAD_CIRCLE && platformName.startsWith("Eastbound"))
+    private val leavesAgain
+        get() = when {
+            // A Circle line train from Hammersmith passes here eastbound, goes round the circle and ends here,
+            // so this is already its destination when it first calls.
+            naptanId == EDGWARE_ROAD_CIRCLE && platformName.startsWith("Eastbound") -> true
+            // Elsewhere a Circle line train ends its circle at Edgware Road, so it is leaving to start one.
+            towards == CIRCLE_LINE -> naptanId != EDGWARE_ROAD_CIRCLE
+            towards.isBlank() || towards in NOT_A_DESTINATION -> false
+            else -> !towardsNamesDestination
+        }
+
+    /**
+     * By the first word, because TfL spells one place in two ways: `Heathrow T4` and `Heathrow Terminal 4`,
+     * `Battersea via CX` and `Battersea Power Station`, `Olympia` and `Kensington (Olympia)`.
+     */
+    private val towardsNamesDestination get() = towards.substringBefore(' ') in destinationName
 }
 
+private const val CIRCLE_LINE = "Circle Line"
+
 /** What `towards` can hold for the Tube in place of a destination. */
-private val NOT_A_DESTINATION = setOf("Check Front of Train", "Out Of Service", "Circle Line")
+private val NOT_A_DESTINATION = setOf("Check Front of Train", "Out Of Service", CIRCLE_LINE)
 
 private const val EDGWARE_ROAD_CIRCLE = "940GZZLUERC"
 

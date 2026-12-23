@@ -55,11 +55,45 @@ class DeparturesTest {
         }
     }
 
+    private fun rowAtItsDestination(station: String, name: String, towards: String, platform: String) =
+        """{"lineName":"L","expectedArrival":"2026-12-22T07:30:00Z","platformName":"$platform","naptanId":"$station","destinationNaptanId":"$station","destinationName":"$name Underground Station","towards":"$towards"}"""
+
+    /** Seen live on 2026-12-23, and later seen leaving. */
+    @Test
+    fun `a train about to leave its terminus is listed with where it goes next`() {
+        fun destinations(station: String, name: String, towards: String) =
+            predictions("[${rowAtItsDestination(station, name, towards, "Platform 1")}]", TransportMode.TUBE)
+                .map { it.destination }
+
+        assertEquals(listOf("Barking"), destinations("940GZZLUHSC", "Hammersmith (H&C Line)", "Barking"))
+        assertEquals(listOf("Queen's Park"), destinations("940GZZLUEAC", "Elephant & Castle", "Queen's Park"))
+        assertEquals(listOf("Edgware Road"), destinations("940GZZLUWIM", "Wimbledon", "Edgware Road"))
+        assertEquals(listOf(null), destinations("940GZZLUHSC", "Hammersmith (H&C Line)", "Circle Line"))
+    }
+
+    /** TfL's names, seen live on 2026-12-23. */
+    @Test
+    fun `a train that ends here is left out however TfL spells the station, on an eastbound platform too`() {
+        val rows = listOf(
+            rowAtItsDestination("940GZZLUBKG", "Barking", "Barking", "Eastbound - Platform 2"),
+            rowAtItsDestination("940GZZLUHSC", "Hammersmith (H&C Line)", "Hammersmith", "Eastbound - Platform 1"),
+            rowAtItsDestination("940GZZLUWIM", "Wimbledon", "Check Front of Train", "Eastbound - Platform 1"),
+            rowAtItsDestination("940GZZLUEAC", "Elephant & Castle", "Elephant and Castle", "Northbound - Platform 3"),
+            rowAtItsDestination("940GZZLUHR4", "Heathrow Terminal 4", "Heathrow T4", "Westbound - Platform 1"),
+            rowAtItsDestination("940GZZBPSUST", "Battersea Power Station", "Battersea via CX", "Northbound - Platform 1"),
+            rowAtItsDestination("940GZZLUKOY", "Kensington (Olympia)", "Olympia", "Platform 1"),
+            rowAtItsDestination("940GZZLUERC", "Edgware Road (Circle Line)", "Edgware Road (Circle)", "Platform 3"),
+            rowAtItsDestination("940GZZLUERC", "Edgware Road (Circle Line)", "Circle Line", "Platform 3"),
+        )
+
+        assertEquals(emptyList<Departure>(), predictions("$rows", TransportMode.TUBE))
+    }
+
     /** Both seen live on 2026-12-23: the first was predicted at Baker Street next, the second came from Bayswater. */
     @Test
     fun `a Circle line train starting its circle at Edgware Road is listed, and one ending it is not`() {
         fun row(platform: String) =
-            """{"lineName":"Circle","expectedArrival":"2026-12-22T07:30:00Z","platformName":"$platform","naptanId":"940GZZLUERC","destinationNaptanId":"940GZZLUERC","towards":"Edgware Road (Circle)"}"""
+            """{"lineName":"Circle","expectedArrival":"2026-12-22T07:30:00Z","platformName":"$platform","naptanId":"940GZZLUERC","destinationNaptanId":"940GZZLUERC","destinationName":"Edgware Road (Circle Line) Underground Station","towards":"Edgware Road (Circle)"}"""
 
         val trains = predictions("[${row("Eastbound - Platform 1")},${row("Platform 3")}]", TransportMode.TUBE)
 
