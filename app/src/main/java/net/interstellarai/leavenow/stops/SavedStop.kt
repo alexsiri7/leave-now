@@ -24,6 +24,9 @@ interface SavedStopDao {
     @Query("SELECT * FROM saved_stop ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<SavedStop>>
 
+    @Query("SELECT * FROM saved_stop WHERE naptanId = :naptanId")
+    suspend fun find(naptanId: String): SavedStop?
+
     @Upsert
     suspend fun save(stop: SavedStop)
 

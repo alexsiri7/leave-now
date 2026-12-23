@@ -14,7 +14,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
@@ -66,9 +68,9 @@ class StopsViewModelTest {
         main.close()
     }
 
-    private fun launchApp() {
+    private fun launchApp(wrapDao: (SavedStopDao) -> SavedStopDao = { it }) {
         database = LeaveNowDatabase.open(ApplicationProvider.getApplicationContext())
-        viewModel = StopsViewModel(database.savedStops(), TflClient(engine))
+        viewModel = StopsViewModel(wrapDao(database.savedStops()), TflClient(engine))
     }
 
     private fun quitApp() {
@@ -76,9 +78,9 @@ class StopsViewModelTest {
         database.close()
     }
 
-    private fun restart() {
+    private fun restart(wrapDao: (SavedStopDao) -> SavedStopDao = { it }) {
         quitApp()
-        launchApp()
+        launchApp(wrapDao)
     }
 
     private fun act(action: StopsViewModel.() -> Unit) =
@@ -224,6 +226,39 @@ class StopsViewModelTest {
         assertEquals(listOf("Work", "300", "60"), listOf(edit.name, edit.exactWalkSeconds, edit.entryOverheadSeconds))
     }
 
+    /** The saved list never loads. */
+    private class UnansweredList(dao: SavedStopDao) : SavedStopDao by dao {
+        override fun observeAll(): Flow<List<SavedStop>> = flow { awaitCancellation() }
+    }
+
+    @Test
+    fun `a saved stop opened from a search before the saved list has loaded keeps its name and times`() {
+        saveHomeStop()
+        openOption("910GLIVST", "910GLIVST", TransportMode.OVERGROUND)
+        act {
+            changeName("Work")
+            changeExactWalk("300")
+            changeEntryOverhead("60")
+            save()
+        }
+        awaitSaved { it.size == 2 }
+
+        restart(::UnansweredList)
+
+        openResult("490000038F")
+        val onlyOption = awaitScreen<Screen.Edit>()
+        assertEquals("Home, southbound", onlyOption.name)
+        assertEquals(TransportMode.BUS, onlyOption.savedMode)
+
+        val chosen = openOption("910GLIVST", "910GLIVST", TransportMode.OVERGROUND)
+        assertEquals(TransportMode.OVERGROUND, chosen.savedMode)
+        assertEquals(
+            listOf("Work", "300", "60"),
+            listOf(chosen.name, chosen.exactWalkSeconds, chosen.entryOverheadSeconds),
+        )
+        assertNull(viewModel.state.value.savedStops)
+    }
+
     @Test
     fun `two directions of one bus stop saved with their default names can be told apart`() {
         openOption("HUBCAW", "490016668K", TransportMode.BUS)
@@ -282,7 +317,7 @@ class StopsViewModelTest {
         assertTrue(search().status is Screen.Search.Status.Results)
     }
 
-    /** A request TfL never answers. */
+    /** A request that is never answered. */
     private class HangingRequest {
         private val started = CompletableDeferred<Unit>()
         private val cancelled = CompletableDeferred<Unit>()
@@ -315,6 +350,26 @@ class StopsViewModelTest {
         act { back() }
 
         request.awaitCancelled()
+        assertTrue(viewModel.state.value.screen is Screen.Search)
+    }
+
+    @Test
+    fun `going back abandons the option being opened`() {
+        val lookup = HangingRequest()
+        restart { dao ->
+            object : SavedStopDao by dao {
+                override suspend fun find(naptanId: String) = lookup.hang()
+            }
+        }
+        openResult("HUBCAW")
+        val options = awaitScreen<Screen.Choose> { it.status is Screen.Choose.Status.Options }
+            .status as Screen.Choose.Status.Options
+        act { chooseOption(options.options.first()) }
+        lookup.awaitStarted()
+
+        act { back() }
+
+        lookup.awaitCancelled()
         assertTrue(viewModel.state.value.screen is Screen.Search)
     }
 
