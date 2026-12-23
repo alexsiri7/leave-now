@@ -16,11 +16,12 @@ val Context.settingsDataStore by preferencesDataStore("settings")
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val settings: Flow<Settings> = dataStore.data.map { stored ->
         Settings(
-            metresPerSecond = PaceProfile.entries.associateWith {
-                stored[it.metresPerSecondKey] ?: it.defaultMetresPerSecond
+            metresPerSecond = PaceProfile.entries.associateWith { profile ->
+                stored[profile.metresPerSecondKey]?.takeIf { it in ACCEPTED_METRES_PER_SECOND }
+                    ?: profile.defaultMetresPerSecond
             },
             activeProfile = PaceProfile.entries.find { it.storedId == stored[ACTIVE_PACE] } ?: PaceProfile.Normal,
-            bufferSeconds = stored[BUFFER_SECONDS] ?: DEFAULT_BUFFER_SECONDS,
+            bufferSeconds = stored[BUFFER_SECONDS]?.takeIf { it in ACCEPTED_BUFFER_SECONDS } ?: DEFAULT_BUFFER_SECONDS,
             tflKey = stored[TFL_KEY]?.let(::TflKey),
         )
     }

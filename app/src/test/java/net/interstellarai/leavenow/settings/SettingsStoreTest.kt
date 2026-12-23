@@ -57,6 +57,24 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun `a stored speed or buffer out of range reads as its default and the rest is kept`() = runTest {
+        dataStore.edit {
+            it[doublePreferencesKey("pace_normal_metres_per_second")] = 0.0
+            it[doublePreferencesKey("pace_brisk_metres_per_second")] = -1.0
+            it[doublePreferencesKey("pace_leisurely_metres_per_second")] = 1.1
+            it[intPreferencesKey("buffer_seconds")] = -1
+        }
+
+        val settings = SettingsStore(dataStore).settings.first()
+
+        assertEquals(
+            mapOf(PaceProfile.Normal to 1.45, PaceProfile.Brisk to 1.75, PaceProfile.Leisurely to 1.1),
+            settings.metresPerSecond,
+        )
+        assertEquals(60, settings.bufferSeconds)
+    }
+
+    @Test
     fun `printing settings does not reveal the key`() = runTest {
         val settings = SettingsStore(dataStore).settings.first().copy(tflKey = TflKey("example"))
 
