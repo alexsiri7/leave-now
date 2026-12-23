@@ -25,6 +25,12 @@ Review the diff before committing: a new key, or an artifact that used to be sig
 
 `androidx`, `com.android` and `com.google.android`, with their subgroups, come only from Google's repository, and everything else only from Maven Central. `settings.gradle.kts` sets this once, for plugins and libraries alike. A library that Google publishes only in its own repository under another group, such as `com.google.firebase`, needs that group added to the filter. A plugin published only on the Gradle plugin portal needs that repository added back, limited to its groups.
 
+When the Gradle wrapper downloads a Gradle distribution, it refuses a zip that does not match `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties`. It does not check a distribution that is already installed in `GRADLE_USER_HOME`. To update Gradle, take the new version's binary-only (`-bin`) checksum from https://gradle.org/release-checksums/ and run:
+
+```bash
+./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <checksum>
+```
+
 ## Installing
 
 Every push to `main` publishes a signed APK. Download the `leave-now-<commit>` artifact from that CI run, unzip it, and run:
