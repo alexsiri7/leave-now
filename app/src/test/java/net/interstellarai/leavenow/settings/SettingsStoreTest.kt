@@ -91,7 +91,7 @@ class SettingsStoreTest {
     @Test
     fun `a saved key is not in the file as plain text`() = runTest {
         val store = SettingsStore(dataStore, testCipher())
-        store.save(store.settings.first().copy(tflKey = TflKey("example")))
+        store.save(store.settings.first().copy(tflKey = TflKey("example")), keyChanged = true)
 
         assertEquals(TflKey("example"), store.settings.first().tflKey)
         assertFalse("example" in file.readText(Charsets.ISO_8859_1))
@@ -116,9 +116,22 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun `replacing or removing a key that was never encrypted leaves no plain text`() = runTest {
+        val store = SettingsStore(dataStore, testCipher())
+        listOf(TflKey("replacement"), null).forEach { newKey ->
+            dataStore.edit { it[stringPreferencesKey("tfl_key")] = "example" }
+
+            store.save(store.settings.first().copy(tflKey = newKey), keyChanged = true)
+
+            assertEquals(newKey, store.settings.first().tflKey)
+            assertFalse("example" in file.readText(Charsets.ISO_8859_1))
+        }
+    }
+
+    @Test
     fun `a key that can no longer be decrypted reads as none and the rest is kept`() = runTest {
         val store = SettingsStore(dataStore, testCipher())
-        store.save(store.settings.first().copy(bufferSeconds = 90, tflKey = TflKey("example")))
+        store.save(store.settings.first().copy(bufferSeconds = 90, tflKey = TflKey("example")), keyChanged = true)
 
         val settings = SettingsStore(dataStore, testCipher()).settings.first()
 

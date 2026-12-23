@@ -37,14 +37,18 @@ class SettingsStore(private val dataStore: DataStore<Preferences>, private val c
         )
     }.flowOn(Dispatchers.IO)
 
-    suspend fun save(settings: Settings) {
-        val encryptedKey = withContext(Dispatchers.IO) { settings.tflKey?.let(cipher::encrypt) }
+    /** Unless [keyChanged], the stored key is left alone: it may be one that [settings] could not read just now. */
+    suspend fun save(settings: Settings, keyChanged: Boolean) {
+        val newKey = settings.tflKey.takeIf { keyChanged }
+        val encryptedKey = withContext(Dispatchers.IO) { newKey?.let(cipher::encrypt) }
         dataStore.edit { stored ->
             settings.metresPerSecond.forEach { (profile, speed) -> stored[profile.metresPerSecondKey] = speed }
             stored[ACTIVE_PACE] = settings.activeProfile.storedId
             stored[BUFFER_SECONDS] = settings.bufferSeconds
-            if (encryptedKey == null) stored.remove(ENCRYPTED_TFL_KEY) else stored[ENCRYPTED_TFL_KEY] = encryptedKey
-            stored.remove(PLAIN_TFL_KEY)
+            if (keyChanged) {
+                stored.remove(PLAIN_TFL_KEY)
+                if (encryptedKey == null) stored.remove(ENCRYPTED_TFL_KEY) else stored[ENCRYPTED_TFL_KEY] = encryptedKey
+            }
         }
     }
 

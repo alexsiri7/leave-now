@@ -29,9 +29,9 @@ class TflClientKeyTest {
         val tfl = tflClient(engine, settings)
         val defaults = settings.settings.first()
 
-        settings.save(defaults.copy(tflKey = TflKey("example")))
+        settings.save(defaults.copy(tflKey = TflKey("example")), keyChanged = true)
         tfl.searchStops("Canary Wharf")
-        settings.save(defaults.copy(tflKey = null))
+        settings.save(defaults.copy(tflKey = null), keyChanged = true)
         tfl.searchStops("Canary Wharf")
 
         assertEquals(listOf("example", null), engine.requestHistory.map { it.url.parameters["app_key"] })
