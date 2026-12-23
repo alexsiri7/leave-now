@@ -23,7 +23,7 @@ After adding or updating a dependency, on Linux as in CI, run:
 
 Review the diff before committing: a new key, or an artifact that used to be signed and no longer is, needs an explanation. Gradle never removes old entries, so delete those of versions no longer used. If CI still reports a missing entry, repeat the command with an empty `GRADLE_USER_HOME`.
 
-Google's groups come only from Google's repository and everything else only from Maven Central, as set in `settings.gradle.kts`. A plugin published only on the Gradle plugin portal needs that repository added back, limited to its groups.
+`androidx`, `com.android` and `com.google.android`, with their subgroups, come only from Google's repository, and everything else only from Maven Central. `settings.gradle.kts` sets this once, for plugins and libraries alike. A library that Google publishes only in its own repository under another group, such as `com.google.firebase`, needs that group added to the filter. A plugin published only on the Gradle plugin portal needs that repository added back, limited to its groups.
 
 ## Installing
 
