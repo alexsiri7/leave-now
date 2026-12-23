@@ -12,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
@@ -84,13 +85,79 @@ class TflClientTest {
 
     @Test
     fun `an ID that could reach another endpoint fails without a request`() {
+        val calls = TransportMode.entries.map<_, suspend TflClient.(String) -> Unit> { mode -> { departures(it, mode) } } +
+            { stopOptions(it) }
         for (id in listOf("../Line/victoria/Arrivals", "a/b")) {
-            val error = assertThrows(id, TflException::class.java) {
-                runBlocking { TflClient(respondingWith("stop-point-bus-stop")) { "SECRET" }.stopOptions(id) }
+            for (call in calls) {
+                val error = assertThrows(id, TflException::class.java) {
+                    runBlocking { TflClient(respondingWith("stop-point-bus-stop")) { "SECRET" }.call(id) }
+                }
+                assertEquals(id, TflFailure.Unexpected, error.failure)
             }
-            assertEquals(id, TflFailure.Unexpected, error.failure)
         }
         assertEquals(emptyList<Url>(), requests)
+    }
+
+    @Test
+    fun `departures come soonest first from the endpoint for the mode`() = runBlocking {
+        val expected = mapOf(
+            TransportMode.BUS to ("arrivals-bus" to "Arrivals"),
+            TransportMode.TUBE to ("arrivals-tube" to "Arrivals"),
+            TransportMode.DLR to ("arrivals-dlr" to "Arrivals"),
+            TransportMode.ELIZABETH_LINE to ("departures-elizabeth" to "ArrivalDepartures?lineIds=elizabeth"),
+        )
+        for ((mode, answer) in expected) {
+            requests.clear()
+            val departures = TflClient(respondingWith(answer.first)).departures("ID1", mode)
+
+            assertEquals(listOf("https://api.tfl.gov.uk/StopPoint/ID1/${answer.second}"), requests.map { it.toString() })
+            assertTrue(departures.size > 1)
+            assertEquals(departures.map { it.time }.sorted(), departures.map { it.time })
+        }
+    }
+
+    @Test
+    fun `Overground departures are asked for line by line, and the lines are looked up once`() = runBlocking {
+        val station = """{"id":"910GHGHI","commonName":"Highbury & Islington","lat":51.5,"lon":-0.1,
+            "lineModeGroups":[{"modeName":"tube","lineIdentifier":["victoria"]},
+            {"modeName":"overground","lineIdentifier":["mildmay","windrush"]}]}"""
+        val tfl = TflClient(
+            MockEngine {
+                requests += it.url
+                respondJson(if ("lineIds" in it.url.parameters) fixture("departures-overground") else station)
+            },
+        )
+
+        val departures = tfl.departures("910GHGHI", TransportMode.OVERGROUND)
+        tfl.departures("910GHGHI", TransportMode.OVERGROUND)
+
+        val lines = listOf("mildmay", "windrush")
+            .map { "https://api.tfl.gov.uk/StopPoint/910GHGHI/ArrivalDepartures?lineIds=$it" }
+        assertEquals(
+            listOf("https://api.tfl.gov.uk/StopPoint/910GHGHI") + lines + lines,
+            requests.map { it.toString() },
+        )
+        assertEquals(setOf(listOf("Mildmay"), listOf("Windrush")), departures.map { it.lines }.toSet())
+        assertEquals(departures.map { it.time }.sorted(), departures.map { it.time })
+    }
+
+    @Test
+    fun `an Overground station without lines is a failure, not an empty board, and is looked up again`() {
+        val tfl = TflClient(respondingWith("stop-point-bus-stop"))
+        repeat(2) {
+            val error = assertThrows(TflException::class.java) {
+                runBlocking { tfl.departures("490000038F", TransportMode.OVERGROUND) }
+            }
+            assertEquals(TflFailure.Unexpected, error.failure)
+        }
+        assertEquals(2, requests.size)
+    }
+
+    @Test
+    fun `no predictions is an empty list, not a failure`() = runBlocking {
+        val tfl = TflClient(respondingWith("arrivals-hub-empty"))
+
+        assertEquals(emptyList<Departure>(), tfl.departures("490013766E", TransportMode.BUS))
     }
 
     @Test

@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.settings.SettingsStore
 import net.interstellarai.leavenow.settings.TflKey
 import net.interstellarai.leavenow.storage.testCipher
+import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.fixture
 import net.interstellarai.leavenow.tfl.respondJson
 import org.junit.Assert.assertEquals
@@ -20,21 +21,31 @@ class TflClientKeyTest {
     val folder = TemporaryFolder()
 
     @Test
-    fun `a saved key is sent, and a removed one is not`() = runBlocking {
+    fun `requests go without a key until one is saved, and again once it is removed`() = runBlocking {
         val settings = SettingsStore(
             PreferenceDataStoreFactory.create(scope = this) { folder.root.resolve("settings.preferences_pb") },
             testCipher(),
         )
-        val engine = MockEngine { respondJson(fixture("search-canary-wharf")) }
+        val engine = MockEngine {
+            respondJson(fixture(if (it.url.encodedPath.endsWith("/Arrivals")) "arrivals-bus" else "search-canary-wharf"))
+        }
         val tfl = tflClient(engine, settings)
         val defaults = settings.settings.first()
+        suspend fun searchAndOpenBoard() {
+            tfl.searchStops("Canary Wharf")
+            tfl.departures("490013766E", TransportMode.BUS)
+        }
 
+        searchAndOpenBoard()
         settings.save(defaults.copy(tflKey = TflKey("example")), keyChanged = true)
-        tfl.searchStops("Canary Wharf")
+        searchAndOpenBoard()
         settings.save(defaults.copy(tflKey = null), keyChanged = true)
-        tfl.searchStops("Canary Wharf")
+        searchAndOpenBoard()
 
-        assertEquals(listOf("example", null), engine.requestHistory.map { it.url.parameters["app_key"] })
+        assertEquals(
+            listOf(null, null, "example", "example", null, null),
+            engine.requestHistory.map { it.url.parameters["app_key"] },
+        )
         coroutineContext.cancelChildren()
     }
 }
