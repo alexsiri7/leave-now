@@ -90,7 +90,7 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
             TflFailure.Unreachable
         } catch (_: Exception) {
             TflFailure.Unexpected
-        // Decoding a stop and walking its tree recurse into its children.
+        // Decoding a stop recurses into its children.
         } catch (_: StackOverflowError) {
             TflFailure.Unexpected
         }
