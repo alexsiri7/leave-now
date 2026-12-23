@@ -89,6 +89,14 @@ class TflClientTest {
         assertFalse(error.stackTraceToString().contains("SECRET"))
     }
 
+    /** Request URLs carry the key, and the plugin would log them. */
+    @Test
+    fun `Ktor's Logging plugin is not available to install`() {
+        assertThrows(ClassNotFoundException::class.java) {
+            Class.forName("io.ktor.client.plugins.logging.LoggingConfig")
+        }
+    }
+
     @Test
     fun `tells failures apart`() {
         assertEquals(
