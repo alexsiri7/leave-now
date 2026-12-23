@@ -26,12 +26,22 @@ The app SHALL send journey and stop requests only to TfL's API, over HTTPS.
 
 ### Requirement: The TfL key is the user's setting
 
-The user SHALL be able to enter their TfL API key in settings. The key MUST NOT appear in the repository, in the built app or in logs. Without a key the app SHALL still work within TfL's anonymous limits.
+The user SHALL be able to enter their TfL API key in settings. The key MUST NOT appear in the repository, in the built app or in logs. Without a key the app SHALL still work within TfL's anonymous limits. The key SHALL be stored encrypted, with a key held by Android Keystore. The one exception is a plain-text key from an earlier version that the phone cannot encrypt: it SHALL be kept as it was, and encrypting it tried again at the next start.
 
 #### Scenario: No key entered
 - GIVEN no key has been entered
 - WHEN the user opens a saved stop
 - THEN departures are requested without a key
+
+#### Scenario: Key stored by an earlier version
+- GIVEN an earlier version stored the key as plain text and the phone can encrypt it
+- WHEN the updated app first reads its settings
+- THEN the key still works and is no longer stored as plain text
+
+#### Scenario: Key cannot be read when another setting is saved
+- GIVEN a stored key that the phone temporarily cannot decrypt
+- WHEN the user saves another setting without touching the key
+- THEN the stored key is kept and works again once the phone can decrypt it
 
 ### Requirement: Location only on demand
 

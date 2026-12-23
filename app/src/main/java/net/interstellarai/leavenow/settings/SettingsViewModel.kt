@@ -20,10 +20,12 @@ class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
 
     /** Held here because a saveable state would copy the key into the activity's saved state. */
     val key = TextFieldState()
+    private var openedKey: TflKey? = null
 
     fun open() {
         viewModelScope.launch {
             val settings = store.settings.first()
+            openedKey = settings.tflKey
             key.setTextAndPlaceCursorAtEnd(settings.tflKey?.value.orEmpty())
             mutableForm.value = SettingsForm(settings)
         }
@@ -42,8 +44,14 @@ class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
             updateForm { it.copy(showErrors = true) }
             return
         }
+        val keyChanged = settings.tflKey != openedKey
         viewModelScope.launch {
-            store.save(settings)
+            try {
+                store.save(settings, keyChanged)
+            } catch (_: TflKeyCipherException) {
+                updateForm { it.copy(keyNotStored = true) }
+                return@launch
+            }
             back()
         }
     }
@@ -51,6 +59,7 @@ class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
     fun back() {
         mutableForm.value = null
         key.clearText()
+        openedKey = null
     }
 
     private fun updateForm(change: (SettingsForm) -> SettingsForm) = mutableForm.update { it?.let(change) }

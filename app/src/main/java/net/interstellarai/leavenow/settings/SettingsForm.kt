@@ -10,6 +10,7 @@ data class SettingsForm(
     val activeProfile: PaceProfile,
     val bufferSeconds: String,
     val showErrors: Boolean = false,
+    val keyNotStored: Boolean = false,
 ) {
     constructor(settings: Settings) : this(
         metresPerSecond = settings.metresPerSecond.mapValues { (_, speed) -> speed.toString() },

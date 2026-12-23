@@ -62,6 +62,7 @@
     <string name="key_title">TfL key</string>
     <string name="key_explanation">Optional. Without a key, TfL allows fewer requests.</string>
     <string name="key_label">Key</string>
+    <string name="key_not_stored">Nothing was saved, because this phone could not encrypt the key. Try again, or clear the key to save the rest.</string>
 
     <string name="location_title">Location</string>
     <string name="location_allowed">Precise location is allowed. It is read only when a distance to a stop is needed while you use the app.</string>
