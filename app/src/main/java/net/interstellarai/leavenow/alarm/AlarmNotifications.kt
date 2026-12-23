@@ -73,11 +73,17 @@ class AlarmNotifications(private val context: Context) {
         )
         return builder(channel)
             .setContentText(countdown?.arrival(context.resources))
-            .setSubText(countdown?.age(context.resources))
+            .setSubText(countdown?.let(::warnings))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null, label, end).build())
     }
+
+    /** In the one line that Android shows of these. Opening the app explains more. */
+    private fun warnings(countdown: Countdown): String? = listOfNotNull(
+        countdown.age(context.resources),
+        if (countdown.mayBeLate) context.getString(R.string.alarm_not_allowed) else null,
+    ).joinToString(" · ").ifEmpty { null }
 
     private fun builder(channel: String) = Notification.Builder(context, channel)
         .setSmallIcon(R.drawable.ic_alarm)

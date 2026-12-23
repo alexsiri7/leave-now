@@ -53,7 +53,7 @@ class AlarmService : Service() {
         // Again, because the service that ran before this one may have just released it.
         app.alarmWakeLock.acquire(AWAKE_FOR.inWholeMilliseconds)
         try {
-            val countdown = alarms.session.value?.countdown(Clock.System.now())
+            val countdown = alarms.session.value?.countdown(Clock.System.now(), alarms.mayBeLate.value)
             startForeground(AlarmNotifications.COUNTDOWN_ID, notifications.countdown(countdown))
         } catch (e: ForegroundServiceStartNotAllowedException) {
             Log.w("AlarmService", "Not allowed in the foreground", e)
@@ -141,7 +141,7 @@ class AlarmService : Service() {
             var shown: Countdown? = null
             while (true) {
                 alarms.tick()
-                val countdown = session.countdown(Clock.System.now())
+                val countdown = session.countdown(Clock.System.now(), alarms.mayBeLate.value)
                 if (countdown != shown) {
                     notifications.showCountdown(countdown)
                     if (!session.isActive) notifications.showSounding(countdown)

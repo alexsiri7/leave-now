@@ -11,8 +11,8 @@ import kotlin.time.Instant
 class SystemAlarm(private val context: Context) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
-    /** Replaces the time, or removes the alarm when [at] is null. Does nothing while Android does not allow it. */
-    fun set(at: Instant?) {
+    /** Replaces the time, or removes the alarm when [at] is null. Returns false if Android does not allow one. */
+    fun set(at: Instant?): Boolean {
         val due = PendingIntent.getBroadcast(
             context,
             0,
@@ -23,9 +23,11 @@ class SystemAlarm(private val context: Context) {
         )
         if (at == null) {
             alarmManager.cancel(due)
-        } else if (alarmManager.canScheduleExactAlarms()) {
+        } else {
+            if (!alarmManager.canScheduleExactAlarms()) return false
             alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilliseconds(), openApp(context)), due)
         }
+        return true
     }
 }
 

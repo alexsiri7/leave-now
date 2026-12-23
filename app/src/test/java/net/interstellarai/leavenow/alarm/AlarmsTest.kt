@@ -31,10 +31,16 @@ class AlarmsTest {
     private val session = alarmDueIn(6.minutes)
     private var now = alarmStart
     private var systemAlarm: Instant? = null
+    private var systemAlarmAllowed = true
 
     /** Each call stands for a new process. */
     private fun alarms(cipher: StorageCipher = this.cipher) =
-        Alarms(alarmStore(folder.root, cipher), { systemAlarm = it }, { now })
+        Alarms(alarmStore(folder.root, cipher), ::setSystemAlarm, { now })
+
+    private fun setSystemAlarm(at: Instant?): Boolean {
+        systemAlarm = at.takeIf { systemAlarmAllowed }
+        return at == null || systemAlarmAllowed
+    }
 
     @Test
     fun `the system alarm follows each prediction`() = runTest {
@@ -130,6 +136,49 @@ class AlarmsTest {
         assertNull(alarms.session.value)
         assertNull(systemAlarm)
         assertFalse(alarms.isStored)
+    }
+
+    @Test
+    fun `an alarm whose departure has gone is not started, and leaves the one there is`() = runTest {
+        val alarms = alarms()
+        val current = alarmDueIn(30.minutes, startedAt = alarmStart + 1.seconds)
+        alarms.start(current)
+        now += 12.minutes + 1.seconds
+
+        assertFalse(alarms.start(session))
+        assertEquals(current, alarms.session.value)
+        assertEquals(current.leaveAt, systemAlarm)
+        assertEquals(current, alarms().apply { restore() }.session.value)
+    }
+
+    @Test
+    fun `an alarm still follows its prediction when that cannot be stored`() = runTest {
+        val secretKey = testSecretKey()
+        var available = true
+        val alarms = alarms(StorageCipher { if (available) secretKey else throw KeyStoreException() })
+        alarms.start(session)
+        available = false
+
+        alarms.refreshed(session.startedAt, listOf(session.arrivingLater(3.minutes)))
+        assertEquals(alarmStart + 9.minutes, alarms.session.value?.leaveAt)
+        assertEquals(alarmStart + 9.minutes, systemAlarm)
+    }
+
+    @Test
+    fun `while Android refuses its own alarm this one may be late, until it is allowed again`() = runTest {
+        alarms().start(session)
+        systemAlarmAllowed = false
+
+        val alarms = alarms()
+        alarms.restore()
+        assertTrue(alarms.mayBeLate.value)
+        alarms.tick()
+        assertTrue(alarms.mayBeLate.value)
+
+        systemAlarmAllowed = true
+        alarms.tick()
+        assertFalse(alarms.mayBeLate.value)
+        assertEquals(session.leaveAt, systemAlarm)
     }
 
     @Test

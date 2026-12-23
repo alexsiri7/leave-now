@@ -18,16 +18,20 @@ import kotlin.time.Instant
  */
 class Alarms(
     private val store: AlarmStore,
-    /** Replaces the time at which Android wakes the app; null for none. */
-    private val setSystemAlarm: (Instant?) -> Unit,
+    /** Replaces the time at which Android wakes the app; null for none. Returns false if Android refuses. */
+    private val setSystemAlarm: (Instant?) -> Boolean,
     private val now: () -> Instant = Clock.System::now,
 ) {
     private val mutex = Mutex()
     private val mutableSession = MutableStateFlow<AlarmSession?>(null)
+    private val mutableMayBeLate = MutableStateFlow(false)
     private var restored = false
 
     /** Null when there is no alarm, or [restore] has not read it yet. */
     val session: StateFlow<AlarmSession?> = mutableSession.asStateFlow()
+
+    /** True while Android refuses to wake the app for the alarm, so only a process that keeps running can sound it. */
+    val mayBeLate: StateFlow<Boolean> = mutableMayBeLate.asStateFlow()
 
     val isStored: Boolean get() = store.exists()
 
@@ -52,15 +56,17 @@ class Alarms(
     }
 
     /**
-     * Replaces any alarm there was.
+     * Replaces any alarm there was. Returns false, and changes nothing, if the departure has already gone.
      *
      * @throws AlarmStorageException when it could not be stored, in which case nothing has changed.
      */
-    suspend fun start(session: AlarmSession) = changing {
+    suspend fun start(session: AlarmSession): Boolean = changing {
+        if (session.isGone(now())) return@changing false
         val started = session.tick(now())
         store.write(started)
         restored = true
         publish(started)
+        true
     }
 
     /** Does nothing unless [startedAt] is still that of the alarm, so a late answer cannot move a newer one. */
@@ -76,7 +82,11 @@ class Alarms(
     suspend fun tick() = changing {
         val current = session.value ?: return@changing
         val ticked = current.tick(now())
-        if (ticked != current) update(ticked)
+        when {
+            ticked != current -> update(ticked)
+            // The user may have allowed it since.
+            mayBeLate.value -> publish(current)
+        }
     }
 
     suspend fun end() = changing {
@@ -99,7 +109,7 @@ class Alarms(
     }
 
     private fun publish(session: AlarmSession?) {
-        setSystemAlarm(session?.takeIf { it.isActive }?.leaveAt)
+        mutableMayBeLate.value = !setSystemAlarm(session?.takeIf { it.isActive }?.leaveAt)
         mutableSession.value = session
     }
 

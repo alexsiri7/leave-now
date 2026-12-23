@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,26 +45,33 @@ import kotlin.time.Duration.Companion.seconds
 @Composable
 fun AlarmStatus(viewModel: AlarmViewModel) {
     val session by viewModel.session.collectAsState()
+    val mayBeLate by viewModel.mayBeLate.collectAsState()
     val problem by viewModel.problem.collectAsState()
     LifecycleResumeEffect(Unit) {
         viewModel.checkPermissions()
         onPauseOrDispose {}
     }
-    session?.let { AlarmCard(it, viewModel::end) }
+    session?.let { AlarmCard(it, mayBeLate, viewModel::end) }
     when (val shown = problem) {
         is Problem.NotAllowed -> NotAllowed(shown.missing, viewModel::dismissProblem)
-        Problem.NotStored -> AlertDialog(
-            onDismissRequest = viewModel::dismissProblem,
-            title = { Text(stringResource(R.string.alarm_not_set)) },
-            text = { Text(stringResource(R.string.alarm_not_stored)) },
-            confirmButton = { TextButton(viewModel::dismissProblem) { Text(stringResource(R.string.close)) } },
-        )
+        Problem.NotStored -> NotSet(R.string.alarm_not_stored, viewModel::dismissProblem)
+        Problem.DepartureGone -> NotSet(R.string.alarm_departure_gone, viewModel::dismissProblem)
         null -> Unit
     }
 }
 
 @Composable
-private fun AlarmCard(session: AlarmSession, onEnd: () -> Unit) {
+private fun NotSet(@StringRes reason: Int, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.alarm_not_set)) },
+        text = { Text(stringResource(reason)) },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.close)) } },
+    )
+}
+
+@Composable
+private fun AlarmCard(session: AlarmSession, mayBeLate: Boolean, onEnd: () -> Unit) {
     var now by remember { mutableStateOf(Clock.System.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -72,7 +80,7 @@ private fun AlarmCard(session: AlarmSession, onEnd: () -> Unit) {
         }
     }
     val resources = LocalResources.current
-    val countdown = session.countdown(now)
+    val countdown = session.countdown(now, mayBeLate)
     Card(Modifier.fillMaxWidth().padding(16.dp)) {
         Row(
             Modifier.padding(16.dp),
@@ -83,6 +91,10 @@ private fun AlarmCard(session: AlarmSession, onEnd: () -> Unit) {
                 Text(countdown.title(resources), style = MaterialTheme.typography.titleLarge)
                 Text(countdown.arrival(resources))
                 countdown.age(resources)?.let { Text(it) }
+                if (countdown.mayBeLate) {
+                    Text(stringResource(R.string.alarm_needs_exact_alarms))
+                    AllowExactAlarms()
+                }
             }
             Button(onEnd) {
                 Text(stringResource(if (session.isActive) R.string.alarm_cancel else R.string.alarm_stop))

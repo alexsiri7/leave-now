@@ -16,12 +16,14 @@ class AlarmViewModel(
     sealed interface Problem {
         data class NotAllowed(val requested: AlarmSession, val missing: Set<AlarmPermission>) : Problem
         data object NotStored : Problem
+        data object DepartureGone : Problem
     }
 
     private val mutableProblem = MutableStateFlow<Problem?>(null)
     val problem: StateFlow<Problem?> = mutableProblem.asStateFlow()
 
     val session: StateFlow<AlarmSession?> get() = alarms.session
+    val mayBeLate: StateFlow<Boolean> get() = alarms.mayBeLate
 
     /** Until everything it needs is allowed, only keeps the request. */
     fun start(requested: AlarmSession) {
@@ -33,8 +35,7 @@ class AlarmViewModel(
         mutableProblem.value = null
         viewModelScope.launch {
             try {
-                alarms.start(requested)
-                startService()
+                if (alarms.start(requested)) startService() else mutableProblem.value = Problem.DepartureGone
             } catch (_: AlarmStorageException) {
                 mutableProblem.value = Problem.NotStored
             }

@@ -15,6 +15,8 @@ data class Countdown(
     val minutesToArrival: Long,
     /** Null while the prediction is fresh. */
     val predictionAge: Duration?,
+    /** Android refuses to wake the app for it. */
+    val mayBeLate: Boolean = false,
 ) {
     fun title(resources: Resources): String = when (minutesToLeave) {
         null -> resources.getString(R.string.alarm_leave_now)
@@ -41,10 +43,11 @@ data class Countdown(
     }
 }
 
-fun AlarmSession.countdown(now: Instant) = Countdown(
+fun AlarmSession.countdown(now: Instant, mayBeLate: Boolean = false) = Countdown(
     minutesToLeave = if (isActive) leaveIn(now).inWholeMinutes.coerceAtLeast(0) else null,
     line = followed.departure.lines.joinToString("/"),
     destination = followed.departure.destination,
     minutesToArrival = (followed.departure.time - now).inWholeMinutes.coerceAtLeast(0),
     predictionAge = predictionAge(now).takeIf { isStale(now) },
+    mayBeLate = mayBeLate,
 )

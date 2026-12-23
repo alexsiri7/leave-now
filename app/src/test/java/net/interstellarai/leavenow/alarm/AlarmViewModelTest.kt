@@ -32,6 +32,7 @@ class AlarmViewModelTest {
 
     private val session = alarmDueIn(6.minutes)
     private var missing = emptySet<AlarmPermission>()
+    private var now = alarmStart
     private var serviceStarts = 0
 
     @Before
@@ -41,7 +42,7 @@ class AlarmViewModelTest {
     fun resetMain() = Dispatchers.resetMain()
 
     private fun alarms(cipher: StorageCipher = testCipher()) =
-        Alarms(alarmStore(folder.root, cipher), {}, { alarmStart })
+        Alarms(alarmStore(folder.root, cipher), { true }, { now })
 
     private fun viewModel(alarms: Alarms) = AlarmViewModel(alarms, { missing }, { serviceStarts++ })
 
@@ -79,6 +80,20 @@ class AlarmViewModelTest {
         viewModel.checkPermissions()
 
         assertNull(viewModel.session.value)
+    }
+
+    @Test
+    fun `a request whose departure went before it was allowed starts nothing, and says so`() {
+        val viewModel = viewModel(alarms())
+        missing = setOf(AlarmPermission.ExactAlarms)
+        viewModel.start(session)
+        now += 60.minutes
+        missing = emptySet()
+        viewModel.checkPermissions()
+
+        assertEquals(Problem.DepartureGone, viewModel.problem.value)
+        assertNull(viewModel.session.value)
+        assertEquals(0, serviceStarts)
     }
 
     @Test
