@@ -248,8 +248,10 @@ class StopsViewModelTest {
             { changeName("  ") },
             { changeExactWalk("3.5") },
             { changeExactWalk("-1") },
+            { changeExactWalk("3601") },
             { changeEntryOverhead("") },
             { changeEntryOverhead("-1") },
+            { changeEntryOverhead("3601") },
         )
         invalidEdits.forEach { edit ->
             act {

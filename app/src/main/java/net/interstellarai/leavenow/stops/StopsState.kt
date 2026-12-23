@@ -5,6 +5,9 @@ import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 
+/** For the exact walk time and the entry overhead alike. */
+val ACCEPTED_WALK_SECONDS = 0..3600
+
 data class StopsState(
     /** Null until the database has answered. */
     val savedStops: List<SavedStop>? = null,
@@ -69,6 +72,6 @@ sealed interface Screen {
             )
         }
 
-        private fun String.toSeconds(): Int? = trim().toIntOrNull()?.takeIf { it >= 0 }
+        private fun String.toSeconds(): Int? = trim().toIntOrNull()?.takeIf { it in ACCEPTED_WALK_SECONDS }
     }
 }
