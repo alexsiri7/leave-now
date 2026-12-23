@@ -6,7 +6,7 @@ Personal Android app for London public transport: live departures judged by your
 Needs JDK 21 and the Android SDK.
 
 ```bash
-./gradlew assembleRelease testDebugUnitTest lint
+./gradlew assembleRelease bundleRelease testDebugUnitTest lint
 ```
 
 Keep logic such as walk time, catchability and alarm state free of Android types, so it runs in JVM unit tests under `app/src/test`.
@@ -18,7 +18,7 @@ Gradle refuses any plugin or library that does not match `gradle/verification-me
 After adding or updating a dependency, on Linux as in CI, run:
 
 ```bash
-./gradlew --write-verification-metadata sha256,pgp --export-keys help assembleRelease testDebugUnitTest lint
+./gradlew --write-verification-metadata sha256,pgp --export-keys help assembleRelease bundleRelease testDebugUnitTest lint
 ```
 
 Review the diff before committing: a new key, or an artifact that used to be signed and no longer is, needs an explanation. Gradle never removes old entries, so delete those of versions no longer used. If CI still reports a missing entry, repeat the command with an empty `GRADLE_USER_HOME`.
@@ -43,9 +43,29 @@ adb install -r leave-now.apk
 
 The version code is the number of commits on `main`, so rewriting its history can stop updates installing.
 
+## Google Play
+
+Every push to `main` also publishes a signed app bundle, `leave-now.aab`, as the `leave-now-bundle-<commit>` artifact.
+
+Play's API cannot take an app's very first upload, so do that one by hand: create the app in Play Console and upload the bundle to the internal testing track. Before that upload, choose the app signing key in Play Console. If Google generates it, the Play version cannot update an APK installed from CI, or the other way round: switching means uninstalling, which erases the app's data. To avoid that, give Play the existing key from Doppler as the app signing key.
+
+To install from Play, add your Google account as an internal tester in Play Console, then open the opt-in link from there on your phone.
+
+After the first upload, CI can upload every later bundle to the internal testing track. In a Google Cloud project, enable the Google Play Android Developer API and create a service account. Give that account permission to release to testing tracks in Play Console, then store its JSON key:
+
+```bash
+gh secret set PLAY_SERVICE_ACCOUNT_JSON -R alexsiri7/leave-now < service-account.json
+```
+
+Without that secret, CI skips the upload and stays green. While Play Console still shows the app itself as a draft, Play refuses anything but draft releases. Until that changes, set the Actions variable `PLAY_RELEASE_STATUS` to `draft` and roll each release out by hand in Play Console:
+
+```bash
+gh variable set PLAY_RELEASE_STATUS -R alexsiri7/leave-now --body draft
+```
+
 ## Signing
 
-CI signs the APK with one key, kept in the Doppler project `shared`, config `stg_leave_now`, as `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. The `stg` is only where it sits: this is the app's permanent key. Pull requests never receive it and build unsigned. On `main`, a separate CI job that runs no Gradle or test code fetches the key and signs the APK the build job produced.
+CI signs the APK and the Play bundle with one key, kept in the Doppler project `shared`, config `stg_leave_now`, as `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. The `stg` is only where it sits: this is the app's permanent key. Pull requests never receive it and build unsigned. On `main`, a separate CI job that runs no Gradle or test code fetches the key and signs what the build job produced.
 
 **Never replace the key.** Android refuses an update signed with a different one, and reinstalling the app erases its data.
 
