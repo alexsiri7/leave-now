@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.stops
 
+import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
@@ -63,6 +64,19 @@ data class BoardState(
     private fun distanceFrom(location: LocationResult.Found) = WalkDistance.StraightLine(
         location.coordinates.straightLineMetresTo(Coordinates(stop.latitude, stop.longitude)),
     )
+
+    /** Null when no time to leave is known for [departure], or it has already gone. */
+    fun alarmFor(departure: Departure, now: Instant): AlarmSession? {
+        if (departure.status != Departure.Status.Expected || departure.time < now) return null
+        return AlarmSession(
+            startedAt = now,
+            stop.naptanId,
+            stop.mode,
+            AlarmSession.Sighting(departure, readAt = loaded?.at ?: return null),
+            walkSeconds = (walk as? Walk.Known)?.seconds ?: return null,
+            bufferSeconds = settings?.bufferSeconds ?: return null,
+        )
+    }
 
     fun rows(now: Instant): List<Row> {
         val walkSeconds = (walk as? Walk.Known)?.seconds

@@ -3,6 +3,7 @@
 
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
 
     <string name="saved_title">Saved stops</string>
     <string name="saved_empty">No saved stops yet. Search for one you travel from.</string>
@@ -26,6 +27,29 @@
     <string name="board_cancelled">Cancelled</string>
     <string name="board_no_estimate">Delayed, no estimate</string>
     <string name="board_scheduled">Scheduled %s</string>
+
+    <string name="alarm_set">Set alarm</string>
+    <string name="alarm_cancel">Cancel alarm</string>
+    <string name="alarm_stop">Stop</string>
+    <string name="alarm_leave_in">Leave in %d min</string>
+    <string name="alarm_leave_soon">Leave in less than 1 min</string>
+    <string name="alarm_leave_now">Leave now</string>
+    <string name="alarm_departure">%1$s to %2$s</string>
+    <string name="alarm_arrival">%1$s arrives in %2$d min</string>
+    <string name="alarm_arrival_due">%s is due</string>
+    <string name="alarm_data_age_seconds">TfL data is %d s old</string>
+    <string name="alarm_data_age_minutes">TfL data is %d min old</string>
+    <string name="alarm_restoring">Reading your alarm…</string>
+    <string name="alarm_missed">You missed the time to leave</string>
+    <string name="alarm_channel_countdown">Countdown</string>
+    <string name="alarm_channel_alarm">Time to leave</string>
+    <string name="alarm_not_set">No alarm is set yet</string>
+    <string name="alarm_not_stored">This phone could not store the alarm. Try again.</string>
+    <string name="alarm_needs_notifications">Notifications are not allowed. The countdown and the button that stops the alarm are in one.</string>
+    <string name="alarm_needs_exact_alarms">Alarms are not allowed. Without them, Android can delay the alarm until it is too late to leave.</string>
+    <string name="alarm_allow_notifications">Allow notifications</string>
+    <string name="alarm_open_notification_settings">Open notification settings</string>
+    <string name="alarm_open_exact_alarm_settings">Open alarm settings</string>
 
     <string name="search_label">Stop or station name</string>
     <string name="search">Search</string>

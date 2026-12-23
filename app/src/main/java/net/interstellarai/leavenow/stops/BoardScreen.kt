@@ -32,6 +32,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TflFailure
 import kotlin.time.Clock
@@ -46,6 +47,7 @@ internal fun Board(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onOpenSettings: () -> Unit,
+    onStartAlarm: (AlarmSession) -> Unit,
 ) {
     var now by remember { mutableStateOf(Clock.System.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -71,7 +73,13 @@ internal fun Board(
                 Freshness(state, now, onOpenSettings)
             }
         }
-        items(state.rows(now)) { DepartureRow(it) }
+        items(state.rows(now)) { row ->
+            DepartureRow(
+                row,
+                canStartAlarm = state.alarmFor(row.departure, now) != null,
+                onStartAlarm = { state.alarmFor(row.departure, Clock.System.now())?.let(onStartAlarm) },
+            )
+        }
     }
 }
 
@@ -114,7 +122,7 @@ private fun age(age: Duration) =
     }
 
 @Composable
-private fun DepartureRow(row: BoardState.Row) {
+private fun DepartureRow(row: BoardState.Row, canStartAlarm: Boolean, onStartAlarm: () -> Unit) {
     val departure = row.departure
     val color =
         if (row.catchable == false) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f) else Color.Unspecified
@@ -131,6 +139,7 @@ private fun DepartureRow(row: BoardState.Row) {
                 color = color,
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (canStartAlarm) TextButton(onStartAlarm) { Text(stringResource(R.string.alarm_set)) }
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(countdown(row), color = color, style = MaterialTheme.typography.titleMedium)

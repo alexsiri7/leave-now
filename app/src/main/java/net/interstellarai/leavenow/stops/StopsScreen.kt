@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.location.preciseLocationAllowed
 import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.TflFailure
@@ -46,6 +47,7 @@ fun StopsScreen(
     viewModel: StopsViewModel,
     board: BoardViewModel,
     onOpenSettings: () -> Unit,
+    onStartAlarm: (AlarmSession) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
@@ -54,7 +56,7 @@ fun StopsScreen(
         when (val screen = state.screen) {
             Screen.Saved -> SavedStops(state, viewModel, onOpenSettings)
             is Screen.Board -> state.savedStops?.find { it.naptanId == screen.naptanId }?.let { stop ->
-                Board(stop, board, viewModel::back, onEdit = { viewModel.editSaved(stop) }, onOpenSettings)
+                Board(stop, board, viewModel::back, { viewModel.editSaved(stop) }, onOpenSettings, onStartAlarm)
             }
             is Screen.Search -> Search(screen, viewModel)
             is Screen.Choose -> Choose(screen, state.savedStops.orEmpty(), viewModel)

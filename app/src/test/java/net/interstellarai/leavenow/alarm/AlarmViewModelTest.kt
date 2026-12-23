@@ -1,0 +1,93 @@
+package net.interstellarai.leavenow.alarm
+
+import android.app.Application
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import net.interstellarai.leavenow.alarm.AlarmViewModel.Problem
+import net.interstellarai.leavenow.storage.StorageCipher
+import net.interstellarai.leavenow.storage.testCipher
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.security.KeyStoreException
+import kotlin.time.Duration.Companion.minutes
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class AlarmViewModelTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val session = alarmDueIn(6.minutes)
+    private var missing = emptySet<AlarmPermission>()
+    private var serviceStarts = 0
+
+    @Before
+    fun setMain() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @After
+    fun resetMain() = Dispatchers.resetMain()
+
+    private fun alarms(cipher: StorageCipher = testCipher()) =
+        Alarms(alarmStore(folder.root, cipher), {}, { alarmStart })
+
+    private fun viewModel(alarms: Alarms) = AlarmViewModel(alarms, { missing }, { serviceStarts++ })
+
+    @Test
+    fun `with either permission missing no alarm is set, and it starts once both are allowed`() {
+        for (permission in AlarmPermission.entries) {
+            val alarms = alarms()
+            val viewModel = viewModel(alarms)
+            serviceStarts = 0
+            missing = setOf(permission)
+            viewModel.start(session)
+            viewModel.checkPermissions()
+
+            assertEquals(Problem.NotAllowed(session, missing), viewModel.problem.value)
+            assertNull(viewModel.session.value)
+            assertFalse(alarms.isStored)
+            assertEquals(0, serviceStarts)
+
+            missing = emptySet()
+            viewModel.checkPermissions()
+            assertNull(viewModel.problem.value)
+            assertEquals(session, viewModel.session.value)
+            assertEquals(1, serviceStarts)
+            viewModel.end()
+        }
+    }
+
+    @Test
+    fun `a dismissed request does not start later`() {
+        val viewModel = viewModel(alarms())
+        missing = setOf(AlarmPermission.ExactAlarms)
+        viewModel.start(session)
+        viewModel.dismissProblem()
+        missing = emptySet()
+        viewModel.checkPermissions()
+
+        assertNull(viewModel.session.value)
+    }
+
+    @Test
+    fun `an alarm that cannot be stored is reported and not shown as set`() {
+        val viewModel = viewModel(alarms(StorageCipher { throw KeyStoreException() }))
+        viewModel.start(session)
+
+        assertEquals(Problem.NotStored, viewModel.problem.value)
+        assertNull(viewModel.session.value)
+        assertEquals(0, serviceStarts)
+    }
+}
