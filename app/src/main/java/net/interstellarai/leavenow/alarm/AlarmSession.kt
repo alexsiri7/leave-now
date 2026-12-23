@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.walk.isCatchable
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -40,9 +41,10 @@ data class AlarmSession(
         @SerialName("dropped")
         data class Dropped(val next: Sighting?) : State
 
+        /** [drop] is set when the followed departure had dropped, so this may not be one to leave for. */
         @Serializable
         @SerialName("triggered")
-        data object Triggered : State
+        data class Triggered(val drop: Dropped? = null) : State
 
         @Serializable
         @SerialName("cancelled")
@@ -51,11 +53,16 @@ data class AlarmSession(
 
     val isActive get() = state is State.Monitoring || state is State.Dropped
 
-    /** Zero or below once it is time to go. */
-    fun leaveIn(now: Instant): Duration = leaveIn(followed.departure, now)
+    private val drop: State.Dropped?
+        get() = when (state) {
+            is State.Dropped -> state
+            is State.Triggered -> state.drop
+            is State.Monitoring, State.Cancelled -> null
+        }
 
-    private fun leaveIn(departure: Departure, now: Instant) =
-        departure.time - now - (walkSeconds.seconds + bufferSeconds.seconds)
+    /** Zero or below once it is time to go. */
+    fun leaveIn(now: Instant): Duration =
+        followed.departure.time - now - (walkSeconds.seconds + bufferSeconds.seconds)
 
     fun predictionAge(now: Instant): Duration = now - followed.readAt
 
@@ -68,9 +75,9 @@ data class AlarmSession(
         }
     }
 
-    /** Call when [leaveIn] may have reached zero. Triggers at most once, because a triggered session stays so. */
+    /** Call when [leaveIn] may have reached zero. Triggers once, unless [followNext] then moves the alarm. */
     fun tick(now: Instant): AlarmSession =
-        if (isActive && leaveIn(now) <= Duration.ZERO) copy(state = State.Triggered) else this
+        if (isActive && leaveIn(now) <= Duration.ZERO) copy(state = State.Triggered(drop)) else this
 
     /** [departures] is TfL's whole answer for the stop. */
     fun refreshed(departures: List<Departure>, now: Instant): AlarmSession {
@@ -95,7 +102,8 @@ data class AlarmSession(
             if (missed < DROPPED_AFTER || hasLikelyLeft) return State.Monitoring(missed)
         }
         val next = departures
-            .filter { it.status == Departure.Status.Expected && leaveIn(it, now) >= Duration.ZERO }
+            .filter { it.status == Departure.Status.Expected }
+            .filter { isCatchable(it.time - now, walkSeconds, bufferSeconds) }
             .filter { it.isAlternativeTo(followed.departure, mode) }
             .minByOrNull { it.time }
         return State.Dropped(next?.let { Sighting(it, now) })
@@ -104,9 +112,9 @@ data class AlarmSession(
     fun refreshFailed(now: Instant): AlarmSession =
         if (isActive) copy(lastRefreshFailed = true).tick(now) else this
 
-    /** Moves a dropped alarm to the departure it offers. Does nothing when there is none. */
+    /** Moves the alarm to the departure offered after a drop, even once triggered. Does nothing without an offer. */
     fun followNext(): AlarmSession {
-        val next = (state as? State.Dropped)?.next ?: return this
+        val next = drop?.next ?: return this
         return copy(followed = next, state = State.Monitoring())
     }
 

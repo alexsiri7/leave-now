@@ -96,16 +96,57 @@ class AlarmSessionTest {
         assertEquals("Bank" to at("07:31:20"), next?.destination to next?.time)
     }
 
+    private val tubeTrain = recorded("arrivals-tube", TransportMode.TUBE).single { it.vehicleId == "072" }
+
     @Test
     fun `what TfL leaves out of one answer is kept from the one before`() {
-        val trains = recorded("arrivals-dlr", TransportMode.DLR)
-        val train = trains.single { it.destination == "Bank" && it.time == at("07:26:19") }
-        val now = at("07:19:19")
-        val bare = train.copy(destination = null, direction = null, platforms = emptyList())
+        val train = tubeTrain.copy(lines = listOf("Metropolitan", "Hammersmith & City"))
+        val now = train.time - 6.minutes
+        val bare = train.copy(
+            lines = listOf("Metropolitan"),
+            destination = null,
+            platforms = emptyList(),
+            vehicleId = null,
+            direction = null,
+        )
 
-        val session = follow(train, TransportMode.DLR, now).refreshed(listOf(bare), now + 30.seconds)
+        val session = follow(train, TransportMode.TUBE, now).refreshed(listOf(bare), now + 30.seconds)
 
-        assertEquals(train, session.followed.departure)
+        assertEquals(Sighting(train, now + 30.seconds), session.followed)
+    }
+
+    @Test
+    fun `a train that differs in one thing that identifies it is not followed`() {
+        fun stateAfter(followed: Departure, mode: TransportMode, other: Departure) =
+            follow(followed, mode, followed.time - 6.minutes)
+                .refreshed(listOf(other), followed.time - 5.minutes).state
+
+        val withoutDestination = tubeTrain.copy(destination = null)
+        val others = listOf(
+            tubeTrain to tubeTrain.copy(lines = listOf("Victoria")),
+            tubeTrain to tubeTrain.copy(vehicleId = "164"),
+            tubeTrain to tubeTrain.copy(platforms = listOf("Northbound - Platform 7")),
+            tubeTrain to tubeTrain.copy(destination = "Kennington via Bank"),
+            withoutDestination to withoutDestination.copy(direction = "outbound"),
+        )
+        for ((followed, other) in others) {
+            assertEquals("$other", State.Monitoring(missed = 1), stateAfter(followed, TransportMode.TUBE, other))
+        }
+        assertEquals(
+            State.Monitoring(missed = 1),
+            stateAfter(elizabethTrain, TransportMode.ELIZABETH_LINE, elizabethTrain.copy(destination = "Shenfield")),
+        )
+    }
+
+    @Test
+    fun `a known vehicle ID finds a train that moved far, even with an unidentified one closer`() {
+        val now = tubeTrain.time - 6.minutes
+        val session = follow(tubeTrain, TransportMode.TUBE, now)
+        val delayed = tubeTrain.copy(time = tubeTrain.time + 5.minutes)
+        val unidentified = tubeTrain.copy(vehicleId = null)
+
+        assertEquals(delayed, session.refreshed(listOf(delayed), now).followed.departure)
+        assertEquals(delayed, session.refreshed(listOf(unidentified, delayed), now).followed.departure)
     }
 
     @Test
@@ -138,7 +179,42 @@ class AlarmSessionTest {
         val dropped = droppedBus()
 
         assertEquals(dropped, dropped.tick(bus.time - 1.seconds))
-        assertEquals(State.Triggered, dropped.tick(bus.time).state)
+        val triggered = dropped.tick(bus.time)
+        assertEquals(State.Triggered(dropped.state as State.Dropped), triggered.state)
+        assertEquals(dropped.followNext(), triggered.followNext())
+    }
+
+    @Test
+    fun `a drop found when it is already time to leave is reported with the next bus`() {
+        val now = bus.time - 390.seconds
+        val next = nextBus.copy(time = now + 14.minutes)
+        val departures = withoutBus.filterNot { "87" in it.lines } + next
+
+        val session = follow(bus, TransportMode.BUS, now, walk = 360)
+            .refreshed(departures, now + 10.seconds)
+            .refreshed(departures, now + 40.seconds)
+
+        assertEquals(State.Triggered(State.Dropped(Sighting(next, now + 40.seconds))), session.state)
+    }
+
+    @Test
+    fun `a bus seen between two misses is not dropped`() {
+        val session = followBus()
+            .refreshed(withoutBus, sixMinutesBefore + 30.seconds)
+            .refreshed(buses, sixMinutesBefore + 60.seconds)
+            .refreshed(withoutBus, sixMinutesBefore + 90.seconds)
+
+        assertEquals(State.Monitoring(missed = 1), session.state)
+    }
+
+    @Test
+    fun `the bus offered after a drop is kept up to date`() {
+        val now = sixMinutesBefore + 90.seconds
+        val next = nextBus.copy(time = nextBus.time + 1.minutes)
+
+        val session = droppedBus().refreshed(withoutBus.replacing(nextBus, next), now)
+
+        assertEquals(State.Dropped(Sighting(next, now)), session.state)
     }
 
     @Test
@@ -241,7 +317,7 @@ class AlarmSessionTest {
         val session = followBus()
         assertEquals(session, session.tick(bus.time - 1.seconds))
         val triggered = session.tick(bus.time)
-        assertEquals(State.Triggered, triggered.state)
+        assertEquals(State.Triggered(), triggered.state)
         assertEquals(State.Cancelled, session.cancel().state)
 
         for (finished in listOf(triggered, session.cancel())) {
@@ -255,8 +331,8 @@ class AlarmSessionTest {
 
     @Test
     fun `a refresh that brings the bus too close, or fails too late, triggers the alarm`() {
-        assertEquals(State.Triggered, followBus().refreshed(buses.later(-6.minutes), sixMinutesBefore).state)
-        assertEquals(State.Triggered, followBus().refreshFailed(bus.time).state)
+        assertEquals(State.Triggered(), followBus().refreshed(buses.later(-6.minutes), sixMinutesBefore).state)
+        assertEquals(State.Triggered(), followBus().refreshFailed(bus.time).state)
     }
 
     @Test
@@ -276,7 +352,10 @@ class AlarmSessionTest {
         val monitoring = followBus().refreshFailed(sixMinutesBefore)
         val train = follow(elizabethTrain, TransportMode.ELIZABETH_LINE, at("07:19:00"), walk = 360, buffer = 60)
 
-        for (session in listOf(monitoring, droppedBus(), monitoring.tick(bus.time), monitoring.cancel(), train)) {
+        val dropped = droppedBus()
+        val triggered = listOf(monitoring.tick(bus.time), dropped.tick(bus.time))
+
+        for (session in triggered + listOf(monitoring, dropped, monitoring.cancel(), train)) {
             assertEquals(session, Json.decodeFromString<AlarmSession>(Json.encodeToString(session)))
         }
     }
