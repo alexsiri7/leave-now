@@ -1,7 +1,6 @@
 package net.interstellarai.leavenow.alarm
 
 import android.util.AtomicFile
-import androidx.core.util.tryWrite
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -9,6 +8,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.StorageCipherException
+import net.interstellarai.leavenow.storage.writeDurably
 import java.io.File
 import java.io.IOException
 
@@ -30,13 +30,7 @@ class AlarmStore(
     }
 
     suspend fun write(session: AlarmSession) = orStorageException {
-        val encrypted = cipher.encrypt(json.encodeToString(session).encodeToByteArray())
-        // AtomicFile only logs a failed sync or rename.
-        file.tryWrite {
-            it.write(encrypted)
-            it.fd.sync()
-        }
-        if (!file.readFully().contentEquals(encrypted)) throw IOException("The alarm was not written")
+        file.writeDurably(cipher.encrypt(json.encodeToString(session).encodeToByteArray()))
     }
 
     suspend fun delete() = withContext(io) { file.delete() }

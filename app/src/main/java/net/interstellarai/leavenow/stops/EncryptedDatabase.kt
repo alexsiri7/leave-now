@@ -4,13 +4,13 @@ import android.content.Context
 import android.database.SQLException
 import android.util.AtomicFile
 import android.util.Log
-import androidx.core.util.tryWrite
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.StorageCipherException
+import net.interstellarai.leavenow.storage.writeDurably
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 import net.zetetic.database.sqlcipher.SQLiteNotADatabaseException
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
@@ -152,13 +152,8 @@ private class EncryptedOpenHelper(
 
     private fun storedKey(): ByteArray = cipher.decrypt(keyFile.readFully())
 
-    /** [AtomicFile] only logs a failed sync or rename, so this syncs itself and returns the key that the file holds. */
     private fun storeNewKey(): ByteArray {
-        val encryptedKey = cipher.encrypt(ByteArray(KEY_BYTES).also(SecureRandom()::nextBytes))
-        keyFile.tryWrite {
-            it.write(encryptedKey)
-            it.fd.sync()
-        }
+        keyFile.writeDurably(cipher.encrypt(ByteArray(KEY_BYTES).also(SecureRandom()::nextBytes)))
         return storedKey()
     }
 
