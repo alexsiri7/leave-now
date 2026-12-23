@@ -58,7 +58,7 @@ fun SettingsScreen(form: SettingsForm, viewModel: SettingsViewModel, modifier: M
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
         Paces(form, viewModel)
         Buffer(form, viewModel)
-        Key(viewModel.key)
+        Key(viewModel.key, form.keyNotStored)
         Button(viewModel::save) { Text(stringResource(R.string.save)) }
         LocationAccess()
     }
@@ -122,13 +122,15 @@ private fun Buffer(form: SettingsForm, viewModel: SettingsViewModel) {
 }
 
 @Composable
-private fun Key(state: TextFieldState) {
+private fun Key(state: TextFieldState, notStored: Boolean) {
     SectionTitle(R.string.key_title)
     Text(stringResource(R.string.key_explanation))
     OutlinedSecureTextField(
         state = state,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(R.string.key_label)) },
+        supportingText = if (notStored) { { Text(stringResource(R.string.key_not_stored)) } } else null,
+        isError = notStored,
         // The default shows each character briefly as it is typed.
         textObfuscationMode = TextObfuscationMode.Hidden,
     )

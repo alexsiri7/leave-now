@@ -43,7 +43,12 @@ class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
             return
         }
         viewModelScope.launch {
-            store.save(settings)
+            try {
+                store.save(settings)
+            } catch (_: TflKeyCipherException) {
+                updateForm { it.copy(keyNotStored = true) }
+                return@launch
+            }
             back()
         }
     }
