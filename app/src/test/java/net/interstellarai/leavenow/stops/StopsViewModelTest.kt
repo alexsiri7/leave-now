@@ -259,6 +259,27 @@ class StopsViewModelTest {
     }
 
     @Test
+    fun `a stop being opened when the database turns out to be locked is abandoned`() {
+        val lockedLookup = { dao: SavedStopDao ->
+            object : SavedStopDao by UnansweredList(dao) {
+                override suspend fun find(naptanId: String) =
+                    throw DatabaseLockedException(ProviderException("Keystore failed"))
+            }
+        }
+
+        restart(lockedLookup)
+        openResult("490000038F") // Its only option is opened at once.
+        assertEquals(Screen.Saved, awaitState { it.savedStopsLocked }.screen)
+
+        restart(lockedLookup)
+        openResult("HUBCAW")
+        val options = awaitScreen<Screen.Choose> { it.status is Screen.Choose.Status.Options }
+            .status as Screen.Choose.Status.Options
+        act { chooseOption(options.options.first()) }
+        assertEquals(Screen.Saved, awaitState { it.savedStopsLocked }.screen)
+    }
+
+    @Test
     fun `a saved stop opened from a search before the saved list has loaded keeps its name and times`() {
         saveHomeStop()
         openOption("910GLIVST", "910GLIVST", TransportMode.OVERGROUND)
