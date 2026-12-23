@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.stops
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,7 +63,7 @@ private fun SavedStops(stops: List<SavedStop>?, viewModel: StopsViewModel, onOpe
     if (stops.isEmpty()) Text(stringResource(R.string.saved_empty))
     LazyColumn {
         items(stops) { stop ->
-            StopRow(stop.name, listOf(stop.mode.label)) { viewModel.openSaved(stop) }
+            StopRow(stop.name, listOf(stringResource(stop.mode.label))) { viewModel.openSaved(stop) }
         }
     }
 }
@@ -98,9 +99,18 @@ private fun Search(screen: Screen.Search, viewModel: StopsViewModel) {
     }
 }
 
+private val TransportMode.label
+    @StringRes get() = when (this) {
+        TransportMode.BUS -> R.string.mode_bus
+        TransportMode.TUBE -> R.string.mode_tube
+        TransportMode.OVERGROUND -> R.string.mode_overground
+        TransportMode.ELIZABETH_LINE -> R.string.mode_elizabeth_line
+        TransportMode.DLR -> R.string.mode_dlr
+    }
+
 @Composable
 private fun StopSearchResult.details(): List<String> {
-    val covered = TransportMode.entries.filter { it.tflId in modes }.joinToString { it.label }
+    val covered = TransportMode.entries.filter { it.tflId in modes }.map { stringResource(it.label) }.joinToString()
     return listOfNotNull(covered, towards?.let { stringResource(R.string.towards, it) })
 }
 
@@ -116,7 +126,7 @@ private fun Choose(screen: Screen.Choose, savedStops: List<SavedStop>, viewModel
                 items(status.options) { option ->
                     val saved = savedStops.find { it.naptanId == option.naptanId }
                     val details = listOfNotNull(
-                        option.mode.label,
+                        stringResource(option.mode.label),
                         option.direction,
                         saved?.let { stringResource(R.string.saved_as, it.name) },
                     )
@@ -135,37 +145,42 @@ private fun Edit(screen: Screen.Edit, viewModel: StopsViewModel) {
             stringResource(if (isSaved) R.string.edit_saved_title else R.string.edit_new_title),
             viewModel::back,
         )
-        Text(listOfNotNull(screen.mode.label, screen.direction).joinToString(" · "))
+        Text(listOfNotNull(stringResource(screen.mode.label), screen.direction).joinToString(" · "))
         if (screen.savedMode != null && screen.savedMode != screen.mode) {
-            Text(stringResource(R.string.mode_changes, screen.savedMode.label, screen.mode.label))
+            Text(stringResource(R.string.mode_changes, stringResource(screen.savedMode.label), stringResource(screen.mode.label)))
         }
-        Field(
-            value = screen.name,
-            onValueChange = viewModel::changeName,
-            label = stringResource(R.string.name_label),
-            error = stringResource(R.string.name_error).takeIf { screen.showErrors && !screen.nameIsValid },
-        )
-        Field(
-            value = screen.exactWalkSeconds,
-            onValueChange = viewModel::changeExactWalk,
-            label = stringResource(R.string.exact_walk_label),
-            error = stringResource(R.string.exact_walk_error)
-                .takeIf { screen.showErrors && !screen.exactWalkIsValid },
-            keyboardType = KeyboardType.Number,
-        )
-        Field(
-            value = screen.entryOverheadSeconds,
-            onValueChange = viewModel::changeEntryOverhead,
-            label = stringResource(R.string.entry_overhead_label),
-            error = stringResource(R.string.entry_overhead_error)
-                .takeIf { screen.showErrors && !screen.entryOverheadIsValid },
-            keyboardType = KeyboardType.Number,
-        )
+        EditFields(screen, viewModel)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(viewModel::save) { Text(stringResource(R.string.save)) }
             if (isSaved) RemoveButton(viewModel::remove)
         }
     }
+}
+
+@Composable
+private fun EditFields(screen: Screen.Edit, viewModel: StopsViewModel) {
+    Field(
+        value = screen.name,
+        onValueChange = viewModel::changeName,
+        label = stringResource(R.string.name_label),
+        error = stringResource(R.string.name_error).takeIf { screen.showErrors && !screen.nameIsValid },
+    )
+    Field(
+        value = screen.exactWalkSeconds,
+        onValueChange = viewModel::changeExactWalk,
+        label = stringResource(R.string.exact_walk_label),
+        error = stringResource(R.string.exact_walk_error)
+            .takeIf { screen.showErrors && !screen.exactWalkIsValid },
+        keyboardType = KeyboardType.Number,
+    )
+    Field(
+        value = screen.entryOverheadSeconds,
+        onValueChange = viewModel::changeEntryOverhead,
+        label = stringResource(R.string.entry_overhead_label),
+        error = stringResource(R.string.entry_overhead_error)
+            .takeIf { screen.showErrors && !screen.entryOverheadIsValid },
+        keyboardType = KeyboardType.Number,
+    )
 }
 
 @Composable

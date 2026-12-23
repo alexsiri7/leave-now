@@ -16,6 +16,12 @@
     <string name="choose_none">This has no bus, Tube, Overground, Elizabeth line or DLR stop to save.</string>
     <string name="saved_as">Saved as %s</string>
 
+    <string name="mode_bus">Bus</string>
+    <string name="mode_tube">Tube</string>
+    <string name="mode_overground">Overground</string>
+    <string name="mode_elizabeth_line">Elizabeth line</string>
+    <string name="mode_dlr">DLR</string>
+
     <string name="edit_new_title">Save stop</string>
     <string name="edit_saved_title">Edit stop</string>
     <string name="mode_changes">Saving changes this stop from %1$s to %2$s.</string>
