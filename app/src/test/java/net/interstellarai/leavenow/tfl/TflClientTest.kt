@@ -57,6 +57,17 @@ class TflClientTest {
     }
 
     @Test
+    fun `search results carry only covered modes, in the app's order`() {
+        fun modesOf(match: String) = tflJson.decodeFromString<MatchedStop>(match).toSearchResult().modes
+
+        assertEquals(
+            listOf(TransportMode.BUS, TransportMode.TUBE, TransportMode.DLR),
+            modesOf("""{"id":"A","name":"A","modes":["dlr","national-rail","tube","bus"]}"""),
+        )
+        assertEquals(emptyList<TransportMode>(), modesOf("""{"id":"A","name":"A"}"""))
+    }
+
+    @Test
     fun `a blank key is not sent`() = runBlocking {
         TflClient(respondingWith("search-kings-cross")) { " " }.searchStops("Bank")
 

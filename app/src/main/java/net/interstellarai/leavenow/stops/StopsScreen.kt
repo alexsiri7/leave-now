@@ -111,8 +111,8 @@ private val TransportMode.label
 
 @Composable
 private fun StopSearchResult.details(): List<String> {
-    val covered = TransportMode.entries.filter { it.tflId in modes }.map { stringResource(it.label) }.joinToString()
-    return listOfNotNull(covered, towards?.let { stringResource(R.string.towards, it) })
+    val modeLabels = modes.map { stringResource(it.label) }.joinToString()
+    return listOfNotNull(modeLabels, towards?.let { stringResource(R.string.towards, it) })
 }
 
 @Composable
