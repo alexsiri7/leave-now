@@ -150,6 +150,6 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: net.interstellarai.leavenow
           releaseFiles: ${{ runner.temp }}/bundle/leave-now.aab
-          track: internal
+          tracks: internal
           # Play takes only draft releases while the app itself is still a draft.
           status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}

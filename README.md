@@ -49,7 +49,9 @@ Every push to `main` also publishes a signed app bundle, `leave-now.aab`, as the
 
 Play's API cannot take an app's very first upload, so do that one by hand: create the app in Play Console and upload the bundle to the internal testing track. Before that upload, choose the app signing key in Play Console. If Google generates it, the Play version cannot update an APK installed from CI, or the other way round: switching means uninstalling, which erases the app's data. To avoid that, give Play the existing key from Doppler as the app signing key.
 
-After the first upload, CI can upload every later bundle to the internal testing track. Give a Google Cloud service account permission to release to testing tracks in Play Console, then store its JSON key:
+To install from Play, add your Google account as an internal tester in Play Console, then open the opt-in link from there on your phone.
+
+After the first upload, CI can upload every later bundle to the internal testing track. In a Google Cloud project, enable the Google Play Android Developer API and create a service account. Give that account permission to release to testing tracks in Play Console, then store its JSON key:
 
 ```bash
 gh secret set PLAY_SERVICE_ACCOUNT_JSON -R alexsiri7/leave-now < service-account.json
