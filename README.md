@@ -11,6 +11,20 @@ Needs JDK 21 and the Android SDK.
 
 Keep logic such as walk time, catchability and alarm state free of Android types, so it runs in JVM unit tests under `app/src/test`.
 
+## Dependencies
+
+Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`.
+
+After adding or updating a dependency, on Linux as in CI, run:
+
+```bash
+./gradlew --write-verification-metadata sha256,pgp --export-keys help assembleRelease testDebugUnitTest lint
+```
+
+Review the diff before committing: a new key, or an artifact that used to be signed and no longer is, needs an explanation. Gradle never removes old entries, so delete those of versions no longer used. If CI still reports a missing entry, repeat the command with an empty `GRADLE_USER_HOME`.
+
+Google's groups come only from Google's repository and everything else only from Maven Central, as set in `settings.gradle.kts`. A plugin published only on the Gradle plugin portal needs that repository added back, limited to its groups.
+
 ## Installing
 
 Every push to `main` publishes a signed APK. Download the `leave-now-<commit>` artifact from that CI run, unzip it, and run:
