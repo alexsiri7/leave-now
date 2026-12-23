@@ -11,7 +11,8 @@ pin=1234
 
 run() {
   local output
-  output=$("$adb" shell am instrument -w -e class "$1" "$app.devicetest/androidx.test.runner.AndroidJUnitRunner" | tee /dev/stderr)
+  output=$("$adb" shell am instrument -w -e class "$1" "$app.devicetest/androidx.test.runner.AndroidJUnitRunner")
+  echo "$output"
   # am instrument itself succeeds even when tests fail.
   grep -q '^OK (' <<<"$output"
 }

@@ -8,7 +8,7 @@ class BeforeReboot {
     @Test
     fun startAlarm() {
         val phone = Phone()
-        phone.shell("pm clear $APP")
+        phone.startAfresh()
         phone.allowNotifications()
         phone.allowExactAlarms()
         // With a walk this long the alarm still sounds, at once, if the phone takes over two minutes to restart.

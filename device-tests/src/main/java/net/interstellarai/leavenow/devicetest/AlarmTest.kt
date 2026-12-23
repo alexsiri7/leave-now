@@ -14,11 +14,9 @@ class AlarmTest {
     private val phone = Phone()
     private val countdown = Pattern.compile("Leave in .*")
 
-    /** Clearing the app's data also takes back what was allowed. */
     @Before
     fun startAfresh() {
-        phone.shell("pm clear $APP")
-        phone.shell("cmd statusbar collapse")
+        phone.startAfresh()
         phone.allowExactAlarms(false)
     }
 

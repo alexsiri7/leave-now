@@ -29,6 +29,12 @@ class Phone {
 
     fun shell(command: String): String = device.executeShellCommand(command)
 
+    /** Clearing the app's data also takes back what was allowed. An earlier test may have left the shade open. */
+    fun startAfresh() {
+        shell("pm clear $APP")
+        shell("cmd statusbar collapse")
+    }
+
     fun allowNotifications() = shell("pm grant $APP android.permission.POST_NOTIFICATIONS")
 
     fun allowExactAlarms(allowed: Boolean = true) =
