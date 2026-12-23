@@ -169,16 +169,22 @@ private fun EditFields(screen: Screen.Edit, viewModel: StopsViewModel) {
         value = screen.exactWalkSeconds,
         onValueChange = viewModel::changeExactWalk,
         label = stringResource(R.string.exact_walk_label),
-        error = stringResource(R.string.exact_walk_error)
-            .takeIf { screen.showErrors && !screen.exactWalkIsValid },
+        error = stringResource(
+            R.string.exact_walk_error,
+            ACCEPTED_WALK_SECONDS.first,
+            ACCEPTED_WALK_SECONDS.last,
+        ).takeIf { screen.showErrors && !screen.exactWalkIsValid },
         keyboardType = KeyboardType.Number,
     )
     Field(
         value = screen.entryOverheadSeconds,
         onValueChange = viewModel::changeEntryOverhead,
         label = stringResource(R.string.entry_overhead_label),
-        error = stringResource(R.string.entry_overhead_error)
-            .takeIf { screen.showErrors && !screen.entryOverheadIsValid },
+        error = stringResource(
+            R.string.entry_overhead_error,
+            ACCEPTED_WALK_SECONDS.first,
+            ACCEPTED_WALK_SECONDS.last,
+        ).takeIf { screen.showErrors && !screen.entryOverheadIsValid },
         keyboardType = KeyboardType.Number,
     )
 }

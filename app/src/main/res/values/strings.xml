@@ -28,9 +28,9 @@
     <string name="name_label">Name</string>
     <string name="name_error">Enter a name.</string>
     <string name="exact_walk_label">Exact walk time in seconds (optional)</string>
-    <string name="exact_walk_error">Enter a whole number of seconds, or leave this empty.</string>
+    <string name="exact_walk_error">Enter a whole number of seconds from %1$d to %2$d, or leave this empty.</string>
     <string name="entry_overhead_label">Extra time to get in, in seconds</string>
-    <string name="entry_overhead_error">Enter a whole number of seconds, 0 or more.</string>
+    <string name="entry_overhead_error">Enter a whole number of seconds from %1$d to %2$d.</string>
     <string name="save">Save</string>
     <string name="remove">Remove</string>
     <string name="remove_question">Remove this stop?</string>

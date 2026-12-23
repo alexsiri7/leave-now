@@ -54,6 +54,23 @@ class WalkTimeTest {
     }
 
     @Test
+    fun `walk time too long for an Int is refused, not wrapped into a shorter one`() {
+        assertThrows(ArithmeticException::class.java) {
+            walkSeconds(WalkDistance.Street(1e12), normal, entryOverheadSeconds = 0)
+        }
+        assertThrows(ArithmeticException::class.java) {
+            walkSeconds(WalkDistance.Street(290.0), normal, entryOverheadSeconds = Int.MAX_VALUE)
+        }
+    }
+
+    @Test
+    fun `negative entry overhead is rejected`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            walkSeconds(WalkDistance.Street(290.0), normal, entryOverheadSeconds = -1)
+        }
+    }
+
+    @Test
     fun `pace of zero or less is rejected`() {
         assertThrows(IllegalArgumentException::class.java) { Pace(0.0) }
         assertThrows(IllegalArgumentException::class.java) { Pace(-1.45) }
