@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
+@Serializable
 data class Departure(
     /** More than one when TfL lists the same train under several lines. */
     val lines: List<String>,
@@ -14,6 +15,12 @@ data class Departure(
     /** The expected time, or the scheduled one unless [status] is [Status.Expected]. */
     val time: Instant,
     val status: Status = Status.Expected,
+    /** Null when TfL does not tell this vehicle from others. Tube trains on other lines can share it. */
+    val vehicleId: String? = null,
+    /** TfL's word for it, such as `inbound`. Only bus, Tube and DLR have one, and not always. */
+    val direction: String? = null,
+    /** When it is timetabled to leave, which stays fixed while [time] moves. Overground and Elizabeth line only. */
+    val scheduledTime: Instant? = null,
 ) {
     enum class Status { Expected, NoEstimate, Cancelled }
 }
@@ -26,6 +33,7 @@ internal data class Prediction(
     val naptanId: String = "",
     val vehicleId: String = "",
     val platformName: String = "",
+    val direction: String = "",
     val destinationNaptanId: String = "",
     val destinationName: String = "",
     /**
@@ -90,8 +98,14 @@ internal fun List<Prediction>.toDepartures(mode: TransportMode): List<Departure>
     }
 
 /** Without a platform: for a bus TfL puts the stop's own letter there, the same on every row. */
-private fun Prediction.toBusDeparture() =
-    Departure(listOf(lineName), destinationLabel(destinationName), platforms = emptyList(), expectedArrival)
+private fun Prediction.toBusDeparture() = Departure(
+    listOf(lineName),
+    destinationLabel(destinationName),
+    platforms = emptyList(),
+    expectedArrival,
+    vehicleId = knownVehicle,
+    direction = direction.ifBlank { null },
+)
 
 /** Takes them soonest first. */
 private fun List<Prediction>.toTrainDepartures(): List<Departure> {
@@ -106,6 +120,8 @@ private fun List<Prediction>.toTrainDepartures(): List<Departure> {
             destination = train.firstNotNullOfOrNull { it.trainDestination },
             platforms = train.mapNotNull { platformLabel(it.platformName) }.distinct().sorted(),
             time = train.first().expectedArrival,
+            vehicleId = train.firstNotNullOfOrNull { it.knownVehicle },
+            direction = train.firstNotNullOfOrNull { it.direction.ifBlank { null } },
         )
     }
 }
@@ -126,6 +142,7 @@ internal fun List<ArrivalDeparture>.toDepartures(lineName: String): List<Departu
         listOfNotNull(platformLabel(row.platformName)),
         time,
         status,
+        scheduledTime = scheduled,
     )
 }
 

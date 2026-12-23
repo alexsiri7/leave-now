@@ -7,6 +7,7 @@ import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.walk.Pace
 import net.interstellarai.leavenow.walk.WalkDistance
+import net.interstellarai.leavenow.walk.isCatchable
 import net.interstellarai.leavenow.walk.savedStopWalkSeconds
 import kotlin.time.Instant
 
@@ -71,12 +72,9 @@ data class BoardState(
             val catchable = if (walkSeconds == null || settings == null) {
                 null
             } else {
-                isCatchable(secondsLeft, walkSeconds, settings.bufferSeconds)
+                isCatchable(departure.time - now, walkSeconds, settings.bufferSeconds)
             }
             Row(departure, secondsLeft, catchable)
         }
     }
 }
-
-internal fun isCatchable(secondsLeft: Long, walkSeconds: Int, bufferSeconds: Int) =
-    secondsLeft >= walkSeconds.toLong() + bufferSeconds

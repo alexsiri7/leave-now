@@ -2,6 +2,8 @@ package net.interstellarai.leavenow.walk
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 @JvmInline
 value class Pace(val metresPerSecond: Double) {
@@ -45,3 +47,7 @@ fun savedStopWalkSeconds(
     pace: Pace,
     entryOverheadSeconds: Int,
 ): Int? = exactWalkSeconds ?: distance?.let { walkSeconds(it, pace, entryOverheadSeconds) }
+
+/** Whether the user can still walk to a departure that is [timeLeft] away. */
+fun isCatchable(timeLeft: Duration, walkSeconds: Int, bufferSeconds: Int): Boolean =
+    timeLeft >= walkSeconds.seconds + bufferSeconds.seconds

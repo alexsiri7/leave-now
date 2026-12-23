@@ -19,7 +19,12 @@ class DeparturesTest {
         val buses = predictions(fixture("arrivals-bus"), TransportMode.BUS)
 
         assertEquals(9, buses.size)
-        assertEquals(Departure(listOf("87"), "Aldwych", emptyList(), at("07:23:47")), buses.first())
+        assertEquals(
+            Departure(
+                listOf("87"), "Aldwych", emptyList(), at("07:23:47"), vehicleId = "LTZ1482", direction = "outbound",
+            ),
+            buses.first(),
+        )
     }
 
     /** Values seen live on 2026-12-23. */
@@ -116,7 +121,9 @@ class DeparturesTest {
 
         assertEquals(8, trains.size)
         assertEquals(
-            Departure(listOf("DLR"), "Bank", listOf("Platform 5", "Platform 6"), at("07:26:19")),
+            Departure(
+                listOf("DLR"), "Bank", listOf("Platform 5", "Platform 6"), at("07:26:19"), direction = "inbound",
+            ),
             trains.filter { it.destination == "Bank" }[1],
         )
     }
@@ -158,7 +165,10 @@ class DeparturesTest {
         assertEquals(16, trains.size)
         assertEquals(
             listOf(
-                Departure(listOf("Windrush"), "Crystal Palace", listOf("Platform 1"), at("07:36:00"), Status.Cancelled),
+                Departure(
+                    listOf("Windrush"), "Crystal Palace", listOf("Platform 1"), at("07:36:00"), Status.Cancelled,
+                    scheduledTime = at("07:36:00"),
+                ),
             ),
             trains.filter { it.status != Status.Expected },
         )
@@ -170,7 +180,10 @@ class DeparturesTest {
 
         assertEquals(
             listOf(
-                Departure(listOf("Elizabeth line"), "Reading", listOf("Platform 4"), at("07:18:00"), Status.NoEstimate),
+                Departure(
+                    listOf("Elizabeth line"), "Reading", listOf("Platform 4"), at("07:18:00"), Status.NoEstimate,
+                    scheduledTime = at("07:18:00"),
+                ),
             ),
             trains.filter { it.status != Status.Expected },
         )
@@ -181,9 +194,11 @@ class DeparturesTest {
     fun `a delayed train with an estimate has the estimated time`() {
         val trains = departures("departures-elizabeth", "Elizabeth line")
 
-        // Scheduled for 07:21:00.
         assertEquals(
-            Departure(listOf("Elizabeth line"), "Abbey Wood", listOf("Platform A"), at("07:24:46"), Status.Expected),
+            Departure(
+                listOf("Elizabeth line"), "Abbey Wood", listOf("Platform A"), at("07:24:46"), Status.Expected,
+                scheduledTime = at("07:21:00"),
+            ),
             trains[1],
         )
     }
