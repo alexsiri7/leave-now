@@ -149,33 +149,38 @@ private fun Edit(screen: Screen.Edit, viewModel: StopsViewModel) {
         if (screen.savedMode != null && screen.savedMode != screen.mode) {
             Text(stringResource(R.string.mode_changes, stringResource(screen.savedMode.label), stringResource(screen.mode.label)))
         }
-        Field(
-            value = screen.name,
-            onValueChange = viewModel::changeName,
-            label = stringResource(R.string.name_label),
-            error = stringResource(R.string.name_error).takeIf { screen.showErrors && !screen.nameIsValid },
-        )
-        Field(
-            value = screen.exactWalkSeconds,
-            onValueChange = viewModel::changeExactWalk,
-            label = stringResource(R.string.exact_walk_label),
-            error = stringResource(R.string.exact_walk_error)
-                .takeIf { screen.showErrors && !screen.exactWalkIsValid },
-            keyboardType = KeyboardType.Number,
-        )
-        Field(
-            value = screen.entryOverheadSeconds,
-            onValueChange = viewModel::changeEntryOverhead,
-            label = stringResource(R.string.entry_overhead_label),
-            error = stringResource(R.string.entry_overhead_error)
-                .takeIf { screen.showErrors && !screen.entryOverheadIsValid },
-            keyboardType = KeyboardType.Number,
-        )
+        EditFields(screen, viewModel)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(viewModel::save) { Text(stringResource(R.string.save)) }
             if (isSaved) RemoveButton(viewModel::remove)
         }
     }
+}
+
+@Composable
+private fun EditFields(screen: Screen.Edit, viewModel: StopsViewModel) {
+    Field(
+        value = screen.name,
+        onValueChange = viewModel::changeName,
+        label = stringResource(R.string.name_label),
+        error = stringResource(R.string.name_error).takeIf { screen.showErrors && !screen.nameIsValid },
+    )
+    Field(
+        value = screen.exactWalkSeconds,
+        onValueChange = viewModel::changeExactWalk,
+        label = stringResource(R.string.exact_walk_label),
+        error = stringResource(R.string.exact_walk_error)
+            .takeIf { screen.showErrors && !screen.exactWalkIsValid },
+        keyboardType = KeyboardType.Number,
+    )
+    Field(
+        value = screen.entryOverheadSeconds,
+        onValueChange = viewModel::changeEntryOverhead,
+        label = stringResource(R.string.entry_overhead_label),
+        error = stringResource(R.string.entry_overhead_error)
+            .takeIf { screen.showErrors && !screen.entryOverheadIsValid },
+        keyboardType = KeyboardType.Number,
+    )
 }
 
 @Composable
