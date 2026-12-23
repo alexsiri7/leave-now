@@ -13,7 +13,7 @@ Keep logic such as walk time, catchability and alarm state free of Android types
 
 ## Dependencies
 
-Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`.
+Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them.
 
 After adding or updating a dependency, on Linux as in CI, run:
 
