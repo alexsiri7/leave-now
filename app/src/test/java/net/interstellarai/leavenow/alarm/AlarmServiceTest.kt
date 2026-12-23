@@ -7,8 +7,15 @@ import android.media.RingtoneManager
 import android.os.Looper
 import android.os.VibratorManager
 import androidx.test.core.app.ApplicationProvider
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respondError
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.LeaveNowApplication
+import net.interstellarai.leavenow.storage.testCipher
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -17,17 +24,32 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.util.DataSource
 import java.io.IOException
 import java.time.Duration
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 
-/** With a stored alarm that cannot be read, since Robolectric has no Android Keystore. */
+/** Robolectric has no Android Keystore. */
+class ReadableAlarmApplication : LeaveNowApplication() {
+    private val cipher = testCipher()
+
+    override fun alarmCipher() = cipher
+    override fun httpEngine() = MockEngine { respondError(HttpStatusCode.ServiceUnavailable) }
+}
+
+/** With a stored alarm that cannot be read, except under [ReadableAlarmApplication]. */
 @RunWith(RobolectricTestRunner::class)
 class AlarmServiceTest {
     private val app = ApplicationProvider.getApplicationContext<LeaveNowApplication>()
     private val vibrates
         get() = shadowOf(app.getSystemService(VibratorManager::class.java).defaultVibrator).isVibrating
+
+    private val missedNotice
+        get() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
+            .find { it.flags and Notification.FLAG_AUTO_CANCEL != 0 }
 
     @Before
     fun haveNoAlarmSound() = ShadowMediaPlayer.addException(
@@ -88,7 +110,23 @@ class AlarmServiceTest {
         waitUntil { shadowOf(service.get()).isStoppedBySelf }
         assertFalse(vibrates)
         service.destroy()
-        val left = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
-        assertTrue(left.any { it.flags and Notification.FLAG_AUTO_CANCEL != 0 })
+        assertNotNull(missedNotice)
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `nobody stopping an alarm that can be read, it is over after five minutes and the notification says for what`() {
+        runBlocking { app.alarms.start(alarmDueIn(0.minutes, startedAt = Clock.System.now())) }
+        val service = service(Intent())
+        waitUntil { vibrates }
+        passes(seconds = 290)
+        assertTrue(vibrates)
+        assertNull(missedNotice)
+
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        assertFalse(vibrates)
+        assertFalse(app.alarms.isStored)
+        assertTrue("Victoria" in missedNotice?.extras?.getCharSequence(Notification.EXTRA_TEXT).toString())
+        service.destroy()
     }
 }

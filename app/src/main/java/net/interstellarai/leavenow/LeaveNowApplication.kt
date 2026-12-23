@@ -13,6 +13,7 @@ import net.interstellarai.leavenow.settings.SettingsStore
 import net.interstellarai.leavenow.settings.keystoreTflKeyCipher
 import net.interstellarai.leavenow.settings.settingsDataStore
 import net.interstellarai.leavenow.stops.LeaveNowDatabase
+import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.keystoreCipher
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TflClient
@@ -28,7 +29,7 @@ open class LeaveNowApplication : Application() {
 
     val alarms by lazy {
         // Out of device-protected storage, so that an alarm does not wait for the phone to be unlocked.
-        val store = AlarmStore({ createDeviceProtectedStorageContext().noBackupFilesDir }, keystoreCipher("alarm"))
+        val store = AlarmStore({ createDeviceProtectedStorageContext().noBackupFilesDir }, alarmCipher())
         Alarms(store, SystemAlarm(this)::set)
     }
 
@@ -44,6 +45,8 @@ open class LeaveNowApplication : Application() {
         if (!getSystemService(UserManager::class.java).isUserUnlocked) throw TflException(TflFailure.Unreachable)
         return tfl.departures(naptanId, mode)
     }
+
+    protected open fun alarmCipher(): StorageCipher = keystoreCipher("alarm")
 
     protected open fun httpEngine(): HttpClientEngine = OkHttp.create()
 }
