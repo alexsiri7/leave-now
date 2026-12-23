@@ -57,8 +57,13 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
         }.matches
 
     /** Resolves any search result to the stops that live departures accept. */
-    suspend fun stopOptions(id: String): List<StopOption> =
-        fetch<StopPoint> { url { appendPathSegments("StopPoint", id) } }.optionsFor(id)
+    suspend fun stopOptions(id: String): List<StopOption> {
+        // The ID comes from a response, and "../" in it would send the key to another endpoint.
+        if (!STOP_ID.matches(id)) throw TflException(TflFailure.Unexpected)
+        return fetch<StopPoint> {
+            url { appendPathSegments("StopPoint", id, encodeSlash = true) }
+        }.optionsFor(id)
+    }
 
     private suspend inline fun <reified T> fetch(request: HttpRequestBuilder.() -> Unit): T {
         val key = appKey()?.ifBlank { null }
@@ -78,6 +83,8 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
         throw TflException(failure)
     }
 }
+
+private val STOP_ID = Regex("[A-Za-z0-9]+")
 
 private fun HttpResponse.failure(keySent: Boolean): TflFailure? = when {
     status.isSuccess() -> null

@@ -71,6 +71,17 @@ class TflClientTest {
     }
 
     @Test
+    fun `an ID that could reach another endpoint fails without a request`() {
+        for (id in listOf("../Line/victoria/Arrivals", "a/b")) {
+            val error = assertThrows(id, TflException::class.java) {
+                runBlocking { TflClient(respondingWith("stop-point-bus-stop")) { "SECRET" }.stopOptions(id) }
+            }
+            assertEquals(id, TflFailure.Unexpected, error.failure)
+        }
+        assertEquals(emptyList<Url>(), requests)
+    }
+
+    @Test
     fun `a failure never carries the key`() {
         val error = failureOf(MockEngine { throw HttpRequestTimeoutException(it.url.toString(), 30_000) }, "SECRET")
 
