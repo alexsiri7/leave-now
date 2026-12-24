@@ -1,0 +1,9 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.ApiError, Tfl.Api.Presentation.Entities",
+  "timestampUtc": "2026-12-24T08:19:56.7539038Z",
+  "exceptionType": "EntityNotFoundException",
+  "httpStatusCode": 404,
+  "httpStatus": "NotFound",
+  "relativeUri": "/Journey/JourneyResults/55.95,-3.19/to/51.5033,-0.1195?mode=tube,bus,overground,elizabeth-line,dlr,walking",
+  "message": "No journey found for your inputs."
+}

@@ -21,6 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.io.readString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import net.interstellarai.leavenow.location.Coordinates
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -30,6 +31,7 @@ data class StopSearchResult(
     /** In [TransportMode] order; empty when the app covers none of the stop's modes. */
     val modes: List<TransportMode>,
     val towards: String?,
+    val coordinates: Coordinates? = null,
 )
 
 /**
@@ -40,6 +42,9 @@ data class StopSearchResult(
 class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> String? = { null }) {
     /** By station. The lines at a station do not change while the app runs. */
     private val overgroundLineIds = ConcurrentHashMap<String, List<String>>()
+
+    /** By line and direction. A line's usual routes do not change while the app runs. */
+    private val routes = ConcurrentHashMap<Pair<String, String>, List<LineRoute>>()
 
     private val http = HttpClient(engine) {
         expectSuccess = false
@@ -77,6 +82,49 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
         }
     }.sortedBy { it.time }
 
+    /** Each end is `lat,lon`, the query of a [PlaceMatch], or the name of a place. */
+    suspend fun journeys(from: String, to: String): JourneyAnswer {
+        val places = listOf(from, to).map { it.replace(refusedInPath, " ").trim() }
+        val (fromUnknown, toUnknown) = places.map { place -> place.none(Char::isLetterOrDigit) }
+        if (fromUnknown || toUnknown) {
+            return JourneyAnswer.Ambiguous(
+                from = if (fromUnknown) emptyList() else null,
+                to = if (toUnknown) emptyList() else null,
+            )
+        }
+        return send(
+            request = {
+                url {
+                    appendPathSegments("Journey", "JourneyResults", places[0], "to", places[1], encodeSlash = true)
+                }
+                parameter("mode", (TransportMode.entries.map { it.tflId } + "walking").joinToString(","))
+            },
+            alsoAccepted = setOf(HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound),
+        ) { response ->
+            when (response.status) {
+                HttpStatusCode.NotFound -> JourneyAnswer.None
+                HttpStatusCode.MultipleChoices ->
+                    tflJson.decodeFromString<DisambiguationResult>(response.text()).toAnswer()
+                else -> JourneyAnswer.Planned(
+                    tflJson.decodeFromString<ItineraryResult>(response.text()).journeys.map { it.toJourney() },
+                )
+            }
+        }
+    }
+
+    /** The usual routes of a line in one direction, [JourneyLeg.Service.direction]. */
+    suspend fun routes(lineId: String, direction: String): List<LineRoute> {
+        val towards = direction.lowercase()
+        // Like a stop's ID, these come from a response.
+        if (!LINE_ID.matches(lineId) || towards !in setOf("inbound", "outbound")) {
+            throw TflException(TflFailure.Unexpected)
+        }
+        return routes[lineId to towards] ?: fetch<RouteSequence, _>({ it.toRoutes() }) {
+            url { appendPathSegments("Line", lineId, "Route", "Sequence", towards) }
+            parameter("serviceTypes", "Regular")
+        }.also { routes[lineId to towards] = it }
+    }
+
     private suspend fun arrivalDepartures(id: String, lineId: String, lineName: String): List<Departure> =
         fetch<List<ArrivalDeparture>, _>({ it.toDepartures(lineName) }) {
             stopPointUrl(id, "ArrivalDepartures")
@@ -100,6 +148,13 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
     private suspend inline fun <reified T, R> fetch(
         crossinline convert: (T) -> R,
         crossinline request: HttpRequestBuilder.() -> Unit,
+    ): R = send({ request() }) { convert(tflJson.decodeFromString<T>(it.text())) }
+
+    /** Fails for every status but success and [alsoAccepted], before [read]. */
+    private suspend fun <R> send(
+        request: HttpRequestBuilder.() -> Unit,
+        alsoAccepted: Set<HttpStatusCode> = emptySet(),
+        read: suspend (HttpResponse) -> R,
     ): R {
         val key = appKey()?.ifBlank { null }
         val failure = try {
@@ -107,8 +162,10 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
                 request()
                 key?.let { parameter("app_key", it) }
             }.execute { response ->
-                response.failure(keySent = key != null)?.let { throw TflException(it) }
-                convert(tflJson.decodeFromString<T>(response.text()))
+                if (response.status !in alsoAccepted) {
+                    response.failure(keySent = key != null)?.let { throw TflException(it) }
+                }
+                read(response)
             }
         } catch (e: CancellationException) {
             throw e
@@ -139,6 +196,10 @@ private suspend fun HttpResponse.text(): String {
 }
 
 private val STOP_ID = Regex("[A-Za-z0-9]+")
+private val LINE_ID = Regex("[A-Za-z0-9-]+")
+
+/** TfL answers 500 to some of these in a path, even when encoded. The others could change the path itself. */
+private val refusedInPath = Regex("[:<>*%\\\\/?#]")
 
 private fun HttpResponse.failure(keySent: Boolean): TflFailure? = when {
     status.isSuccess() -> null
@@ -161,7 +222,14 @@ internal data class MatchedStop(
     /** TfL's own mode IDs, which can include modes the app does not cover. */
     val modes: List<String> = emptyList(),
     val towards: String? = null,
+    val lat: Double? = null,
+    val lon: Double? = null,
 )
 
-internal fun MatchedStop.toSearchResult() =
-    StopSearchResult(id, name, TransportMode.entries.filter { it.tflId in modes }, towards)
+internal fun MatchedStop.toSearchResult() = StopSearchResult(
+    id,
+    name,
+    TransportMode.entries.filter { it.tflId in modes },
+    towards,
+    if (lat != null && lon != null) Coordinates(lat, lon) else null,
+)

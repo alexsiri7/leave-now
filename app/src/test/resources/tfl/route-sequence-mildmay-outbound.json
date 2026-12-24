@@ -1,0 +1,201 @@
+{
+  "lineId": "mildmay",
+  "lineName": "Mildmay",
+  "direction": "outbound",
+  "stopPointSequences": [
+    {
+      "stopPoint": [
+        {
+          "id": "910GSTFD",
+          "name": "Stratford (London) Rail Station"
+        },
+        {
+          "id": "910GHACKNYW",
+          "name": "Hackney Wick Rail Station"
+        },
+        {
+          "id": "910GHOMRTON",
+          "name": "Homerton Rail Station"
+        },
+        {
+          "id": "910GHACKNYC",
+          "name": "Hackney Central Rail Station"
+        },
+        {
+          "id": "910GDALSKLD",
+          "name": "Dalston Kingsland Rail Station"
+        },
+        {
+          "id": "910GCNNB",
+          "name": "Canonbury Rail Station"
+        },
+        {
+          "id": "910GHGHI",
+          "name": "Highbury & Islington Rail Station"
+        },
+        {
+          "id": "910GCLDNNRB",
+          "name": "Caledonian Road & Barnsbury Rail Station"
+        },
+        {
+          "id": "910GCMDNRD",
+          "name": "Camden Road Rail Station"
+        },
+        {
+          "id": "910GKNTSHTW",
+          "name": "Kentish Town West Rail Station"
+        },
+        {
+          "id": "910GGOSPLOK",
+          "name": "Gospel Oak Rail Station"
+        },
+        {
+          "id": "910GHMPSTDH",
+          "name": "Hampstead Heath Rail Station"
+        },
+        {
+          "id": "910GFNCHLYR",
+          "name": "Finchley Road & Frognal Rail Station"
+        },
+        {
+          "id": "910GWHMDSTD",
+          "name": "West Hampstead Rail Station"
+        },
+        {
+          "id": "910GBRBY",
+          "name": "Brondesbury Rail Station"
+        },
+        {
+          "id": "910GBRBYPK",
+          "name": "Brondesbury Park Rail Station"
+        },
+        {
+          "id": "910GKENR",
+          "name": "Kensal Rise Rail Station"
+        },
+        {
+          "id": "910GWLSDJHL",
+          "name": "Willesden Junction Rail Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "910GWLSDJHL",
+          "name": "Willesden Junction Rail Station"
+        },
+        {
+          "id": "910GACTNCTL",
+          "name": "Acton Central Rail Station"
+        },
+        {
+          "id": "910GSACTON",
+          "name": "South Acton Rail Station"
+        },
+        {
+          "id": "910GGNRSBRY",
+          "name": "Gunnersbury Rail Station"
+        },
+        {
+          "id": "910GKEWGRDN",
+          "name": "Kew Gardens Rail Station"
+        },
+        {
+          "id": "910GRICHMND",
+          "name": "Richmond (London) Rail Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "910GWLSDJHL",
+          "name": "Willesden Junction Rail Station"
+        },
+        {
+          "id": "910GSHPDSB",
+          "name": "Shepherds Bush Rail Station"
+        },
+        {
+          "id": "910GKENOLYM",
+          "name": "Kensington (Olympia) Rail Station"
+        },
+        {
+          "id": "910GWBRMPTN",
+          "name": "West Brompton Rail Station"
+        },
+        {
+          "id": "910GCSEAH",
+          "name": "Imperial Wharf Rail Station"
+        },
+        {
+          "id": "910GCLPHMJC",
+          "name": "Clapham Junction Rail Station"
+        }
+      ]
+    }
+  ],
+  "orderedLineRoutes": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.OrderedRoute, Tfl.Api.Presentation.Entities",
+      "name": "Stratford (London)  &harr;  Richmond (London) ",
+      "naptanIds": [
+        "910GSTFD",
+        "910GHACKNYW",
+        "910GHOMRTON",
+        "910GHACKNYC",
+        "910GDALSKLD",
+        "910GCNNB",
+        "910GHGHI",
+        "910GCLDNNRB",
+        "910GCMDNRD",
+        "910GKNTSHTW",
+        "910GGOSPLOK",
+        "910GHMPSTDH",
+        "910GFNCHLYR",
+        "910GWHMDSTD",
+        "910GBRBY",
+        "910GBRBYPK",
+        "910GKENR",
+        "910GWLSDJHL",
+        "910GACTNCTL",
+        "910GSACTON",
+        "910GGNRSBRY",
+        "910GKEWGRDN",
+        "910GRICHMND"
+      ],
+      "serviceType": "Regular"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.OrderedRoute, Tfl.Api.Presentation.Entities",
+      "name": "Stratford (London)  &harr;  Clapham Junction ",
+      "naptanIds": [
+        "910GSTFD",
+        "910GHACKNYW",
+        "910GHOMRTON",
+        "910GHACKNYC",
+        "910GDALSKLD",
+        "910GCNNB",
+        "910GHGHI",
+        "910GCLDNNRB",
+        "910GCMDNRD",
+        "910GKNTSHTW",
+        "910GGOSPLOK",
+        "910GHMPSTDH",
+        "910GFNCHLYR",
+        "910GWHMDSTD",
+        "910GBRBY",
+        "910GBRBYPK",
+        "910GKENR",
+        "910GWLSDJHL",
+        "910GSHPDSB",
+        "910GKENOLYM",
+        "910GWBRMPTN",
+        "910GCSEAH",
+        "910GCLPHMJC"
+      ],
+      "serviceType": "Regular"
+    }
+  ]
+}

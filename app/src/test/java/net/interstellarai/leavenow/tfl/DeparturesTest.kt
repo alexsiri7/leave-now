@@ -123,6 +123,7 @@ class DeparturesTest {
         assertEquals(
             Departure(
                 listOf("DLR"), "Bank", listOf("Platform 5", "Platform 6"), at("07:26:19"), direction = "inbound",
+                destinationNaptanId = "940GZZDLBNK",
             ),
             trains.filter { it.destination == "Bank" }[1],
         )
@@ -167,7 +168,7 @@ class DeparturesTest {
             listOf(
                 Departure(
                     listOf("Windrush"), "Crystal Palace", listOf("Platform 1"), at("07:36:00"), Status.Cancelled,
-                    scheduledTime = at("07:36:00"),
+                    scheduledTime = at("07:36:00"), destinationNaptanId = "910GCRYSTLP",
                 ),
             ),
             trains.filter { it.status != Status.Expected },
@@ -182,7 +183,7 @@ class DeparturesTest {
             listOf(
                 Departure(
                     listOf("Elizabeth line"), "Reading", listOf("Platform 4"), at("07:18:00"), Status.NoEstimate,
-                    scheduledTime = at("07:18:00"),
+                    scheduledTime = at("07:18:00"), destinationNaptanId = "910GRDNGSTN",
                 ),
             ),
             trains.filter { it.status != Status.Expected },
@@ -197,7 +198,7 @@ class DeparturesTest {
         assertEquals(
             Departure(
                 listOf("Elizabeth line"), "Abbey Wood", listOf("Platform A"), at("07:24:46"), Status.Expected,
-                scheduledTime = at("07:21:00"),
+                scheduledTime = at("07:21:00"), destinationNaptanId = "910GABWDXR",
             ),
             trains[1],
         )
