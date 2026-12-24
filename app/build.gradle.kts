@@ -59,6 +59,7 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
 
     implementation(libs.play.services.location)
+    implementation(libs.play.app.update)
     implementation(libs.kotlinx.coroutines.play.services)
 
     "deviceTestImplementation"(libs.ktor.client.mock)

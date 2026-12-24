@@ -35,6 +35,7 @@ import net.interstellarai.leavenow.stops.StopsScreen
 import net.interstellarai.leavenow.stops.StopsViewModel
 import net.interstellarai.leavenow.stops.WalkRecordingViewModel
 import net.interstellarai.leavenow.stops.bootClockTime
+import net.interstellarai.leavenow.update.UpdateReady
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as LeaveNowApplication
@@ -83,6 +84,12 @@ class MainActivity : ComponentActivity() {
         if (app.alarms.isStored) AlarmService.start(this)
     }
 
+    /** An alarm matters more than an update, so nothing is asked while there is one. */
+    override fun onResume() {
+        super.onResume()
+        app.appUpdate.check(this, mayAsk = !app.alarms.isStored)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -94,6 +101,8 @@ class MainActivity : ComponentActivity() {
                 Scaffold { padding ->
                     Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
                         AlarmStatus(alarm)
+                        val alarmSession by alarm.session.collectAsState()
+                        if (alarmSession == null && !app.alarms.isStored) UpdateReady(app.appUpdate)
                         val form by settings.form.collectAsState()
                         val journeyState by journey.state.collectAsState()
                         val openForm = form
