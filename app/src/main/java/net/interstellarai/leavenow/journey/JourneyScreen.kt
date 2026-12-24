@@ -261,6 +261,9 @@ private fun EarlierDepartures(
             catchableLabel = stringResource(R.string.journey_earlier),
         )
     }
-    if (live.loaded != null && earlier.isEmpty()) Text(stringResource(R.string.journey_no_earlier))
+    // After a failure there may be one that the app could not check.
+    if (live.loaded != null && live.failure == null && earlier.isEmpty()) {
+        Text(stringResource(R.string.journey_no_earlier))
+    }
     Freshness(live.loaded?.at, live.failure, now, onOpenSettings)
 }

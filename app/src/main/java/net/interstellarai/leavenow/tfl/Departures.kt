@@ -24,6 +24,8 @@ data class Departure(
     val scheduledTime: Instant? = null,
     /** Null for a bus, and when TfL does not know it. Left out of a stored alarm, which does not need it. */
     @Transient val destinationNaptanId: String? = null,
+    /** TfL's IDs for [lines], such as `hammersmith-city`. Left out of a stored alarm, which does not need them. */
+    @Transient val lineIds: List<String> = emptyList(),
 ) {
     enum class Status { Expected, NoEstimate, Cancelled }
 }
@@ -33,6 +35,7 @@ data class Departure(
 internal data class Prediction(
     val lineName: String,
     val expectedArrival: Instant,
+    val lineId: String = "",
     val naptanId: String = "",
     val vehicleId: String = "",
     val platformName: String = "",
@@ -109,6 +112,7 @@ private fun Prediction.toBusDeparture() = Departure(
     expectedArrival,
     vehicleId = knownVehicle,
     direction = direction.ifBlank { null },
+    lineIds = listOf(lineId).filter { it.isNotBlank() },
 )
 
 /** Takes them soonest first. */
@@ -128,11 +132,12 @@ private fun List<Prediction>.toTrainDepartures(): List<Departure> {
             direction = train.firstNotNullOfOrNull { it.direction.ifBlank { null } },
             destinationNaptanId = train.map { it.destinationNaptanId }
                 .firstOrNull { it.isNotBlank() && it != train.first().naptanId },
+            lineIds = train.map { it.lineId }.filter { it.isNotBlank() }.distinct(),
         )
     }
 }
 
-internal fun List<ArrivalDeparture>.toDepartures(lineName: String): List<Departure> = mapNotNull { row ->
+internal fun List<ArrivalDeparture>.toDepartures(lineId: String, lineName: String) = mapNotNull { row ->
     val scheduled = row.scheduledTimeOfDeparture ?: return@mapNotNull null
     // In TfL's published schema, but not seen in a live answer.
     if (row.departureStatus == "NotStoppingAtStation") return@mapNotNull null
@@ -150,6 +155,7 @@ internal fun List<ArrivalDeparture>.toDepartures(lineName: String): List<Departu
         status,
         scheduledTime = scheduled,
         destinationNaptanId = row.destinationNaptanId.ifBlank { null },
+        lineIds = listOf(lineId),
     )
 }
 

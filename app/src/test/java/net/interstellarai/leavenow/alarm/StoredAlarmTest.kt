@@ -40,9 +40,9 @@ class StoredAlarmTest {
     }
 
     @Test
-    fun `a train's destination ID does not change what is stored`() = runTest {
+    fun `a train's destination ID and line IDs do not change what is stored`() = runTest {
         val followed = session.followed
-        val departure = followed.departure.copy(destinationNaptanId = "940GZZLUMDN")
+        val departure = followed.departure.copy(destinationNaptanId = "940GZZLUMDN", lineIds = listOf("northern"))
         alarmStore(folder.root, cipher).write(session.copy(followed = followed.copy(departure = departure)))
 
         assertEquals(session, alarmStore(folder.root, cipher).read())

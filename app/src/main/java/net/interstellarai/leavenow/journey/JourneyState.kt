@@ -3,11 +3,9 @@ package net.interstellarai.leavenow.journey
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.Journey
-import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.PlaceMatch
 import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.TflFailure
-import net.interstellarai.leavenow.tfl.TransportMode
 
 data class JourneyState(
     val savedStops: List<SavedStop> = emptyList(),
@@ -85,18 +83,16 @@ sealed interface Screen {
         val live: Map<BoardingStop, Live> = emptyMap(),
     ) : Screen {
         data class Live(
-            /** The last answer from TfL, kept while later requests fail. Null until the first. */
+            /**
+             * The last departures from TfL, kept while later requests fail. Null until the first.
+             * Without the routes of some lines when [failure] is about those.
+             */
             val loaded: LiveDepartures? = null,
             /** Why the latest request failed; null once one succeeds. */
             val failure: TflFailure? = null,
         )
 
-        /** Each with the trains whose routes are needed to judge what leaves there. */
-        val boardingStops: Map<BoardingStop, Set<JourneyLeg.Service>>
-            get() = journeys.mapNotNull { it.firstRide }
-                .mapNotNull { ride -> ride.boardingStop?.let { it to ride.service } }
-                .groupBy({ (stop, _) -> stop }, { (_, service) -> service })
-                .mapValues { (_, services) -> services.filterNotNull().filter { it.mode != TransportMode.BUS }.toSet() }
+        val boardingStops: Set<BoardingStop> get() = journeys.mapNotNull { it.firstRide?.boardingStop }.toSet()
 
         fun liveFor(journey: Journey): Live? = live[journey.firstRide?.boardingStop]
     }

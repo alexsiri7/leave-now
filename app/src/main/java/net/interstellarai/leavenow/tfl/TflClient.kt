@@ -43,8 +43,8 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
     /** By station. The lines at a station do not change while the app runs. */
     private val overgroundLineIds = ConcurrentHashMap<String, List<String>>()
 
-    /** By line and direction. A line's usual routes do not change while the app runs. */
-    private val routes = ConcurrentHashMap<Pair<String, String>, List<LineRoute>>()
+    /** By line. A line's usual routes do not change while the app runs. */
+    private val routes = ConcurrentHashMap<String, List<LineRoute>>()
 
     private val http = HttpClient(engine) {
         expectSuccess = false
@@ -112,21 +112,26 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
         }
     }
 
-    /** The usual routes of a line in one direction, [JourneyLeg.Service.direction]. */
-    suspend fun routes(lineId: String, direction: String): List<LineRoute> {
-        val towards = direction.lowercase()
-        // Like a stop's ID, these come from a response.
-        if (!LINE_ID.matches(lineId) || towards !in setOf("inbound", "outbound")) {
-            throw TflException(TflFailure.Unexpected)
-        }
-        return routes[lineId to towards] ?: fetch<RouteSequence, _>({ it.toRoutes() }) {
-            url { appendPathSegments("Line", lineId, "Route", "Sequence", towards) }
-            parameter("serviceTypes", "Regular")
-        }.also { routes[lineId to towards] = it }
+    /** The usual routes of a line, in both directions. Empty when TfL has none for it. */
+    suspend fun routes(lineId: String): List<LineRoute> {
+        // Like a stop's ID, this comes from a response.
+        if (!LINE_ID.matches(lineId)) throw TflException(TflFailure.Unexpected)
+        return routes[lineId] ?: send(
+            request = {
+                url { appendPathSegments("Line", lineId, "Route", "Sequence", "all") }
+                parameter("serviceTypes", "Regular")
+            },
+            alsoAccepted = setOf(HttpStatusCode.NotFound),
+        ) { response ->
+            when (response.status) {
+                HttpStatusCode.NotFound -> emptyList()
+                else -> tflJson.decodeFromString<RouteSequence>(response.text()).toRoutes()
+            }
+        }.also { routes[lineId] = it }
     }
 
     private suspend fun arrivalDepartures(id: String, lineId: String, lineName: String): List<Departure> =
-        fetch<List<ArrivalDeparture>, _>({ it.toDepartures(lineName) }) {
+        fetch<List<ArrivalDeparture>, _>({ it.toDepartures(lineId, lineName) }) {
             stopPointUrl(id, "ArrivalDepartures")
             parameter("lineIds", lineId)
         }
@@ -185,7 +190,7 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
 
 internal val tflJson = Json { ignoreUnknownKeys = true }
 
-/** The largest hubs seen answer with under 250 kB. A bigger body than this could exhaust memory. */
+/** The largest answer seen, the routes of the N9 bus, is 666 kB. A bigger body than this could exhaust memory. */
 private const val MAX_RESPONSE_BYTES = 2L * 1024 * 1024
 
 private suspend fun HttpResponse.text(): String {
@@ -199,7 +204,7 @@ private val STOP_ID = Regex("[A-Za-z0-9]+")
 private val LINE_ID = Regex("[A-Za-z0-9-]+")
 
 /** TfL answers 500 to some of these in a path, even when encoded. The others could change the path itself. */
-private val refusedInPath = Regex("[:<>*%\\\\/?#]")
+private val refusedInPath = Regex("[:<>*%+\\\\/?#]")
 
 private fun HttpResponse.failure(keySent: Boolean): TflFailure? = when {
     status.isSuccess() -> null

@@ -26,6 +26,8 @@ class AlarmSessionTest {
 
     private fun recorded(name: String, mode: TransportMode): List<Departure> = runBlocking {
         TflClient(MockEngine { respondJson(fixture(name)) }).departures(stop, mode)
+            // Not stored with an alarm, nor used by one.
+            .map { it.copy(lineIds = emptyList()) }
     }
 
     private fun List<Departure>.later(by: Duration) = map { it.copy(time = it.time + by) }

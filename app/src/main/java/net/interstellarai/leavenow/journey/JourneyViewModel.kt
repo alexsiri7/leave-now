@@ -18,8 +18,8 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyAnswer
-import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.PlaceMatch
 import net.interstellarai.leavenow.tfl.TflClient
@@ -140,24 +140,43 @@ class JourneyViewModel(
     suspend fun showResults() = coroutineScope {
         val results = state.value.screen as? Results ?: return@coroutineScope
         // Apart, so that a stop that fails does not hold up the others.
-        for ((stop, services) in results.boardingStops) launch { keepRefreshing { load(stop, services) } }
+        for (stop in results.boardingStops) launch { keepRefreshing { load(stop) } }
     }
 
-    private suspend fun load(stop: BoardingStop, services: Set<JourneyLeg.Service>): TflFailure? {
-        val loaded = try {
-            val departures = tfl.departures(stop.naptanId, stop.mode)
-            val at = now()
-            LiveDepartures(departures, services.associateWith { routesOf(it) }, at)
+    private suspend fun load(stop: BoardingStop): TflFailure? {
+        val departures = try {
+            tfl.departures(stop.naptanId, stop.mode)
         } catch (e: TflException) {
             updateLive(stop) { it.copy(failure = e.failure) }
             return e.failure
         }
-        updateLive(stop) { Results.Live(loaded) }
-        return null
+        val at = now()
+        val (routes, failure) = routesFor(stop, departures, at)
+        updateLive(stop) { Results.Live(LiveDepartures(departures, routes, at), failure) }
+        return failure
     }
 
-    private suspend fun routesOf(service: JourneyLeg.Service): List<LineRoute> =
-        service.direction?.let { tfl.routes(service.lineId, it) }.orEmpty()
+    /** Adds to the routes already known, up to the first failure: after a rate limit the others would fail too. */
+    private suspend fun routesFor(
+        stop: BoardingStop,
+        departures: List<Departure>,
+        at: Instant,
+    ): Pair<Map<String, List<LineRoute>>, TflFailure?> {
+        val current = state.value
+        val results = current.screen as? Results ?: return emptyMap<String, List<LineRoute>>() to null
+        val routes = results.live[stop]?.loaded?.routes.orEmpty().toMutableMap()
+        val lines = current.options(results).filterIsInstance<JourneyOption.Transit>()
+            .filter { it.ride.boardingStop == stop }
+            .flatMap { it.linesToLookUp(departures, at) }
+        for (line in lines.toSet() - routes.keys) {
+            routes[line] = try {
+                tfl.routes(line)
+            } catch (e: TflException) {
+                return routes to e.failure
+            }
+        }
+        return routes to null
+    }
 
     private fun updateLive(stop: BoardingStop, change: (Results.Live) -> Results.Live) =
         updateScreen<Results> { it.copy(live = it.live + (stop to change(it.live[stop] ?: Results.Live()))) }

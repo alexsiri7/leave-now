@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.tfl
 
 import kotlinx.serialization.Serializable
+import net.interstellarai.leavenow.location.Coordinates
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.time.Instant
@@ -41,6 +42,8 @@ data class Stop(
     /** The one that live departures accept comes first. Empty when TfL gives none. */
     val ids: List<String>,
     val name: String,
+    /** Only for the ends of a leg. Null when TfL gives none. */
+    val coordinates: Coordinates? = null,
 ) {
     fun isSamePlaceAs(other: Stop) = name == other.name || ids.any { it in other.ids }
 }
@@ -94,7 +97,13 @@ internal data class PlannedLeg(
     data class RouteOption(val lineIdentifier: Identifier? = null, val direction: String = "")
 
     @Serializable
-    data class LegPoint(val commonName: String, val naptanId: String? = null, val individualStopId: String? = null) {
+    data class LegPoint(
+        val commonName: String,
+        val naptanId: String? = null,
+        val individualStopId: String? = null,
+        val lat: Double? = null,
+        val lon: Double? = null,
+    ) {
         fun toStop(mode: TransportMode?) = Stop(
             // For a bus, naptanId can be the group of stops. For a train, individualStopId is a platform.
             ids = when (mode) {
@@ -102,6 +111,7 @@ internal data class PlannedLeg(
                 else -> listOfNotNull(naptanId, individualStopId?.let(::stationOfPlatform)).distinct()
             },
             name = stationName(commonName),
+            coordinates = if (lat != null && lon != null) Coordinates(lat, lon) else null,
         )
     }
 

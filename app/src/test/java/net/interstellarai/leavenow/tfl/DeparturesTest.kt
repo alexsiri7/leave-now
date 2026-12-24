@@ -9,8 +9,8 @@ class DeparturesTest {
     private fun predictions(json: String, mode: TransportMode) =
         tflJson.decodeFromString<List<Prediction>>(json).toDepartures(mode)
 
-    private fun departures(fixture: String, lineName: String) =
-        tflJson.decodeFromString<List<ArrivalDeparture>>(fixture(fixture)).toDepartures(lineName)
+    private fun departures(fixture: String, lineId: String, lineName: String) =
+        tflJson.decodeFromString<List<ArrivalDeparture>>(fixture(fixture)).toDepartures(lineId, lineName)
 
     private fun at(time: String) = Instant.parse("2026-12-22T${time}Z")
 
@@ -22,6 +22,7 @@ class DeparturesTest {
         assertEquals(
             Departure(
                 listOf("87"), "Aldwych", emptyList(), at("07:23:47"), vehicleId = "LTZ1482", direction = "outbound",
+                lineIds = listOf("87"),
             ),
             buses.first(),
         )
@@ -123,7 +124,7 @@ class DeparturesTest {
         assertEquals(
             Departure(
                 listOf("DLR"), "Bank", listOf("Platform 5", "Platform 6"), at("07:26:19"), direction = "inbound",
-                destinationNaptanId = "940GZZDLBNK",
+                destinationNaptanId = "940GZZDLBNK", lineIds = listOf("dlr"),
             ),
             trains.filter { it.destination == "Bank" }[1],
         )
@@ -146,29 +147,30 @@ class DeparturesTest {
 
     @Test
     fun `one train listed under two lines is one departure`() {
-        fun row(line: String, vehicle: String, time: String) =
-            """{"lineName":"$line","vehicleId":"$vehicle","platformName":"Platform 2","expectedArrival":"2026-12-22T${time}Z"}"""
+        fun row(line: String, id: String, vehicle: String, time: String) =
+            """{"lineName":"$line","lineId":"$id","vehicleId":"$vehicle","platformName":"Platform 2","expectedArrival":"2026-12-22T${time}Z"}"""
 
         val trains = predictions(
-            "[${row("Metropolitan", "205", "07:30:00")},${row("Hammersmith & City", "205", "07:30:02")}," +
-                "${row("Circle", "206", "07:30:02")}]",
+            "[${row("Metropolitan", "metropolitan", "205", "07:30:00")},${row("Hammersmith & City", "hammersmith-city", "205", "07:30:02")}," +
+                "${row("Circle", "circle", "206", "07:30:02")}]",
             TransportMode.TUBE,
         )
 
         assertEquals(listOf(listOf("Metropolitan", "Hammersmith & City"), listOf("Circle")), trains.map { it.lines })
+        assertEquals(listOf(listOf("metropolitan", "hammersmith-city"), listOf("circle")), trains.map { it.lineIds })
         assertEquals(null, trains.first().destination)
     }
 
     @Test
     fun `trains that end here are left out and a cancelled one is marked`() {
-        val trains = departures("departures-overground", "Windrush")
+        val trains = departures("departures-overground", "windrush", "Windrush")
 
         assertEquals(16, trains.size)
         assertEquals(
             listOf(
                 Departure(
                     listOf("Windrush"), "Crystal Palace", listOf("Platform 1"), at("07:36:00"), Status.Cancelled,
-                    scheduledTime = at("07:36:00"), destinationNaptanId = "910GCRYSTLP",
+                    scheduledTime = at("07:36:00"), destinationNaptanId = "910GCRYSTLP", lineIds = listOf("windrush"),
                 ),
             ),
             trains.filter { it.status != Status.Expected },
@@ -177,13 +179,13 @@ class DeparturesTest {
 
     @Test
     fun `a delayed train without an estimate keeps its scheduled time and says so`() {
-        val trains = departures("departures-elizabeth-terminus", "Elizabeth line")
+        val trains = departures("departures-elizabeth-terminus", "elizabeth", "Elizabeth line")
 
         assertEquals(
             listOf(
                 Departure(
                     listOf("Elizabeth line"), "Reading", listOf("Platform 4"), at("07:18:00"), Status.NoEstimate,
-                    scheduledTime = at("07:18:00"), destinationNaptanId = "910GRDNGSTN",
+                    scheduledTime = at("07:18:00"), destinationNaptanId = "910GRDNGSTN", lineIds = listOf("elizabeth"),
                 ),
             ),
             trains.filter { it.status != Status.Expected },
@@ -193,12 +195,12 @@ class DeparturesTest {
 
     @Test
     fun `a delayed train with an estimate has the estimated time`() {
-        val trains = departures("departures-elizabeth", "Elizabeth line")
+        val trains = departures("departures-elizabeth", "elizabeth", "Elizabeth line")
 
         assertEquals(
             Departure(
                 listOf("Elizabeth line"), "Abbey Wood", listOf("Platform A"), at("07:24:46"), Status.Expected,
-                scheduledTime = at("07:21:00"), destinationNaptanId = "910GABWDXR",
+                scheduledTime = at("07:21:00"), destinationNaptanId = "910GABWDXR", lineIds = listOf("elizabeth"),
             ),
             trains[1],
         )
@@ -211,7 +213,7 @@ class DeparturesTest {
 
         assertEquals(
             emptyList<Departure>(),
-            tflJson.decodeFromString<List<ArrivalDeparture>>(row).toDepartures("Weaver"),
+            tflJson.decodeFromString<List<ArrivalDeparture>>(row).toDepartures("weaver", "Weaver"),
         )
     }
 
@@ -219,7 +221,7 @@ class DeparturesTest {
     fun `an unknown platform is left out`() {
         val row = """[{"platformName":"Platform Unknown","scheduledTimeOfDeparture":"2026-12-22T08:00:00Z"}]"""
 
-        val train = tflJson.decodeFromString<List<ArrivalDeparture>>(row).toDepartures("Weaver").single()
+        val train = tflJson.decodeFromString<List<ArrivalDeparture>>(row).toDepartures("weaver", "Weaver").single()
 
         assertEquals(emptyList<String>(), train.platforms)
     }
