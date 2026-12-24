@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This is a personal app for one person commuting in London. It has no accounts, no server of its own and no adverts, so where the user lives, works and walks stays on their phone.
+This is a personal app for one person commuting in London. It has no accounts, no server of its own and no adverts, so where the user lives, works and walks is stored only on their phone. The one service that learns a position is TfL, and only when the app asks it for a walk or a journey.
 
 ## Requirements
 
@@ -65,6 +65,20 @@ The app SHALL read the phone's location only while the user is using the app, wh
 - GIVEN location permission is refused and a saved stop has an exact walk time
 - WHEN the user starts an alarm there
 - THEN the alarm works
+
+### Requirement: The position is sent only for a walk or a journey
+
+The app SHALL send the user's position only to TfL, and only to get the walk to a stop that is open or has an active alarm, or to plan a journey that starts or ends at the current location. Showing the home screen or its map MUST NOT send it. The app's own explanation of location SHALL say when TfL gets the position.
+
+#### Scenario: Home screen
+- GIVEN location is allowed and stops are saved
+- WHEN the user opens the app and looks around the map without opening a stop
+- THEN no request contains the user's position
+
+#### Scenario: Reading the explanation
+- GIVEN location is allowed
+- WHEN the user reads about location in settings
+- THEN it says that TfL gets the position for the walk to a stop and for a journey from or to where the user is
 
 ### Requirement: Safety buffer setting
 
