@@ -54,9 +54,14 @@ An open stop, and an active alarm, SHALL show the walk from the user's position 
 
 ### Requirement: A journey is drawn
 
-The selected journey option SHALL be drawn on a map, leg by leg, in each line's colour, with walks looking different from rides.
+The selected journey option SHALL be drawn on a map, leg by leg, in each line's colour, with walks looking different from rides. A leg without a path from TfL SHALL be drawn as a straight line that looks different from a path.
 
 #### Scenario: Two lines
 - GIVEN an option that walks to Angel, takes the Northern line to Bank and the DLR to Canary Wharf
 - WHEN it is selected
 - THEN the walk, the Northern line leg and the DLR leg are drawn, each looking different
+
+#### Scenario: A leg without a path
+- GIVEN an option in which TfL gives no path for one leg
+- WHEN it is selected
+- THEN that leg is a straight line between its ends that looks different from a path, and the other legs are drawn along theirs

@@ -8,12 +8,18 @@ The user glances at the app on the way out of the door. The minutes until they m
 
 ### Requirement: Time to leave comes first
 
-Wherever a catchable departure is shown with a known walk time, the app SHALL show the minutes until the user must leave more prominently than the minutes until it arrives. The home screen SHALL show this for the next catchable departure of each saved stop whose walk time is known.
+Wherever a catchable departure is shown with a known walk time, the app SHALL show the minutes until the user must leave more prominently than the minutes until it arrives. The home screen SHALL show this for the next catchable departure of each saved stop whose walk time is known. A stop without that number SHALL say why: its departures could not be read, none can be caught, or its walk time is unknown. One stop's failure MUST NOT hide the others.
 
 #### Scenario: Home screen
 - GIVEN a saved stop with a walk time and buffer of 5 minutes and its next catchable bus 7 minutes away
 - WHEN the user opens the app
 - THEN that stop shows that the user must leave in 2 minutes
+
+#### Scenario: Departures cannot be read
+- GIVEN two saved stops, and TfL answers for only one of them
+- WHEN the user opens the app with nothing loaded before
+- THEN the other stop says its departures could not be read, which looks different from having none to catch
+- AND the first stop shows its minutes to leave
 
 ### Requirement: Departures against the walk
 
@@ -26,7 +32,7 @@ An open stop SHALL show its upcoming departures along a line of time, with the w
 
 ### Requirement: Lines are recognised by colour and name
 
-Lines SHALL be shown as badges in TfL's colour for that line or mode. Colour MUST NOT be the only sign of a line, of a departure being catchable or of a disruption.
+Lines SHALL be shown as badges in TfL's colour for that line or mode, darkened or lightened only as far as its text needs to be readable. Colour MUST NOT be the only sign of a line, of a departure being catchable or of a disruption.
 
 #### Scenario: Seen without colour
 - GIVEN the phone's display is set to greyscale
