@@ -17,7 +17,7 @@ What only Android can show, such as the alarm surviving a killed process or a re
 scripts/device-tests.sh
 ```
 
-A device test marked `@ExpectedToFail` covers a scenario in `openspec/specs/` that the issue it names has yet to build. The change that builds it removes the mark: a marked test that passes fails the run. So does one that breaks before it gets to what is missing.
+A device test marked `@ExpectedToFail` covers a scenario in `openspec/specs/` that the issue it names has yet to build. The change that builds it removes the mark: a marked test that passes fails the run. So does an app that crashes, a timeout, or a step of the setup that breaks. Anything else that keeps the app from showing what the test expects counts as not built yet, so the log gives the reason for each.
 
 ## Dependencies
 

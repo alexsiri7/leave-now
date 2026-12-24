@@ -14,8 +14,9 @@ import org.junit.runners.model.Statement
 annotation class ExpectedToFail(val issue: String)
 
 /**
- * Fails a marked test that passes. Only a failed assertion is expected: a step that already works throws something
- * else when it breaks.
+ * Fails a marked test that passes. Only a failed assertion is expected. A crash of the app, a timeout or a step of
+ * the setup that breaks is something else. But whatever else keeps [Phone.expect] from finding something is taken for
+ * the feature that is missing, so read the reason in the log.
  */
 class ExpectedToFailRule : TestRule {
     override fun apply(base: Statement, description: Description): Statement {

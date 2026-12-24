@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.devicetest
 import android.graphics.Bitmap
 import android.graphics.Point
 import android.graphics.Rect
+import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -57,6 +58,7 @@ class Phone {
     fun startAfresh() {
         shell("pm clear $APP")
         shell("cmd statusbar collapse")
+        shell("logcat -b crash -c")
         for (setting in TEST_SETTINGS) shell("settings delete global leave_now_test_$setting")
         if (isInAirplaneMode) useAirplaneMode(false)
         useDarkTheme(false)
@@ -65,10 +67,6 @@ class Phone {
     }
 
     fun loseNetwork() = shell("settings put global leave_now_test_offline 1")
-
-    /** TfL no longer predicts the bus, but another one on its line. */
-    fun replaceBusWithNext(arrivesInSeconds: Int) =
-        shell("settings put global leave_now_test_next_arrival ${System.currentTimeMillis() + arrivesInSeconds * 1000L}")
 
     /** Unlike [loseNetwork], this also cuts off whatever does not go through the app's own client for TfL. */
     fun useAirplaneMode(on: Boolean = true) {
@@ -108,7 +106,8 @@ class Phone {
     }
 
     /** The URLs that the app has asked for since its data was cleared. */
-    fun requests() = shell("run-as $APP cat files/test-requests").lines().filter(String::isNotBlank)
+    fun requests(): List<Uri> =
+        shell("run-as $APP cat files/test-requests").lines().filter(String::isNotBlank).map(Uri::parse)
 
     fun openApp() = shell("am start -W -n $APP/.MainActivity")
 
@@ -138,9 +137,9 @@ class Phone {
     fun find(selector: BySelector, millis: Long = PATIENCE_MILLIS): UiObject2 =
         checkNotNull(device.wait(Until.findObject(selector), millis)) { notShown(selector) }
 
-    /** For what the test is there to prove: fails its assertion. */
+    /** For what the test is there to prove: fails its assertion, unless the app crashed. */
     fun expect(selector: BySelector, millis: Long = EXPECTED_WITHIN_MILLIS): UiObject2 =
-        device.wait(Until.findObject(selector), millis) ?: throw AssertionError(notShown(selector))
+        device.wait(Until.findObject(selector), millis) ?: failAssertion(notShown(selector))
 
     /** [expect]s a text or a description in the app. */
     fun expectWords(words: Pattern) = expect("words that match $words") { nodes().find { it.says(words) } }
@@ -158,7 +157,13 @@ class Phone {
             }
             Thread.sleep(500)
         } while (System.currentTimeMillis() < deadline)
-        throw AssertionError("Not on the screen: $what. It shows ${nodes().flatMap { it.words }}")
+        failAssertion("Not on the screen: $what. It shows ${nodes().flatMap { it.words }}")
+    }
+
+    private fun failAssertion(message: String): Nothing {
+        val crashes = shell("logcat -b crash -d")
+        check("Process: $APP," !in crashes && ">>> $APP <<<" !in crashes) { "The app crashed:\n$crashes" }
+        throw AssertionError(message)
     }
 
     private fun notShown(selector: BySelector): String {
@@ -272,7 +277,9 @@ class Phone {
         tapUntil(By.clazz("android.widget.EditText"), By.text("Search stops")).text = "Test"
         tapUntil(By.text(name), By.text("Search"))
         tapUntil(By.text("Save stop"), By.text(name))
-        device.findObjects(By.clazz("android.widget.EditText"))[1].text = "$walkSeconds"
+        val (nameField, walkField) = device.findObjects(By.clazz("android.widget.EditText"))
+        nameField.text = name // The app proposes the stop's name with its direction.
+        walkField.text = "$walkSeconds"
         tapUntil(By.text("Saved stops"), By.text("Save"))
     }
 
@@ -305,7 +312,7 @@ class Phone {
 
         private const val OTHER_STOP_ID = "490000130X"
         private val TEST_SETTINGS =
-            listOf("offline", "next_arrival", "buses", "answer_$OTHER_STOP_ID", "position", "no_path")
+            listOf("offline", "arrival_before_buffer", "buses", "answer_$OTHER_STOP_ID", "position", "no_path")
 
         /**
          * Clearing an open app removes its task, and one second later Android may kill whatever process the app then

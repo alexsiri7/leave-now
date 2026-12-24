@@ -178,6 +178,25 @@ class Picture(private val pixels: IntArray, private val width: Int, private val 
         )
     }
 
+    /**
+     * Where the marked walk ends on a line of time: a bar across the picture that has one colour up to there and
+     * another beyond it. Null when there is no such bar.
+     */
+    fun markedWalkEnd(): Int? {
+        val roundEnd = (8 * density).roundToInt()
+        val columns = area.left + roundEnd until area.right - roundEnd
+        val ends = (area.top until area.bottom).mapNotNull { y ->
+            val walk = pixel(columns.first, y)
+            val beyond = pixel(columns.last, y)
+            val end = columns.first { it == columns.last || contrast(pixel(it, y), walk) > 40 }
+            val rest = end + (4 * density).roundToInt()..columns.last
+            end.toDouble().takeIf {
+                contrast(walk, beyond) > 40 && rest.all { x -> contrast(pixel(x, y), beyond) <= 40 }
+            }
+        }
+        return ends.takeIf { it.size >= 2 * density }?.median()?.roundToInt()
+    }
+
     /** One step along a line. */
     private class Slice(val ink: Int?, val thickness: Int)
 

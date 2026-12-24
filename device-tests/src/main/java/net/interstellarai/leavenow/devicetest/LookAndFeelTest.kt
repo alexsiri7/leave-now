@@ -7,11 +7,14 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import java.util.regex.Pattern
+import kotlin.math.abs
+import kotlin.math.min
 
 /**
  * One test for each scenario of `openspec/specs/look-and-feel/spec.md`, by its name. Buses come 50 seconds after the
@@ -88,10 +91,18 @@ class LookAndFeelTest {
         phone.letBusesArrive("38" to 3 * 60 + 50, "73" to 7 * 60 + 50)
         phone.openStop("Test Stop")
 
-        phone.expect(By.pkg(APP).desc(Redesign.lineOfTime))
+        val line = phone.expect("a line of time") { phone.nodes().find { it.says(Redesign.lineOfTime) }?.bounds }
+        val walkEnd = phone.expect("a walk marked on it") { phone.screenshot().within(line).markedWalkEnd() }
+        fun middleOf(bus: String) = phone.expect("the $bus on the line of time") {
+            phone.nodes().find { bus in it.words && line.contains(it.bounds) }?.bounds?.centerX()
+        }
+        val tooSoon = middleOf("38")
+        val catchable = middleOf("73")
+        assertTrue("The 38 at $tooSoon is beyond the walk, which ends at $walkEnd", tooSoon < walkEnd)
+        assertTrue("The 73 at $catchable is inside the walk, which ends at $walkEnd", catchable > walkEnd)
     }
 
-    /** The screen's words do without colour, so they must tell what colour does. */
+    /** Words do without colour, so each departure's own must tell what colour does. */
     @Test
     fun seenWithoutColour() {
         phone.useGreyscale()
@@ -99,21 +110,25 @@ class LookAndFeelTest {
         saveStop("Test Stop")
         phone.letBusesArrive("38" to 3 * 60 + 50, "73" to 10 * 60 + 50)
         phone.openStop("Test Stop")
-        phone.expect(By.pkg(APP).text("38"))
-        phone.expect(By.pkg(APP).text("73"))
 
-        val tooSoon = wordsWithOneBus(arrivesInSeconds = 3 * 60 + 50)
-        val catchable = wordsWithOneBus(arrivesInSeconds = 10 * 60 + 50)
+        val (tooSoon, catchable) = phone.expect("a row for the 38 and one for the 73", ::departureRows)
         assertNotEquals("Nothing but numbers tells which bus can be caught", tooSoon, catchable)
     }
 
-    /** Without the numbers in them, which differ anyway. */
-    private fun wordsWithOneBus(arrivesInSeconds: Int): Set<String> {
-        phone.letBusesArrive("73" to arrivesInSeconds)
-        phone.restartApp()
-        phone.openStop("Test Stop")
-        return phone.expect("the bus") {
-            phone.nodes().flatMap { it.words }.takeIf { "73" in it }?.map { it.replace(Regex("\\d+"), "#") }?.toSet()
+    /** What the rows of the 38 and the 73 say, without the numbers, which differ anyway. Null unless both are shown. */
+    private fun departureRows(): List<List<String>>? {
+        val nodes = phone.nodes()
+        val tops = listOf("38", "73").map { line ->
+            // The line of time above the list may name the bus too.
+            val name = nodes.filter { line in it.words }.maxOfOrNull { it.bounds.top } ?: return null
+            val destination = nodes.filter { "Victoria" in it.words }.map { it.bounds.top }
+                .minByOrNull { abs(it - name) } ?: return null
+            min(name, destination)
+        }
+        val height = tops[1] - tops[0]
+        return tops.map { top ->
+            nodes.filter { it.bounds.centerY() in top until top + height }
+                .flatMap { it.words }.map { it.replace(Regex("\\d+"), "#") }.sorted()
         }
     }
 

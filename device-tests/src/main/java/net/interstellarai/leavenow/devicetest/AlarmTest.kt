@@ -71,7 +71,8 @@ class AlarmTest {
     @Test
     fun aGhostBusIsReportedAndOneTapMovesTheAlarmToTheNext() {
         startAlarm(leaveInSeconds = 240) // Six minutes before the bus.
-        phone.replaceBusWithNext(arrivesInSeconds = 15 * 60)
+        // TfL no longer predicts the bus, but another one on its line.
+        phone.letBusesArrive("73" to 15 * 60)
         waitFor("the drop to be reported", millis = 180_000) { phone.dropAlertIsShown }
 
         phone.openNotifications()

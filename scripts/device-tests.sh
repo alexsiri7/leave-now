@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the device tests and runs them on the one connected emulator or phone. They erase the app's data there,
-# set and clear a lock-screen PIN, so the phone must have none, reset its choice of keyboards, and leave its light
-# theme on and airplane mode off.
+# set and clear a lock-screen PIN, so the phone must have none, reset its choice of keyboards, replace its colour
+# correction with greyscale and turn that off, and leave its light theme on and airplane mode off.
 # Usage: scripts/device-tests.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."

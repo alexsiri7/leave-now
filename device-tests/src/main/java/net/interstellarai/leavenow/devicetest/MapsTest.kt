@@ -2,8 +2,8 @@ package net.interstellarai.leavenow.devicetest
 
 import android.graphics.Point
 import android.graphics.PointF
-import android.net.Uri
 import androidx.test.uiautomator.By
+import net.interstellarai.leavenow.devicetest.Phone.Companion.waitFor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -57,16 +57,20 @@ class MapsTest {
         phone.allowLocation()
         phone.setPosition(nearTestStop)
         openAppWithSavedStop()
+        // Otherwise requests that are never noted would pass for none.
+        waitFor("a request outside the app's client for TfL to be noted") { OUTSIDE_TFL in requestedHosts() }
         val map = phone.expectOnMap("streets", stopName) { map -> map.area.takeIf { map.isStreetMap() } }
         phone.swipeAcross(map)
         phone.openStop("Test Stop")
         phone.goBack()
         phone.planJourney()
 
-        val requests = phone.requests().map(Uri::parse)
+        val requests = phone.requests()
         assertTrue("$requests", requests.any { it.path.orEmpty().startsWith("/Journey/") })
-        assertEquals(setOf("api.tfl.gov.uk"), requests.map { it.host }.toSet())
+        assertEquals(setOf("api.tfl.gov.uk", OUTSIDE_TFL), requestedHosts())
     }
+
+    private fun requestedHosts() = phone.requests().map { it.host }.toSet()
 
     @Test
     @ExpectedToFail("#63")
@@ -162,6 +166,11 @@ class MapsTest {
 
     private fun assertDifferent(one: String, style: LineStyle, other: String, otherStyle: LineStyle) =
         assertTrue("$one looks like $other: $style, $otherStyle", style.looksDifferentFrom(otherStyle))
+
+    private companion object {
+        /** The test's app asks this host for something each time it starts, with an HTTP client of its own. */
+        const val OUTSIDE_TFL = "outside-tfl.invalid"
+    }
 }
 
 /** How each leg of the journey that the test's TfL plans is drawn. */

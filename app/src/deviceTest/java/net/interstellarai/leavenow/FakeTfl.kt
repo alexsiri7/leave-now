@@ -52,6 +52,8 @@ internal class FakeTfl(private val settings: ContentResolver) {
                 HttpStatusCode.OK to if (stop == null || told == "none") "[]" else arrivals(stop.id)
             path.startsWith("/Journey/") ->
                 HttpStatusCode.OK to journey(walkOnly = url.parameters["mode"] == "walking")
+            // The routes of a line, which TfL may not know.
+            path.startsWith("/Line/") -> HttpStatusCode.NotFound to ""
             else -> HttpStatusCode.OK to details(stop ?: stops.first())
         }
     }
@@ -69,7 +71,7 @@ internal class FakeTfl(private val settings: ContentResolver) {
         }
     """
 
-    /** Those in `buses`, as `line@time`. Without it one bus, which the test can replace with the next one. */
+    /** Those in `buses`, as `line@time`. Without it one bus, which any of those replaces. */
     private fun arrivals(stopId: String): String {
         val buses = setting("buses")?.split(",")?.mapIndexed { index, bus ->
             val (line, millis) = bus.split("@")
@@ -79,8 +81,6 @@ internal class FakeTfl(private val settings: ContentResolver) {
     }
 
     private fun onlyBus(stopId: String): String {
-        val next = setting("next_arrival")?.toLong()
-        if (next != null) return bus(stopId, "LTZ1484", "73", Instant.fromEpochMilliseconds(next))
         val beforeBuffer = checkNotNull(setting("arrival_before_buffer")) { "The test has set no bus" }.toLong()
         return bus(
             stopId, "LTZ1505", "73",
