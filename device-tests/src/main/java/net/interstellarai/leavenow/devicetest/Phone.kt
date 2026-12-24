@@ -24,6 +24,9 @@ class Phone {
     val alarmServiceRuns get() = "ServiceRecord{" in shell("dumpsys activity services $APP/.alarm.AlarmService")
     val soundsAnAlarm
         get() = shell("dumpsys audio").lines().any { "usage=USAGE_ALARM" in it && "state:started" in it }
+
+    /** By the ID of its notification. */
+    val dropAlertIsShown get() = "|$APP|4|" in shell("cmd notification list")
     val settingsAreOpen
         get() = shell("dumpsys activity activities").lines()
             .any { "topResumedActivity" in it && "com.android.settings" in it }
@@ -34,7 +37,17 @@ class Phone {
     fun startAfresh() {
         shell("pm clear $APP")
         shell("cmd statusbar collapse")
+        shell("settings delete global leave_now_test_offline")
+        shell("settings delete global leave_now_test_next_arrival")
     }
+
+    fun loseNetwork() = shell("settings put global leave_now_test_offline 1")
+
+    /** TfL no longer predicts the bus, but another one on its line. */
+    fun replaceBusWithNext(arrivesInSeconds: Int) =
+        shell("settings put global leave_now_test_next_arrival ${System.currentTimeMillis() + arrivesInSeconds * 1000L}")
+
+    fun openApp() = shell("am start -W -n $APP/.MainActivity")
 
     fun allowNotifications() = shell("pm grant $APP android.permission.POST_NOTIFICATIONS")
 
@@ -51,8 +64,8 @@ class Phone {
         waitFor("the app to be killed") { appProcess != process }
     }
 
-    fun find(selector: BySelector): UiObject2 =
-        checkNotNull(device.wait(Until.findObject(selector), PATIENCE_MILLIS)) {
+    fun find(selector: BySelector, millis: Long = PATIENCE_MILLIS): UiObject2 =
+        checkNotNull(device.wait(Until.findObject(selector), millis)) {
             val shown = device.findObjects(By.text(Pattern.compile("(?s).+"))).map { it.text }
             "Not on the screen: $selector. It shows $shown"
         }
@@ -77,6 +90,8 @@ class Phone {
 
     fun shows(text: String) = device.hasObject(By.text(text))
 
+    fun openNotifications() = device.openNotification()
+
     /** By the button's description, because Android can show its text in capitals. */
     fun tapInNotification(title: Pattern, button: String) {
         device.openNotification()
@@ -93,7 +108,7 @@ class Phone {
 
     /** Leaves the board of a stop open where the only bus must be left for in [leaveInSeconds]. */
     fun openBoard(leaveInSeconds: Int, walkSeconds: Int = 60) {
-        shell("am start -W -n $APP/.MainActivity")
+        openApp()
         find(By.text("Search stops"))
         tapUntil(By.clazz("android.widget.EditText"), By.text("Search stops")).text = "Test"
         tapUntil(By.text("Test Stop"), By.text("Search"))

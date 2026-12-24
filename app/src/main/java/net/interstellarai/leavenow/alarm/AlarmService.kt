@@ -22,8 +22,11 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 private const val ACTION_END = "net.interstellarai.leavenow.END_ALARM"
+private const val ACTION_FOLLOW_NEXT = "net.interstellarai.leavenow.FOLLOW_NEXT"
+private const val EXTRA_STARTED_AT = "startedAt"
 
 /** Longer than TfL predicts ahead. */
 private val AWAKE_FOR = 3.hours
@@ -63,6 +66,14 @@ class AlarmService : Service() {
             }
         }
         if (intent?.action == ACTION_END) scope.launch { alarms.end() }
+        if (intent?.action == ACTION_FOLLOW_NEXT) {
+            val startedAt = Instant.parse(checkNotNull(intent.getStringExtra(EXTRA_STARTED_AT)))
+            scope.launch {
+                // The tap may have started this process, which has then yet to read the alarm.
+                alarms.session.first { it?.startedAt == startedAt }
+                alarms.followNext(startedAt)
+            }
+        }
         if (intent?.action == ACTION_ALARM_DUE) due.value = true
         latestStart.value = startId
         if (running == null) running = scope.launch { run() }
@@ -73,6 +84,7 @@ class AlarmService : Service() {
         scope.cancel()
         sound.stop()
         notifications.hideSounding()
+        notifications.hideDropped()
         app.alarmWakeLock.release()
     }
 
@@ -80,6 +92,7 @@ class AlarmService : Service() {
         restore()?.let(::showMissed)
         launch { track(alarms, app::departuresForAlarm) }
         launch { soundWhenTriggered() }
+        launch { showDrop() }
         showCountdown()
     }
 
@@ -119,6 +132,28 @@ class AlarmService : Service() {
                 alarms.end()
             }
         }
+
+    /** Alerts once for each drop, and leaves the alert away if the user dismisses it. */
+    private suspend fun showDrop() {
+        var alerted = false
+        alarms.session.collectLatest { session ->
+            var shown: DropAlert? = null
+            while (true) {
+                val alert = session?.dropAlert(Clock.System.now())
+                if (alert == null) {
+                    notifications.hideDropped()
+                    alerted = false
+                    return@collectLatest
+                }
+                if (alert != shown && (!alerted || notifications.showsDropped)) {
+                    notifications.showDropped(alert)
+                    alerted = true
+                }
+                shown = alert
+                delay(1.seconds)
+            }
+        }
+    }
 
     private suspend fun soundUntilTimeout() {
         sound.start()
@@ -161,5 +196,9 @@ class AlarmService : Service() {
         }
 
         internal fun endIntent(context: Context) = Intent(context, AlarmService::class.java).setAction(ACTION_END)
+
+        internal fun followNextIntent(context: Context, startedAt: Instant) =
+            Intent(context, AlarmService::class.java).setAction(ACTION_FOLLOW_NEXT)
+                .putExtra(EXTRA_STARTED_AT, startedAt.toString())
     }
 }

@@ -79,6 +79,11 @@ class Alarms(
         session.value?.takeIf { it.startedAt == startedAt }?.let { update(it.refreshFailed(now())) }
     }
 
+    /** As [refreshed], when the user takes the departure offered after a drop. */
+    suspend fun followNext(startedAt: Instant) = changing {
+        session.value?.takeIf { it.startedAt == startedAt }?.followNext(now())?.let { update(it) }
+    }
+
     suspend fun tick() = changing {
         val current = session.value ?: return@changing
         val ticked = current.tick(now())

@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.storage.testCipher
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -33,12 +34,13 @@ import java.io.IOException
 import java.time.Duration
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** Robolectric has no Android Keystore. */
 class ReadableAlarmApplication : LeaveNowApplication() {
     private val cipher = testCipher()
 
-    override fun alarmCipher() = cipher
+    public override fun alarmCipher() = cipher
     override fun httpEngine() = MockEngine { respondError(HttpStatusCode.ServiceUnavailable) }
 }
 
@@ -49,9 +51,13 @@ class AlarmServiceTest {
     private val vibrates
         get() = shadowOf(app.getSystemService(VibratorManager::class.java).defaultVibrator).isVibrating
 
+    private val notificationManager = app.getSystemService(NotificationManager::class.java)
+
     private val missedNotice
-        get() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
+        get() = shadowOf(notificationManager).allNotifications
             .find { it.flags and Notification.FLAG_AUTO_CANCEL != 0 }
+
+    private val dropAlert: Notification? get() = shadowOf(notificationManager).getNotification(DROPPED_ID)
 
     @Before
     fun haveNoAlarmSound() = ShadowMediaPlayer.addException(
@@ -136,7 +142,7 @@ class AlarmServiceTest {
     @Config(application = ReadableAlarmApplication::class)
     fun `while Android does not allow the alarm, its notification says so`() {
         val warning = app.getString(R.string.alarm_not_allowed)
-        val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
+        val notifications = shadowOf(notificationManager)
         fun Notification.warns() = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.contains(warning) == true
         fun countdownWarns() = notifications.getNotification(AlarmNotifications.COUNTDOWN_ID).warns()
 
@@ -149,6 +155,103 @@ class AlarmServiceTest {
 
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         waitUntil { !countdownWarns() }
+        service.destroy()
+    }
+
+    private fun start(session: AlarmSession) = session.also { runBlocking { assertTrue(app.alarms.start(it)) } }
+
+    private fun tap(service: ServiceController<AlarmService>, action: Notification.Action) {
+        service.get().onStartCommand(shadowOf(action.actionIntent).savedIntent, 0, 2)
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `a ghost bus is reported with the next one, and one tap moves the alarm to that`() {
+        val session = start(alarmDueIn(1.minutes, startedAt = Clock.System.now()))
+        val service = service(Intent())
+        runBlocking { app.alarms.refreshed(session.startedAt, listOf(session.nextBus())) }
+        passes(seconds = 3)
+        assertNull(dropAlert)
+
+        runBlocking { app.alarms.refreshed(session.startedAt, listOf(session.nextBus())) }
+        waitUntil { dropAlert != null }
+        val alert = dropAlert!!
+        assertTrue("73" in alert.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertTrue("14 min" in alert.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+
+        tap(service, alert.actions.single { it.title == app.getString(R.string.alarm_follow_next) })
+        waitUntil { dropAlert == null }
+        assertEquals(session.nextBus(), app.alarms.session.value?.followed?.departure)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `a bus is not reported as dropped when refreshes fail in a tunnel`() {
+        val session = start(alarmDueIn(1.minutes, startedAt = Clock.System.now()))
+        val service = service(Intent())
+        runBlocking { repeat(2) { app.alarms.refreshFailed(session.startedAt) } }
+        passes(seconds = 3)
+
+        assertNull(dropAlert)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `the alert goes when the bus reappears`() {
+        val session = start(droppedAlarmDueIn(6.minutes, startedAt = Clock.System.now()))
+        val service = service(Intent())
+        waitUntil { dropAlert != null }
+
+        runBlocking { app.alarms.refreshed(session.startedAt, listOf(session.followed.departure)) }
+        waitUntil { dropAlert == null }
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `a dismissed alert stays away when the next bus changes`() {
+        val session = start(droppedAlarmDueIn(6.minutes, startedAt = Clock.System.now()))
+        val service = service(Intent())
+        waitUntil { dropAlert != null }
+        notificationManager.cancel(DROPPED_ID)
+
+        val later = session.nextBus().run { copy(time = time + 5.minutes) }
+        runBlocking { app.alarms.refreshed(session.startedAt, listOf(later)) }
+        passes(seconds = 3)
+        assertNull(dropAlert)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `the alarm still sounds for a dropped bus, until the next one is followed`() {
+        start(droppedAlarmDueIn(0.seconds, startedAt = Clock.System.now()))
+        val service = service(Intent())
+        waitUntil { vibrates && dropAlert != null }
+
+        tap(service, dropAlert!!.actions.first())
+        waitUntil { !vibrates && dropAlert == null }
+        assertTrue(app.alarms.session.value!!.isActive)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `following the next bus works from a process that has yet to read the alarm`() {
+        val session = droppedAlarmDueIn(6.minutes, startedAt = Clock.System.now())
+        val earlierProcess = Alarms(
+            alarmStore(
+                app.createDeviceProtectedStorageContext().noBackupFilesDir,
+                (app as ReadableAlarmApplication).alarmCipher(),
+            ),
+            { true },
+        )
+        runBlocking { earlierProcess.start(session) }
+
+        val service = service(AlarmService.followNextIntent(app, session.startedAt))
+        waitUntil { app.alarms.session.value?.followed?.departure == session.nextBus() }
         service.destroy()
     }
 }

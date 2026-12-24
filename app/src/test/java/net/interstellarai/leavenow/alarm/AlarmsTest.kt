@@ -129,6 +129,29 @@ class AlarmsTest {
     }
 
     @Test
+    fun `following the next departure moves the system alarm`() = runTest {
+        val alarms = alarms()
+        val dropped = droppedAlarmDueIn(6.minutes)
+        alarms.start(dropped)
+        now += 10.seconds
+
+        alarms.followNext(dropped.startedAt)
+        assertEquals(alarmStart + 9.minutes + 30.seconds, systemAlarm)
+    }
+
+    @Test
+    fun `following the next departure of a replaced alarm does not move the new one`() = runTest {
+        val alarms = alarms()
+        val replacement = droppedAlarmDueIn(8.minutes, startedAt = alarmStart + 1.seconds)
+        alarms.start(droppedAlarmDueIn(6.minutes))
+        alarms.start(replacement)
+
+        alarms.followNext(alarmStart)
+        assertEquals(replacement, alarms.session.value)
+        assertEquals(replacement.leaveAt, systemAlarm)
+    }
+
+    @Test
     fun `an alarm that cannot be stored is not started`() = runTest {
         val alarms = alarms(StorageCipher { throw KeyStoreException() })
 
