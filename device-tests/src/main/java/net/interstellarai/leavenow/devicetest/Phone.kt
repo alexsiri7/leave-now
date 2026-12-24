@@ -4,9 +4,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import org.junit.rules.Timeout
 import java.util.regex.Pattern
 
 const val APP = "net.interstellarai.leavenow"
@@ -50,9 +52,28 @@ class Phone {
     }
 
     fun find(selector: BySelector): UiObject2 =
-        checkNotNull(device.wait(Until.findObject(selector), PATIENCE_MILLIS)) { "Not on the screen: $selector" }
+        checkNotNull(device.wait(Until.findObject(selector), PATIENCE_MILLIS)) {
+            val shown = device.findObjects(By.text(Pattern.compile("(?s).+"))).map { it.text }
+            "Not on the screen: $selector. It shows $shown"
+        }
 
     fun tap(text: String) = find(By.text(text)).click()
+
+    /**
+     * Taps until [next] is on the screen and returns it. Android drops a tap on a window that is shown but not ready
+     * for touches yet.
+     */
+    private fun tapUntil(next: BySelector, button: BySelector): UiObject2 {
+        repeat(PATIENCE_MILLIS.toInt() / 10_000) {
+            try {
+                device.findObject(button)?.click()
+            } catch (_: StaleObjectException) {
+                // The screen changed in between, perhaps to the one with [next].
+            }
+            device.wait(Until.findObject(next), 10_000)?.let { return it }
+        }
+        return find(next)
+    }
 
     fun shows(text: String) = device.hasObject(By.text(text))
 
@@ -73,22 +94,22 @@ class Phone {
     /** Leaves the board of a stop open where the only bus must be left for in [leaveInSeconds]. */
     fun openBoard(leaveInSeconds: Int, walkSeconds: Int = 60) {
         shell("am start -W -n $APP/.MainActivity")
-        tap("Search stops")
-        find(By.clazz("android.widget.EditText")).text = "Test"
-        tap("Search")
-        tap("Test Stop")
-        find(By.text("Save stop"))
+        find(By.text("Search stops"))
+        tapUntil(By.clazz("android.widget.EditText"), By.text("Search stops")).text = "Test"
+        tapUntil(By.text("Test Stop"), By.text("Search"))
+        tapUntil(By.text("Save stop"), By.text("Test Stop"))
         device.findObjects(By.clazz("android.widget.EditText"))[1].text = "$walkSeconds"
-        tap("Save")
-        find(By.text("Saved stops"))
+        tapUntil(By.text("Saved stops"), By.text("Save"))
         // Only now, because getting here can take a slow emulator minutes.
         val beforeBuffer = System.currentTimeMillis() + (leaveInSeconds + walkSeconds) * 1000L
         shell("settings put global leave_now_test_arrival_before_buffer $beforeBuffer")
-        find(By.textStartsWith("Test Stop")).click()
-        find(By.text("Set alarm"))
+        tapUntil(By.text("Set alarm"), By.textStartsWith("Test Stop"))
     }
 
     companion object {
+        /** Says where a test is stuck. Android's shell commands have no time limit of their own. */
+        fun timeLimit(): Timeout = Timeout.seconds(480)
+
         /** For an emulator without hardware acceleration. */
         private const val PATIENCE_MILLIS = 60_000L
 

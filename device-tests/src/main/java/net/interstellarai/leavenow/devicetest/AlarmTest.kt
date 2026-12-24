@@ -6,11 +6,15 @@ import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.util.regex.Pattern
 
 /** At a stop with an exact walk time, with location never allowed. */
 class AlarmTest {
+    @get:Rule
+    val timeLimit = Phone.timeLimit()
+
     private val phone = Phone()
     private val countdown = Pattern.compile("Leave in .*")
 
