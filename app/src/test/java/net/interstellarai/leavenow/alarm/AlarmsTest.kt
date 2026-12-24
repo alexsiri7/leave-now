@@ -4,6 +4,7 @@ import android.app.Application
 import kotlinx.coroutines.test.runTest
 import net.interstellarai.leavenow.alarm.AlarmSession.State
 import net.interstellarai.leavenow.storage.StorageCipher
+import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.storage.testSecretKey
 import org.junit.Assert.assertEquals
@@ -143,7 +144,7 @@ class AlarmsTest {
     fun `an alarm that cannot be stored is not started`() = runTest {
         val alarms = alarms(StorageCipher { throw KeyStoreException() })
 
-        assertTrue(runCatching { alarms.start(session) }.exceptionOrNull() is AlarmStorageException)
+        assertTrue(runCatching { alarms.start(session) }.exceptionOrNull() is StorageException)
         assertNull(alarms.session.value)
         assertNull(systemAlarm)
         assertFalse(alarms.isStored)
@@ -201,7 +202,7 @@ class AlarmsTest {
         available = false
 
         val alarms = alarms(flaky)
-        assertTrue(runCatching { alarms.restore() }.exceptionOrNull() is AlarmStorageException)
+        assertTrue(runCatching { alarms.restore() }.exceptionOrNull() is StorageException)
         available = true
         alarms.restore()
         assertEquals(session, alarms.session.value)

@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import net.interstellarai.leavenow.storage.StorageException
 
 class AlarmViewModel(
     private val alarms: Alarms,
@@ -36,7 +37,7 @@ class AlarmViewModel(
         viewModelScope.launch {
             try {
                 if (alarms.start(requested)) startService() else mutableProblem.value = Problem.DepartureGone
-            } catch (_: AlarmStorageException) {
+            } catch (_: StorageException) {
                 mutableProblem.value = Problem.NotStored
             }
         }

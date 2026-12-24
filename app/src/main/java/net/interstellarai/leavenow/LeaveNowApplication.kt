@@ -6,13 +6,15 @@ import android.os.UserManager
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.flow.first
-import net.interstellarai.leavenow.alarm.AlarmStore
+import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.SystemAlarm
 import net.interstellarai.leavenow.settings.SettingsStore
 import net.interstellarai.leavenow.settings.keystoreTflKeyCipher
 import net.interstellarai.leavenow.settings.settingsDataStore
 import net.interstellarai.leavenow.stops.LeaveNowDatabase
+import net.interstellarai.leavenow.stops.WalkRecording
+import net.interstellarai.leavenow.storage.EncryptedFile
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.keystoreCipher
 import net.interstellarai.leavenow.tfl.Departure
@@ -29,8 +31,14 @@ open class LeaveNowApplication : Application() {
 
     val alarms by lazy {
         // Out of device-protected storage, so that an alarm does not wait for the phone to be unlocked.
-        val store = AlarmStore({ createDeviceProtectedStorageContext().noBackupFilesDir }, alarmCipher())
+        val directory = { createDeviceProtectedStorageContext().noBackupFilesDir }
+        val store = EncryptedFile("alarm", AlarmSession.serializer(), directory, alarmCipher())
         Alarms(store, SystemAlarm(this)::set)
+    }
+
+    val walkRecording by lazy {
+        val name = "walk_recording"
+        EncryptedFile(name, WalkRecording.serializer(), { noBackupFilesDir }, keystoreCipher(name))
     }
 
     /** Keeps the phone awake for an alarm. A foreground service alone does not. */

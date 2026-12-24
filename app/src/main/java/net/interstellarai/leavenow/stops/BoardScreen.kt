@@ -45,6 +45,7 @@ import kotlin.time.Instant
 internal fun Board(
     stop: SavedStop,
     viewModel: BoardViewModel,
+    walkRecording: WalkRecordingViewModel,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -65,11 +66,22 @@ internal fun Board(
     }
     val shown by viewModel.state.collectAsState()
     val state = shown?.showing(stop) ?: BoardState(stop)
+    val recordingState by walkRecording.state.collectAsState()
     LazyColumn {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                WalkRecordingStatus(walkRecording)
                 TitleWithBack(stop.name, onBack)
-                TextButton(onEdit) { Text(stringResource(R.string.edit_saved_title)) }
+                Row {
+                    TextButton(onEdit) { Text(stringResource(R.string.edit_saved_title)) }
+                    val walk = state.walk
+                    // The recording is compared with the walk time known now, so not before that is worked out.
+                    if (recordingState == WalkRecordingViewModel.State.None && walk != BoardState.Walk.WorkingOut) {
+                        TextButton({ walkRecording.start(stop, (walk as? BoardState.Walk.Known)?.seconds) }) {
+                            Text(stringResource(R.string.recording_start))
+                        }
+                    }
+                }
                 WalkTime(state, onOpenSettings)
                 Freshness(state.loaded?.at, state.failure, now, onOpenSettings)
                 if (state.loaded?.departures?.isEmpty() == true) Text(stringResource(R.string.board_empty))

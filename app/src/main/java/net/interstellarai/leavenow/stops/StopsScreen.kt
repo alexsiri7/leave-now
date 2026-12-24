@@ -46,6 +46,7 @@ import net.interstellarai.leavenow.tfl.TransportMode
 fun StopsScreen(
     viewModel: StopsViewModel,
     board: BoardViewModel,
+    walkRecording: WalkRecordingViewModel,
     onOpenSettings: () -> Unit,
     onStartAlarm: (AlarmSession) -> Unit,
     onPlanJourney: () -> Unit,
@@ -55,9 +56,17 @@ fun StopsScreen(
     BackHandler(enabled = state.screen.parent != null, onBack = viewModel::back)
     Column(modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(12.dp)) {
         when (val screen = state.screen) {
-            Screen.Saved -> SavedStops(state, viewModel, onOpenSettings, onPlanJourney)
+            Screen.Saved -> SavedStops(state, viewModel, walkRecording, onOpenSettings, onPlanJourney)
             is Screen.Board -> state.savedStops?.find { it.naptanId == screen.naptanId }?.let { stop ->
-                Board(stop, board, viewModel::back, { viewModel.editSaved(stop) }, onOpenSettings, onStartAlarm)
+                Board(
+                    stop,
+                    board,
+                    walkRecording,
+                    viewModel::back,
+                    { viewModel.editSaved(stop) },
+                    onOpenSettings,
+                    onStartAlarm,
+                )
             }
             is Screen.Search -> Search(screen, viewModel)
             is Screen.Choose -> Choose(screen, state.savedStops.orEmpty(), viewModel)
@@ -70,19 +79,26 @@ fun StopsScreen(
 private fun SavedStops(
     state: StopsState,
     viewModel: StopsViewModel,
+    walkRecording: WalkRecordingViewModel,
     onOpenSettings: () -> Unit,
     onPlanJourney: () -> Unit,
 ) {
-    Title(stringResource(R.string.saved_title))
-    if (!state.savedStopsLocked) Button(viewModel::openSearch) { Text(stringResource(R.string.search_stops)) }
-    Button(onPlanJourney) { Text(stringResource(R.string.journey_plan_title)) }
-    TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
-    if (state.savedStopsLocked) Text(stringResource(R.string.saved_locked))
-    val stops = state.savedStops ?: return
-    if (stops.isEmpty()) Text(stringResource(R.string.saved_empty))
     val locationAllowed = preciseLocationAllowed()
     LazyColumn {
-        items(stops) { stop ->
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                WalkRecordingStatus(walkRecording)
+                Title(stringResource(R.string.saved_title))
+                if (!state.savedStopsLocked) {
+                    Button(viewModel::openSearch) { Text(stringResource(R.string.search_stops)) }
+                }
+                Button(onPlanJourney) { Text(stringResource(R.string.journey_plan_title)) }
+                TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
+                if (state.savedStopsLocked) Text(stringResource(R.string.saved_locked))
+                if (state.savedStops?.isEmpty() == true) Text(stringResource(R.string.saved_empty))
+            }
+        }
+        items(state.savedStops.orEmpty()) { stop ->
             val needsLocation = stop.exactWalkSeconds == null && !locationAllowed
             val details = listOfNotNull(
                 stringResource(stop.mode.label),
