@@ -33,6 +33,8 @@ import net.interstellarai.leavenow.settings.SettingsViewModel
 import net.interstellarai.leavenow.stops.BoardViewModel
 import net.interstellarai.leavenow.stops.StopsScreen
 import net.interstellarai.leavenow.stops.StopsViewModel
+import net.interstellarai.leavenow.stops.WalkRecordingViewModel
+import net.interstellarai.leavenow.stops.bootClockTime
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as LeaveNowApplication
@@ -44,6 +46,15 @@ class MainActivity : ComponentActivity() {
     private val board: BoardViewModel by viewModels {
         viewModelFactory {
             initializer { BoardViewModel(app.tfl::departures, CurrentLocation(app)::read, app.settings.settings) }
+        }
+    }
+
+    private val walkRecording: WalkRecordingViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val savedStops = stops.state.map { it.savedStops }
+                WalkRecordingViewModel(app.walkRecording, app.database.savedStops(), savedStops) { bootClockTime(app) }
+            }
         }
     }
 
@@ -90,7 +101,8 @@ class MainActivity : ComponentActivity() {
                             openForm != null -> SettingsScreen(openForm, settings)
                             journeyState.screen != null ->
                                 JourneyScreen(journeyState, journey, settings::open, alarm::start)
-                            else -> StopsScreen(stops, board, settings::open, alarm::start, journey::open)
+                            else ->
+                                StopsScreen(stops, board, walkRecording, settings::open, alarm::start, journey::open)
                         }
                     }
                 }

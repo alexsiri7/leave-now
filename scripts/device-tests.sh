@@ -58,6 +58,7 @@ phone 'svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard'
 phone 'for keyboard in $(ime list -s); do ime disable "$keyboard"; done'
 
 run 25m AlarmTest
+run 10m WalkRecordingTest
 
 echo "An alarm must sound after a restart, before the phone is unlocked"
 run 10m BeforeReboot

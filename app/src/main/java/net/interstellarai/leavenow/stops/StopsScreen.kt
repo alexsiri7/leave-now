@@ -46,6 +46,7 @@ import net.interstellarai.leavenow.tfl.TransportMode
 fun StopsScreen(
     viewModel: StopsViewModel,
     board: BoardViewModel,
+    walkRecording: WalkRecordingViewModel,
     onOpenSettings: () -> Unit,
     onStartAlarm: (AlarmSession) -> Unit,
     onPlanJourney: () -> Unit,
@@ -54,10 +55,20 @@ fun StopsScreen(
     val state by viewModel.state.collectAsState()
     BackHandler(enabled = state.screen.parent != null, onBack = viewModel::back)
     Column(modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        // Not beside a form, since saving that would undo a walk time accepted meanwhile.
+        if (state.screen is Screen.Saved || state.screen is Screen.Board) WalkRecordingStatus(walkRecording)
         when (val screen = state.screen) {
             Screen.Saved -> SavedStops(state, viewModel, onOpenSettings, onPlanJourney)
             is Screen.Board -> state.savedStops?.find { it.naptanId == screen.naptanId }?.let { stop ->
-                Board(stop, board, viewModel::back, { viewModel.editSaved(stop) }, onOpenSettings, onStartAlarm)
+                Board(
+                    stop,
+                    board,
+                    walkRecording,
+                    viewModel::back,
+                    { viewModel.editSaved(stop) },
+                    onOpenSettings,
+                    onStartAlarm,
+                )
             }
             is Screen.Search -> Search(screen, viewModel)
             is Screen.Choose -> Choose(screen, state.savedStops.orEmpty(), viewModel)

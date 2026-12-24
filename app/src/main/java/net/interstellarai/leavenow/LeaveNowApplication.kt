@@ -13,6 +13,7 @@ import net.interstellarai.leavenow.settings.SettingsStore
 import net.interstellarai.leavenow.settings.keystoreTflKeyCipher
 import net.interstellarai.leavenow.settings.settingsDataStore
 import net.interstellarai.leavenow.stops.LeaveNowDatabase
+import net.interstellarai.leavenow.stops.WalkRecording
 import net.interstellarai.leavenow.storage.EncryptedFile
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.keystoreCipher
@@ -33,6 +34,11 @@ open class LeaveNowApplication : Application() {
         val directory = { createDeviceProtectedStorageContext().noBackupFilesDir }
         val store = EncryptedFile("alarm", AlarmSession.serializer(), directory, alarmCipher())
         Alarms(store, SystemAlarm(this)::set)
+    }
+
+    val walkRecording by lazy {
+        val name = "walk_recording"
+        EncryptedFile(name, WalkRecording.serializer(), { noBackupFilesDir }, keystoreCipher(name))
     }
 
     /** Keeps the phone awake for an alarm. A foreground service alone does not. */

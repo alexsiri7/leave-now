@@ -28,6 +28,20 @@
     <string name="board_no_estimate">Delayed, no estimate</string>
     <string name="board_scheduled">Scheduled %s</string>
 
+    <string name="recording_start">Time this walk</string>
+    <string name="recording_running">Timing your walk to %s</string>
+    <string name="recording_stop">Stop timing</string>
+    <string name="recording_result">Your walk to %1$s took %2$d s.</string>
+    <string name="recording_current">Its walk time now is %d s.</string>
+    <string name="recording_at_start">Its walk time when you left was %d s.</string>
+    <string name="recording_no_current">It had no walk time to compare with.</string>
+    <string name="recording_accept">Use as exact walk time</string>
+    <string name="recording_discard">Discard</string>
+    <string name="recording_too_long">The longest exact walk time is %d s, so this one cannot be used.</string>
+    <string name="recording_restarted">The phone restarted during your walk to %s, so it could not be timed.</string>
+    <string name="recording_unreadable">This phone could not read the walk you were timing. Close the app and open it again to retry, or discard it.</string>
+    <string name="recording_not_stored">This phone could not store the start of your walk, so it is not being timed. Try again.</string>
+
     <string name="alarm_set">Set alarm</string>
     <string name="alarm_cancel">Cancel alarm</string>
     <string name="alarm_stop">Stop</string>

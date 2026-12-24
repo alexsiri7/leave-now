@@ -30,6 +30,10 @@ interface SavedStopDao {
     @Upsert
     suspend fun save(stop: SavedStop)
 
+    /** Changes nothing else, and nothing at all once the stop is removed. */
+    @Query("UPDATE saved_stop SET exactWalkSeconds = :seconds WHERE naptanId = :naptanId")
+    suspend fun setExactWalk(naptanId: String, seconds: Int)
+
     @Query("DELETE FROM saved_stop WHERE naptanId = :naptanId")
     suspend fun remove(naptanId: String)
 }
