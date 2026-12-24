@@ -127,7 +127,7 @@ class AlarmService : Service() {
     }
 
     private fun showMissed(session: AlarmSession) =
-        notifications.showMissed(session.countdown(Clock.System.now()).departure(resources))
+        notifications.showMissed(session.countdown(Clock.System.now(), mayBeLate = false).departure(resources))
 
     /** Also stops the service once there is no alarm, unless it has been started again for a new one. */
     private suspend fun showCountdown() =

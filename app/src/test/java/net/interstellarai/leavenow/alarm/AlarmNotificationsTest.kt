@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.seconds
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class AlarmNotificationsTest {
-    private val fresh = Countdown(6, "73", "Victoria", 11, predictionAge = null)
+    private val fresh = Countdown(6, "73", "Victoria", 11, predictionAge = null, mayBeLate = false)
 
     private fun shown(countdown: Countdown, vararg keys: String): String {
         val extras = AlarmNotifications(ApplicationProvider.getApplicationContext()).countdown(countdown).extras

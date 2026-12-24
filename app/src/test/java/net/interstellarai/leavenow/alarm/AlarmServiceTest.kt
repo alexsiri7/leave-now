@@ -12,7 +12,9 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.LeaveNowApplication
+import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.storage.testCipher
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -25,6 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.util.DataSource
 import java.io.IOException
@@ -50,6 +53,9 @@ class AlarmServiceTest {
     private val missedNotice
         get() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
             .find { it.flags and Notification.FLAG_AUTO_CANCEL != 0 }
+
+    @After
+    fun resetPermission() = ShadowAlarmManager.setCanScheduleExactAlarms(false)
 
     @Before
     fun haveNoAlarmSound() = ShadowMediaPlayer.addException(
@@ -127,6 +133,26 @@ class AlarmServiceTest {
         assertFalse(vibrates)
         assertFalse(app.alarms.isStored)
         assertTrue("Victoria" in missedNotice?.extras?.getCharSequence(Notification.EXTRA_TEXT).toString())
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `while Android does not allow the alarm, its notification says so`() {
+        val warning = app.getString(R.string.alarm_not_allowed)
+        val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
+        fun Notification.warns() = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.contains(warning) == true
+        fun countdownWarns() = notifications.getNotification(AlarmNotifications.COUNTDOWN_ID).warns()
+
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        runBlocking { app.alarms.start(alarmDueIn(6.minutes, startedAt = Clock.System.now())) }
+        val service = service(Intent())
+        assertTrue(shadowOf(service.get()).lastForegroundNotification.warns())
+        passes(seconds = 5)
+        assertTrue(countdownWarns())
+
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        waitUntil { !countdownWarns() }
         service.destroy()
     }
 }
