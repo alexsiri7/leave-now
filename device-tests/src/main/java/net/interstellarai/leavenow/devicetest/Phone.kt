@@ -39,6 +39,7 @@ class Phone {
         shell("cmd statusbar collapse")
         shell("settings delete global leave_now_test_offline")
         shell("settings delete global leave_now_test_next_arrival")
+        Thread.sleep(REMOVED_TASK_KILL_MILLIS)
     }
 
     fun loseNetwork() = shell("settings put global leave_now_test_offline 1")
@@ -127,6 +128,12 @@ class Phone {
 
         /** For an emulator without hardware acceleration. */
         private const val PATIENCE_MILLIS = 60_000L
+
+        /**
+         * Clearing an open app removes its task, and one second later Android may kill whatever process the app then
+         * has. Killed while it starts, the app never opens and am start -W never returns. Twice that second.
+         */
+        private const val REMOVED_TASK_KILL_MILLIS = 2_000L
 
         fun waitFor(what: String, millis: Long = PATIENCE_MILLIS, condition: () -> Boolean) {
             val deadline = System.currentTimeMillis() + millis
