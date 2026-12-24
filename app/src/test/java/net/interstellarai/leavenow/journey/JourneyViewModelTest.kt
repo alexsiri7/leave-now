@@ -206,13 +206,19 @@ class JourneyViewModelTest {
             assertEquals(emptyList<Url>(), requests)
         }
 
+    private fun bus(line: String, time: String) =
+        """{"lineId":"$line","lineName":"$line","direction":"inbound","expectedArrival":"$time"}"""
+
+    private fun JourneyViewModel.option(index: Int) =
+        state.value.options(screen as Screen.Results)[index] as JourneyOption.Transit
+
     @Test
     fun `an earlier bus from the live departures can be followed by an alarm`() = runTest(main) {
         val found = answer
         // TfL chose the 14 at 07:38, 303 m away: 174 s of walk and 60 s of buffer.
         answer = { url ->
             if ("490003794O" in url.encodedPath) {
-                respondJson("""[{"lineName":"14","direction":"inbound","expectedArrival":"2026-12-22T07:30:00Z"}]""")
+                respondJson("[${bus("14", "2026-12-22T07:30:00Z")}]")
             } else {
                 found(url)
             }
@@ -221,10 +227,123 @@ class JourneyViewModelTest {
         backgroundScope.launch { journey.showResults() }
         runCurrent()
 
-        val option = journey.state.value.options(journey.screen as Screen.Results)[1] as JourneyOption.Transit
+        val option = journey.option(1)
         val alarm = option.alarmFor(option.earlier(start).single(), start)
 
         assertEquals(Instant.parse("2026-12-22T07:30:00Z") - 234.seconds, alarm?.leaveAt)
         assertEquals("490003794O", alarm?.naptanId)
+    }
+
+    /** From stop 490003794O to stop 490000212S1, as the 14 in TfL's journey. */
+    private fun routeOf(line: String) = """{"lineId":"$line","stopPointSequences":[],"orderedLineRoutes":[
+        {"name":"There","naptanIds":["490000001A","490003794O","490000212S1","490000002B"]}]}"""
+
+    @Test
+    fun `an earlier bus on another route that goes the same way can be followed by an alarm`() = runTest(main) {
+        val found = answer
+        answer = { url ->
+            when {
+                "490003794O" in url.encodedPath -> respondJson("[${bus("19", "2026-12-22T07:30:00Z")}]")
+                "/Line/19/" in url.encodedPath -> respondJson(routeOf("19"))
+                else -> found(url)
+            }
+        }
+        val journey = planned(tower, tower)
+        backgroundScope.launch { journey.showResults() }
+        runCurrent()
+
+        val option = journey.option(1)
+        val alarm = option.alarmFor(option.earlier(start).single(), start)
+
+        assertEquals(listOf("19"), alarm?.followed?.departure?.lines)
+        assertEquals(1, requests.count { "/Line/19/" in it.encodedPath })
+    }
+
+    private val russellSquare = BoardingStop("940GZZLURSQ", TransportMode.TUBE)
+
+    /** TfL chose the 07:46 from Russell Square to South Kensington. The user needs 480 s of walk and 60 s of buffer. */
+    private fun train(line: String, time: String) = """{"lineId":"$line","lineName":"$line","expectedArrival":"$time",
+        "naptanId":"940GZZLURSQ","towards":"Acton Town","destinationNaptanId":"940GZZLUACT"}"""
+
+    private val piccadilly = """{"lineId":"piccadilly","stopPointSequences":[],"orderedLineRoutes":[
+        {"name":"West","naptanIds":["940GZZLURSQ","940GZZLUSKS","940GZZLUACT"]}]}"""
+
+    @Test
+    fun `an earlier train is highlighted, and stays while a later refresh fails`() = runTest(main) {
+        val found = answer
+        var failing = false
+        answer = { url ->
+            when {
+                failing -> respondError(HttpStatusCode.BadGateway)
+                "940GZZLURSQ" in url.encodedPath -> respondJson("[${train("piccadilly", "2026-12-22T07:40:00Z")}]")
+                "/Line/piccadilly/" in url.encodedPath -> respondJson(piccadilly)
+                else -> found(url)
+            }
+        }
+        val journey = planned(tower, tower)
+        backgroundScope.launch { journey.showResults() }
+        runCurrent()
+        val earlier = journey.option(0).earlier(start)
+        assertEquals(listOf(Instant.parse("2026-12-22T07:40:00Z")), earlier.map { it.time })
+
+        failing = true
+        advanceTimeBy(31.seconds)
+        runCurrent()
+
+        assertEquals(earlier, journey.option(0).earlier(start))
+        assertEquals(TflFailure.ServerError, (journey.screen as Screen.Results).live.getValue(russellSquare).failure)
+    }
+
+    @Test
+    fun `routes that cannot be read are reported, without losing the departures or the other routes`() =
+        runTest(main) {
+            val found = answer
+            var other = HttpStatusCode.TooManyRequests
+            answer = { url ->
+                when {
+                    "940GZZLURSQ" in url.encodedPath -> respondJson(
+                        "[${train("piccadilly", "2026-12-22T07:40:00Z")},${train("other", "2026-12-22T07:41:00Z")}]",
+                    )
+                    "/Line/piccadilly/" in url.encodedPath -> respondJson(piccadilly)
+                    "/Line/other/" in url.encodedPath ->
+                        if (other == HttpStatusCode.OK) respondJson(piccadilly) else respondError(other)
+                    else -> found(url)
+                }
+            }
+            val journey = planned(tower, tower)
+            fun live() = (journey.screen as Screen.Results).live.getValue(russellSquare)
+            fun lines() = journey.option(0).earlier(start).flatMap { it.lines }
+            backgroundScope.launch { journey.showResults() }
+            runCurrent()
+
+            assertEquals(listOf("piccadilly"), lines())
+            assertEquals(TflFailure.RateLimited(null), live().failure)
+
+            other = HttpStatusCode.OK
+            advanceTimeBy(6.seconds)
+            runCurrent()
+
+            assertEquals(listOf("piccadilly", "other"), lines())
+            assertNull(live().failure)
+            assertEquals(1, requests.count { "/Line/piccadilly/" in it.encodedPath })
+        }
+
+    @Test
+    fun `a stop found by searching is planned to by its coordinates`() = runTest(main) {
+        val found = answer
+        answer = { if ("/Search" in it.encodedPath) respondJson(fixture("search-covent-garden")) else found(it) }
+        val journey = viewModel()
+        journey.choose(tower, tower)
+        journey.pickPlace(End.To)
+        journey.changeQuery("Covent Garden")
+        journey.search()
+        runCurrent()
+
+        val (_, place) = ((journey.screen as Screen.PickPlace).status as Screen.PickPlace.Status.Results).places.first()
+        journey.choosePlace(place)
+        journey.plan()
+        runCurrent()
+
+        assertEquals("51.513093,-0.124436", requests.last().segments.last())
     }
 }

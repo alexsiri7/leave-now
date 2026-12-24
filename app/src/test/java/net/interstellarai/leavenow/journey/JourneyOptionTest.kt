@@ -8,6 +8,7 @@ import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import net.interstellarai.leavenow.tfl.JourneyLeg.Walk
+import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.Stop
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.fixture
@@ -45,15 +46,23 @@ class JourneyOptionTest {
     private fun journey(vararg legs: JourneyLeg) = Journey(now, now + 30.minutes, legs.toList())
 
     private fun bus(away: Duration, line: String = "73", direction: String? = "outbound") =
-        Departure(listOf(line), "Victoria", emptyList(), now + away, direction = direction)
+        Departure(listOf(line), "Victoria", emptyList(), now + away, direction = direction, lineIds = listOf(line))
 
-    private fun live(vararg departures: Departure) = LiveDepartures(departures.toList(), emptyMap(), now)
+    private fun live(departures: List<Departure>, routes: Map<String, List<LineRoute>> = emptyMap()) =
+        LiveDepartures(departures, routes, now)
 
     private fun Journey.transit(
         vararg departures: Departure,
         savedStops: List<SavedStop> = emptyList(),
         pace: PaceProfile = PaceProfile.Brisk,
-    ) = judgedWith(briskSettings.copy(activeProfile = pace), savedStops, live(*departures)) as JourneyOption.Transit
+        routes: Map<String, List<LineRoute>> = emptyMap(),
+    ) = judgedWith(
+        briskSettings.copy(activeProfile = pace),
+        savedStops,
+        live(departures.toList(), routes),
+    ) as JourneyOption.Transit
+
+    private fun route(vararg stopIds: String) = LineRoute("", stopIds.map { Stop(listOf(it), "Name of $it") })
 
     @Test
     fun `planning a trip lists the options with their legs and arrival times`() {
@@ -106,19 +115,105 @@ class JourneyOptionTest {
     }
 
     @Test
-    fun `TfL's own choice is not an earlier departure, even when it now leaves a little early`() {
-        val chosen = bus(11.minutes).copy(scheduledTime = ride.scheduledDeparture)
+    fun `a bus on another route is highlighted only when all its routes go on to the leg's last stop`() {
+        val other = bus(7.minutes, line = "390")
+        fun earlier(vararg routes: LineRoute) =
+            journey.transit(other, routes = mapOf("390" to routes.toList())).earlier(now)
+        val there = route("490000001A", "490000129D", "490000002B", "490000248Z")
+        val back = route("490000248Y", "490000001B")
 
-        assertEquals(emptyList<Departure>(), journey.transit(chosen).earlier(now))
+        assertEquals(listOf(other), earlier(there, back))
+        assertEquals(emptyList<Departure>(), earlier(there, route("490000129D", "490000002B")))
+        assertEquals(emptyList<Departure>(), earlier(route("490000248Z", "490000129D")))
+        assertEquals(emptyList<Departure>(), earlier(back))
+        assertEquals(emptyList<Departure>(), earlier())
+        // Across the road, where TfL's next leg may not start.
+        val sameName = LineRoute("", listOf(stop, Stop(listOf("490000248Y"), "Victoria")))
+        assertEquals(emptyList<Departure>(), earlier(sameName))
     }
 
     @Test
-    fun `a saved boarding stop brings its exact walk time, or else its own overhead`() {
-        val saved = SavedStop("490000129D", "Home", 51.5, -0.1, TransportMode.BUS, exactWalkSeconds = 200, 45)
+    fun `only the routes of lines that could bring an earlier departure are looked up`() {
+        val departures = listOf(
+            bus(7.minutes),
+            bus(7.minutes, line = "390"),
+            bus(5.minutes, line = "too soon"),
+            bus(13.minutes, line = "too late"),
+        )
 
-        assertEquals(200, journey.transit(savedStops = listOf(saved)).walkSeconds)
-        assertEquals(345, journey.transit(savedStops = listOf(saved.copy(exactWalkSeconds = null))).walkSeconds)
-        assertEquals(300, journey.transit(savedStops = listOf(saved.copy(mode = TransportMode.TUBE))).walkSeconds)
+        assertEquals(setOf("390"), journey.transit().linesToLookUp(departures, now))
+        assertEquals(setOf("mildmay"), overground.transit().linesToLookUp(emptyList(), now))
+    }
+
+    private val mildmayRoutes = mapOf("mildmay" to listOf(route("A", "B", "C"), route("C", "B", "A")))
+
+    /** The Mildmay train that TfL chose, 12 minutes away, after a walk of 300 s with 60 s of buffer. */
+    private val overground = journey(
+        Walk("Walk to B", 525.0),
+        ride.copy(
+            from = Stop(listOf("B"), "Name of B"),
+            to = Stop(listOf("C"), "Name of C"),
+            service = JourneyLeg.Service(TransportMode.OVERGROUND, "mildmay", "Mildmay", "Outbound"),
+        ),
+    )
+
+    private fun mildmay(away: Duration, to: String = "C", scheduled: Duration = 12.minutes) = Departure(
+        listOf("Mildmay"), "Name of $to", emptyList(), now + away,
+        scheduledTime = now + scheduled, destinationNaptanId = to, lineIds = listOf("mildmay"),
+    )
+
+    /** Tube, bus and DLR departures have no timetabled time, so there it cannot be told. */
+    @Test
+    fun `an Overground train that TfL chose is not an earlier departure, even when it now leaves a little early`() {
+        val before = mildmay(10.minutes, scheduled = 10.minutes)
+        val option = overground.transit(mildmay(11.minutes), before, routes = mildmayRoutes)
+
+        assertEquals(listOf(before), option.earlier(now))
+    }
+
+    @Test
+    fun `whether TfL's choice can still be caught follows its live time, not that of a train the other way`() {
+        val later = now + 8.minutes
+        fun catchable(vararg departures: Departure) =
+            overground.transit(*departures, routes = mildmayRoutes).isTflChoiceCatchable(later)
+
+        assertFalse(catchable())
+        assertTrue(catchable(mildmay(15.minutes)))
+        assertFalse(catchable(mildmay(15.minutes, to = "A")))
+        assertFalse(catchable(mildmay(15.minutes, to = "A"), mildmay(12.minutes)))
+    }
+
+    @Test
+    fun `TfL's distance is used for the first walk, even to a stop saved with an exact walk time`() {
+        val saved = SavedStop("490000129D", "Home", 51.5, -0.1, TransportMode.BUS, exactWalkSeconds = 240, 0)
+        val far = journey(Walk("Walk to King's Cross", 1500.0), ride)
+
+        assertEquals(858, far.transit(savedStops = listOf(saved)).walkSeconds)
+        assertEquals(903, far.transit(savedStops = listOf(saved.copy(entryOverheadSeconds = 45))).walkSeconds)
+        val tube = saved.copy(mode = TransportMode.TUBE, entryOverheadSeconds = 45)
+        assertEquals(858, far.transit(savedStops = listOf(tube)).walkSeconds)
+    }
+
+    @Test
+    fun `without a first walk from TfL a saved stop brings its exact walk time, or else its own overhead`() {
+        val saved = SavedStop("490000129D", "Home", 51.5, -0.1, TransportMode.BUS, exactWalkSeconds = 240, 45)
+
+        assertEquals(240, journey(ride).transit(savedStops = listOf(saved)).walkSeconds)
+        assertEquals(45, journey(ride).transit(savedStops = listOf(saved.copy(exactWalkSeconds = null))).walkSeconds)
+    }
+
+    @Test
+    fun `a station saved under another ID counts for the Elizabeth line, but not for the Tube`() {
+        val leg = recordedJourneys("journey-no-naptan-id").single()
+        // 52 m from the station that the leg's platform is in.
+        val saved =
+            SavedStop("910GLIVST", "Work", 51.518, -0.0815, TransportMode.ELIZABETH_LINE, exactWalkSeconds = null, 200)
+        assertEquals(200, leg.transit(savedStops = listOf(saved)).walkSeconds)
+        assertEquals(0, leg.transit(savedStops = listOf(saved.copy(latitude = 51.52))).walkSeconds)
+
+        val tubeRide = leg.firstRide!!.run { copy(service = service!!.copy(mode = TransportMode.TUBE)) }
+        val savedTube = saved.copy(naptanId = "940GZZLULVT", mode = TransportMode.TUBE)
+        assertEquals(90, journey(tubeRide).transit(savedStops = listOf(savedTube)).walkSeconds)
     }
 
     @Test
@@ -165,7 +260,7 @@ class JourneyOptionTest {
     @Test
     fun `on the Northern line only trains by the right branch count`() {
         val departures = recordedDepartures("line-arrivals-hampstead-northern")
-        val routes = recordedRoutes("route-sequence-northern-inbound")
+        val routes = mapOf("northern" to recordedRoutes("route-sequence-northern-inbound"))
         val hampstead = Stop(listOf("940GZZLUHTD"), "Hampstead")
         fun destinationsTo(stop: Stop) = departures
             .filter { train(TransportMode.TUBE, "Northern", hampstead, stop).isServedBy(it, routes) }
@@ -181,7 +276,7 @@ class JourneyOptionTest {
 
     @Test
     fun `DLR trains with one direction and different destinations are told apart`() {
-        val routes = recordedRoutes("route-sequence-dlr-inbound")
+        val routes = mapOf("dlr" to recordedRoutes("route-sequence-dlr-inbound"))
         val leg = train(
             TransportMode.DLR,
             "DLR",
@@ -190,20 +285,23 @@ class JourneyOptionTest {
         )
         fun to(destination: String?, id: String?) = Departure(
             listOf("DLR"), destination, emptyList(), now, direction = "inbound", destinationNaptanId = id,
+            lineIds = listOf("dlr"),
         )
 
         assertTrue(leg.isServedBy(to("Bank", "940GZZDLBNK"), routes))
         assertFalse(leg.isServedBy(to("Stratford", "940GZZDLSTD"), routes))
         assertFalse(leg.isServedBy(to(null, null), routes))
-        assertFalse(leg.isServedBy(to("Bank", "940GZZDLBNK"), routes = emptyList()))
+        assertFalse(leg.isServedBy(to("Bank", "940GZZDLBNK"), routes = emptyMap()))
     }
 
     @Test
     fun `an Elizabeth line train counts from a station that TfL's leg names only by its platform`() {
         val leg = recordedJourneys("journey-no-naptan-id").single().firstRide!!
-        val routes = recordedRoutes("route-sequence-elizabeth-inbound")
-        fun to(destination: String, id: String) =
-            Departure(listOf("Elizabeth line"), destination, emptyList(), now, destinationNaptanId = id)
+        val routes = mapOf("elizabeth" to recordedRoutes("route-sequence-elizabeth-inbound"))
+        fun to(destination: String, id: String) = Departure(
+            listOf("Elizabeth line"), destination, emptyList(), now, destinationNaptanId = id,
+            lineIds = listOf("elizabeth"),
+        )
 
         assertTrue(leg.isServedBy(to("Abbey Wood", "910GABWDXR"), routes))
         assertFalse(leg.isServedBy(to("Shenfield", "910GSHENFLD"), routes))
@@ -212,7 +310,7 @@ class JourneyOptionTest {
     @Test
     fun `an Overground train counts under another ID for its destination, but not if it ends too soon`() {
         val departures = tflJson.decodeFromString<List<ArrivalDeparture>>(fixture("departures-highbury-mildmay"))
-            .toDepartures("Mildmay")
+            .toDepartures("mildmay", "Mildmay")
         val leg = train(
             TransportMode.OVERGROUND,
             "Mildmay",
@@ -220,10 +318,53 @@ class JourneyOptionTest {
             Stop(listOf("910GCLPHMJC"), "Clapham Junction"),
         )
 
-        val served = departures.filter { leg.isServedBy(it, recordedRoutes("route-sequence-mildmay-outbound")) }
+        val routes = mapOf("mildmay" to recordedRoutes("route-sequence-mildmay-outbound"))
+        val served = departures.filter { leg.isServedBy(it, routes) }
 
         assertEquals(setOf("Clapham Junction"), served.map { it.destination }.toSet())
         assertTrue(served.any { it.destinationNaptanId == "910GCLPHMJ1" })
         assertTrue(departures.any { it.destination == "West Hampstead" })
+    }
+
+    private val kingsCross = Stop(listOf("940GZZLUKSX"), "King's Cross St. Pancras")
+    private val liverpoolStreet = Stop(listOf("940GZZLULVT"), "Liverpool Street")
+
+    @Test
+    fun `trains of another line that go where the leg does are highlighted, once its routes are known`() {
+        val at = Instant.parse("2026-12-22T07:19:00Z")
+        val leg = train(TransportMode.TUBE, "Hammersmith-City", kingsCross, liverpoolStreet)
+            .copy(departsAt = at + 11.minutes)
+        val departures = recordedDepartures("arrivals-tube").toTypedArray()
+        val metropolitan = mapOf("metropolitan" to recordedRoutes("route-sequence-metropolitan"))
+
+        val earlier = journey(leg).transit(*departures, routes = metropolitan).earlier(at)
+
+        assertEquals(
+            listOf("2026-12-22T07:21:57Z", "2026-12-22T07:22:57Z").map(Instant::parse),
+            earlier.map { it.time },
+        )
+        assertEquals(setOf("Aldgate"), earlier.map { it.destination }.toSet())
+        assertEquals(emptyList<Departure>(), journey(leg).transit(*departures).earlier(at))
+    }
+
+    /** As seen live on 2026-12-24: TfL marks the eastbound trains `inbound`, but its inbound route is westbound. */
+    @Test
+    fun `a Circle line train goes round the way that ends at its destination, whatever its direction`() {
+        val stops =
+            listOf("Hammersmith", "Edgware Road", "Euston Square", "King's Cross", "Liverpool Street", "Tower Hill")
+        fun named(names: List<String>) = LineRoute("", names.map { Stop(listOf(it), it) })
+        val routes = mapOf(
+            "circle" to listOf(named(stops + "Edgware Road"), named(listOf("Edgware Road") + stops.reversed())),
+        )
+        val circle = Departure(
+            listOf("Circle"), "Edgware Road", emptyList(), now, direction = "inbound",
+            destinationNaptanId = "Edgware Road", lineIds = listOf("circle"),
+        )
+        fun countsFor(name: String) =
+            train(TransportMode.TUBE, "Circle", Stop(listOf("King's Cross"), "King's Cross"), Stop(listOf(name), name))
+                .isServedBy(circle, routes)
+
+        assertTrue(countsFor("Liverpool Street"))
+        assertFalse(countsFor("Euston Square"))
     }
 }

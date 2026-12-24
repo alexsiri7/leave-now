@@ -247,10 +247,10 @@ class TflClientTest {
         assertEquals(JourneyAnswer.Ambiguous(null, emptyList()), tfl.journeys("Bank", " ./.. "))
         assertEquals(emptyList<Url>(), requests)
 
-        tfl.journeys("../../Line/victoria?a#b", "Flat 1: 50% <Bank>*\\")
+        tfl.journeys("../../Line/victoria?a#b", "Flat 1: 50% <Bank>*\\+2")
         val segments = requests.single().segments
         assertEquals(listOf("Journey", "JourneyResults", ".. .. Line victoria a b", "to"), segments.dropLast(1))
-        assertEquals("Flat 1  50   Bank", segments.last())
+        assertEquals("Flat 1  50   Bank    2", segments.last())
     }
 
     @Test
@@ -258,6 +258,15 @@ class TflClientTest {
         val answer = TflClient(respondingWith("journey-no-naptan-id")).journeys("A", "B") as JourneyAnswer.Planned
 
         assertEquals(listOf("910GLIVSTLL"), (answer.journeys.single().legs.single() as JourneyLeg.Ride).from.ids)
+    }
+
+    @Test
+    fun `a rail leg has the time it is timetabled to leave, which can differ from the planned one`() = runBlocking {
+        val answer = TflClient(respondingWith("journey-coordinates")).journeys("A", "B") as JourneyAnswer.Planned
+
+        val ride = answer.journeys.last().legs[1] as JourneyLeg.Ride
+        assertEquals(Instant.parse("2026-12-22T07:51:00Z"), ride.departsAt)
+        assertEquals(Instant.parse("2026-12-22T07:49:00Z"), ride.scheduledDeparture)
     }
 
     @Test
@@ -271,15 +280,21 @@ class TflClientTest {
     @Test
     fun `a line's routes are asked for once, and never outside their endpoint`() = runBlocking {
         val tfl = TflClient(respondingWith("route-sequence-mildmay-outbound"))
-        repeat(2) { tfl.routes("mildmay", "Outbound") }
+        repeat(2) { tfl.routes("mildmay") }
 
         assertEquals(
-            listOf("https://api.tfl.gov.uk/Line/mildmay/Route/Sequence/outbound?serviceTypes=Regular"),
+            listOf("https://api.tfl.gov.uk/Line/mildmay/Route/Sequence/all?serviceTypes=Regular"),
             requests.map { it.toString() },
         )
-        for ((line, direction) in listOf("../StopPoint" to "inbound", "mildmay" to "..")) {
-            assertThrows(TflException::class.java) { runBlocking { tfl.routes(line, direction) } }
-        }
+        assertThrows(TflException::class.java) { runBlocking { tfl.routes("../StopPoint") } }
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun `a line that TfL has no routes for has none, and is not asked for again`() = runBlocking {
+        val tfl = answering(HttpStatusCode.NotFound, "error-unknown-stop")
+
+        repeat(2) { assertEquals(emptyList<LineRoute>(), tfl.routes("ul1")) }
         assertEquals(1, requests.size)
     }
 

@@ -36,7 +36,7 @@ The walk time to a stop SHALL be its walking distance in metres divided by the a
 
 ### Requirement: Exact walk time overrides the calculation
 
-The user SHALL be able to set an exact door-to-platform walk time on a saved stop. While it is set, it SHALL be used as the whole walk time, with neither pace nor overhead applied.
+The user SHALL be able to set an exact door-to-platform walk time on a saved stop. While it is set, it SHALL be used as the whole walk time, with neither pace nor overhead applied. The first walk of a planned journey is the exception: when TfL gives its distance, that is used instead, as `journey-planning` says.
 
 #### Scenario: Home stop with an exact time
 - GIVEN a saved stop with an exact walk time of 240 seconds

@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.journey
 
 import net.interstellarai.leavenow.alarm.AlarmSession
+import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.Departure
@@ -13,7 +14,6 @@ import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.walk.Pace
 import net.interstellarai.leavenow.walk.WalkDistance
 import net.interstellarai.leavenow.walk.isCatchable
-import net.interstellarai.leavenow.walk.savedStopWalkSeconds
 import net.interstellarai.leavenow.walk.walkSeconds
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -25,8 +25,8 @@ data class BoardingStop(val naptanId: String, val mode: TransportMode)
 /** What TfL last said about a [BoardingStop]. */
 data class LiveDepartures(
     val departures: List<Departure>,
-    /** For the trains of the journeys that board there. */
-    val routes: Map<JourneyLeg.Service, List<LineRoute>>,
+    /** By line ID. A line that is missing has not been looked up. */
+    val routes: Map<String, List<LineRoute>>,
     val at: Instant,
 )
 
@@ -61,14 +61,25 @@ sealed interface JourneyOption {
     ) : JourneyOption {
         override val leaveAt get() = ride.departsAt - walkSeconds.seconds - bufferSeconds.seconds
 
-        /** Whether the user can still walk to the departure that TfL chose. */
-        fun isTflChoiceCatchable(now: Instant) = isCatchable(ride.departsAt - now)
+        /** Whether the user can still walk to the departure that TfL chose, by its live time when that is known. */
+        fun isTflChoiceCatchable(now: Instant): Boolean {
+            val chosen = live?.departures.orEmpty()
+                .find { it.status == Departure.Status.Expected && isTflChoice(it) }
+            return isCatchable((chosen?.time ?: ride.departsAt) - now)
+        }
 
         /** The departures that the user can catch before the one that TfL chose, soonest first. */
-        fun earlier(now: Instant): List<Departure> = live?.departures.orEmpty()
-            .filter { it.status == Departure.Status.Expected && it.time < ride.departsAt && !isTflChoice(it) }
-            .filter { isCatchable(it.time - now) && ride.isServedBy(it, live?.routes?.get(ride.service).orEmpty()) }
+        fun earlier(now: Instant): List<Departure> = live?.departures.orEmpty().catchableBeforeRide(now)
+            .filter { isServed(it) && !isTflChoice(it) }
             .sortedBy { it.time }
+
+        /** The lines whose routes tell which of [departures] are [earlier] ones, the leg's own first. */
+        fun linesToLookUp(departures: List<Departure>, now: Instant): Set<String> {
+            val service = ride.service ?: return emptySet()
+            val lines = setOf(service.lineId) + departures.catchableBeforeRide(now).flatMap { it.lineIds }
+            // The direction is enough for the leg's own bus route.
+            return if (service.mode == TransportMode.BUS) lines - service.lineId else lines
+        }
 
         /** Null once [departure] is no longer one of the [earlier] ones. */
         fun alarmFor(departure: Departure, now: Instant): AlarmSession? {
@@ -84,11 +95,21 @@ sealed interface JourneyOption {
             )
         }
 
+        private fun List<Departure>.catchableBeforeRide(now: Instant) = filter {
+            it.status == Departure.Status.Expected && it.time < ride.departsAt && isCatchable(it.time - now)
+        }
+
+        private fun isServed(departure: Departure) = ride.isServedBy(departure, live?.routes.orEmpty())
+
         private fun isCatchable(timeLeft: Duration) = isCatchable(timeLeft, walkSeconds, bufferSeconds)
 
-        /** Its live time can be earlier than the one in the journey. Only its timetabled time tells it for sure. */
+        /**
+         * Its live time can differ from the one in the journey, so its timetabled time tells it. Tube, bus and DLR
+         * departures have none, so there TfL's choice can pass for an earlier departure once it runs early.
+         */
         private fun isTflChoice(departure: Departure) =
-            departure.scheduledTime != null && departure.scheduledTime == ride.scheduledDeparture
+            departure.scheduledTime != null && departure.scheduledTime == ride.scheduledDeparture &&
+                ride.service?.lineId in departure.lineIds && isServed(departure)
     }
 }
 
@@ -102,39 +123,83 @@ internal fun Journey.judgedWith(settings: Settings, savedStops: List<SavedStop>,
     val distance = WalkDistance.Street(walks.sumOf { it.metres })
     val ride = firstRide
         ?: return JourneyOption.WalkOnly(walkSeconds(distance, pace, entryOverheadSeconds = 0), startsAt)
-    val saved = savedStops.find { it.naptanId in ride.from.ids && it.mode == ride.service?.mode }
+    val saved = savedStops.boardedBy(ride)
+    // An exact time is from the user's usual door, so it stands only when TfL does not say how far the walk is.
+    val exactWalkSeconds = saved?.exactWalkSeconds.takeIf { walks.isEmpty() }
     val overhead = saved?.entryOverheadSeconds ?: ride.service?.mode?.defaultEntryOverheadSeconds ?: 0
     return JourneyOption.Transit(
         ride,
         legs.drop(walks.size),
         arrivesAt,
         startsWithWalk = walks.isNotEmpty(),
-        saved?.exactWalkSeconds ?: walkSeconds(distance, pace, overhead),
+        exactWalkSeconds ?: walkSeconds(distance, pace, overhead),
         settings.bufferSeconds,
         live,
     )
 }
 
-/** Whether [departure] takes the user where this leg does. [routes] are its line's, and unused for a bus. */
-internal fun Ride.isServedBy(departure: Departure, routes: List<LineRoute>): Boolean = when {
-    service == null || service.lineName !in departure.lines -> false
-    // A bus stop serves one direction, so an unknown one is no reason to doubt it.
-    service.mode == TransportMode.BUS ->
-        departure.direction == null || service.direction == null ||
+private fun List<SavedStop>.boardedBy(ride: Ride): SavedStop? {
+    val sameMode = filter { it.mode == ride.service?.mode }
+    return sameMode.find { it.naptanId in ride.from.ids } ?: sameMode.sameStationAs(ride.from)
+}
+
+/** TfL lists some stations twice under different IDs, but only for these modes. */
+private val modesWithRepeatedStations = setOf(TransportMode.OVERGROUND, TransportMode.ELIZABETH_LINE)
+
+/**
+ * From a leg's platform to its station under another ID was up to about 140 m. Different stations of these modes are
+ * at least 229 m apart.
+ */
+private const val SAME_STATION_WITHIN_METRES = 150.0
+
+private fun List<SavedStop>.sameStationAs(stop: Stop): SavedStop? {
+    val platform = stop.coordinates ?: return null
+    return filter { it.mode in modesWithRepeatedStations }
+        .map { it to platform.straightLineMetresTo(Coordinates(it.latitude, it.longitude)) }
+        .filter { (_, metres) -> metres <= SAME_STATION_WITHIN_METRES }
+        .minByOrNull { (_, metres) -> metres }?.first
+}
+
+/** Whether [departure] takes the user where this leg does. [routes] are by line ID, as in [LiveDepartures]. */
+internal fun Ride.isServedBy(departure: Departure, routes: Map<String, List<LineRoute>>): Boolean {
+    if (service == null) return false
+    if (service.mode == TransportMode.BUS && service.lineId in departure.lineIds) {
+        // A bus stop serves one direction, so an unknown one is no reason to doubt it.
+        return departure.direction == null || service.direction == null ||
             departure.direction.equals(service.direction, ignoreCase = true)
-    else -> departure.callsAt(to, after = from, routes)
+    }
+    val linesRoutes = departure.lineIds.flatMap { routes[it] ?: return false }
+    return if (service.mode == TransportMode.BUS) {
+        linesRoutes.allGoOn(from, to)
+    } else {
+        departure.callsAt(to, after = from, linesRoutes)
+    }
 }
 
 /**
- * Direction does not tell: at Canary Wharf, DLR trains to Bank and to Stratford are both `inbound`. A train whose
- * destination or branch leaves any doubt does not count, because a wrong branch costs more than a missed train.
+ * By ID, because a stop of the same name can be across the road, where TfL's next leg may not start. All of the
+ * routes, because a bus does not say which one it is on.
+ */
+private fun List<LineRoute>.allGoOn(from: Stop, to: Stop): Boolean {
+    fun Stop.isExactly(other: Stop) = ids.any { it in other.ids }
+    val onwards = map { route -> route.stops.dropWhile { !it.isExactly(from) } }.filter { it.isNotEmpty() }
+    return onwards.isNotEmpty() && onwards.all { stops -> stops.any(to::isExactly) }
+}
+
+/**
+ * Direction does not tell: at Canary Wharf, DLR trains to Bank and to Stratford are both `inbound`, and TfL gives
+ * some Circle line trains the wrong one. A train whose destination or branch leaves any doubt does not count,
+ * because a wrong branch costs more than a missed train.
  */
 private fun Departure.callsAt(stop: Stop, after: Stop, routes: List<LineRoute>): Boolean {
     val end = Stop(listOfNotNull(destinationNaptanId), destination?.substringBefore(VIA) ?: return false)
     val branch = destination.substringAfter(VIA, "").ifEmpty { null }?.let { branchNames[it] ?: it }
     val taken = routes.mapNotNull { route -> route.callsBetween(after, end)?.let { route to it } }
     val onBranch = taken.filter { (route, _) -> branch != null && route.name.endsWith(VIA + branch) }
-    return taken.isNotEmpty() && onBranch.ifEmpty { taken }.all { (_, calls) -> calls.any(stop::isSamePlaceAs) }
+    val possible = onBranch.ifEmpty { taken }
+    // The Circle line passes Edgware Road one way round and ends there the other way.
+    val endingThere = possible.filter { (route, _) -> route.stops.last().isSamePlaceAs(end) }
+    return taken.isNotEmpty() && endingThere.ifEmpty { possible }.all { (_, calls) -> calls.any(stop::isSamePlaceAs) }
 }
 
 private const val VIA = " via "

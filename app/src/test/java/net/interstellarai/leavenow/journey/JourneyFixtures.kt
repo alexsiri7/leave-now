@@ -26,7 +26,7 @@ fun recordedJourneys(fixture: String): List<Journey> = runBlocking {
     (tflAnswering(fixture).journeys("51.5,-0.1", "51.6,-0.1") as JourneyAnswer.Planned).journeys
 }
 
-fun recordedRoutes(fixture: String): List<LineRoute> = runBlocking { tflAnswering(fixture).routes("line", "Inbound") }
+fun recordedRoutes(fixture: String): List<LineRoute> = runBlocking { tflAnswering(fixture).routes("line") }
 
 /** For Tube and DLR. */
 fun recordedDepartures(fixture: String): List<Departure> =

@@ -124,8 +124,8 @@ Search returns `200` with an empty `matches` when nothing is found. `?modes=` li
 - **`HUB…` IDs do not work here.** They are read as free text and give the answer below. Coordinates work, as does the `icsId`. Starting from an ID usually leaves out the first walk, while coordinates gave one, with its distance, every time (2026-12-24).
 - **Free text usually gives `300`**, with a `DisambiguationResult` instead of journeys. Offer its `disambiguationOptions` and repeat the request with the chosen `parameterValue`.
 - **No journey is `404`** with a JSON body, also when both ends are the same place (2026-12-24).
-- **`:`, `<`, `>`, `*` or `%` in a place gives `500`**, even when encoded. An encoded `/` gives `404` (2026-12-24).
-- **Times have no zone** (`2026-12-22T07:21:00`), unlike Arrivals, which uses UTC with `Z`. They are London local time: the first Victoria line train from King's Cross is at 05:29 for a date in July and one in January alike (2026-12-24). UTC would give 04:29 in July.
+- **`:`, `<`, `>`, `*` or `%` in a place gives `500`**, even when encoded. An encoded `/` gives `404`, and so does `+`, as in `Bar+Block` (2026-12-24).
+- **Times have no zone** (`2026-12-22T07:21:00`), unlike Arrivals, which uses UTC with `Z`. They are London local time: the first Victoria line train from King's Cross is at 05:29 for a date in July and one in January alike (2026-12-24). UTC would give 04:29 in July. When the clocks go back, 01:00 to 02:00 comes twice and nothing says which is meant; the app reads it as the first.
 - **`duration` is minutes; `distance` is metres** on walking legs. On transit legs `distance` was a small number that is not the ride length.
 - **National Rail appears by default.** Pass `mode=tube,bus,overground,elizabeth-line,dlr,walking` to leave it out.
 - **A bus stop ID is treated as a place to start from.** From stop `490013766E` the planner offered the Tube at Charing Cross.
@@ -135,11 +135,23 @@ Search returns `200` with an empty `matches` when nothing is found. `?modes=` li
 
 ## Routes
 
-`/Line/{id}/Route/Sequence/{inbound|outbound}?serviceTypes=Regular` tells where a line's trains call (2026-12-24). It is needed because neither `direction` nor the destination says enough: DLR trains from Canary Wharf to Bank and to Stratford are both `inbound`, and Northern line trains to Morden go by two branches.
+`/Line/{id}/Route/Sequence/all?serviceTypes=Regular` tells where a line's trains or buses call, in both directions (2026-12-24). It returned exactly the routes of `inbound` and `outbound` together for all 17 lines tried. It is needed because neither `direction` nor the destination says enough: DLR trains from Canary Wharf to Bank and to Stratford are both `inbound`, and Northern line trains to Morden go by two branches.
 
 - `orderedLineRoutes[].naptanIds` are the stops of each route, in order. `name` ends with the branch when there are two: `Edgware  &harr;  Morden  via Bank `.
 - Take the names of the stops from `stopPointSequences[].stopPoint[]`. `stations` lists `HUB…` IDs instead.
 - A departure's `destinationNaptanId` is not always the ID on the route: Mildmay trains go to `910GCLPHMJ1`, and the route ends at `910GCLPHMJC`. Compare names as well.
+- **Do not choose a route by a train's `direction`.** At King's Cross, eastbound Circle line trains say `inbound`, but the inbound route goes west from there. District line trains to Tower Hill at Sloane Square contradict it too. Prefer the routes that end at the train's destination: that agreed with the platform's eastbound or westbound for every Circle line train seen.
+- **A line without routes is `404`**, as for `ul1`.
+- A bus route lists single stops (`490000129D`), not groups.
+- The largest answer seen was 666 kB, for the N9 bus.
+
+What a leg's earlier departures cannot tell, from TfL's data:
+
+- **Tube, bus and DLR departures have no timetabled time**, so TfL's own choice can appear as an earlier departure once its live time moves forward.
+- A bus that ends before the end of its route can still count.
+- A fast Metropolitan line train can count for a stop that it skips.
+- A bus on another route that uses a different stop of the same name does not count, because TfL's next leg may not start there.
+- At Edgware Road, a Circle line train to Hammersmith may be starting its circle or finishing it.
 
 ## Line status
 
@@ -170,7 +182,7 @@ Other errors: an unknown stop or line is `404` with a JSON body holding `message
 
 ## Fixtures
 
-Every value is as TfL sent it. Trimming only removed array entries and fields, and some files were sorted by time. Do not rely on file order for arrivals: `arrivals-bus`, `arrivals-dlr`, `arrivals-tube-vehicle-000` and `line-arrivals-bus` are not in `timeToStation` order. The `departures-*` files are in scheduled order.
+Every value is as TfL sent it. Trimming only removed array entries and fields, and some files were sorted by time. Do not rely on file order for arrivals: `arrivals-bus`, `arrivals-dlr`, `arrivals-tube-vehicle-000`, `line-arrivals-bus` and `line-arrivals-hampstead-northern` are not in `timeToStation` order. The `departures-*` files are in scheduled order, except `departures-highbury-mildmay`.
 
 | File | Shows |
 | --- | --- |
@@ -196,6 +208,7 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `journey-none` (2026-12-24, 08:19 UTC) | the `404` answer when there is no journey |
 | `journey-no-naptan-id` (2026-12-24, 08:26 UTC) | a rail leg that names only its platform |
 | `route-sequence-northern-inbound`, `route-sequence-dlr-inbound`, `route-sequence-elizabeth-inbound`, `route-sequence-mildmay-outbound` (2026-12-24, about 08:25 UTC) | where a line's trains call |
+| `route-sequence-metropolitan` (2026-12-24, 22:00 UTC) | the same, in both directions |
 | `line-arrivals-hampstead-northern` (2026-12-24, 08:21 UTC) | trains by both Northern line branches |
 | `departures-highbury-mildmay` (2026-12-24, about 08:25 UTC) | trains to Clapham Junction, under two IDs, and some that end before it |
 | `line-status`, `line-disruption` | good service, severe delays and a suspended line |
