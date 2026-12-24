@@ -68,6 +68,21 @@ class AppUpdateTest {
         update.install()
         settle()
         assertTrue(play.isInstallSplashScreenVisible)
+        assertTrue(update.isReadyNow())
+    }
+
+    @Test
+    fun `a version that failed to install is no longer ready`() {
+        play.setUpdateAvailable(2)
+        check()
+        download()
+        update.install()
+        settle()
+
+        play.installFails()
+        settle()
+
+        assertFalse(update.isReadyNow())
     }
 
     @Test

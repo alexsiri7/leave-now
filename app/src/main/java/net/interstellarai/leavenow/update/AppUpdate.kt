@@ -26,7 +26,13 @@ class AppUpdate(private val play: AppUpdateManager, private val alarmIsSet: Stat
     val isReady: Flow<Boolean> = combine(isDownloaded, alarmIsSet) { downloaded, alarm -> downloaded && !alarm }
 
     init {
-        play.registerListener { if (it.installStatus() == InstallStatus.DOWNLOADED) isDownloaded.value = true }
+        play.registerListener {
+            when (it.installStatus()) {
+                InstallStatus.DOWNLOADED -> isDownloaded.value = true
+                // Play drops the download, so there is nothing left to install.
+                InstallStatus.FAILED -> isDownloaded.value = false
+            }
+        }
     }
 
     /**
