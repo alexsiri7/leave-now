@@ -57,6 +57,8 @@ Play's API cannot take an app's very first upload, so do that one by hand: creat
 
 Play also asks for a declaration of the app's `specialUse` foreground service, under App content, with a description and a video. It counts down to when the user must leave for a departure they chose, follows that departure's live prediction and sounds the alarm. The subtype in `AndroidManifest.xml` says the same.
 
+When Play has a newer version, the app offers it on opening, downloads it while the app stays in use, and then shows a Restart button. While an alarm is set, it neither asks nor shows the button. Play has updates only for a copy signed with the same key as its own version, on a phone whose Google account has the app from Play.
+
 To install from Play, add your Google account as an internal tester in Play Console, then open the opt-in link from there on your phone.
 
 After the first upload, CI can upload every later bundle to the internal testing track. In a Google Cloud project, enable the Google Play Android Developer API and create a service account. Give that account permission to release to testing tracks in Play Console, then store its JSON key:

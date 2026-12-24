@@ -27,6 +27,7 @@ class Alarms(
     private val mutex = Mutex()
     private val mutableSession = MutableStateFlow<AlarmSession?>(null)
     private val mutableMayBeLate = MutableStateFlow(false)
+    private val mutableIsSet = MutableStateFlow(store.exists())
     private var restored = false
 
     /** Null when there is no alarm, or [restore] has not read it yet. */
@@ -34,6 +35,9 @@ class Alarms(
 
     /** True while Android refuses to wake the app for the alarm, so only a process that keeps running can sound it. */
     val mayBeLate: StateFlow<Boolean> = mutableMayBeLate.asStateFlow()
+
+    /** Whether there is an alarm, including one that [restore] has not read yet. */
+    val isSet: StateFlow<Boolean> = mutableIsSet.asStateFlow()
 
     val isStored: Boolean get() = store.exists()
 
@@ -118,6 +122,7 @@ class Alarms(
     private fun publish(session: AlarmSession?) {
         mutableMayBeLate.value = !setSystemAlarm(session?.takeIf { it.isActive }?.leaveAt)
         mutableSession.value = session
+        mutableIsSet.value = session != null
     }
 
     /** One change at a time, and none left half done when the caller is cancelled. */

@@ -5,6 +5,9 @@
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
 
+    <string name="update_ready">A new version is ready.</string>
+    <string name="update_restart">Restart</string>
+
     <string name="saved_title">Saved stops</string>
     <string name="saved_empty">No saved stops yet. Search for one you travel from.</string>
     <string name="saved_needs_location">Needs location or an exact walk time</string>

@@ -116,6 +116,21 @@ class AlarmsTest {
     }
 
     @Test
+    fun `an alarm counts as set before a later process has read it, until it is over`() = runTest {
+        val alarms = alarms()
+        assertFalse(alarms.isSet.value)
+        alarms.start(session)
+        assertTrue(alarms.isSet.value)
+
+        val later = alarms()
+        assertNull(later.session.value)
+        assertTrue(later.isSet.value)
+        now += 30.minutes
+        later.restore()
+        assertFalse(later.isSet.value)
+    }
+
+    @Test
     fun `an answer for a replaced alarm does not move the new one`() = runTest {
         val alarms = alarms()
         val replacement = alarmDueIn(10.minutes, startedAt = alarmStart + 1.seconds)

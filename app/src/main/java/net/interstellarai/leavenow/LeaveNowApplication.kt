@@ -3,6 +3,7 @@ package net.interstellarai.leavenow
 import android.app.Application
 import android.os.PowerManager
 import android.os.UserManager
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.flow.first
@@ -22,12 +23,15 @@ import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.update.AppUpdate
 
 /** After a restart, only the alarm can be read until the user unlocks the phone. */
 open class LeaveNowApplication : Application() {
     val database by lazy { LeaveNowDatabase.open(this) }
     val settings by lazy { SettingsStore(settingsDataStore, keystoreTflKeyCipher) }
     val tfl by lazy { tflClient(httpEngine(), settings) }
+
+    val appUpdate by lazy { AppUpdate(AppUpdateManagerFactory.create(this), alarms.isSet) }
 
     val alarms by lazy {
         // Out of device-protected storage, so that an alarm does not wait for the phone to be unlocked.
