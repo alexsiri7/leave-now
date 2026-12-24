@@ -48,13 +48,14 @@ fun StopsScreen(
     board: BoardViewModel,
     onOpenSettings: () -> Unit,
     onStartAlarm: (AlarmSession) -> Unit,
+    onPlanJourney: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
     BackHandler(enabled = state.screen.parent != null, onBack = viewModel::back)
     Column(modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(12.dp)) {
         when (val screen = state.screen) {
-            Screen.Saved -> SavedStops(state, viewModel, onOpenSettings)
+            Screen.Saved -> SavedStops(state, viewModel, onOpenSettings, onPlanJourney)
             is Screen.Board -> state.savedStops?.find { it.naptanId == screen.naptanId }?.let { stop ->
                 Board(stop, board, viewModel::back, { viewModel.editSaved(stop) }, onOpenSettings, onStartAlarm)
             }
@@ -66,9 +67,15 @@ fun StopsScreen(
 }
 
 @Composable
-private fun SavedStops(state: StopsState, viewModel: StopsViewModel, onOpenSettings: () -> Unit) {
+private fun SavedStops(
+    state: StopsState,
+    viewModel: StopsViewModel,
+    onOpenSettings: () -> Unit,
+    onPlanJourney: () -> Unit,
+) {
     Title(stringResource(R.string.saved_title))
     if (!state.savedStopsLocked) Button(viewModel::openSearch) { Text(stringResource(R.string.search_stops)) }
+    Button(onPlanJourney) { Text(stringResource(R.string.journey_plan_title)) }
     TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
     if (state.savedStopsLocked) Text(stringResource(R.string.saved_locked))
     val stops = state.savedStops ?: return
@@ -89,19 +96,7 @@ private fun SavedStops(state: StopsState, viewModel: StopsViewModel, onOpenSetti
 @Composable
 private fun Search(screen: Screen.Search, viewModel: StopsViewModel) {
     TitleWithBack(stringResource(R.string.search_stops), viewModel::back)
-    OutlinedTextField(
-        value = screen.query,
-        onValueChange = viewModel::changeQuery,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.search_label)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = {
-            defaultKeyboardAction(ImeAction.Done)
-            viewModel.search()
-        }),
-    )
-    Button(viewModel::search) { Text(stringResource(R.string.search)) }
+    SearchField(screen.query, viewModel::changeQuery, stringResource(R.string.search_label), viewModel::search)
     when (val status = screen.status) {
         Screen.Search.Status.Idle -> Unit
         Screen.Search.Status.Loading -> CircularProgressIndicator()
@@ -117,7 +112,24 @@ private fun Search(screen: Screen.Search, viewModel: StopsViewModel) {
     }
 }
 
-private val TransportMode.label
+@Composable
+internal fun SearchField(query: String, onQueryChange: (String) -> Unit, label: String, onSearch: () -> Unit) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {
+            defaultKeyboardAction(ImeAction.Done)
+            onSearch()
+        }),
+    )
+    Button(onSearch) { Text(stringResource(R.string.search)) }
+}
+
+internal val TransportMode.label
     @StringRes get() = when (this) {
         TransportMode.BUS -> R.string.mode_bus
         TransportMode.TUBE -> R.string.mode_tube
@@ -127,7 +139,7 @@ private val TransportMode.label
     }
 
 @Composable
-private fun StopSearchResult.details(): List<String> {
+internal fun StopSearchResult.details(): List<String> {
     val modeLabels = modes.map { stringResource(it.label) }.joinToString()
     return listOfNotNull(modeLabels, towards?.let { stringResource(R.string.towards, it) })
 }
@@ -244,10 +256,10 @@ private fun Field(
 }
 
 @Composable
-private fun StopRow(name: String, details: List<String>, onClick: () -> Unit) {
+internal fun StopRow(name: String, details: List<String>, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp)) {
         Text(name, style = MaterialTheme.typography.titleMedium)
-        Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+        if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
     }
     HorizontalDivider()
 }

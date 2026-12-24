@@ -29,6 +29,7 @@ import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.tfl.nextRetry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

@@ -20,10 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.flow.map
 import net.interstellarai.leavenow.alarm.AlarmService
 import net.interstellarai.leavenow.alarm.AlarmStatus
 import net.interstellarai.leavenow.alarm.AlarmViewModel
 import net.interstellarai.leavenow.alarm.missingAlarmPermissions
+import net.interstellarai.leavenow.journey.JourneyScreen
+import net.interstellarai.leavenow.journey.JourneyViewModel
 import net.interstellarai.leavenow.location.CurrentLocation
 import net.interstellarai.leavenow.settings.SettingsScreen
 import net.interstellarai.leavenow.settings.SettingsViewModel
@@ -41,6 +44,15 @@ class MainActivity : ComponentActivity() {
     private val board: BoardViewModel by viewModels {
         viewModelFactory {
             initializer { BoardViewModel(app.tfl::departures, CurrentLocation(app)::read, app.settings.settings) }
+        }
+    }
+
+    private val journey: JourneyViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val savedStops = stops.state.map { it.savedStops.orEmpty() }
+                JourneyViewModel(app.tfl, CurrentLocation(app)::read, app.settings.settings, savedStops)
+            }
         }
     }
 
@@ -72,8 +84,14 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
                         AlarmStatus(alarm)
                         val form by settings.form.collectAsState()
-                        form?.let { SettingsScreen(it, settings) }
-                            ?: StopsScreen(stops, board, settings::open, alarm::start)
+                        val journeyState by journey.state.collectAsState()
+                        val openForm = form
+                        when {
+                            openForm != null -> SettingsScreen(openForm, settings)
+                            journeyState.screen != null ->
+                                JourneyScreen(journeyState, journey, settings::open, alarm::start)
+                            else -> StopsScreen(stops, board, settings::open, alarm::start, journey::open)
+                        }
                     }
                 }
             }

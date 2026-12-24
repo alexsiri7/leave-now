@@ -2,7 +2,6 @@ package net.interstellarai.leavenow.stops
 
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,13 +14,9 @@ import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.tfl.keepRefreshing
 import kotlin.time.Clock
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-
-private val REFRESH_EVERY = 30.seconds
-private val FIRST_RETRY_AFTER = 5.seconds
 
 class BoardViewModel(
     private val loadDepartures: suspend (naptanId: String, mode: TransportMode) -> List<Departure>,
@@ -47,29 +42,14 @@ class BoardViewModel(
                 updateBoard { it.copy(location = location) }
             }
         }
-        refresh(stop)
-    }
-
-    private suspend fun refresh(stop: SavedStop) {
-        var retryAfter = Duration.ZERO
-        while (true) {
-            val failure = load(stop)
-            if (failure == null) {
-                retryAfter = Duration.ZERO
-                delay(REFRESH_EVERY)
-            } else {
-                updateBoard { it.copy(failure = failure) }
-                if (!failure.isRetried) return
-                retryAfter = nextRetry(retryAfter, failure)
-                delay(retryAfter)
-            }
-        }
+        keepRefreshing { load(stop) }
     }
 
     private suspend fun load(stop: SavedStop): TflFailure? {
         val departures = try {
             loadDepartures(stop.naptanId, stop.mode)
         } catch (e: TflException) {
+            updateBoard { it.copy(failure = e.failure) }
             return e.failure
         }
         val at = now()
@@ -80,17 +60,4 @@ class BoardViewModel(
     }
 
     private fun updateBoard(change: (BoardState) -> BoardState) = mutableState.update { it?.let(change) }
-}
-
-internal val TflFailure.isRetried
-    get() = when (this) {
-        // Only the user can fix the key.
-        TflFailure.InvalidKey -> false
-        is TflFailure.RateLimited, TflFailure.ServerError, TflFailure.Unreachable, TflFailure.Unexpected -> true
-    }
-
-/** Always longer than [previous], which is zero for the first retry. */
-internal fun nextRetry(previous: Duration, failure: TflFailure): Duration {
-    val askedByTfl = (failure as? TflFailure.RateLimited)?.retryAfterSeconds?.seconds ?: Duration.ZERO
-    return maxOf(previous * 2, FIRST_RETRY_AFTER, askedByTfl)
 }

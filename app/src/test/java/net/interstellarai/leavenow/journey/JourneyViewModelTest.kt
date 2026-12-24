@@ -1,0 +1,230 @@
+package net.interstellarai.leavenow.journey
+
+import android.app.Application
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.respondError
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.LocationResult
+import net.interstellarai.leavenow.tfl.TflClient
+import net.interstellarai.leavenow.tfl.TflFailure
+import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.tfl.fixture
+import net.interstellarai.leavenow.tfl.respondJson
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class JourneyViewModelTest {
+    private val main = StandardTestDispatcher()
+    private val start = Instant.parse("2026-12-22T07:25:00Z")
+    private val requests = mutableListOf<Url>()
+    private var location: LocationResult = LocationResult.Found(Coordinates(51.51927, 0.00095))
+    private var locationReadings = 0
+
+    private var answer: MockRequestHandleScope.(Url) -> HttpResponseData = { url ->
+        respondJson(
+            when {
+                "/Journey/" in url.encodedPath -> fixture("journey-coordinates")
+                "/Route/" in url.encodedPath -> fixture("route-sequence-northern-inbound")
+                else -> "[]"
+            },
+        )
+    }
+
+    @Before
+    fun setMain() = Dispatchers.setMain(main)
+
+    @After
+    fun resetMain() = Dispatchers.resetMain()
+
+    private fun TestScope.viewModel(): JourneyViewModel {
+        val engine = MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = main
+                addHandler {
+                    requests += it.url
+                    answer(it.url)
+                }
+            },
+        )
+        return JourneyViewModel(
+            TflClient(engine),
+            readLocation = {
+                locationReadings++
+                location
+            },
+            flowOf(briskSettings),
+            flowOf(emptyList()),
+            now = { start + (currentTime / 1000).seconds },
+        )
+    }
+
+    private fun JourneyViewModel.choose(from: Place, to: Place) {
+        open()
+        pickPlace(End.From)
+        choosePlace(from)
+        pickPlace(End.To)
+        choosePlace(to)
+    }
+
+    private fun TestScope.planned(from: Place, to: Place) = viewModel().also {
+        it.choose(from, to)
+        it.plan()
+        runCurrent()
+    }
+
+    private val tower = Place.Named("Tower", "Tower of London")
+    private val JourneyViewModel.screen get() = state.value.screen
+    private val JourneyViewModel.status get() = (screen as Screen.Endpoints).status
+
+    @Test
+    fun `plans from the current location, read once`() = runTest(main) {
+        val journey = planned(Place.CurrentLocation, tower)
+
+        assertEquals("/Journey/JourneyResults/51.519270,0.000950/to/Tower%20of%20London", requests.single().encodedPath)
+        assertEquals(1, locationReadings)
+        assertEquals(3, journey.state.value.options(journey.screen as Screen.Results).size)
+    }
+
+    @Test
+    fun `without a location the user is told why, and nothing is asked of TfL`() = runTest(main) {
+        for ((result, status) in listOf(
+            LocationResult.Refused to Screen.Endpoints.Status.LocationRefused,
+            LocationResult.Unavailable to Screen.Endpoints.Status.LocationUnavailable,
+        )) {
+            location = result
+            assertEquals(status, planned(tower, Place.CurrentLocation).status)
+        }
+        assertEquals(emptyList<Url>(), requests)
+    }
+
+    @Test
+    fun `the user picks what an unclear place means, one end at a time, and it is planned again`() = runTest(main) {
+        val found = answer
+        answer = { url ->
+            val (from, to) = url.segments[2] to url.segments[4]
+            val unclear = fixture("journey-disambiguation")
+            when {
+                from == "Trafalgar" -> respond(unclear, HttpStatusCode.MultipleChoices)
+                to == "Tower of London" -> respond(
+                    unclear.replace("fromLocationDisambiguation", "understood"),
+                    HttpStatusCode.MultipleChoices,
+                )
+                else -> found(url)
+            }
+        }
+        val journey = planned(Place.Named("Trafalgar", "Trafalgar"), tower)
+
+        for (end in End.entries) {
+            val picking = journey.screen as Screen.PickMatch
+            assertEquals(end, picking.end)
+            journey.chooseMatch(picking.matches.first())
+            runCurrent()
+        }
+
+        assertTrue(journey.screen is Screen.Results)
+        assertEquals("/Journey/JourneyResults/1013767/to/51.507824960105,-0.077962229757", requests.last().encodedPath)
+    }
+
+    @Test
+    fun `no journey, an unknown place and a failure are each reported where the user can change the places`() =
+        runTest(main) {
+            answer = { respondError(HttpStatusCode.NotFound) }
+            assertEquals(Screen.Endpoints.Status.NoJourney, planned(tower, tower).status)
+            assertEquals(Screen.Endpoints.Status.UnknownPlace(End.To), planned(tower, Place.Named("?", "?")).status)
+            answer = { respondError(HttpStatusCode.BadGateway) }
+            assertEquals(Screen.Endpoints.Status.Failed(TflFailure.ServerError), planned(tower, tower).status)
+        }
+
+    @Test
+    fun `leaving while TfL is asked drops the answer`() = runTest(main) {
+        val journey = viewModel()
+        journey.choose(tower, tower)
+        journey.plan()
+        journey.back()
+        runCurrent()
+
+        assertNull(journey.screen)
+    }
+
+    @Test
+    fun `live departures refresh while the results are shown, and one failing stop does not slow another`() =
+        runTest(main) {
+            val journey = planned(tower, tower)
+            val found = answer
+            answer = { if ("940GZZLURSQ" in it.encodedPath) respondError(HttpStatusCode.BadGateway) else found(it) }
+            requests.clear()
+
+            val showing = backgroundScope.launch { journey.showResults() }
+            advanceTimeBy(65.seconds)
+            runCurrent()
+            fun requestsFor(id: String) = requests.count { id in it.encodedPath }
+            // At 0, 30 and 60 s, and at 0, 5, 15 and 35 s.
+            assertEquals(listOf(3, 4), listOf(requestsFor("490003794O"), requestsFor("940GZZLURSQ")))
+
+            val live = (journey.screen as Screen.Results).live
+            assertNull(live.getValue(BoardingStop("490003794O", TransportMode.BUS)).failure)
+            assertEquals(
+                Screen.Results.Live(failure = TflFailure.ServerError),
+                live[BoardingStop("940GZZLURSQ", TransportMode.TUBE)],
+            )
+
+            showing.cancelAndJoin()
+            requests.clear()
+            advanceTimeBy(5.minutes)
+            assertEquals(emptyList<Url>(), requests)
+        }
+
+    @Test
+    fun `an earlier bus from the live departures can be followed by an alarm`() = runTest(main) {
+        val found = answer
+        // TfL chose the 14 at 07:38, 303 m away: 174 s of walk and 60 s of buffer.
+        answer = { url ->
+            if ("490003794O" in url.encodedPath) {
+                respondJson("""[{"lineName":"14","direction":"inbound","expectedArrival":"2026-12-22T07:30:00Z"}]""")
+            } else {
+                found(url)
+            }
+        }
+        val journey = planned(tower, tower)
+        backgroundScope.launch { journey.showResults() }
+        runCurrent()
+
+        val option = journey.state.value.options(journey.screen as Screen.Results)[1] as JourneyOption.Transit
+        val alarm = option.alarmFor(option.earlier(start).single(), start)
+
+        assertEquals(Instant.parse("2026-12-22T07:30:00Z") - 234.seconds, alarm?.leaveAt)
+        assertEquals("490003794O", alarm?.naptanId)
+    }
+}
