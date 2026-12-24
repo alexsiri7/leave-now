@@ -33,7 +33,7 @@ class AlarmSessionTest {
     private fun List<Departure>.replacing(old: Departure, new: Departure) = map { if (it == old) new else it }
 
     private fun follow(departure: Departure, mode: TransportMode, now: Instant, walk: Int = 0, buffer: Int = 0) =
-        AlarmSession(stop, mode, Sighting(departure, now), walk, buffer)
+        AlarmSession(now, stop, mode, Sighting(departure, now), walk, buffer)
 
     private val buses = recorded("arrivals-bus", TransportMode.BUS)
     private val bus = buses.single { it.vehicleId == "LTZ1505" }
@@ -249,6 +249,15 @@ class AlarmSessionTest {
     }
 
     @Test
+    fun `a prediction that no refresh has renewed for 150 seconds is stale even if none failed`() {
+        val session = followBus()
+
+        assertEquals(false, session.isStale(sixMinutesBefore + 150.seconds))
+        assertEquals(true, session.isStale(sixMinutesBefore + 151.seconds))
+        assertEquals(true, session.refreshFailed(sixMinutesBefore + 1.seconds).isStale(sixMinutesBefore + 1.seconds))
+    }
+
+    @Test
     fun `a failed refresh between two misses does not reset them`() {
         val session = followBus()
             .refreshed(withoutBus, sixMinutesBefore + 30.seconds)
@@ -313,20 +322,16 @@ class AlarmSessionTest {
     }
 
     @Test
-    fun `an alarm triggers at zero, once, and a finished alarm ignores what follows`() {
+    fun `an alarm triggers at zero, once, and then ignores what follows`() {
         val session = followBus()
         assertEquals(session, session.tick(bus.time - 1.seconds))
         val triggered = session.tick(bus.time)
         assertEquals(State.Triggered(), triggered.state)
-        assertEquals(State.Cancelled, session.cancel().state)
 
-        for (finished in listOf(triggered, session.cancel())) {
-            assertEquals(finished, finished.tick(bus.time + 1.minutes))
-            assertEquals(finished, finished.refreshed(buses.later(5.minutes), bus.time))
-            assertEquals(finished, finished.refreshFailed(bus.time))
-            assertEquals(finished, finished.followNext())
-            assertEquals(finished, finished.cancel())
-        }
+        assertEquals(triggered, triggered.tick(bus.time + 1.minutes))
+        assertEquals(triggered, triggered.refreshed(buses.later(5.minutes), bus.time))
+        assertEquals(triggered, triggered.refreshFailed(bus.time))
+        assertEquals(triggered, triggered.followNext())
     }
 
     @Test
@@ -355,7 +360,7 @@ class AlarmSessionTest {
         val dropped = droppedBus()
         val triggered = listOf(monitoring.tick(bus.time), dropped.tick(bus.time))
 
-        for (session in triggered + listOf(monitoring, dropped, monitoring.cancel(), train)) {
+        for (session in triggered + listOf(monitoring, dropped, train)) {
             assertEquals(session, Json.decodeFromString<AlarmSession>(Json.encodeToString(session)))
         }
     }

@@ -1,0 +1,52 @@
+package net.interstellarai.leavenow.alarm
+
+import android.app.Application
+import kotlinx.coroutines.test.runTest
+import net.interstellarai.leavenow.storage.testCipher
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.time.Duration.Companion.minutes
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class AlarmStoreTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val cipher = testCipher()
+    private val session = alarmDueIn(6.minutes)
+
+    @Test
+    fun `an alarm is read back by a later process until it is deleted, and its stop is not in plain text`() = runTest {
+        alarmStore(folder.root, cipher).write(session)
+
+        val later = alarmStore(folder.root, cipher)
+        assertEquals(session, later.read())
+        assertFalse(session.naptanId in folder.root.walk().filter { it.isFile }.joinToString { it.readText() })
+
+        later.delete()
+        assertFalse(later.exists())
+        assertNull(later.read())
+    }
+
+    @Test
+    fun `an alarm that cannot be read is reported and kept`() = runTest {
+        alarmStore(folder.root, cipher).write(session)
+        val file = folder.root.walk().single { it.isFile }
+        val stored = file.readBytes()
+
+        // Under another key, as when Android Keystore fails.
+        val store = alarmStore(folder.root)
+        assertTrue(runCatching { store.read() }.exceptionOrNull() is AlarmStorageException)
+        assertArrayEquals(stored, file.readBytes())
+    }
+}

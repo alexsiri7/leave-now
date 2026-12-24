@@ -11,6 +11,12 @@ Needs JDK 21 and the Android SDK.
 
 Keep logic such as walk time, catchability and alarm state free of Android types, so it runs in JVM unit tests under `app/src/test`.
 
+What only Android can show, such as the alarm surviving a killed process or a restart, is tested on a device by `:device-tests`. The tests run outside the app's process, against a `deviceTest` build of the app that makes up TfL's answers. They erase the app's data and set a lock-screen PIN for a while, so use an emulator, without a PIN of its own. CI uses Android 14 (API 34) with the `default` system image: Google's own apps can push the app's notification off the screen. With only that emulator connected, and `ANDROID_HOME` set to the Android SDK:
+
+```bash
+scripts/device-tests.sh
+```
+
 ## Dependencies
 
 Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them.
@@ -18,7 +24,7 @@ Gradle refuses any plugin or library that does not match `gradle/verification-me
 After adding or updating a dependency, on Linux as in CI, run:
 
 ```bash
-./gradlew --write-verification-metadata sha256,pgp --export-keys help assembleRelease bundleRelease testDebugUnitTest lint
+./gradlew --write-verification-metadata sha256,pgp --export-keys help assembleRelease bundleRelease testDebugUnitTest lint assembleDeviceTest
 ```
 
 Review the diff before committing: a new key, or an artifact that used to be signed and no longer is, needs an explanation. Gradle never removes old entries, so delete those of versions no longer used. If CI still reports a missing entry, repeat the command with an empty `GRADLE_USER_HOME`.
@@ -48,6 +54,8 @@ The version code is the number of commits on `main`, so rewriting its history ca
 Every push to `main` also publishes a signed app bundle, `leave-now.aab`, as the `leave-now-bundle-<commit>` artifact.
 
 Play's API cannot take an app's very first upload, so do that one by hand: create the app in Play Console and upload the bundle to the internal testing track. Before that upload, choose the app signing key in Play Console. If Google generates it, the Play version cannot update an APK installed from CI, or the other way round: switching means uninstalling, which erases the app's data. To avoid that, give Play the existing key from Doppler as the app signing key.
+
+Play also asks for a declaration of the app's `specialUse` foreground service, under App content, with a description and a video. It counts down to when the user must leave for a departure they chose, follows that departure's live prediction and sounds the alarm. The subtype in `AndroidManifest.xml` says the same.
 
 To install from Play, add your Google account as an internal tester in Play Console, then open the opt-in link from there on your phone.
 

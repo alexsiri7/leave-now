@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import net.interstellarai.leavenow.alarm.AlarmService
+import net.interstellarai.leavenow.alarm.AlarmStatus
+import net.interstellarai.leavenow.alarm.AlarmViewModel
+import net.interstellarai.leavenow.alarm.missingAlarmPermissions
 import net.interstellarai.leavenow.location.CurrentLocation
 import net.interstellarai.leavenow.settings.SettingsScreen
 import net.interstellarai.leavenow.settings.SettingsViewModel
@@ -43,6 +48,18 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer { SettingsViewModel(app.settings) } }
     }
 
+    private val alarm: AlarmViewModel by viewModels {
+        viewModelFactory {
+            initializer { AlarmViewModel(app.alarms, app::missingAlarmPermissions) { AlarmService.start(app) } }
+        }
+    }
+
+    /** Takes up an alarm that is stored but not running, such as after the app was force-stopped. */
+    override fun onStart() {
+        super.onStart()
+        if (app.alarms.isStored) AlarmService.start(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -52,10 +69,12 @@ class MainActivity : ComponentActivity() {
                 if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             MaterialTheme(colorScheme = colors) {
                 Scaffold { padding ->
-                    val modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()
-                    val form by settings.form.collectAsState()
-                    form?.let { SettingsScreen(it, settings, modifier) }
-                        ?: StopsScreen(stops, board, settings::open, modifier)
+                    Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
+                        AlarmStatus(alarm)
+                        val form by settings.form.collectAsState()
+                        form?.let { SettingsScreen(it, settings) }
+                            ?: StopsScreen(stops, board, settings::open, alarm::start)
+                    }
                 }
             }
         }

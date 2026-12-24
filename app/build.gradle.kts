@@ -20,6 +20,13 @@ android {
         versionName = "0.1.$versionCode"
     }
 
+    buildTypes {
+        // For :device-tests. Its own sources answer in place of TfL.
+        create("deviceTest") {
+            initWith(getByName("debug"))
+        }
+    }
+
     buildFeatures {
         compose = true
     }
@@ -53,6 +60,8 @@ dependencies {
 
     implementation(libs.play.services.location)
     implementation(libs.kotlinx.coroutines.play.services)
+
+    "deviceTestImplementation"(libs.ktor.client.mock)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

@@ -88,6 +88,30 @@ class BoardStateTest {
     }
 
     @Test
+    fun `with location refused, an alarm can be started at a stop with an exact walk time`() {
+        val departure = departure(10.minutes)
+        val alarm = board(departure).copy(location = LocationResult.Refused).alarmFor(departure, now + 20.seconds)
+
+        assertEquals(now + 10.minutes - 260.seconds, alarm?.leaveAt)
+        assertEquals(20.seconds, alarm?.predictionAge(now + 20.seconds))
+    }
+
+    @Test
+    fun `no alarm is offered without a time to leave`() {
+        val expected = departure(10.minutes)
+
+        for (departure in listOf(
+            departure(10.minutes, Departure.Status.Cancelled),
+            departure(10.minutes, Departure.Status.NoEstimate),
+            departure((-1).seconds),
+        )) {
+            assertEquals("$departure", null, board(departure).alarmFor(departure, now))
+        }
+        assertEquals(null, board(expected, stop = measured).alarmFor(expected, now))
+        assertEquals(null, board(expected).copy(settings = null).alarmFor(expected, now))
+    }
+
+    @Test
     fun `cancelled trains and trains without an estimate stay listed and are never catchable`() {
         val board = board(
             departure(20.minutes, Departure.Status.Cancelled),

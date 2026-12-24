@@ -13,6 +13,8 @@ import kotlin.time.Instant
 /** One alarm, from start to finish. Serialisable, so that it can outlive the app's process. */
 @Serializable
 data class AlarmSession(
+    /** Tells this alarm from any other. */
+    val startedAt: Instant,
     val naptanId: String,
     val mode: TransportMode,
     /** As TfL last predicted it. */
@@ -45,26 +47,29 @@ data class AlarmSession(
         @Serializable
         @SerialName("triggered")
         data class Triggered(val drop: Dropped? = null) : State
-
-        @Serializable
-        @SerialName("cancelled")
-        data object Cancelled : State
     }
 
-    val isActive get() = state is State.Monitoring || state is State.Dropped
+    val isActive get() = state !is State.Triggered
 
     private val drop: State.Dropped?
         get() = when (state) {
             is State.Dropped -> state
             is State.Triggered -> state.drop
-            is State.Monitoring, State.Cancelled -> null
+            is State.Monitoring -> null
         }
 
+    val leaveAt: Instant get() = followed.departure.time - (walkSeconds.seconds + bufferSeconds.seconds)
+
     /** Zero or below once it is time to go. */
-    fun leaveIn(now: Instant): Duration =
-        followed.departure.time - now - (walkSeconds.seconds + bufferSeconds.seconds)
+    fun leaveIn(now: Instant): Duration = leaveAt - now
 
     fun predictionAge(now: Instant): Duration = now - followed.readAt
+
+    /** Whether the user should be told how old the prediction is. */
+    fun isStale(now: Instant): Boolean = lastRefreshFailed || predictionAge(now) > FRESH_FOR
+
+    /** Whether there is no longer any point in leaving for the departure. */
+    fun isGone(now: Instant): Boolean = now - followed.departure.time > 1.minutes
 
     fun refreshInterval(now: Instant): Duration {
         val leaveIn = leaveIn(now)
@@ -117,11 +122,12 @@ data class AlarmSession(
         val next = drop?.next ?: return this
         return copy(followed = next, state = State.Monitoring())
     }
-
-    fun cancel(): AlarmSession = if (isActive) copy(state = State.Cancelled) else this
 }
 
 private const val DROPPED_AFTER = 2
 
 /** A departure last seen this close has more likely left than been dropped. */
 private val GONE_WITHIN = 60.seconds
+
+/** The longest [AlarmSession.refreshInterval] plus the 30 seconds that a request may take. */
+private val FRESH_FOR = 150.seconds
