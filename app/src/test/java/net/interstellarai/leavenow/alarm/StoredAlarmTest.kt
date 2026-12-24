@@ -2,6 +2,7 @@ package net.interstellarai.leavenow.alarm
 
 import android.app.Application
 import kotlinx.coroutines.test.runTest
+import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.storage.testCipher
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -18,7 +19,7 @@ import kotlin.time.Duration.Companion.minutes
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
-class AlarmStoreTest {
+class StoredAlarmTest {
     @get:Rule
     val folder = TemporaryFolder()
 
@@ -55,7 +56,7 @@ class AlarmStoreTest {
 
         // Under another key, as when Android Keystore fails.
         val store = alarmStore(folder.root)
-        assertTrue(runCatching { store.read() }.exceptionOrNull() is AlarmStorageException)
+        assertTrue(runCatching { store.read() }.exceptionOrNull() is StorageException)
         assertArrayEquals(stored, file.readBytes())
     }
 }

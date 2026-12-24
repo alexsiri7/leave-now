@@ -2,6 +2,7 @@ package net.interstellarai.leavenow.alarm
 
 import kotlinx.coroutines.Dispatchers
 import net.interstellarai.leavenow.alarm.AlarmSession.Sighting
+import net.interstellarai.leavenow.storage.EncryptedFile
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.tfl.Departure
@@ -39,4 +40,4 @@ fun AlarmSession.nextBus() =
 
 /** Works on the caller's thread, so that a test in virtual time does not run ahead of it. */
 fun alarmStore(directory: File, cipher: StorageCipher = testCipher()) =
-    AlarmStore({ directory }, cipher, Dispatchers.Unconfined)
+    EncryptedFile("alarm", AlarmSession.serializer(), { directory }, cipher, Dispatchers.Unconfined)

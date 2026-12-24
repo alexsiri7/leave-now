@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import net.interstellarai.leavenow.storage.EncryptedFile
+import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.tfl.Departure
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -17,7 +19,7 @@ import kotlin.time.Instant
  * tracking and Android's alarm only [tick] it, so whichever comes first triggers it and the other changes nothing.
  */
 class Alarms(
-    private val store: AlarmStore,
+    private val store: EncryptedFile<AlarmSession>,
     /** Replaces the time at which Android wakes the app; null for none. Returns false if Android refuses. */
     private val setSystemAlarm: (Instant?) -> Boolean,
     private val now: () -> Instant = Clock.System::now,
@@ -39,7 +41,7 @@ class Alarms(
      * Takes up the alarm of an earlier process, once in each process. If its departure has already gone, it is
      * cleared and returned instead.
      *
-     * @throws AlarmStorageException when it cannot be read now. Call again to retry.
+     * @throws StorageException when it cannot be read now. Call again to retry.
      */
     suspend fun restore(): AlarmSession? = changing {
         if (restored) return@changing null
@@ -58,7 +60,7 @@ class Alarms(
     /**
      * Replaces any alarm there was. Returns false, and changes nothing, if the departure has already gone.
      *
-     * @throws AlarmStorageException when it could not be stored, in which case nothing has changed.
+     * @throws StorageException when it could not be stored, in which case nothing has changed.
      */
     suspend fun start(session: AlarmSession): Boolean = changing {
         if (session.isGone(now())) return@changing false
@@ -107,7 +109,7 @@ class Alarms(
     private suspend fun update(session: AlarmSession) {
         try {
             store.write(session)
-        } catch (e: AlarmStorageException) {
+        } catch (e: StorageException) {
             Log.w("Alarms", "The stored alarm is out of date until the next change", e)
         }
         publish(session)
