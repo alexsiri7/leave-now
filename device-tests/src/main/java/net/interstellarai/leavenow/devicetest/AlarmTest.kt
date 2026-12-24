@@ -69,7 +69,7 @@ class AlarmTest {
         phone.allowNotifications()
         phone.openBoard(leaveInSeconds = 600)
         phone.tap("Set alarm")
-        phone.find(By.text("No alarm is set yet"))
+        phone.find(By.text("That alarm is not set"))
         assertNoAlarm()
 
         phone.tap("Open alarm settings")
@@ -87,7 +87,7 @@ class AlarmTest {
         phone.allowExactAlarms()
         phone.openBoard(leaveInSeconds = 600)
         phone.tap("Set alarm")
-        phone.find(By.text("No alarm is set yet"))
+        phone.find(By.text("That alarm is not set"))
         phone.tap("Allow notifications")
         phone.find(By.res("com.android.permissioncontroller", "permission_deny_button")).click()
         assertNoAlarm()
