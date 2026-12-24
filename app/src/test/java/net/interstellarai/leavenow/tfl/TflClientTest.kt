@@ -15,6 +15,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import kotlin.time.Instant
 
 class TflClientTest {
     private val requests = mutableListOf<Url>()
@@ -199,6 +200,87 @@ class TflClientTest {
             }
             assertEquals(name, TflFailure.Unexpected, error.failure)
         }
+    }
+
+    private fun answering(status: HttpStatusCode, fixture: String) = TflClient(
+        MockEngine {
+            requests += it.url
+            respond(fixture(fixture), status)
+        },
+    ) { "SECRET" }
+
+    @Test
+    fun `plans a journey by the five modes and on foot`() = runBlocking {
+        val answer = TflClient(respondingWith("journey-bus")).journeys("51.507800,-0.127200", "10 Downing Street")
+
+        val url = requests.single()
+        assertEquals("/Journey/JourneyResults/51.507800,-0.127200/to/10%20Downing%20Street", url.encodedPath)
+        assertEquals("bus,tube,overground,elizabeth-line,dlr,walking", url.parameters["mode"])
+        val ride = (answer as JourneyAnswer.Planned).journeys.first().legs[1] as JourneyLeg.Ride
+        assertEquals(JourneyLeg.Service(TransportMode.BUS, "29", "29", "Inbound"), ride.service)
+        // Not the group that naptanId names, which has no departures.
+        assertEquals(listOf("490013767C"), ride.from.ids)
+    }
+
+    @Test
+    fun `a place that TfL cannot tell from others comes back with its matches`() = runBlocking {
+        val answer = answering(HttpStatusCode.MultipleChoices, "journey-disambiguation").journeys("Trafalgar", "Tower")
+
+        answer as JourneyAnswer.Ambiguous
+        assertEquals(listOf("1013767"), answer.from?.take(1)?.map { it.query })
+        assertEquals(
+            PlaceMatch("London Borough of Tower Hamlets, Tower of London", "51.507824960105,-0.077962229757"),
+            answer.to?.first(),
+        )
+    }
+
+    @Test
+    fun `no journey is an answer, not a failure`() = runBlocking {
+        assertEquals(JourneyAnswer.None, answering(HttpStatusCode.NotFound, "journey-none").journeys("A", "B"))
+    }
+
+    @Test
+    fun `a typed place cannot reach another endpoint, nor hold what TfL refuses in a path`() = runBlocking {
+        val tfl = answering(HttpStatusCode.NotFound, "journey-none")
+
+        assertEquals(JourneyAnswer.Ambiguous(emptyList(), null), tfl.journeys("..", "Bank"))
+        assertEquals(JourneyAnswer.Ambiguous(null, emptyList()), tfl.journeys("Bank", " ./.. "))
+        assertEquals(emptyList<Url>(), requests)
+
+        tfl.journeys("../../Line/victoria?a#b", "Flat 1: 50% <Bank>*\\")
+        val segments = requests.single().segments
+        assertEquals(listOf("Journey", "JourneyResults", ".. .. Line victoria a b", "to"), segments.dropLast(1))
+        assertEquals("Flat 1  50   Bank", segments.last())
+    }
+
+    @Test
+    fun `a rail leg without a station ID gets it from its platform`() = runBlocking {
+        val answer = TflClient(respondingWith("journey-no-naptan-id")).journeys("A", "B") as JourneyAnswer.Planned
+
+        assertEquals(listOf("910GLIVSTLL"), (answer.journeys.single().legs.single() as JourneyLeg.Ride).from.ids)
+    }
+
+    @Test
+    fun `journey times are London time, also in summer`() = runBlocking {
+        val summer = fixture("journey-no-naptan-id").replace("2026-12-24T", "2026-07-24T")
+        val answer = TflClient(MockEngine { respondJson(summer) }).journeys("A", "B") as JourneyAnswer.Planned
+
+        assertEquals(Instant.parse("2026-07-24T07:36:00Z"), answer.journeys.single().arrivesAt)
+    }
+
+    @Test
+    fun `a line's routes are asked for once, and never outside their endpoint`() = runBlocking {
+        val tfl = TflClient(respondingWith("route-sequence-mildmay-outbound"))
+        repeat(2) { tfl.routes("mildmay", "Outbound") }
+
+        assertEquals(
+            listOf("https://api.tfl.gov.uk/Line/mildmay/Route/Sequence/outbound?serviceTypes=Regular"),
+            requests.map { it.toString() },
+        )
+        for ((line, direction) in listOf("../StopPoint" to "inbound", "mildmay" to "..")) {
+            assertThrows(TflException::class.java) { runBlocking { tfl.routes(line, direction) } }
+        }
+        assertEquals(1, requests.size)
     }
 
     /** Request URLs carry the key, and the plugin would log them. */

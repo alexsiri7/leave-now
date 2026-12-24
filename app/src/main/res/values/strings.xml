@@ -59,6 +59,31 @@
     <string name="alarm_open_notification_settings">Open notification settings</string>
     <string name="alarm_open_exact_alarm_settings">Open alarm settings</string>
 
+    <string name="journey_plan_title">Plan a journey</string>
+    <string name="journey_from">From</string>
+    <string name="journey_to">To</string>
+    <string name="journey_choose_place">Choose a place</string>
+    <string name="journey_plan">Plan</string>
+    <string name="journey_plan_again">Plan again</string>
+    <string name="journey_current_location">Current location</string>
+    <string name="journey_search_label">Stop, station, address or place</string>
+    <string name="journey_use_text">Use “%s” as an address or place</string>
+    <string name="journey_which_from">Which start do you mean?</string>
+    <string name="journey_which_to">Which destination do you mean?</string>
+    <string name="journey_location_refused">Precise location is not allowed. Allow it in Settings, or choose another place.</string>
+    <string name="journey_location_unavailable">This phone gave no location. Turn location on and try again, or choose another place.</string>
+    <string name="journey_none">TfL found no journey.</string>
+    <string name="journey_unknown_from">TfL does not know the start. Choose another place.</string>
+    <string name="journey_unknown_to">TfL does not know the destination. Choose another place.</string>
+    <string name="journey_results_title">Journeys</string>
+    <string name="journey_times">Leave %1$s, arrive %2$s</string>
+    <string name="journey_walk">Walk %d s</string>
+    <string name="journey_starts_at_stop">Starts at %1$s, so only %2$d s is counted for getting to the departure.</string>
+    <string name="journey_ride">%1$s to %2$s: %3$s</string>
+    <string name="journey_too_late">You cannot catch this departure at your pace.</string>
+    <string name="journey_earlier">Earlier, catchable</string>
+    <string name="journey_no_earlier">No earlier departure that you can catch.</string>
+
     <string name="search_label">Stop or station name</string>
     <string name="search">Search</string>
     <string name="search_no_matches">No stops found.</string>
@@ -118,8 +143,8 @@
     <string name="key_not_stored">Nothing was saved, because this phone could not encrypt the key. Try again, or clear the key to save the rest.</string>
 
     <string name="location_title">Location</string>
-    <string name="location_allowed">Precise location is allowed. It is read only when a distance to a stop is needed while you use the app.</string>
-    <string name="location_missing">Precise location is not allowed. Without it, only stops with an exact walk time can be judged.</string>
+    <string name="location_allowed">Precise location is allowed. It is read only while you use the app, when a distance to a stop is needed or a journey starts or ends where you are. TfL gets it only for such a journey.</string>
+    <string name="location_missing">Precise location is not allowed. Without it, only stops with an exact walk time can be judged, and a journey cannot start or end where you are.</string>
     <string name="location_allow">Allow location</string>
     <string name="location_open_settings">Open Android settings</string>
 </resources>

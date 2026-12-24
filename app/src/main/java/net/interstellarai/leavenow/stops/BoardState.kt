@@ -82,13 +82,16 @@ data class BoardState(
         val walkSeconds = (walk as? Walk.Known)?.seconds
         return loaded?.departures.orEmpty().map { departure ->
             if (departure.status != Departure.Status.Expected) return@map Row(departure, null, catchable = false)
-            val secondsLeft = Math.floorDiv((departure.time - now).inWholeMilliseconds, 1000L)
             val catchable = if (walkSeconds == null || settings == null) {
                 null
             } else {
                 isCatchable(departure.time - now, walkSeconds, settings.bufferSeconds)
             }
-            Row(departure, secondsLeft, catchable)
+            Row(departure, secondsLeft(departure, now), catchable)
         }
     }
 }
+
+/** For [BoardState.Row.secondsLeft]. */
+internal fun secondsLeft(departure: Departure, now: Instant): Long =
+    Math.floorDiv((departure.time - now).inWholeMilliseconds, 1000L)

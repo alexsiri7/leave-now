@@ -363,7 +363,9 @@ class AlarmSessionTest {
     @Test
     fun `a session survives being stored, in every state`() {
         val monitoring = followBus().refreshFailed(sixMinutesBefore)
-        val train = follow(elizabethTrain, TransportMode.ELIZABETH_LINE, at("07:19:00"), walk = 360, buffer = 60)
+        // Its destination's ID is not stored.
+        val storedTrain = elizabethTrain.copy(destinationNaptanId = null)
+        val train = follow(storedTrain, TransportMode.ELIZABETH_LINE, at("07:19:00"), walk = 360, buffer = 60)
 
         val dropped = droppedBus()
         val triggered = listOf(monitoring.tick(bus.time), dropped.tick(bus.time))

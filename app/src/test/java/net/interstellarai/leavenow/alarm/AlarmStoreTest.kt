@@ -39,6 +39,15 @@ class AlarmStoreTest {
     }
 
     @Test
+    fun `a train's destination ID does not change what is stored`() = runTest {
+        val followed = session.followed
+        val departure = followed.departure.copy(destinationNaptanId = "940GZZLUMDN")
+        alarmStore(folder.root, cipher).write(session.copy(followed = followed.copy(departure = departure)))
+
+        assertEquals(session, alarmStore(folder.root, cipher).read())
+    }
+
+    @Test
     fun `an alarm that cannot be read is reported and kept`() = runTest {
         alarmStore(folder.root, cipher).write(session)
         val file = folder.root.walk().single { it.isFile }

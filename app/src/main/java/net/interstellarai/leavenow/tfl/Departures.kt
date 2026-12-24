@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.tfl
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -21,6 +22,8 @@ data class Departure(
     val direction: String? = null,
     /** When it is timetabled to leave, which stays fixed while [time] moves. Overground and Elizabeth line only. */
     val scheduledTime: Instant? = null,
+    /** Null for a bus, and when TfL does not know it. Left out of a stored alarm, which does not need it. */
+    @Transient val destinationNaptanId: String? = null,
 ) {
     enum class Status { Expected, NoEstimate, Cancelled }
 }
@@ -85,6 +88,7 @@ private const val EDGWARE_ROAD_CIRCLE = "940GZZLUERC"
 @Serializable
 internal data class ArrivalDeparture(
     val platformName: String = "",
+    val destinationNaptanId: String = "",
     val destinationName: String = "",
     /** Absent for a train that ends here. */
     val scheduledTimeOfDeparture: Instant? = null,
@@ -122,6 +126,8 @@ private fun List<Prediction>.toTrainDepartures(): List<Departure> {
             time = train.first().expectedArrival,
             vehicleId = train.firstNotNullOfOrNull { it.knownVehicle },
             direction = train.firstNotNullOfOrNull { it.direction.ifBlank { null } },
+            destinationNaptanId = train.map { it.destinationNaptanId }
+                .firstOrNull { it.isNotBlank() && it != train.first().naptanId },
         )
     }
 }
@@ -143,6 +149,7 @@ internal fun List<ArrivalDeparture>.toDepartures(lineName: String): List<Departu
         time,
         status,
         scheduledTime = scheduled,
+        destinationNaptanId = row.destinationNaptanId.ifBlank { null },
     )
 }
 
@@ -162,6 +169,8 @@ private fun Prediction.isSameTrainAs(other: Prediction): Boolean {
 
 private val stationSuffix = Regex(" (Underground|DLR|Rail) Station$")
 
-private fun destinationLabel(name: String) = name.replace(stationSuffix, "").ifBlank { null }
+internal fun stationName(name: String) = name.replace(stationSuffix, "")
+
+private fun destinationLabel(name: String) = stationName(name).ifBlank { null }
 
 private fun platformLabel(name: String) = name.takeUnless { it.isBlank() || it == "Platform Unknown" }

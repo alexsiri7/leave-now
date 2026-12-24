@@ -35,6 +35,7 @@ import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TflFailure
+import net.interstellarai.leavenow.tfl.isRetried
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -70,7 +71,8 @@ internal fun Board(
                 TitleWithBack(stop.name, onBack)
                 TextButton(onEdit) { Text(stringResource(R.string.edit_saved_title)) }
                 WalkTime(state, onOpenSettings)
-                Freshness(state, now, onOpenSettings)
+                Freshness(state.loaded?.at, state.failure, now, onOpenSettings)
+                if (state.loaded?.departures?.isEmpty() == true) Text(stringResource(R.string.board_empty))
             }
         }
         items(state.rows(now)) { row ->
@@ -98,19 +100,18 @@ private fun WalkTime(state: BoardState, onOpenSettings: () -> Unit) {
     }
 }
 
-/** How old the departures below are, and why they are not newer. */
+/** How old the departures below are, which were [loadedAt], and why they are not newer. */
 @Composable
-private fun Freshness(state: BoardState, now: Instant, onOpenSettings: () -> Unit) {
-    if (state.loaded == null && state.failure == null) CircularProgressIndicator()
-    state.loaded?.let { Text(age(now - it.at)) }
-    state.failure?.let {
+internal fun Freshness(loadedAt: Instant?, failure: TflFailure?, now: Instant, onOpenSettings: () -> Unit) {
+    if (loadedAt == null && failure == null) CircularProgressIndicator()
+    loadedAt?.let { Text(age(now - it)) }
+    failure?.let {
         Failure(it)
         if (it.isRetried) Text(stringResource(R.string.board_retrying))
         if (it == TflFailure.InvalidKey) {
             TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
         }
     }
-    if (state.loaded?.departures?.isEmpty() == true) Text(stringResource(R.string.board_empty))
 }
 
 @Composable
@@ -122,7 +123,12 @@ private fun age(age: Duration) =
     }
 
 @Composable
-private fun DepartureRow(row: BoardState.Row, canStartAlarm: Boolean, onStartAlarm: () -> Unit) {
+internal fun DepartureRow(
+    row: BoardState.Row,
+    canStartAlarm: Boolean,
+    onStartAlarm: () -> Unit,
+    catchableLabel: String = stringResource(R.string.board_catchable),
+) {
     val departure = row.departure
     val color =
         if (row.catchable == false) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f) else Color.Unspecified
@@ -147,7 +153,7 @@ private fun DepartureRow(row: BoardState.Row, canStartAlarm: Boolean, onStartAla
                 Text(scheduled(departure.time), color = color, style = MaterialTheme.typography.bodyMedium)
             }
             if (row.catchable == true) {
-                Text(stringResource(R.string.board_catchable), color = MaterialTheme.colorScheme.primary)
+                Text(catchableLabel, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -167,7 +173,8 @@ private fun countdown(row: BoardState.Row): String {
 }
 
 @Composable
-private fun scheduled(time: Instant) = stringResource(
-    R.string.board_scheduled,
-    DateUtils.formatDateTime(LocalContext.current, time.toEpochMilliseconds(), DateUtils.FORMAT_SHOW_TIME),
-)
+private fun scheduled(time: Instant) = stringResource(R.string.board_scheduled, clockTime(time))
+
+@Composable
+internal fun clockTime(time: Instant): String =
+    DateUtils.formatDateTime(LocalContext.current, time.toEpochMilliseconds(), DateUtils.FORMAT_SHOW_TIME)

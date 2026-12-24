@@ -121,15 +121,25 @@ Search returns `200` with an empty `matches` when nothing is found. `?modes=` li
 
 `/Journey/JourneyResults/{from}/to/{to}` accepts station and stop IDs, `lat,lon`, and `icsId` values from search.
 
-- **`HUB…` IDs do not work here.** They are read as free text and give the answer below. Use the `icsId` instead.
+- **`HUB…` IDs do not work here.** They are read as free text and give the answer below. Coordinates work, as does the `icsId`. Starting from an ID usually leaves out the first walk, while coordinates gave one, with its distance, every time (2026-12-24).
 - **Free text usually gives `300`**, with a `DisambiguationResult` instead of journeys. Offer its `disambiguationOptions` and repeat the request with the chosen `parameterValue`.
-- **Times have no zone** (`2026-12-22T07:21:00`), unlike Arrivals, which uses UTC with `Z`. They look like London local time. London was on UTC during sampling, so this could not be confirmed; test it in summer.
+- **No journey is `404`** with a JSON body, also when both ends are the same place (2026-12-24).
+- **`:`, `<`, `>`, `*` or `%` in a place gives `500`**, even when encoded. An encoded `/` gives `404` (2026-12-24).
+- **Times have no zone** (`2026-12-22T07:21:00`), unlike Arrivals, which uses UTC with `Z`. They are London local time: the first Victoria line train from King's Cross is at 05:29 for a date in July and one in January alike (2026-12-24). UTC would give 04:29 in July.
 - **`duration` is minutes; `distance` is metres** on walking legs. On transit legs `distance` was a small number that is not the ride length.
 - **National Rail appears by default.** Pass `mode=tube,bus,overground,elizabeth-line,dlr,walking` to leave it out.
 - **A bus stop ID is treated as a place to start from.** From stop `490013766E` the planner offered the Tube at Charing Cross.
-- **To look up departures for a leg:** for rail use `departurePoint.naptanId`; for buses use `departurePoint.individualStopId`. On bus legs `naptanId` is sometimes absent or a `490G…` group, and on rail legs `individualStopId` is a platform, which returns `[]`.
+- **To look up departures for a leg:** for rail use `departurePoint.naptanId`; for buses use `departurePoint.individualStopId`. On bus legs `naptanId` is sometimes absent or a `490G…` group, and on rail legs `individualStopId` is a platform, which returns `[]`. A rail leg can lack `naptanId` too, such as the Elizabeth line at Liverpool Street; the platform names the station: `9100LIVSTLL0` is in `910GLIVSTLL` (2026-12-24).
 - The line is `routeOptions[].lineIdentifier.id`.
 - Coordinates are turned into the nearest street address in `commonName`. Do not log it.
+
+## Routes
+
+`/Line/{id}/Route/Sequence/{inbound|outbound}?serviceTypes=Regular` tells where a line's trains call (2026-12-24). It is needed because neither `direction` nor the destination says enough: DLR trains from Canary Wharf to Bank and to Stratford are both `inbound`, and Northern line trains to Morden go by two branches.
+
+- `orderedLineRoutes[].naptanIds` are the stops of each route, in order. `name` ends with the branch when there are two: `Edgware  &harr;  Morden  via Bank `.
+- Take the names of the stops from `stopPointSequences[].stopPoint[]`. `stations` lists `HUB…` IDs instead.
+- A departure's `destinationNaptanId` is not always the ID on the route: Mildmay trains go to `910GCLPHMJ1`, and the route ends at `910GCLPHMJC`. Compare names as well.
 
 ## Line status
 
@@ -183,5 +193,10 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `departures-elizabeth`, `departures-elizabeth-terminus` | delayed trains, one with a cause; a terminus, with a delayed train that has no estimate |
 | `journey-stop-to-stop`, `journey-coordinates`, `journey-bus` | journeys (map paths, walking steps, obstacles and the `lines` list removed) |
 | `journey-disambiguation` | the `300` answer to free text |
+| `journey-none` (2026-12-24, 08:19 UTC) | the `404` answer when there is no journey |
+| `journey-no-naptan-id` (2026-12-24, 08:26 UTC) | a rail leg that names only its platform |
+| `route-sequence-northern-inbound`, `route-sequence-dlr-inbound`, `route-sequence-elizabeth-inbound`, `route-sequence-mildmay-outbound` (2026-12-24, about 08:25 UTC) | where a line's trains call |
+| `line-arrivals-hampstead-northern` (2026-12-24, 08:21 UTC) | trains by both Northern line branches |
+| `departures-highbury-mildmay` (2026-12-24, about 08:25 UTC) | trains to Clapham Junction, under two IDs, and some that end before it |
 | `line-status`, `line-disruption` | good service, severe delays and a suspended line |
 | `error-unknown-stop` | a `404` body |

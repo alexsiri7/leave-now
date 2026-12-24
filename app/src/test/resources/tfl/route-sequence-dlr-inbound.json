@@ -1,0 +1,408 @@
+{
+  "lineId": "dlr",
+  "lineName": "DLR",
+  "direction": "inbound",
+  "stopPointSequences": [
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLLEW",
+          "name": "Lewisham DLR Station"
+        },
+        {
+          "id": "940GZZDLELV",
+          "name": "Elverson Road DLR Station"
+        },
+        {
+          "id": "940GZZDLDEP",
+          "name": "Deptford Bridge DLR Station"
+        },
+        {
+          "id": "940GZZDLGRE",
+          "name": "Greenwich DLR Station"
+        },
+        {
+          "id": "940GZZDLCUT",
+          "name": "Cutty Sark (for Maritime Greenwich) DLR Station"
+        },
+        {
+          "id": "940GZZDLISL",
+          "name": "Island Gardens DLR Station"
+        },
+        {
+          "id": "940GZZDLMUD",
+          "name": "Mudchute DLR Station"
+        },
+        {
+          "id": "940GZZDLCLA",
+          "name": "Crossharbour DLR Station"
+        },
+        {
+          "id": "940GZZDLSOQ",
+          "name": "South Quay DLR Station"
+        },
+        {
+          "id": "940GZZDLHEQ",
+          "name": "Heron Quays DLR Station"
+        },
+        {
+          "id": "940GZZDLCAN",
+          "name": "Canary Wharf DLR Station"
+        },
+        {
+          "id": "940GZZDLWIQ",
+          "name": "West India Quay DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLWIQ",
+          "name": "West India Quay DLR Station"
+        },
+        {
+          "id": "940GZZDLPOP",
+          "name": "Poplar DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLPOP",
+          "name": "Poplar DLR Station"
+        },
+        {
+          "id": "940GZZDLALL",
+          "name": "All Saints DLR Station"
+        },
+        {
+          "id": "940GZZDLLDP",
+          "name": "Langdon Park DLR Station"
+        },
+        {
+          "id": "940GZZDLDEV",
+          "name": "Devons Road DLR Station"
+        },
+        {
+          "id": "940GZZDLBOW",
+          "name": "Bow Church DLR Station"
+        },
+        {
+          "id": "940GZZDLPUD",
+          "name": "Pudding Mill Lane DLR Station"
+        },
+        {
+          "id": "940GZZDLSTD",
+          "name": "Stratford DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLWIQ",
+          "name": "West India Quay DLR Station"
+        },
+        {
+          "id": "940GZZDLWFE",
+          "name": "Westferry DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLWFE",
+          "name": "Westferry DLR Station"
+        },
+        {
+          "id": "940GZZDLLIM",
+          "name": "Limehouse DLR Station"
+        },
+        {
+          "id": "940GZZDLSHA",
+          "name": "Shadwell DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLSHA",
+          "name": "Shadwell DLR Station"
+        },
+        {
+          "id": "940GZZDLBNK",
+          "name": "Bank DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLSHA",
+          "name": "Shadwell DLR Station"
+        },
+        {
+          "id": "940GZZDLTWG",
+          "name": "Tower Gateway DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLBEC",
+          "name": "Beckton DLR Station"
+        },
+        {
+          "id": "940GZZDLGAL",
+          "name": "Gallions Reach DLR Station"
+        },
+        {
+          "id": "940GZZDLCYP",
+          "name": "Cyprus DLR Station"
+        },
+        {
+          "id": "940GZZDLBPK",
+          "name": "Beckton Park DLR Station"
+        },
+        {
+          "id": "940GZZDLRAL",
+          "name": "Royal Albert DLR Station"
+        },
+        {
+          "id": "940GZZDLPRE",
+          "name": "Prince Regent DLR Station"
+        },
+        {
+          "id": "940GZZDLCUS",
+          "name": "Custom House (for ExCel) DLR Station"
+        },
+        {
+          "id": "940GZZDLRVC",
+          "name": "Royal Victoria DLR Station"
+        },
+        {
+          "id": "940GZZDLCGT",
+          "name": "Canning Town DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLCGT",
+          "name": "Canning Town DLR Station"
+        },
+        {
+          "id": "940GZZDLEIN",
+          "name": "East India DLR Station"
+        },
+        {
+          "id": "940GZZDLBLA",
+          "name": "Blackwall DLR Station"
+        },
+        {
+          "id": "940GZZDLPOP",
+          "name": "Poplar DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLPOP",
+          "name": "Poplar DLR Station"
+        },
+        {
+          "id": "940GZZDLWFE",
+          "name": "Westferry DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLWLA",
+          "name": "Woolwich Arsenal DLR Station"
+        },
+        {
+          "id": "940GZZDLKGV",
+          "name": "King George V DLR Station"
+        },
+        {
+          "id": "940GZZDLLCA",
+          "name": "London City Airport DLR Station"
+        },
+        {
+          "id": "940GZZDLPDK",
+          "name": "Pontoon Dock DLR Station"
+        },
+        {
+          "id": "940GZZDLWSV",
+          "name": "West Silvertown DLR Station"
+        },
+        {
+          "id": "940GZZDLCGT",
+          "name": "Canning Town DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLCGT",
+          "name": "Canning Town DLR Station"
+        },
+        {
+          "id": "940GZZDLSTL",
+          "name": "Star Lane DLR Station"
+        },
+        {
+          "id": "940GZZDLWHM",
+          "name": "West Ham DLR Station"
+        },
+        {
+          "id": "940GZZDLABR",
+          "name": "Abbey Road DLR Station"
+        },
+        {
+          "id": "940GZZDLSHS",
+          "name": "Stratford High Street DLR Station"
+        },
+        {
+          "id": "940GZZDLSTD",
+          "name": "Stratford DLR Station"
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "940GZZDLSTD",
+          "name": "Stratford DLR Station"
+        },
+        {
+          "id": "940GZZDLSIT",
+          "name": "Stratford International DLR Station"
+        }
+      ]
+    }
+  ],
+  "orderedLineRoutes": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.OrderedRoute, Tfl.Api.Presentation.Entities",
+      "name": "Beckton  &harr;  Tower Gateway ",
+      "naptanIds": [
+        "940GZZDLBEC",
+        "940GZZDLGAL",
+        "940GZZDLCYP",
+        "940GZZDLBPK",
+        "940GZZDLRAL",
+        "940GZZDLPRE",
+        "940GZZDLCUS",
+        "940GZZDLRVC",
+        "940GZZDLCGT",
+        "940GZZDLEIN",
+        "940GZZDLBLA",
+        "940GZZDLPOP",
+        "940GZZDLWFE",
+        "940GZZDLLIM",
+        "940GZZDLSHA",
+        "940GZZDLTWG"
+      ],
+      "serviceType": "Regular"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.OrderedRoute, Tfl.Api.Presentation.Entities",
+      "name": "Lewisham  &harr;  Stratford ",
+      "naptanIds": [
+        "940GZZDLLEW",
+        "940GZZDLELV",
+        "940GZZDLDEP",
+        "940GZZDLGRE",
+        "940GZZDLCUT",
+        "940GZZDLISL",
+        "940GZZDLMUD",
+        "940GZZDLCLA",
+        "940GZZDLSOQ",
+        "940GZZDLHEQ",
+        "940GZZDLCAN",
+        "940GZZDLWIQ",
+        "940GZZDLPOP",
+        "940GZZDLALL",
+        "940GZZDLLDP",
+        "940GZZDLDEV",
+        "940GZZDLBOW",
+        "940GZZDLPUD",
+        "940GZZDLSTD"
+      ],
+      "serviceType": "Regular"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.OrderedRoute, Tfl.Api.Presentation.Entities",
+      "name": "Lewisham  &harr;  Bank ",
+      "naptanIds": [
+        "940GZZDLLEW",
+        "940GZZDLELV",
+        "940GZZDLDEP",
+        "940GZZDLGRE",
+        "940GZZDLCUT",
+        "940GZZDLISL",
+        "940GZZDLMUD",
+        "940GZZDLCLA",
+        "940GZZDLSOQ",
+        "940GZZDLHEQ",
+        "940GZZDLCAN",
+        "940GZZDLWIQ",
+        "940GZZDLWFE",
+        "940GZZDLLIM",
+        "940GZZDLSHA",
+        "940GZZDLBNK"
+      ],
+      "serviceType": "Regular"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.OrderedRoute, Tfl.Api.Presentation.Entities",
+      "name": "Woolwich Arsenal  &harr;  Bank ",
+      "naptanIds": [
+        "940GZZDLWLA",
+        "940GZZDLKGV",
+        "940GZZDLLCA",
+        "940GZZDLPDK",
+        "940GZZDLWSV",
+        "940GZZDLCGT",
+        "940GZZDLEIN",
+        "940GZZDLBLA",
+        "940GZZDLPOP",
+        "940GZZDLWFE",
+        "940GZZDLLIM",
+        "940GZZDLSHA",
+        "940GZZDLBNK"
+      ],
+      "serviceType": "Regular"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.OrderedRoute, Tfl.Api.Presentation.Entities",
+      "name": "Woolwich Arsenal  &harr;  Stratford International ",
+      "naptanIds": [
+        "940GZZDLWLA",
+        "940GZZDLKGV",
+        "940GZZDLLCA",
+        "940GZZDLPDK",
+        "940GZZDLWSV",
+        "940GZZDLCGT",
+        "940GZZDLSTL",
+        "940GZZDLWHM",
+        "940GZZDLABR",
+        "940GZZDLSHS",
+        "940GZZDLSTD",
+        "940GZZDLSIT"
+      ],
+      "serviceType": "Regular"
+    }
+  ]
+}
