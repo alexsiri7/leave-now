@@ -59,7 +59,7 @@ The database that holds saved stops SHALL be encrypted, with a key protected by 
 
 ### Requirement: Location only on demand
 
-The app SHALL read the phone's location only while the user is using the app, when it needs a distance to a stop or plans a journey that the user starts or ends at the current location, and MUST NOT request background location. If location is refused, saved stops with an exact walk time SHALL work fully.
+The app SHALL read the phone's location only while the user is using the app, when it needs a distance or a walk to a stop, shows the user's position on a map, or plans a journey that the user starts or ends at the current location, and MUST NOT request background location. If location is refused, saved stops with an exact walk time SHALL work fully.
 
 #### Scenario: Location refused
 - GIVEN location permission is refused and a saved stop has an exact walk time
