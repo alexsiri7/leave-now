@@ -122,6 +122,19 @@ class AlarmTrackerTest {
     }
 
     @Test
+    fun `the next departure is refreshed at once when it is followed`() = runTest {
+        val alarms = tracked()
+        val dropped = droppedAlarmDueIn(6.minutes)
+        answer = { listOf(dropped.nextBus()) }
+        alarms.start(dropped)
+        wait(10.seconds)
+
+        alarms.followNext()
+        runCurrent()
+        assertEquals(listOf(0L, 10L), requests)
+    }
+
+    @Test
     fun `the requests of an alarm go only to TfL over HTTPS`() = runBlocking {
         val engine = MockEngine { respondJson(fixture("arrivals-bus")) }
         val alarms = Alarms(alarmStore(folder.root), { true }, { alarmStart })

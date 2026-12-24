@@ -51,7 +51,8 @@ data class AlarmSession(
 
     val isActive get() = state !is State.Triggered
 
-    private val drop: State.Dropped?
+    /** Also once triggered. */
+    val drop: State.Dropped?
         get() = when (state) {
             is State.Dropped -> state
             is State.Triggered -> state.drop
@@ -117,11 +118,13 @@ data class AlarmSession(
     fun refreshFailed(now: Instant): AlarmSession =
         if (isActive) copy(lastRefreshFailed = true).tick(now) else this
 
-    /** Moves the alarm to the departure offered after a drop, even once triggered. Does nothing without an offer. */
-    fun followNext(): AlarmSession {
-        val next = drop?.next ?: return this
-        return copy(followed = next, state = State.Monitoring())
-    }
+    /**
+     * Moves the alarm to the departure offered after a drop, even once triggered, as a new alarm. Null without an
+     * offer that the user can still catch.
+     */
+    fun followNext(now: Instant): AlarmSession? = drop?.next
+        ?.takeIf { isCatchable(it.departure.time - now, walkSeconds, bufferSeconds) }
+        ?.let { copy(startedAt = now, followed = it, state = State.Monitoring()) }
 }
 
 private const val DROPPED_AFTER = 2

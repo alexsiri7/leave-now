@@ -129,6 +129,17 @@ class AlarmsTest {
     }
 
     @Test
+    fun `following the next departure moves the system alarm`() = runTest {
+        val alarms = alarms()
+        val dropped = droppedAlarmDueIn(6.minutes)
+        alarms.start(dropped)
+        now += 10.seconds
+
+        alarms.followNext()
+        assertEquals(alarmStart + 9.minutes + 30.seconds, systemAlarm)
+    }
+
+    @Test
     fun `an alarm that cannot be stored is not started`() = runTest {
         val alarms = alarms(StorageCipher { throw KeyStoreException() })
 

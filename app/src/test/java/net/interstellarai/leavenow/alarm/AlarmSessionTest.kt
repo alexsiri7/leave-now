@@ -161,7 +161,7 @@ class AlarmSessionTest {
         val dropped = missedOnce.refreshed(departures, now)
         assertEquals(State.Dropped(Sighting(next, now)), dropped.state)
 
-        val moved = dropped.followNext()
+        val moved = dropped.followNext(now)!!
         assertEquals(State.Monitoring(), moved.state)
         assertEquals(14.minutes, moved.leaveIn(now))
     }
@@ -181,7 +181,7 @@ class AlarmSessionTest {
         assertEquals(dropped, dropped.tick(bus.time - 1.seconds))
         val triggered = dropped.tick(bus.time)
         assertEquals(State.Triggered(dropped.state as State.Dropped), triggered.state)
-        assertEquals(dropped.followNext(), triggered.followNext())
+        assertEquals(dropped.followNext(bus.time), triggered.followNext(bus.time))
     }
 
     @Test
@@ -222,7 +222,7 @@ class AlarmSessionTest {
         val dropped = droppedBus(withoutBus.filterNot { "87" in it.lines })
 
         assertEquals(State.Dropped(next = null), dropped.state)
-        assertEquals(dropped, dropped.followNext())
+        assertEquals(null, dropped.followNext(sixMinutesBefore))
     }
 
     @Test
@@ -234,6 +234,14 @@ class AlarmSessionTest {
             .refreshed(departures, now + 60.seconds)
 
         assertEquals("LF67EYA", (dropped.state as State.Dropped).next?.departure?.vehicleId)
+    }
+
+    @Test
+    fun `an offered bus that can no longer be caught is not followed`() {
+        val dropped = droppedBus()
+
+        assertEquals(nextBus, dropped.followNext(nextBus.time - 1.seconds)?.followed?.departure)
+        assertEquals(null, dropped.followNext(nextBus.time + 1.seconds))
     }
 
     @Test
@@ -331,7 +339,7 @@ class AlarmSessionTest {
         assertEquals(triggered, triggered.tick(bus.time + 1.minutes))
         assertEquals(triggered, triggered.refreshed(buses.later(5.minutes), bus.time))
         assertEquals(triggered, triggered.refreshFailed(bus.time))
-        assertEquals(triggered, triggered.followNext())
+        assertEquals(null, triggered.followNext(bus.time))
     }
 
     @Test

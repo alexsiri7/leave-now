@@ -79,6 +79,11 @@ class Alarms(
         session.value?.takeIf { it.startedAt == startedAt }?.let { update(it.refreshFailed(now())) }
     }
 
+    /** Takes the departure offered after a drop. Does nothing without one, so an outdated tap moves no alarm. */
+    suspend fun followNext() = changing {
+        session.value?.followNext(now())?.let { update(it) }
+    }
+
     suspend fun tick() = changing {
         val current = session.value ?: return@changing
         val ticked = current.tick(now())

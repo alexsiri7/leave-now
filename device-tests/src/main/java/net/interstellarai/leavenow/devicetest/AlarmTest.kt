@@ -69,6 +69,33 @@ class AlarmTest {
     }
 
     @Test
+    fun aGhostBusIsReportedAndOneTapMovesTheAlarmToTheNext() {
+        startAlarm(leaveInSeconds = 240) // Six minutes before the bus.
+        phone.replaceBusWithNext(arrivesInSeconds = 15 * 60)
+        waitFor("the drop to be reported", millis = 180_000) { phone.dropAlertIsShown }
+
+        phone.openNotifications()
+        phone.find(By.text(Pattern.compile("Next: 73 to Victoria arrives in 1[0-4] min")))
+        phone.tapInNotification(Pattern.compile("73 to Victoria has dropped"), "Follow next")
+        waitFor("the alert to go") { !phone.dropAlertIsShown }
+        phone.find(By.text(Pattern.compile("Leave in ([89]|1[0-2]) min")))
+        assertTrue(phone.systemAlarmIsSet)
+    }
+
+    @Test
+    fun aBusIsNotReportedAsDroppedInATunnel() {
+        startAlarm(leaveInSeconds = 240)
+        phone.loseNetwork()
+        phone.openApp()
+        // The app asks every 30 seconds, so by then a first refresh has failed, and 40 seconds later a second.
+        phone.find(By.text("TfL data is 1 min old"), millis = 120_000)
+        Thread.sleep(40_000)
+
+        assertFalse(phone.dropAlertIsShown)
+        assertTrue(phone.shows("Cancel alarm"))
+    }
+
+    @Test
     fun withoutExactAlarmsTheSettingIsOpenedAndNoAlarmIsSetUntilAllowed() {
         phone.allowNotifications()
         phone.openBoard(leaveInSeconds = 600)
