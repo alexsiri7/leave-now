@@ -283,6 +283,7 @@ class Phone {
     fun planJourney() {
         tapUntil(By.text("From"), By.text("Plan a journey"))
         tapUntil(By.text("Current location"), By.text("From")).click()
+        find(By.text("Choose a place")) // The screen before has a text field too.
         tapUntil(By.clazz("android.widget.EditText"), By.text("To")).text = "Canary Wharf"
         tap("Use “Canary Wharf” as an address or place")
         tapUntil(By.textContains("Northern"), By.text("Plan"))
