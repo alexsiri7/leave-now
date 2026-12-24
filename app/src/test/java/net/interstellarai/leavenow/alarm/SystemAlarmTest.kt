@@ -5,7 +5,6 @@ import android.app.Application
 import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,9 +22,6 @@ class SystemAlarmTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val scheduled get() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
     private val startedService: Intent? get() = shadowOf(app).nextStartedService
-
-    @After
-    fun resetPermission() = ShadowAlarmManager.setCanScheduleExactAlarms(false)
 
     @Test
     fun `Android keeps one alarm clock at the latest time, and going off it starts the service as due`() {

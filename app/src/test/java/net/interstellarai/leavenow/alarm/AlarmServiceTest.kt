@@ -14,7 +14,6 @@ import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.storage.testCipher
-import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -53,9 +52,6 @@ class AlarmServiceTest {
     private val missedNotice
         get() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
             .find { it.flags and Notification.FLAG_AUTO_CANCEL != 0 }
-
-    @After
-    fun resetPermission() = ShadowAlarmManager.setCanScheduleExactAlarms(false)
 
     @Before
     fun haveNoAlarmSound() = ShadowMediaPlayer.addException(
