@@ -31,7 +31,7 @@ open class LeaveNowApplication : Application() {
     val settings by lazy { SettingsStore(settingsDataStore, keystoreTflKeyCipher) }
     val tfl by lazy { tflClient(httpEngine(), settings) }
 
-    val appUpdate by lazy { AppUpdate(AppUpdateManagerFactory.create(this)) }
+    val appUpdate by lazy { AppUpdate(AppUpdateManagerFactory.create(this), alarms.isSet) }
 
     val alarms by lazy {
         // Out of device-protected storage, so that an alarm does not wait for the phone to be unlocked.

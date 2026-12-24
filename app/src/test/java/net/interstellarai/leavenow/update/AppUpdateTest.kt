@@ -5,6 +5,9 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.google.android.play.core.appupdate.testing.FakeAppUpdateManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,10 +22,20 @@ import org.robolectric.annotation.Config
 class AppUpdateTest {
     private val play = FakeAppUpdateManager(ApplicationProvider.getApplicationContext())
     private val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-    private val update = AppUpdate(play)
+    private val alarmIsSet = MutableStateFlow(false)
+    private val update = AppUpdate(play, alarmIsSet)
 
-    private fun check(mayAsk: Boolean = true) {
-        update.check(activity, mayAsk)
+    private fun check() {
+        update.check(activity)
+        settle()
+    }
+
+    private fun AppUpdate.isReadyNow() = runBlocking { isReady.first() }
+
+    private fun download() {
+        play.userAcceptsUpdate()
+        play.downloadStarts()
+        play.downloadCompletes()
         settle()
     }
 
@@ -33,7 +46,7 @@ class AppUpdateTest {
         check()
 
         assertFalse(play.isConfirmationDialogVisible)
-        assertFalse(update.isReady.value)
+        assertFalse(update.isReadyNow())
     }
 
     @Test
@@ -45,11 +58,11 @@ class AppUpdateTest {
         play.userAcceptsUpdate()
         play.downloadStarts()
         settle()
-        assertFalse(update.isReady.value)
+        assertFalse(update.isReadyNow())
 
         play.downloadCompletes()
         settle()
-        assertTrue(update.isReady.value)
+        assertTrue(update.isReadyNow())
         assertFalse(play.isInstallSplashScreenVisible)
 
         update.install()
@@ -70,14 +83,53 @@ class AppUpdateTest {
     }
 
     @Test
-    fun `nothing is asked while an alarm is set, and the question comes once it is over`() {
+    fun `finding no newer version does not use up the question`() {
+        check()
         play.setUpdateAvailable(2)
-        check(mayAsk = false)
-        assertFalse(play.isConfirmationDialogVisible)
 
         check()
 
         assertTrue(play.isConfirmationDialogVisible)
+    }
+
+    @Test
+    fun `nothing is asked while an alarm is set, and the question comes once it is over`() {
+        play.setUpdateAvailable(2)
+        alarmIsSet.value = true
+        check()
+        assertFalse(play.isConfirmationDialogVisible)
+
+        alarmIsSet.value = false
+        check()
+
+        assertTrue(play.isConfirmationDialogVisible)
+    }
+
+    @Test
+    fun `an alarm set while Play is answering holds the question back`() {
+        play.setUpdateAvailable(2)
+        update.check(activity)
+        alarmIsSet.value = true
+        settle()
+
+        assertFalse(play.isConfirmationDialogVisible)
+    }
+
+    @Test
+    fun `a downloaded version cannot be installed while an alarm is set`() {
+        play.setUpdateAvailable(2)
+        check()
+        download()
+        assertTrue(update.isReadyNow())
+
+        alarmIsSet.value = true
+        assertFalse(update.isReadyNow())
+        update.install()
+        settle()
+        assertFalse(play.isInstallSplashScreenVisible)
+
+        alarmIsSet.value = false
+        assertTrue(update.isReadyNow())
     }
 
     @Test
@@ -88,10 +140,10 @@ class AppUpdateTest {
         play.downloadStarts()
         play.downloadCompletes()
 
-        val later = AppUpdate(play)
-        later.check(activity, mayAsk = true)
+        val later = AppUpdate(play, alarmIsSet)
+        later.check(activity)
         settle()
 
-        assertTrue(later.isReady.value)
+        assertTrue(later.isReadyNow())
     }
 }

@@ -84,10 +84,9 @@ class MainActivity : ComponentActivity() {
         if (app.alarms.isStored) AlarmService.start(this)
     }
 
-    /** An alarm matters more than an update, so nothing is asked while there is one. */
     override fun onResume() {
         super.onResume()
-        app.appUpdate.check(this, mayAsk = !app.alarms.isStored)
+        app.appUpdate.check(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,8 +100,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold { padding ->
                     Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
                         AlarmStatus(alarm)
-                        val alarmSession by alarm.session.collectAsState()
-                        if (alarmSession == null && !app.alarms.isStored) UpdateReady(app.appUpdate)
+                        UpdateReady(app.appUpdate)
                         val form by settings.form.collectAsState()
                         val journeyState by journey.state.collectAsState()
                         val openForm = form

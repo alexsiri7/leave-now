@@ -8,35 +8,38 @@ import com.google.android.play.core.appupdate.AppUpdateOptions
 import com.google.android.play.core.install.model.AppUpdateType
 import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 
 /**
- * Offers the newer version that Google Play has, which downloads while the app stays in use. Only an app that Play
- * installed gets one: for any other, Play's answer is an error, and nothing is offered.
+ * Offers the newer version that Google Play has, which downloads while the app stays in use. Installing it ends the
+ * app, so while an alarm is set nothing is asked and nothing can be installed. When Play has no update for this copy
+ * of the app, or gives no answer, nothing is offered.
  */
-class AppUpdate(private val play: AppUpdateManager) {
-    private val mutableIsReady = MutableStateFlow(false)
+class AppUpdate(private val play: AppUpdateManager, private val alarmIsSet: StateFlow<Boolean>) {
+    private val isDownloaded = MutableStateFlow(false)
     private var offered = false
 
-    /** True once a newer version is downloaded, and only [install] is left to do. */
-    val isReady: StateFlow<Boolean> = mutableIsReady.asStateFlow()
+    /** True while a newer version is downloaded and may be installed. */
+    val isReady: Flow<Boolean> = combine(isDownloaded, alarmIsSet) { downloaded, alarm -> downloaded && !alarm }
 
     init {
-        play.registerListener { if (it.installStatus() == InstallStatus.DOWNLOADED) mutableIsReady.value = true }
+        play.registerListener { if (it.installStatus() == InstallStatus.DOWNLOADED) isDownloaded.value = true }
     }
 
     /**
      * Call whenever the app is opened. Asks the user at most once in each process, because closing Play's question
      * opens the app again.
      */
-    fun check(activity: Activity, mayAsk: Boolean) {
+    fun check(activity: Activity) {
         play.appUpdateInfo
             .addOnSuccessListener { info ->
                 when {
-                    info.installStatus() == InstallStatus.DOWNLOADED -> mutableIsReady.value = true
-                    mayAsk && !offered && info.isOnOffer -> offer(info, activity)
+                    info.installStatus() == InstallStatus.DOWNLOADED -> isDownloaded.value = true
+                    // Read only now, because an alarm may have been set while Play was answering.
+                    !alarmIsSet.value && !offered && info.isOnOffer -> offer(info, activity)
                 }
             }
             .addOnFailureListener { Log.i(TAG, "Play has no answer about updates", it) }
@@ -44,7 +47,7 @@ class AppUpdate(private val play: AppUpdateManager) {
 
     /** Restarts the app on the new version. */
     fun install() {
-        mutableIsReady.value = false
+        if (alarmIsSet.value) return
         play.completeUpdate().addOnFailureListener { Log.w(TAG, "The update was not installed", it) }
     }
 

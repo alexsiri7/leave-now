@@ -16,10 +16,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.R
 
-/** Offers to restart on a downloaded version. Show it only while no alarm is set, because installing ends the app. */
+/** Offers to restart on a downloaded version. */
 @Composable
 fun UpdateReady(update: AppUpdate) {
-    val isReady by update.isReady.collectAsState()
+    val isReady by update.isReady.collectAsState(false)
     if (!isReady) return
     Card(Modifier.fillMaxWidth().padding(16.dp)) {
         Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
