@@ -272,6 +272,19 @@ class WalkRecordingViewModelTest {
     }
 
     @Test
+    fun `a walk is still recorded and can be accepted when storing its end fails`() {
+        startTiming()
+        walk(4.minutes)
+        keystoreFails = true
+
+        assertEquals(240, stopTiming().recording.recordedSeconds)
+        act { accept() }
+
+        await<State.None>()
+        assertEquals(240, stored(home)?.exactWalkSeconds)
+    }
+
+    @Test
     fun `a recording that cannot be stored is reported and not shown as running`() {
         await<State.None>()
         keystoreFails = true
