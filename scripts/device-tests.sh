@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the device tests and runs them on the one connected emulator or phone. They erase the app's data there,
-# set and clear a lock-screen PIN, so the phone must have none, and reset its choice of keyboards.
+# set and clear a lock-screen PIN, so the phone must have none, reset its choice of keyboards, and leave its light
+# theme on and airplane mode off.
 # Usage: scripts/device-tests.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -43,6 +44,8 @@ clean_up() {
     echo "Failed. The end of the phone's log:"
     timeout 60 "$adb" logcat -d -t 1000 '*:I' || true
   fi
+  phone 'cmd connectivity airplane-mode disable; cmd uimode night no
+    settings put secure accessibility_display_daltonizer_enabled 0' || true
   phone "ime reset; locksettings clear --old $pin; pm clear $app" || true
   rm "$output"
 }
@@ -59,6 +62,8 @@ phone 'for keyboard in $(ime list -s); do ime disable "$keyboard"; done'
 
 run 25m AlarmTest
 run 10m WalkRecordingTest
+run 25m MapsTest
+run 20m LookAndFeelTest
 
 echo "An alarm must sound after a restart, before the phone is unlocked"
 run 10m BeforeReboot

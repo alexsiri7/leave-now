@@ -17,6 +17,8 @@ What only Android can show, such as the alarm surviving a killed process or a re
 scripts/device-tests.sh
 ```
 
+A device test marked `@ExpectedToFail` covers a scenario in `openspec/specs/` that the issue it names has yet to build. The change that builds it removes the mark: a marked test that passes fails the run. So does one that breaks before it gets to what is missing.
+
 ## Dependencies
 
 Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them.
