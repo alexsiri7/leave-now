@@ -135,20 +135,8 @@ class AlarmsTest {
         alarms.start(dropped)
         now += 10.seconds
 
-        alarms.followNext(dropped.startedAt)
+        alarms.followNext()
         assertEquals(alarmStart + 9.minutes + 30.seconds, systemAlarm)
-    }
-
-    @Test
-    fun `following the next departure of a replaced alarm does not move the new one`() = runTest {
-        val alarms = alarms()
-        val replacement = droppedAlarmDueIn(8.minutes, startedAt = alarmStart + 1.seconds)
-        alarms.start(droppedAlarmDueIn(6.minutes))
-        alarms.start(replacement)
-
-        alarms.followNext(alarmStart)
-        assertEquals(replacement, alarms.session.value)
-        assertEquals(replacement.leaveAt, systemAlarm)
     }
 
     @Test

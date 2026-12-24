@@ -129,7 +129,7 @@ class AlarmTrackerTest {
         alarms.start(dropped)
         wait(10.seconds)
 
-        alarms.followNext(dropped.startedAt)
+        alarms.followNext()
         runCurrent()
         assertEquals(listOf(0L, 10L), requests)
     }

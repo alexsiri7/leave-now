@@ -22,11 +22,9 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
 
 private const val ACTION_END = "net.interstellarai.leavenow.END_ALARM"
 private const val ACTION_FOLLOW_NEXT = "net.interstellarai.leavenow.FOLLOW_NEXT"
-private const val EXTRA_STARTED_AT = "startedAt"
 
 /** Longer than TfL predicts ahead. */
 private val AWAKE_FOR = 3.hours
@@ -67,11 +65,10 @@ class AlarmService : Service() {
         }
         if (intent?.action == ACTION_END) scope.launch { alarms.end() }
         if (intent?.action == ACTION_FOLLOW_NEXT) {
-            val startedAt = Instant.parse(checkNotNull(intent.getStringExtra(EXTRA_STARTED_AT)))
             scope.launch {
                 // The tap may have started this process, which has then yet to read the alarm.
-                alarms.session.first { it?.startedAt == startedAt }
-                alarms.followNext(startedAt)
+                alarms.session.first { it != null }
+                alarms.followNext()
             }
         }
         if (intent?.action == ACTION_ALARM_DUE) due.value = true
@@ -197,8 +194,7 @@ class AlarmService : Service() {
 
         internal fun endIntent(context: Context) = Intent(context, AlarmService::class.java).setAction(ACTION_END)
 
-        internal fun followNextIntent(context: Context, startedAt: Instant) =
+        internal fun followNextIntent(context: Context) =
             Intent(context, AlarmService::class.java).setAction(ACTION_FOLLOW_NEXT)
-                .putExtra(EXTRA_STARTED_AT, startedAt.toString())
     }
 }

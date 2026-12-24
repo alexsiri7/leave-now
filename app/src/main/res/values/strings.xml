@@ -43,6 +43,7 @@
     <string name="alarm_missed">You missed the time to leave</string>
     <string name="alarm_dropped">%s has dropped</string>
     <string name="alarm_dropped_next">Next: %s</string>
+    <string name="alarm_dropped_next_too_late">You can no longer catch the next %s.</string>
     <string name="alarm_dropped_no_next">There is no other %s that you can catch.</string>
     <string name="alarm_follow_next">Follow next</string>
     <string name="alarm_channel_dropped">Departure dropped</string>

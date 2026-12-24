@@ -66,10 +66,8 @@ class AlarmNotifications(private val context: Context) {
             .setContentText(alert.text(context.resources))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-        if (alert.next != null) {
-            notification.addAction(
-                action(R.string.alarm_follow_next, AlarmService.followNextIntent(context, alert.startedAt)),
-            )
+        if (alert.next is DropAlert.Next.Catchable) {
+            notification.addAction(action(R.string.alarm_follow_next, AlarmService.followNextIntent(context)))
         }
         manager.notify(DROPPED_ID, notification.addAction(endAction(R.string.alarm_cancel)).build())
     }
@@ -102,9 +100,7 @@ class AlarmNotifications(private val context: Context) {
     private fun endAction(@StringRes label: Int) = action(label, AlarmService.endIntent(context))
 
     private fun action(@StringRes label: Int, intent: Intent): Notification.Action {
-        // The extras of an earlier alarm's action must not live on.
-        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        val pending = PendingIntent.getForegroundService(context, 0, intent, flags)
+        val pending = PendingIntent.getForegroundService(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         return Notification.Action.Builder(null, context.getString(label), pending).build()
     }
 
