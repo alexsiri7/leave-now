@@ -70,11 +70,14 @@ internal fun Board(
     LazyColumn {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                WalkRecordingStatus(walkRecording)
                 TitleWithBack(stop.name, onBack)
                 Row {
                     TextButton(onEdit) { Text(stringResource(R.string.edit_saved_title)) }
-                    if (recordingState == WalkRecordingViewModel.State.None) {
-                        TextButton({ walkRecording.start(stop, (state.walk as? BoardState.Walk.Known)?.seconds) }) {
+                    val walk = state.walk
+                    // The recording is compared with the walk time known now, so not before that is worked out.
+                    if (recordingState == WalkRecordingViewModel.State.None && walk != BoardState.Walk.WorkingOut) {
+                        TextButton({ walkRecording.start(stop, (walk as? BoardState.Walk.Known)?.seconds) }) {
                             Text(stringResource(R.string.recording_start))
                         }
                     }

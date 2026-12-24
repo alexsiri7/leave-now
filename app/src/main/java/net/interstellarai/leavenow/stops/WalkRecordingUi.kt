@@ -27,7 +27,10 @@ import net.interstellarai.leavenow.stops.WalkRecordingViewModel.State
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** The walk being timed or waiting for a decision, if any, and that one could not be started. */
+/**
+ * The walk being timed or waiting for a decision, if any, and that one could not be started. Not to be shown beside a
+ * stop's form, since saving that would undo a walk time accepted meanwhile.
+ */
 @Composable
 internal fun WalkRecordingStatus(viewModel: WalkRecordingViewModel) {
     val state by viewModel.state.collectAsState()
