@@ -90,7 +90,10 @@ sealed interface Screen {
             val loaded: LiveDepartures? = null,
             /** Why the latest request failed; null once one succeeds. */
             val failure: TflFailure? = null,
-        )
+        ) {
+            /** False while there may be an earlier departure that the app could not check. */
+            val isComplete get() = loaded != null && failure == null
+        }
 
         val boardingStops: Set<BoardingStop> get() = journeys.mapNotNull { it.firstRide?.boardingStop }.toSet()
 

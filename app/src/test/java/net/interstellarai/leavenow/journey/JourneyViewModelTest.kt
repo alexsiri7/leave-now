@@ -31,6 +31,7 @@ import net.interstellarai.leavenow.tfl.fixture
 import net.interstellarai.leavenow.tfl.respondJson
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -326,6 +327,36 @@ class JourneyViewModelTest {
             assertEquals(listOf("piccadilly", "other"), lines())
             assertNull(live().failure)
             assertEquals(1, requests.count { "/Line/piccadilly/" in it.encodedPath })
+        }
+
+    @Test
+    fun `an earlier train stays highlighted when a later refresh cannot read the routes of a new line`() =
+        runTest(main) {
+            val found = answer
+            var trains = train("known", "2026-12-22T07:41:00Z")
+            answer = { url ->
+                when {
+                    "940GZZLURSQ" in url.encodedPath -> respondJson("[$trains]")
+                    "/Line/new/" in url.encodedPath -> respondError(HttpStatusCode.BadGateway)
+                    "/Line/" in url.encodedPath -> respondJson(piccadilly)
+                    else -> found(url)
+                }
+            }
+            val journey = planned(tower, tower)
+            fun live() = (journey.screen as Screen.Results).live.getValue(russellSquare)
+            fun lines() = journey.option(0).earlier(start).flatMap { it.lines }
+            backgroundScope.launch { journey.showResults() }
+            runCurrent()
+            assertEquals(listOf("known"), lines())
+            assertTrue(live().isComplete)
+
+            // Due first, so that it is looked up before the known one would be.
+            trains = train("new", "2026-12-22T07:40:00Z") + "," + trains
+            advanceTimeBy(31.seconds)
+            runCurrent()
+
+            assertEquals(listOf("known"), lines())
+            assertFalse(live().isComplete)
         }
 
     @Test
