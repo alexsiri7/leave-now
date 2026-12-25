@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -223,9 +224,20 @@ class TflClientTest {
         assertEquals("/Journey/JourneyResults/51.507800,-0.127200/to/10%20Downing%20Street", url.encodedPath)
         assertEquals("bus,tube,overground,elizabeth-line,dlr,walking", url.parameters["mode"])
         val ride = (answer as JourneyAnswer.Planned).journeys.first().legs[1] as JourneyLeg.Ride
-        assertEquals(JourneyLeg.Service(TransportMode.BUS, "29", "29", "Inbound"), ride.service)
+        assertEquals(JourneyLeg.Line(TransportMode.BUS, "29"), ride.line)
+        assertEquals(JourneyLeg.Service(TransportMode.BUS, "29", "Inbound"), ride.service)
         // Not the group that naptanId names, which has no departures.
         assertEquals(listOf("490013767C"), ride.from.ids)
+    }
+
+    @Test
+    fun `a ride from a stop without a usable ID still names its line`() = runBlocking {
+        val withoutStop = fixture("journey-bus").replace(Regex(""""individualStopId": *"490013767C","""), "")
+        val answer = TflClient(MockEngine { respondJson(withoutStop) }).journeys("A", "B") as JourneyAnswer.Planned
+
+        val ride = answer.journeys.first().legs[1] as JourneyLeg.Ride
+        assertEquals(JourneyLeg.Line(TransportMode.BUS, "29"), ride.line)
+        assertNull(ride.service)
     }
 
     @Test

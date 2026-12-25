@@ -27,7 +27,7 @@ import kotlin.time.Instant
 class JourneyOptionTest {
     private val now = Instant.parse("2026-12-22T07:20:00Z")
     private val stop = Stop(listOf("490000129D"), "King's Cross")
-    private val busService = JourneyLeg.Service(TransportMode.BUS, "73", "73", "Outbound")
+    private val busService = JourneyLeg.Service(TransportMode.BUS, "73", "Outbound")
 
     /** The 73 that TfL chose, 12 minutes away. */
     private val ride = Ride(
@@ -37,6 +37,7 @@ class JourneyOptionTest {
         arrivesAt = now + 30.minutes,
         from = stop,
         to = Stop(listOf("490000248Z"), "Victoria"),
+        line = JourneyLeg.Line(TransportMode.BUS, "73"),
         service = busService,
     )
 
@@ -153,7 +154,7 @@ class JourneyOptionTest {
         ride.copy(
             from = Stop(listOf("B"), "Name of B"),
             to = Stop(listOf("C"), "Name of C"),
-            service = JourneyLeg.Service(TransportMode.OVERGROUND, "mildmay", "Mildmay", "Outbound"),
+            service = JourneyLeg.Service(TransportMode.OVERGROUND, "mildmay", "Outbound"),
         ),
     )
 
@@ -255,7 +256,7 @@ class JourneyOptionTest {
     }
 
     private fun train(mode: TransportMode, line: String, from: Stop, to: Stop) =
-        ride.copy(from = from, to = to, service = JourneyLeg.Service(mode, line.lowercase(), line, "Inbound"))
+        ride.copy(from = from, to = to, service = JourneyLeg.Service(mode, line.lowercase(), "Inbound"))
 
     @Test
     fun `on the Northern line only trains by the right branch count`() {

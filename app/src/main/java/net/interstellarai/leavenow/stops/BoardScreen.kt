@@ -3,7 +3,7 @@ package net.interstellarai.leavenow.stops
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -35,7 +34,10 @@ import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TflFailure
+import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.isRetried
+import net.interstellarai.leavenow.ui.LineBadges
+import net.interstellarai.leavenow.ui.SideBySide
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -72,7 +74,7 @@ internal fun Board(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 WalkRecordingStatus(walkRecording)
                 TitleWithBack(stop.name, onBack)
-                Row {
+                FlowRow {
                     TextButton(onEdit) { Text(stringResource(R.string.edit_saved_title)) }
                     val walk = state.walk
                     // The recording is compared with the walk time known now, so not before that is worked out.
@@ -90,6 +92,7 @@ internal fun Board(
         items(state.rows(now)) { row ->
             DepartureRow(
                 row,
+                stop.mode,
                 canStartAlarm = state.alarmFor(row.departure, now) != null,
                 onStartAlarm = { state.alarmFor(row.departure, Clock.System.now())?.let(onStartAlarm) },
             )
@@ -137,6 +140,7 @@ private fun age(age: Duration) =
 @Composable
 internal fun DepartureRow(
     row: BoardState.Row,
+    mode: TransportMode,
     canStartAlarm: Boolean,
     onStartAlarm: () -> Unit,
     catchableLabel: String = stringResource(R.string.board_catchable),
@@ -144,22 +148,23 @@ internal fun DepartureRow(
     val departure = row.departure
     val color =
         if (row.catchable == false) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f) else Color.Unspecified
-    Row(
+    SideBySide(
         Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
+        start = {
             val destination = departure.destination ?: stringResource(R.string.board_destination_unknown)
             Text(destination, color = color, style = MaterialTheme.typography.titleMedium)
-            Text(
-                (departure.lines + departure.platforms).joinToString(" · "),
-                color = color,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            LineBadges(departure.lines, mode) {
+                if (departure.platforms.isNotEmpty()) {
+                    Text(
+                        departure.platforms.joinToString(" · "),
+                        color = color,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
             if (canStartAlarm) TextButton(onStartAlarm) { Text(stringResource(R.string.alarm_set)) }
-        }
-        Column(horizontalAlignment = Alignment.End) {
+        },
+        end = {
             Text(countdown(row), color = color, style = MaterialTheme.typography.titleMedium)
             if (departure.status != Departure.Status.Expected) {
                 Text(scheduled(departure.time), color = color, style = MaterialTheme.typography.bodyMedium)
@@ -167,8 +172,8 @@ internal fun DepartureRow(
             if (row.catchable == true) {
                 Text(catchableLabel, color = MaterialTheme.colorScheme.primary)
             }
-        }
-    }
+        },
+    )
     HorizontalDivider()
 }
 

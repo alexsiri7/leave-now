@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -28,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -38,6 +36,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmViewModel.Problem
+import net.interstellarai.leavenow.ui.LineBadges
+import net.interstellarai.leavenow.ui.SideBySide
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -82,24 +82,25 @@ private fun AlarmCard(session: AlarmSession, mayBeLate: Boolean, onEnd: () -> Un
     val resources = LocalResources.current
     val countdown = session.countdown(now, mayBeLate)
     Card(Modifier.fillMaxWidth().padding(16.dp)) {
-        Row(
+        SideBySide(
             Modifier.padding(16.dp),
-            Arrangement.spacedBy(12.dp),
-            Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
+            start = {
                 Text(countdown.title(resources), style = MaterialTheme.typography.titleLarge)
-                Text(countdown.arrival(resources))
+                LineBadges(session.followed.departure.lines, session.mode) {
+                    Text(countdown.arrivalWithoutLine(resources))
+                }
                 countdown.age(resources)?.let { Text(it) }
                 if (countdown.mayBeLate) {
                     Text(stringResource(R.string.alarm_needs_exact_alarms))
                     AllowExactAlarms()
                 }
-            }
-            Button(onEnd) {
-                Text(stringResource(if (session.isActive) R.string.alarm_cancel else R.string.alarm_stop))
-            }
-        }
+            },
+            end = {
+                Button(onEnd) {
+                    Text(stringResource(if (session.isActive) R.string.alarm_cancel else R.string.alarm_stop))
+                }
+            },
+        )
     }
 }
 

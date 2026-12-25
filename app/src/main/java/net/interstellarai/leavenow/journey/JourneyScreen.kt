@@ -46,6 +46,7 @@ import net.interstellarai.leavenow.stops.label
 import net.interstellarai.leavenow.stops.secondsLeft
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.TflFailure
+import net.interstellarai.leavenow.ui.LineBadges
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -231,13 +232,17 @@ private fun FirstWalk(option: JourneyOption) = Text(
 )
 
 @Composable
-private fun Leg(leg: JourneyLeg) = Text(
-    when (leg) {
-        is JourneyLeg.Walk -> leg.summary
-        is JourneyLeg.Ride ->
+private fun Leg(leg: JourneyLeg) = when (leg) {
+    is JourneyLeg.Walk -> Text(leg.summary)
+    is JourneyLeg.Ride -> {
+        val ride =
             stringResource(R.string.journey_ride, clockTime(leg.departsAt), clockTime(leg.arrivesAt), leg.summary)
-    },
-)
+        when (val line = leg.line) {
+            null -> Text(ride)
+            else -> LineBadges(listOf(line.name), line.mode) { Text(ride) }
+        }
+    }
+}
 
 /** [live] is null when the app cannot look up live departures for the first ride. */
 @Composable
@@ -251,11 +256,13 @@ private fun EarlierDepartures(
     if (!option.isTflChoiceCatchable(now)) {
         Text(stringResource(R.string.journey_too_late), color = MaterialTheme.colorScheme.error)
     }
-    if (live == null) return
+    val mode = option.ride.service?.mode
+    if (live == null || mode == null) return
     val earlier = option.earlier(now)
     earlier.forEach { departure ->
         DepartureRow(
             BoardState.Row(departure, secondsLeft(departure, now), catchable = true),
+            mode,
             canStartAlarm = true,
             onStartAlarm = { option.alarmFor(departure, Clock.System.now())?.let(onStartAlarm) },
             catchableLabel = stringResource(R.string.journey_earlier),

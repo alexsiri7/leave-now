@@ -1,0 +1,117 @@
+package net.interstellarai.leavenow.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import net.interstellarai.leavenow.tfl.TransportMode
+
+internal data class LineColours(val background: Color, val text: Color)
+
+/** White on them would be readable only after darkening them beyond recognition. */
+private val paleLines = setOf("Circle", "Hammersmith & City", "Waterloo & City", "Lioness")
+
+/** By [line]'s name, because a stored alarm has no ID for it. TfL's colour, darkened only until its text is readable. */
+internal fun lineColours(mode: TransportMode, line: String): LineColours {
+    val colour = tflColour(mode, line)
+    if (line in paleLines) return LineColours(colour, ink)
+    val readable = (100 downTo 0).asSequence()
+        .map { percent -> colour.darkenedTo(percent / 100f) }
+        .first { it.contrastWithWhite() >= READABLE_CONTRAST }
+    return LineColours(readable, Color.White)
+}
+
+/** What WCAG asks for between text and its background. */
+private const val READABLE_CONTRAST = 4.5f
+
+private fun Color.darkenedTo(brightness: Float) = Color(red * brightness, green * brightness, blue * brightness)
+
+private fun Color.contrastWithWhite() = 1.05f / (luminance() + 0.05f)
+
+/** From TfL's Digital colour standard. A line it does not name gets its mode's colour. */
+private fun tflColour(mode: TransportMode, line: String) = when (mode) {
+    TransportMode.BUS -> Color(0xFFDC241F)
+    TransportMode.DLR -> Color(0xFF00AFAD)
+    TransportMode.ELIZABETH_LINE -> Color(0xFF60399E)
+    TransportMode.TUBE -> when (line) {
+        "Bakerloo" -> Color(0xFFB26300)
+        "Central" -> Color(0xFFDC241F)
+        "Circle" -> Color(0xFFFFC80A)
+        "District" -> Color(0xFF007D32)
+        "Hammersmith & City" -> Color(0xFFF589A6)
+        "Jubilee" -> Color(0xFF838D93)
+        "Metropolitan" -> Color(0xFF9B0058)
+        "Northern" -> Color(0xFF000000)
+        "Piccadilly" -> Color(0xFF0019A8)
+        "Victoria" -> Color(0xFF039BE5)
+        "Waterloo & City" -> Color(0xFF76D0BD)
+        else -> Color(0xFF0019A8)
+    }
+    TransportMode.OVERGROUND -> when (line) {
+        "Liberty" -> Color(0xFF61686B)
+        "Lioness" -> Color(0xFFFFA600)
+        "Mildmay" -> Color(0xFF006FE6)
+        "Suffragette" -> Color(0xFF18A95D)
+        "Weaver" -> Color(0xFF9B0058)
+        "Windrush" -> Color(0xFFDC241F)
+        else -> Color(0xFFFA7B05)
+    }
+}
+
+@Composable
+internal fun LineBadge(line: String, mode: TransportMode, modifier: Modifier = Modifier) {
+    val colours = lineColours(mode, line)
+    val shape = RoundedCornerShape(8.dp)
+    // Without it, the darkest colours merge into the dark theme's background.
+    val border =
+        if (isSystemInDarkTheme()) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape) else Modifier
+    Box(
+        modifier
+            .background(colours.background, shape)
+            .then(border)
+            .defaultMinSize(minWidth = 44.dp, minHeight = 30.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        Alignment.Center,
+    ) {
+        Text(
+            line,
+            color = colours.text,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+/** A badge for each of [lines], then what else there is to say, on as many rows as that needs. */
+@Composable
+internal fun LineBadges(
+    lines: List<String>,
+    mode: TransportMode,
+    modifier: Modifier = Modifier,
+    rest: @Composable FlowRowScope.() -> Unit = {},
+) = FlowRow(
+    modifier,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    lines.forEach { LineBadge(it, mode) }
+    rest()
+}
