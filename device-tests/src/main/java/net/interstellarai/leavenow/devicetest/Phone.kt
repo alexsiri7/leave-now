@@ -58,7 +58,6 @@ class Phone {
     fun startAfresh() {
         shell("pm clear $APP")
         shell("cmd statusbar collapse")
-        shell("logcat -b crash -c")
         for (setting in TEST_SETTINGS) shell("settings delete global leave_now_test_$setting")
         if (isInAirplaneMode) useAirplaneMode(false)
         useDarkTheme(false)
@@ -137,9 +136,9 @@ class Phone {
     fun find(selector: BySelector, millis: Long = PATIENCE_MILLIS): UiObject2 =
         checkNotNull(device.wait(Until.findObject(selector), millis)) { notShown(selector) }
 
-    /** For what the test is there to prove: fails its assertion, unless the app crashed. */
+    /** For what the test is there to prove: fails its assertion. */
     fun expect(selector: BySelector, millis: Long = EXPECTED_WITHIN_MILLIS): UiObject2 =
-        device.wait(Until.findObject(selector), millis) ?: failAssertion(notShown(selector))
+        device.wait(Until.findObject(selector), millis) ?: throw AssertionError(notShown(selector))
 
     /** [expect]s a text or a description in the app. */
     fun expectWords(words: Pattern) = expect("words that match $words") { nodes().find { it.says(words) } }
@@ -157,13 +156,7 @@ class Phone {
             }
             Thread.sleep(500)
         } while (System.currentTimeMillis() < deadline)
-        failAssertion("Not on the screen: $what. It shows ${nodes().flatMap { it.words }}")
-    }
-
-    private fun failAssertion(message: String): Nothing {
-        val crashes = shell("logcat -b crash -d")
-        check("Process: $APP," !in crashes && ">>> $APP <<<" !in crashes) { "The app crashed:\n$crashes" }
-        throw AssertionError(message)
+        throw AssertionError("Not on the screen: $what. It shows ${nodes().flatMap { it.words }}")
     }
 
     private fun notShown(selector: BySelector): String {

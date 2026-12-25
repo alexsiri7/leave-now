@@ -19,13 +19,17 @@ annotation class ExpectedToFail(val issue: String)
  * the feature that is missing, so read the reason in the log.
  */
 class ExpectedToFailRule : TestRule {
+    private val phone = Phone()
+
     override fun apply(base: Statement, description: Description): Statement {
         val issue = description.getAnnotation(ExpectedToFail::class.java)?.issue ?: return base
         return object : Statement() {
             override fun evaluate() {
+                phone.shell("logcat -b crash -c")
                 try {
                     base.evaluate()
                 } catch (e: AssertionError) {
+                    checkAppDidNotCrash()
                     val reason = "Expected to fail until $issue: ${description.methodName}: ${e.message}"
                     print(reason)
                     throw AssumptionViolatedException(reason, e)
@@ -33,6 +37,11 @@ class ExpectedToFailRule : TestRule {
                 throw AssertionError("${description.methodName} passes now: remove @ExpectedToFail")
             }
         }
+    }
+
+    private fun checkAppDidNotCrash() {
+        val crashes = phone.shell("logcat -b crash -d")
+        check("Process: $APP," !in crashes && ">>> $APP <<<" !in crashes) { "The app crashed:\n$crashes" }
     }
 
     /** am instrument says nothing about an assumption that failed. */
