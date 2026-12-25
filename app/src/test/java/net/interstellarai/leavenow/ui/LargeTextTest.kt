@@ -132,6 +132,19 @@ class LargeTextTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h240dp-xhdpi")
+    fun `an alarm card too tall for the window does not draw the button below over its texts`() {
+        val texts = shownAlarm(alarm("73", TransportMode.BUS), fontScale = 2f, mayBeLate = true)
+
+        val button = texts.getValue(string(R.string.alarm_cancel))
+        for ((text, node) in texts - string(R.string.alarm_cancel)) {
+            // Not boundsInRoot, which is cut off at the window.
+            val bottom = node.positionInRoot.y + node.size.height
+            assertTrue("$text ends at $bottom, the button is at ${button.positionInRoot}", button.positionInRoot.y >= bottom)
+        }
+    }
+
+    @Test
     fun `a departure row has its minutes beside the line, and below it with large text`() {
         val departure = Departure(listOf("73"), "Victoria", emptyList(), Clock.System.now() + 7.minutes)
         val row = BoardState.Row(departure, secondsLeft = 420, catchable = true)
