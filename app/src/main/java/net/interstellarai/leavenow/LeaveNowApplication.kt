@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.first
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.SystemAlarm
+import net.interstellarai.leavenow.location.CurrentLocation
+import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.SettingsStore
 import net.interstellarai.leavenow.settings.keystoreTflKeyCipher
 import net.interstellarai.leavenow.settings.settingsDataStore
@@ -30,6 +32,8 @@ open class LeaveNowApplication : Application() {
     val database by lazy { LeaveNowDatabase.open(this) }
     val settings by lazy { SettingsStore(settingsDataStore, keystoreTflKeyCipher) }
     val tfl by lazy { tflClient(httpEngine(), settings) }
+
+    private val currentLocation by lazy { CurrentLocation(this) }
 
     val appUpdate by lazy { AppUpdate(AppUpdateManagerFactory.create(this), alarms.isSet) }
 
@@ -57,6 +61,8 @@ open class LeaveNowApplication : Application() {
         if (!getSystemService(UserManager::class.java).isUserUnlocked) throw TflException(TflFailure.Unreachable)
         return tfl.departures(naptanId, mode)
     }
+
+    open suspend fun readLocation(): LocationResult = currentLocation.read()
 
     protected open fun alarmCipher(): StorageCipher = keystoreCipher("alarm")
 

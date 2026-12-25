@@ -1,46 +1,62 @@
 package net.interstellarai.leavenow
 
-import android.provider.Settings
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
-import net.interstellarai.leavenow.settings.DEFAULT_BUFFER_SECONDS
+import net.interstellarai.leavenow.location.LocationResult
+import net.interstellarai.leavenow.location.hasPreciseLocation
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.IOException
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
+import kotlin.concurrent.thread
 
-/**
- * Answers for TfL with one stop and one bus, due when the test says. The test can replace that bus with the next one,
- * or take the network away.
- */
+/** The app with [FakeTfl] in place of TfL and of the phone's position. It notes every request the app makes. */
 class DeviceTestApplication : LeaveNowApplication() {
-    override fun httpEngine(): HttpClientEngine = MockEngine { request ->
-        if (Settings.Global.getInt(contentResolver, "leave_now_test_offline", 0) == 1) throw IOException("Offline")
-        val path = request.url.encodedPath
-        val answer = when {
-            path.endsWith("/Search") -> """{"matches": [{"id": "490000129D", "name": "Test Stop", "modes": ["bus"]}]}"""
-            path.endsWith("/Arrivals") -> arrivals()
-            else -> """{"id": "490000129D", "commonName": "Test Stop", "lat": 51.5, "lon": -0.1, "modes": ["bus"]}"""
+    private val fakeTfl by lazy { FakeTfl(contentResolver) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // A map library makes its own HTTP client, which never passes through httpEngine(). This sees only clients that
+        // ask Java for a proxy, as OkHttp and HttpURLConnection do. A WebView and native code do not.
+        ProxySelector.setDefault(object : ProxySelector() {
+            override fun select(uri: URI): List<Proxy> {
+                note(uri.toString())
+                return listOf(Proxy.NO_PROXY)
+            }
+
+            override fun connectFailed(uri: URI, address: SocketAddress, failure: IOException) = Unit
+        })
+        thread { requestOutsideHttpEngine() }
+    }
+
+    /** Lets a test check that such a request is noted. No such host can exist. */
+    private fun requestOutsideHttpEngine() {
+        try {
+            OkHttpClient().newCall(Request.Builder().url("https://outside-tfl.invalid/").build()).execute().close()
+        } catch (_: IOException) {
+            // As always, because the host does not exist.
         }
-        respond(answer, headers = headersOf(HttpHeaders.ContentType, "application/json"))
     }
 
-    private fun arrivals(): String {
-        val beforeBuffer = Settings.Global.getLong(contentResolver, "leave_now_test_arrival_before_buffer")
-        val arrival = Instant.fromEpochMilliseconds(beforeBuffer) + DEFAULT_BUFFER_SECONDS.seconds
-        val next = Settings.Global.getLong(contentResolver, "leave_now_test_next_arrival", 0)
-        return if (next == 0L) bus("LTZ1505", arrival) else bus("LTZ1484", Instant.fromEpochMilliseconds(next))
+    override fun httpEngine(): HttpClientEngine = MockEngine { request ->
+        note(request.url.toString())
+        val (status, body) = fakeTfl.answer(request.url)
+        respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
     }
 
-    private fun bus(vehicleId: String, arrival: Instant) = """
-            [{
-                "vehicleId": "$vehicleId",
-                "naptanId": "490000129D",
-                "lineName": "73",
-                "destinationName": "Victoria",
-                "expectedArrival": "$arrival"
-            }]
-        """
+    override suspend fun readLocation(): LocationResult =
+        if (hasPreciseLocation()) {
+            fakeTfl.position?.let(LocationResult::Found) ?: LocationResult.Unavailable
+        } else {
+            LocationResult.Refused
+        }
+
+    @Synchronized
+    private fun note(url: String) = filesDir.resolve("test-requests").appendText("$url\n")
 }

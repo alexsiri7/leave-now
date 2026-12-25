@@ -27,7 +27,6 @@ import net.interstellarai.leavenow.alarm.AlarmViewModel
 import net.interstellarai.leavenow.alarm.missingAlarmPermissions
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
-import net.interstellarai.leavenow.location.CurrentLocation
 import net.interstellarai.leavenow.settings.SettingsScreen
 import net.interstellarai.leavenow.settings.SettingsViewModel
 import net.interstellarai.leavenow.stops.BoardViewModel
@@ -46,7 +45,7 @@ class MainActivity : ComponentActivity() {
 
     private val board: BoardViewModel by viewModels {
         viewModelFactory {
-            initializer { BoardViewModel(app.tfl::departures, CurrentLocation(app)::read, app.settings.settings) }
+            initializer { BoardViewModel(app.tfl::departures, app::readLocation, app.settings.settings) }
         }
     }
 
@@ -63,7 +62,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val savedStops = stops.state.map { it.savedStops.orEmpty() }
-                JourneyViewModel(app.tfl, CurrentLocation(app)::read, app.settings.settings, savedStops)
+                JourneyViewModel(app.tfl, app::readLocation, app.settings.settings, savedStops)
             }
         }
     }

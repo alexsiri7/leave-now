@@ -1,8 +1,13 @@
 package net.interstellarai.leavenow.devicetest
 
+import android.graphics.Bitmap
+import android.graphics.Point
+import android.graphics.Rect
+import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
@@ -10,12 +15,28 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.rules.Timeout
 import java.util.regex.Pattern
+import kotlin.math.min
 
 const val APP = "net.interstellarai.leavenow"
 
+/**
+ * What the redesign is taken to call what a screen reader must be able to find. An issue that builds one may choose
+ * another name here, but not change what a test asserts.
+ */
+object Redesign {
+    val map: Pattern = Pattern.compile("Map( of .+)?")
+    const val MAP_INFORMATION = "Map information"
+
+    /** For a walk and buffer of 5 minutes, a 38 in 3 minutes and a 73 in 7. */
+    val lineOfTime: Pattern =
+        Pattern.compile("(?s).*walk takes 5.*38 in 3.*too soon.*73 in 7.*caught.*")
+}
+
 /** Drives the app from outside its process, and reads what Android itself reports about it. */
 class Phone {
-    private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+    private val density = instrumentation.context.resources.displayMetrics.density
 
     val appProcess get() = shell("pidof $APP").trim()
 
@@ -37,16 +58,55 @@ class Phone {
     fun startAfresh() {
         shell("pm clear $APP")
         shell("cmd statusbar collapse")
-        shell("settings delete global leave_now_test_offline")
-        shell("settings delete global leave_now_test_next_arrival")
+        for (setting in TEST_SETTINGS) shell("settings delete global leave_now_test_$setting")
+        if (isInAirplaneMode) useAirplaneMode(false)
+        useDarkTheme(false)
+        useGreyscale(false)
         Thread.sleep(REMOVED_TASK_KILL_MILLIS)
     }
 
     fun loseNetwork() = shell("settings put global leave_now_test_offline 1")
 
-    /** TfL no longer predicts the bus, but another one on its line. */
-    fun replaceBusWithNext(arrivesInSeconds: Int) =
-        shell("settings put global leave_now_test_next_arrival ${System.currentTimeMillis() + arrivesInSeconds * 1000L}")
+    /** Unlike [loseNetwork], this also cuts off whatever does not go through the app's own client for TfL. */
+    fun useAirplaneMode(on: Boolean = true) {
+        shell("cmd connectivity airplane-mode ${if (on) "enable" else "disable"}")
+        waitFor("airplane mode to change") { isInAirplaneMode == on }
+    }
+
+    private val isInAirplaneMode get() = shell("settings get global airplane_mode_on").trim() == "1"
+
+    fun useDarkTheme(on: Boolean = true) = shell("cmd uimode night ${if (on) "yes" else "no"}")
+
+    fun useGreyscale(on: Boolean = true) {
+        if (on) shell("settings put secure accessibility_display_daltonizer 0") // Not a correction, but no colour.
+        shell("settings put secure accessibility_display_daltonizer_enabled ${if (on) 1 else 0}")
+    }
+
+    /** At every stop, as a line and how many seconds away it is. */
+    fun letBusesArrive(vararg buses: Pair<String, Int>) {
+        val now = System.currentTimeMillis()
+        val list = buses.joinToString(",") { (line, seconds) -> "$line@${now + seconds * 1000L}" }
+        shell("settings put global leave_now_test_buses $list")
+    }
+
+    /** `error`, or `none` for no departures. */
+    fun letOtherStopAnswer(answer: String) =
+        shell("settings put global leave_now_test_answer_$OTHER_STOP_ID $answer")
+
+    /** `walking` or `northern`. */
+    fun leaveOutPathOf(leg: String) = shell("settings put global leave_now_test_no_path $leg")
+
+    fun setPosition(position: Position) =
+        shell("settings put global leave_now_test_position ${position.latitude},${position.longitude}")
+
+    fun allowLocation() {
+        shell("pm grant $APP android.permission.ACCESS_COARSE_LOCATION")
+        shell("pm grant $APP android.permission.ACCESS_FINE_LOCATION")
+    }
+
+    /** The URLs that the app has asked for since its data was cleared. */
+    fun requests(): List<Uri> =
+        shell("run-as $APP cat files/test-requests").lines().filter(String::isNotBlank).map(Uri::parse)
 
     fun openApp() = shell("am start -W -n $APP/.MainActivity")
 
@@ -65,11 +125,98 @@ class Phone {
         waitFor("the app to be killed") { appProcess != process }
     }
 
+    /** Opens the app as if for the first time that day, with nothing loaded. */
+    fun restartApp() {
+        goHome()
+        killApp()
+        openApp()
+    }
+
+    /** For what works today. See [expect] for what does not yet. */
     fun find(selector: BySelector, millis: Long = PATIENCE_MILLIS): UiObject2 =
-        checkNotNull(device.wait(Until.findObject(selector), millis)) {
-            val shown = device.findObjects(By.text(Pattern.compile("(?s).+"))).map { it.text }
-            "Not on the screen: $selector. It shows $shown"
+        checkNotNull(device.wait(Until.findObject(selector), millis)) { notShown(selector) }
+
+    /** For what the test is there to prove: fails its assertion. */
+    fun expect(selector: BySelector, millis: Long = EXPECTED_WITHIN_MILLIS): UiObject2 =
+        device.wait(Until.findObject(selector), millis) ?: throw AssertionError(notShown(selector))
+
+    /** [expect]s a text or a description in the app. */
+    fun expectWords(words: Pattern) = expect("words that match $words") { nodes().find { it.says(words) } }
+
+    /**
+     * Fails its assertion when [look] keeps finding nothing. What it finds, it finds again a while later, because
+     * a map moves and lines change while the app is still loading.
+     */
+    fun <T : Any> expect(what: String, look: () -> T?): T {
+        val deadline = System.currentTimeMillis() + EXPECTED_WITHIN_MILLIS
+        do {
+            if (look() != null) {
+                Thread.sleep(SETTLED_AFTER_MILLIS)
+                look()?.let { return it }
+            }
+            Thread.sleep(500)
+        } while (System.currentTimeMillis() < deadline)
+        throw AssertionError("Not on the screen: $what. It shows ${nodes().flatMap { it.words }}")
+    }
+
+    private fun notShown(selector: BySelector): String {
+        val shown = device.findObjects(By.text(Pattern.compile("(?s).+"))).map { it.text }
+        return "Not on the screen: $selector. It shows $shown"
+    }
+
+    /** What a screen reader reads out for one thing on the screen, and where that is. */
+    class Node(val words: List<String>, val bounds: Rect) {
+        fun says(pattern: Pattern) = words.any { pattern.matcher(it).matches() }
+    }
+
+    /** Of the app only, so without the clock in the status bar. */
+    fun nodes(): List<Node> {
+        repeat(10) {
+            try {
+                return device.findObjects(By.pkg(APP)).map { shown ->
+                    val words = listOfNotNull(shown.text, shown.contentDescription).filter(String::isNotBlank)
+                    Node(words, shown.visibleBounds)
+                }.filter { it.words.isNotEmpty() }
+            } catch (_: StaleObjectException) {
+                // The screen changed in between.
+            }
         }
+        error("The screen keeps changing")
+    }
+
+    fun screenshot(): Picture {
+        // Asking with other flags than UiDevice does would disconnect it.
+        val automation = instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags)
+        val screen = checkNotNull(automation.takeScreenshot()) { "Android took no screenshot" }
+            .copy(Bitmap.Config.ARGB_8888, false)
+        val pixels = IntArray(screen.width * screen.height)
+        screen.getPixels(pixels, 0, screen.width, 0, 0, screen.width, screen.height)
+        return Picture(pixels, screen.width, density, Rect(0, 0, screen.width, screen.height))
+    }
+
+    /**
+     * What [look] finds on the part of the map that a panel with [panel] in it leaves free. The lowest words that match
+     * are the panel's, because a marker on the map may say the same.
+     */
+    fun <T : Any> expectOnMap(what: String, panel: Pattern, look: (Picture) -> T?): T {
+        expect(By.pkg(APP).desc(Redesign.map))
+        return expect("$what on the map") { visibleMap(panel)?.let { look(screenshot().within(it)) } }
+    }
+
+    private fun visibleMap(panel: Pattern): Rect? {
+        val shown = nodes()
+        val map = shown.find { it.says(Redesign.map) }?.bounds ?: return null
+        val panelTop = shown.filter { it.says(panel) }.maxOfOrNull { it.bounds.top } ?: return null
+        return Rect(map.left, map.top, map.right, min(map.bottom, panelTop - dp(24))).takeIf { it.height() > 0 }
+    }
+
+    fun dp(length: Int) = (length * density).toInt()
+
+    fun tapAt(point: Point) = device.click(point.x, point.y)
+
+    fun swipeAcross(area: Rect) = device.swipe(
+        area.centerX(), area.centerY(), area.left + area.width() / 5, area.centerY(), 20,
+    )
 
     fun tap(text: String) = find(By.text(text)).click()
 
@@ -110,17 +257,40 @@ class Phone {
     /** Leaves the board of a stop open where the only bus must be left for in [leaveInSeconds]. */
     fun openBoard(leaveInSeconds: Int, walkSeconds: Int = 60) {
         openApp()
-        find(By.text("Search stops"))
-        tapUntil(By.clazz("android.widget.EditText"), By.text("Search stops")).text = "Test"
-        tapUntil(By.text("Test Stop"), By.text("Search"))
-        tapUntil(By.text("Save stop"), By.text("Test Stop"))
-        device.findObjects(By.clazz("android.widget.EditText"))[1].text = "$walkSeconds"
-        tapUntil(By.text("Saved stops"), By.text("Save"))
+        saveStop("Test Stop", walkSeconds)
         // Only now, because getting here can take a slow emulator minutes.
         val beforeBuffer = System.currentTimeMillis() + (leaveInSeconds + walkSeconds) * 1000L
         shell("settings put global leave_now_test_arrival_before_buffer $beforeBuffer")
         tapUntil(By.text("Set alarm"), By.textStartsWith("Test Stop"))
     }
+
+    /** From the home screen, and back to it. The test's TfL knows `Test Stop` and `Other Stop`. */
+    fun saveStop(name: String, walkSeconds: Int) {
+        find(By.text("Search stops"))
+        tapUntil(By.clazz("android.widget.EditText"), By.text("Search stops")).text = "Test"
+        tapUntil(By.text(name), By.text("Search"))
+        tapUntil(By.text("Save stop"), By.text(name))
+        val (nameField, walkField) = device.findObjects(By.clazz("android.widget.EditText"))
+        nameField.text = name // The app proposes the stop's name with its direction.
+        walkField.text = "$walkSeconds"
+        tapUntil(By.text("Saved stops"), By.text("Save"))
+    }
+
+    /** From the home screen. */
+    fun openStop(name: String) = tapUntil(By.text("Edit stop"), By.text(name))
+
+    /** From the home screen, from where the phone is to Canary Wharf. */
+    fun planJourney() {
+        tapUntil(By.text("From"), By.text("Plan a journey"))
+        tapUntil(By.text("Current location"), By.text("From")).click()
+        find(By.text("Choose a place")) // The screen before has a text field too.
+        tapUntil(By.clazz("android.widget.EditText"), By.text("To")).text = "Canary Wharf"
+        tap("Use “Canary Wharf” as an address or place")
+        tapUntil(By.textContains("Northern"), By.text("Plan"))
+    }
+
+    /** The option is below the map, which may name the line too. */
+    fun selectJourney() = device.findObjects(By.textContains("Northern")).maxBy { it.visibleBounds.top }.click()
 
     companion object {
         /** Says where a test is stuck. Android's shell commands have no time limit of their own. */
@@ -128,6 +298,14 @@ class Phone {
 
         /** For an emulator without hardware acceleration. */
         private const val PATIENCE_MILLIS = 60_000L
+
+        /** Shorter, because a test waits this long for each thing that is not built yet. */
+        private const val EXPECTED_WITHIN_MILLIS = 30_000L
+        private const val SETTLED_AFTER_MILLIS = 3_000L
+
+        private const val OTHER_STOP_ID = "490000130X"
+        private val TEST_SETTINGS =
+            listOf("offline", "arrival_before_buffer", "buses", "answer_$OTHER_STOP_ID", "position", "no_path")
 
         /**
          * Clearing an open app removes its task, and one second later Android may kill whatever process the app then
