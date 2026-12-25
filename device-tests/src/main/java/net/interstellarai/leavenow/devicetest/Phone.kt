@@ -38,6 +38,9 @@ class Phone {
     private val device = UiDevice.getInstance(instrumentation)
     private val density = instrumentation.context.resources.displayMetrics.density
 
+    /** Asking with other flags than UiDevice does would disconnect it. */
+    private val automation get() = instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags)
+
     val appProcess get() = shell("pidof $APP").trim()
 
     /** Pending in Android's alarm manager. */
@@ -172,6 +175,7 @@ class Phone {
     /** Of the app only, so without the clock in the status bar. */
     fun nodes(): List<Node> {
         repeat(10) {
+            forgetScreen()
             try {
                 return device.findObjects(By.pkg(APP)).map { shown ->
                     val words = listOfNotNull(shown.text, shown.contentDescription).filter(String::isNotBlank)
@@ -184,9 +188,15 @@ class Phone {
         error("The screen keeps changing")
     }
 
+    /**
+     * Android keeps what it last read of the screen until the app reports a change, and the app does not report every
+     * scroll. Setting the service's information again makes Android drop it.
+     */
+    private fun forgetScreen() {
+        automation.serviceInfo = automation.serviceInfo
+    }
+
     fun screenshot(): Picture {
-        // Asking with other flags than UiDevice does would disconnect it.
-        val automation = instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags)
         val screen = checkNotNull(automation.takeScreenshot()) { "Android took no screenshot" }
             .copy(Bitmap.Config.ARGB_8888, false)
         val pixels = IntArray(screen.width * screen.height)
@@ -285,8 +295,11 @@ class Phone {
     /** From the home screen, to what settings say about location, which is at their end. */
     fun openLocationSettings() {
         tapUntil(By.text("Walking pace"), By.text("Settings"))
-        find(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.scrollFinished(Direction.DOWN))
-        find(By.text("Location"))
+        val settings = find(By.scrollable(true))
+        waitFor("what settings say about location") {
+            nodes().any { "Location" in it.words } || settings.scroll(Direction.DOWN, 1f).let { false }
+        }
+        settings.scroll(Direction.DOWN, 1f) // The text is below its title.
     }
 
     /** From the home screen, from where the phone is to Canary Wharf. */
