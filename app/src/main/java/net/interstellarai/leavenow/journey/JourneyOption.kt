@@ -253,8 +253,9 @@ internal const val PICCADILLY = "piccadilly"
 internal const val TURNHAM_GREEN = "940GZZLUTNG"
 
 /**
- * Nothing links a live train to its timetabled one, so every one that it could be has to call. With these, a late train
- * is not mistaken for one that calls, at the cost of up to three real ones when they start calling at about 22:25.
+ * Nothing links a live train to its timetabled one, so every one that it could be has to call. A wide window
+ * misses real ones around 06:55 and 22:25, when trains stop and start calling; a narrow one lets through a train that
+ * runs past. `docs/tfl-api.md` has what these cost.
  */
 private val LATE_BY_UP_TO = 10.minutes
 private val EARLY_BY_UP_TO = 2.minutes

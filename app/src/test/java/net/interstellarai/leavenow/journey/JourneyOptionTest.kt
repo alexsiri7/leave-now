@@ -11,6 +11,7 @@ import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import net.interstellarai.leavenow.tfl.JourneyLeg.Walk
 import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.Stop
+import net.interstellarai.leavenow.tfl.Timetable
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.fixture
 import net.interstellarai.leavenow.tfl.tflJson
@@ -20,6 +21,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -406,7 +408,7 @@ class JourneyOptionTest {
         val timetable = runBlocking { tfl.timetable("piccadilly", "A", "B") }
         return train(TransportMode.TUBE, line, from, to).isServedBy(
             tubeTo("Uxbridge", "Piccadilly").copy(time = Instant.parse(time)),
-            mapOf("piccadilly" to listOf(LineRoute("", stops))),
+            mapOf("piccadilly" to listOf(LineRoute("", stops.reversed()), LineRoute("", stops))),
             if (known) mapOf("940GZZLUHSD" to timetable) else emptyMap(),
         )
     }
@@ -418,12 +420,44 @@ class JourneyOptionTest {
             fun counts(time: String) = countsAt("2026-12-23T${time}Z", line, hammersmith, turnhamGreen)
 
             assertEquals(
-                listOf(true, false, false, false, true),
-                listOf("06:40:00", "06:55:00", "12:00:00", "22:30:00", "22:36:00").map(::counts),
+                listOf(true, false, false, false, false, true),
+                // At 06:53 it could be the one that runs past at 06:55, two minutes early.
+                listOf("06:40:00", "06:53:00", "06:55:00", "12:00:00", "22:30:00", "22:36:00").map(::counts),
             )
         }
         assertFalse(countsAt("2026-12-23T06:40:00Z", "District", hammersmith, turnhamGreen, known = false))
         assertTrue(countsAt("2026-12-23T12:00:00Z", "District", hammersmith, actonTown, known = false))
+    }
+
+    @Test
+    fun `a District line train counts to Turnham Green without the Piccadilly line's timetable`() {
+        val routes = mapOf("district" to listOf(route(listOf("Hammersmith", "Turnham Green", "Richmond"))))
+
+        assertTrue(
+            train(TransportMode.TUBE, "District", hammersmith, turnhamGreen)
+                .isServedBy(tubeTo("Richmond", "District"), routes),
+        )
+    }
+
+    /** As TfL had it from Ealing Common, Monday to Thursday, on 2026-12-25. */
+    @Test
+    fun `a train that ends before Turnham Green does not stop the next one that calls there from counting`() {
+        val ealingCommon = named("Ealing Common")
+        val wednesday = setOf(DayOfWeek.WEDNESDAY)
+        val timetable = Timetable(
+            listOf(
+                Timetable.Train(wednesday, leavesAtMinute = 5 * 60 + 49, mapOf("940GZZLUACT" to 5)),
+                Timetable.Train(wednesday, leavesAtMinute = 5 * 60 + 53, mapOf("940GZZLUACT" to 3, "940GZZLUTNG" to 6)),
+            ),
+        )
+
+        assertTrue(
+            train(TransportMode.TUBE, "Piccadilly", ealingCommon, turnhamGreen).isServedBy(
+                tubeTo("Hammersmith", "Piccadilly").copy(time = Instant.parse("2026-12-23T05:53:00Z")),
+                mapOf("piccadilly" to listOf(LineRoute("", listOf(ealingCommon, actonTown, turnhamGreen, hammersmith)))),
+                mapOf("Ealing Common" to timetable),
+            ),
+        )
     }
 
     @Test
