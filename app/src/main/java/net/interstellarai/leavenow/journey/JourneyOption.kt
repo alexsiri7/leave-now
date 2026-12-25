@@ -168,6 +168,8 @@ internal fun Ride.isServedBy(departure: Departure, routes: Map<String, List<Line
         return departure.direction == null || service.direction == null ||
             departure.direction.equals(service.direction, ignoreCase = true)
     }
+    // TfL's Piccadilly routes list it, but for most of the day no train calls there.
+    if (service.lineId != PICCADILLY && PICCADILLY in departure.lineIds && TURNHAM_GREEN in to.ids) return false
     val linesRoutes = departure.lineIds.flatMap { routes[it] ?: return false }
     return if (service.mode == TransportMode.BUS) {
         linesRoutes.allGoOn(from, to)
@@ -194,7 +196,7 @@ private fun List<LineRoute>.allGoOn(from: Stop, to: Stop): Boolean {
 private fun Departure.callsAt(stop: Stop, after: Stop, routes: List<LineRoute>): Boolean {
     val end = Stop(listOfNotNull(destinationNaptanId), destination?.substringBefore(VIA) ?: return false)
     val branch = destination.substringAfter(VIA, "").ifEmpty { null }?.let { branchNames[it] ?: it }
-    val taken = routes.mapNotNull { route -> route.callsBetween(after, end)?.let { route to it } }
+    val taken = routes.flatMap { route -> route.callsBetween(after, end).map { route to it } }
     val onBranch = taken.filter { (route, _) -> branch != null && route.name.endsWith(VIA + branch) }
     val possible = onBranch.ifEmpty { taken }
     // The Circle line passes Edgware Road one way round and ends there the other way.
@@ -202,14 +204,20 @@ private fun Departure.callsAt(stop: Stop, after: Stop, routes: List<LineRoute>):
     return taken.isNotEmpty() && endingThere.ifEmpty { possible }.all { (_, calls) -> calls.any(stop::isSamePlaceAs) }
 }
 
+private const val PICCADILLY = "piccadilly"
+private const val TURNHAM_GREEN = "940GZZLUTNG"
+
 private const val VIA = " via "
 
 /** How the Northern line's departures shorten what its routes spell out. */
 private val branchNames = mapOf("CX" to "Charing Cross")
 
-/** The stops after [start] up to and including [end], or null when the route does not go from one to the other. */
-private fun LineRoute.callsBetween(start: Stop, end: Stop): List<Stop>? {
-    val from = stops.indexOfFirst(start::isSamePlaceAs)
+/**
+ * What a train to [end] calls at after each visit to [start], up to the next one, because nothing tells which visit
+ * it is on. Empty when the route does not go from one to the other.
+ */
+private fun LineRoute.callsBetween(start: Stop, end: Stop): List<List<Stop>> {
     val to = stops.indexOfLast(end::isSamePlaceAs)
-    return if (from in 0..<to) stops.subList(from + 1, to + 1) else null
+    return stops.indices.filter { it < to && stops[it].isSamePlaceAs(start) }
+        .map { from -> stops.subList(from + 1, to + 1).takeWhile { !it.isSamePlaceAs(start) } }
 }

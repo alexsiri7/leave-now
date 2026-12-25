@@ -347,14 +347,22 @@ class JourneyOptionTest {
         assertEquals(emptyList<Departure>(), journey(leg).transit(*departures).earlier(at))
     }
 
+    private fun named(name: String) = Stop(listOf(name), name)
+
+    private fun route(names: List<String>) = LineRoute("", names.map(::named))
+
+    private fun tubeTo(destination: String, line: String) = Departure(
+        listOf(line), destination, emptyList(), now, destinationNaptanId = destination,
+        lineIds = listOf(line.lowercase()),
+    )
+
     /** As seen live on 2026-12-24: TfL marks the eastbound trains `inbound`, but its inbound route is westbound. */
     @Test
     fun `a Circle line train goes round the way that ends at its destination, whatever its direction`() {
         val stops =
             listOf("Hammersmith", "Edgware Road", "Euston Square", "King's Cross", "Liverpool Street", "Tower Hill")
-        fun named(names: List<String>) = LineRoute("", names.map { Stop(listOf(it), it) })
         val routes = mapOf(
-            "circle" to listOf(named(stops + "Edgware Road"), named(listOf("Edgware Road") + stops.reversed())),
+            "circle" to listOf(route(stops + "Edgware Road"), route(listOf("Edgware Road") + stops.reversed())),
         )
         val circle = Departure(
             listOf("Circle"), "Edgware Road", emptyList(), now, direction = "inbound",
@@ -366,5 +374,36 @@ class JourneyOptionTest {
 
         assertTrue(countsFor("Liverpool Street"))
         assertFalse(countsFor("Euston Square"))
+    }
+
+    @Test
+    fun `at Edgware Road a Circle line train that may be finishing its circle does not count`() {
+        val circle = listOf(
+            "Edgware Road", "High Street Kensington", "King's Cross", "Edgware Road", "Royal Oak", "Hammersmith",
+        )
+        val routes = mapOf(
+            "circle" to listOf(route(circle), route(circle.reversed())),
+            "district" to listOf(route(listOf("Edgware Road", "High Street Kensington", "Wimbledon"))),
+        )
+        fun counts(departure: Departure, to: String) =
+            train(TransportMode.TUBE, "District", named("Edgware Road"), named(to)).isServedBy(departure, routes)
+
+        assertTrue(counts(tubeTo("Wimbledon", "District"), to = "High Street Kensington"))
+        assertTrue(counts(tubeTo("Edgware Road", "Circle"), to = "High Street Kensington"))
+        assertFalse(counts(tubeTo("Hammersmith", "Circle"), to = "High Street Kensington"))
+        assertFalse(counts(tubeTo("Hammersmith", "Circle"), to = "Royal Oak"))
+    }
+
+    @Test
+    fun `a Piccadilly line train counts to Turnham Green only for a leg of its own line`() {
+        val turnhamGreen = Stop(listOf("940GZZLUTNG"), "Turnham Green")
+        val stops = listOf(named("Hammersmith"), turnhamGreen, named("Acton Town"), named("Uxbridge"))
+        val routes = mapOf("piccadilly" to listOf(LineRoute("", stops)))
+        fun counts(line: String, to: Stop) = train(TransportMode.TUBE, line, named("Hammersmith"), to)
+            .isServedBy(tubeTo("Uxbridge", "Piccadilly"), routes)
+
+        assertFalse(counts("District", turnhamGreen))
+        assertTrue(counts("District", named("Acton Town")))
+        assertTrue(counts("Piccadilly", turnhamGreen))
     }
 }
