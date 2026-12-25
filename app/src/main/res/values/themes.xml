@@ -1,1 +1,5 @@
-<resources><style name="Theme.LeaveNow" parent="android:Theme.Material.Light.NoActionBar" /></resources>
+<resources>
+    <style name="Theme.LeaveNow" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>
