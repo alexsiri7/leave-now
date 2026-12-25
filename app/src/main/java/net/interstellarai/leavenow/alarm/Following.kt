@@ -45,6 +45,7 @@ internal fun Departure.isAlternativeTo(dropped: Departure, mode: TransportMode):
 /** TfL can leave out in one answer what it gave in another. The lines stay those the user chose. */
 internal fun Departure.keepingWhatIsKnownOf(earlier: Departure) = copy(
     lines = earlier.lines,
+    lineIds = earlier.lineIds,
     destination = destination ?: earlier.destination,
     platforms = platforms.ifEmpty { earlier.platforms },
     vehicleId = vehicleId ?: earlier.vehicleId,

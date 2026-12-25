@@ -151,7 +151,8 @@ What a leg's earlier departures cannot tell, from TfL's data:
 - A bus that ends before the end of its route can still count.
 - A fast Metropolitan line train can count for a stop that it skips.
 - A bus on another route that uses a different stop of the same name does not count, because TfL's next leg may not start there.
-- At Edgware Road, a Circle line train to Hammersmith may be starting its circle or finishing it.
+- At Edgware Road, a Circle line train to Hammersmith may be starting its circle or finishing it, so it does not count there. On 2026-12-23 and 24 TfL listed all of them as `hammersmith-city`. Those starting were on `Platform 3` and appeared only once at the platform; those finishing were on `Westbound - Platform 4`.
+- The Piccadilly line's routes list Turnham Green, but its trains run past from about 06:55 to 22:25 (Monday to Thursday timetable, read on 2026-12-25). They do not count there for another line's leg, which also loses the early and late ones that call. For a Piccadilly line leg they count, so around 22:25 an earlier train may still run past.
 
 ## Line status
 

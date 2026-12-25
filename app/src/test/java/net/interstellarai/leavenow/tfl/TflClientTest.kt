@@ -113,6 +113,9 @@ class TflClientTest {
 
             assertEquals(listOf("https://api.tfl.gov.uk/StopPoint/ID1/${answer.second}"), requests.map { it.toString() })
             assertTrue(departures.size > 1)
+            if (mode == TransportMode.ELIZABETH_LINE) {
+                assertEquals(setOf(listOf("elizabeth")), departures.map { it.lineIds }.toSet())
+            }
             assertEquals(departures.map { it.time }.sorted(), departures.map { it.time })
         }
     }
@@ -138,7 +141,10 @@ class TflClientTest {
             listOf("https://api.tfl.gov.uk/StopPoint/910GHGHI") + lines + lines,
             requests.map { it.toString() },
         )
-        assertEquals(setOf(listOf("Mildmay"), listOf("Windrush")), departures.map { it.lines }.toSet())
+        assertEquals(
+            setOf(listOf("Mildmay") to listOf("mildmay"), listOf("Windrush") to listOf("windrush")),
+            departures.map { it.lines to it.lineIds }.toSet(),
+        )
         assertEquals(departures.map { it.time }.sorted(), departures.map { it.time })
     }
 
