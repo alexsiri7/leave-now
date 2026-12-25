@@ -174,8 +174,7 @@ jobs:
         if: steps.account.outputs.present == 'true' && github.run_attempt > 1
         env:
           GH_TOKEN: ${{ github.token }}
-          # Must match the name of the upload step below.
-          UPLOAD_STEP: Upload the bundle to the internal testing track
+          UPLOAD_STEP: &upload_step Upload the bundle to the internal testing track
         run: |
           uploads=$(gh api --paginate \
             "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" \
@@ -192,7 +191,7 @@ jobs:
           name: leave-now-bundle-${{ github.sha }}
           path: ${{ runner.temp }}/bundle
 
-      - name: Upload the bundle to the internal testing track
+      - name: *upload_step
         if: steps.account.outputs.present == 'true' && steps.earlier.outputs.uploaded != 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
