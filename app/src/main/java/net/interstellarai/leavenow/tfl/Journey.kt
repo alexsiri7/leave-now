@@ -24,14 +24,17 @@ sealed interface JourneyLeg {
         val arrivesAt: Instant,
         val from: Stop,
         val to: Stop,
+        /** Null when TfL names none. */
+        val line: Line?,
         /** Null when the app cannot look up its live departures, such as for a mode it does not cover. */
         val service: Service?,
     ) : JourneyLeg
 
+    data class Line(val mode: TransportMode, val name: String)
+
     data class Service(
         val mode: TransportMode,
         val lineId: String,
-        val lineName: String,
         /** TfL's word for it, `Inbound` or `Outbound`. Null when TfL gives none. */
         val direction: String?,
     )
@@ -120,6 +123,7 @@ internal data class PlannedLeg(
         val covered = TransportMode.entries.find { it.tflId == mode.id }
         val from = departurePoint.toStop(covered)
         val route = routeOptions.firstOrNull()
+        val line = route?.lineIdentifier
         return JourneyLeg.Ride(
             instruction.summary,
             londonTime(departureTime),
@@ -127,8 +131,15 @@ internal data class PlannedLeg(
             londonTime(arrivalTime),
             from,
             to = arrivalPoint.toStop(covered),
-            service = route?.lineIdentifier?.takeIf { from.ids.isNotEmpty() }?.let { line ->
-                covered?.let { JourneyLeg.Service(it, line.id, line.name, route.direction.ifBlank { null }) }
+            line = if (covered != null && line != null && line.name.isNotBlank()) {
+                JourneyLeg.Line(covered, line.name)
+            } else {
+                null
+            },
+            service = if (covered != null && line != null && from.ids.isNotEmpty()) {
+                JourneyLeg.Service(covered, line.id, route.direction.ifBlank { null })
+            } else {
+                null
             },
         )
     }
