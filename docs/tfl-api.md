@@ -151,8 +151,19 @@ What a leg's earlier departures cannot tell, from TfL's data:
 - A bus that ends before the end of its route can still count.
 - A fast Metropolitan line train can count for a stop that it skips.
 - A bus on another route that uses a different stop of the same name does not count, because TfL's next leg may not start there.
-- At Edgware Road, a Circle line train to Hammersmith may be starting its circle or finishing it, so it does not count there. On 2026-12-23 and 24 TfL listed all of them as `hammersmith-city`. Those starting were on `Platform 3` and appeared only once at the platform; those finishing were on `Westbound - Platform 4`.
-- The Piccadilly line's routes list Turnham Green, but its trains run past from about 06:55 to 22:25 (Monday to Thursday timetable, read on 2026-12-25). They do not count there for another line's leg, which also loses the early and late ones that call. For a Piccadilly line leg they count, so around 22:25 an earlier train may still run past.
+- At Edgware Road, a Circle line train to Hammersmith may be starting its circle or finishing it, so one that TfL lists as `circle` does not count there. On 2026-12-23 and 24 TfL listed all of them as `hammersmith-city` instead, and those can still count, even one that is only starting its circle. Those starting were on `Platform 3` and appeared only once at the platform; those finishing were on `Westbound - Platform 4`.
+- The Piccadilly line's routes list Turnham Green, but its trains run past from about 06:55 to 22:25 (Monday to Thursday). Live departures there list them all the same: 18 on 2026-12-23 at 16:02 UTC. The app asks the [timetable](#timetable) instead, for legs that start or end there. As nothing links a live train to its timetabled one, a train counts only if every one that it could be calls, from 10 minutes before its live time to 2 minutes after. That can miss up to three trains just after 22:25, or one running over 10 minutes late when trains are sparse. One more than 10 minutes late could still be judged wrongly.
+
+## Timetable
+
+`/Line/{id}/Timetable/{from}/to/{to}` lists every train that leaves a station in the direction of another, with the stations it calls at (2026-12-25, about 10:37 UTC, Piccadilly line only).
+
+- **It includes trains that run past `to`**, but not those that run past `from`. To learn which trains call at Turnham Green, ask from a station before it.
+- `knownJourneys[]` has when each train leaves, and an `intervalId`. The `stationIntervals[]` entry with that `id` lists its calls, with `timeToArrival` in minutes after leaving.
+- **`hour` runs past 24** for trains after midnight, which belong to the day before. Times are London time.
+- **The days are only in the schedule's `name`**: `Monday - Thursday`, `Friday`, `Saturday (also Good Friday)` and `Sunday`. The same URL sometimes returned a single schedule called `Daily` instead; the app takes that as every day.
+- Nothing marks other public holidays, so the app uses the ordinary weekday then.
+- An answer is 165 to 330 kB, or 8 to 15 kB compressed.
 
 ## Line status
 
@@ -210,6 +221,7 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `journey-no-naptan-id` (2026-12-24, 08:26 UTC) | a rail leg that names only its platform |
 | `route-sequence-northern-inbound`, `route-sequence-dlr-inbound`, `route-sequence-elizabeth-inbound`, `route-sequence-mildmay-outbound` (2026-12-24, about 08:25 UTC) | where a line's trains call |
 | `route-sequence-metropolitan` (2026-12-24, 22:00 UTC) | the same, in both directions |
+| `timetable-piccadilly-hammersmith` (2026-12-25, about 10:37 UTC) | which trains call at Turnham Green, by day |
 | `line-arrivals-hampstead-northern` (2026-12-24, 08:21 UTC) | trains by both Northern line branches |
 | `departures-highbury-mildmay` (2026-12-24, about 08:25 UTC) | trains to Clapham Junction, under two IDs, and some that end before it |
 | `line-status`, `line-disruption` | good service, severe delays and a suspended line |

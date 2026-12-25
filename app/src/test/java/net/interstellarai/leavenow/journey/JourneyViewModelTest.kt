@@ -360,6 +360,51 @@ class JourneyViewModelTest {
         }
 
     @Test
+    fun `a train to Turnham Green is highlighted once the timetable says that it calls there`() = runTest(main) {
+        val found = answer
+        var timetable = HttpStatusCode.BadGateway
+        answer = { url ->
+            when {
+                "/Journey/" in url.encodedPath ->
+                    respondJson(fixture("journey-coordinates").replace("940GZZLUSKS", "940GZZLUTNG"))
+                "940GZZLURSQ/Arrivals" in url.encodedPath ->
+                    respondJson("[${train("piccadilly", "2026-12-22T07:40:00Z")}]")
+                "/Timetable/" in url.encodedPath && timetable != HttpStatusCode.OK -> respondError(timetable)
+                "/Timetable/" in url.encodedPath -> respondJson(
+                    """{"timetable":{"routes":[{"stationIntervals":[{"id":"0","intervals":[
+                        {"stopId":"940GZZLUTNG","timeToArrival":25.0}]}],
+                        "schedules":[{"name":"Daily","knownJourneys":[
+                            {"hour":"7","minute":"40","intervalId":0}]}]}]}}""",
+                )
+                "/Line/piccadilly/" in url.encodedPath ->
+                    respondJson(piccadilly.replace("940GZZLUSKS", "940GZZLUTNG"))
+                else -> found(url)
+            }
+        }
+        val journey = planned(tower, tower)
+        fun live() = (journey.screen as Screen.Results).live.getValue(russellSquare)
+        backgroundScope.launch { journey.showResults() }
+        runCurrent()
+        assertEquals(0, journey.option(0).earlier(start).size)
+        assertFalse(live().isComplete)
+
+        timetable = HttpStatusCode.OK
+        advanceTimeBy(40.seconds)
+        runCurrent()
+
+        assertEquals(1, journey.option(0).earlier(start).size)
+        assertTrue(live().isComplete)
+        assertEquals(
+            listOf("/Line/piccadilly/Timetable/940GZZLURSQ/to/940GZZLUTNG"),
+            requests.map { it.encodedPath }.filter { "/Timetable/" in it }.distinct(),
+        )
+        assertEquals(2, requests.count { "/Timetable/" in it.encodedPath })
+    }
+
+    @Test
+    fun `a stop with nothing loaded yet is not complete`() = assertFalse(Screen.Results.Live().isComplete)
+
+    @Test
     fun `a stop found by searching is planned to by its coordinates`() = runTest(main) {
         val found = answer
         answer = { if ("/Search" in it.encodedPath) respondJson(fixture("search-covent-garden")) else found(it) }

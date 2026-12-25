@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.journey
 
+import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.settings.PaceProfile
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ArrivalDeparture
@@ -395,16 +396,57 @@ class JourneyOptionTest {
         assertFalse(counts(tubeTo("Hammersmith", "Circle"), to = "Royal Oak"))
     }
 
-    @Test
-    fun `a Piccadilly line train counts to Turnham Green only for a leg of its own line`() {
-        val turnhamGreen = Stop(listOf("940GZZLUTNG"), "Turnham Green")
-        val stops = listOf(named("Hammersmith"), turnhamGreen, named("Acton Town"), named("Uxbridge"))
-        val routes = mapOf("piccadilly" to listOf(LineRoute("", stops)))
-        fun counts(line: String, to: Stop) = train(TransportMode.TUBE, line, named("Hammersmith"), to)
-            .isServedBy(tubeTo("Uxbridge", "Piccadilly"), routes)
+    private val turnhamGreen = Stop(listOf("940GZZLUTNG"), "Turnham Green")
+    private val hammersmith = Stop(listOf("940GZZLUHSD"), "Hammersmith")
+    private val actonTown = Stop(listOf("940GZZLUACT"), "Acton Town")
 
-        assertFalse(counts("District", turnhamGreen))
-        assertTrue(counts("District", named("Acton Town")))
-        assertTrue(counts("Piccadilly", turnhamGreen))
+    private fun countsAt(time: String, line: String, from: Stop, to: Stop, known: Boolean = true): Boolean {
+        val stops = listOf(hammersmith, turnhamGreen, actonTown, named("Uxbridge"))
+        val tfl = tflAnswering("timetable-piccadilly-hammersmith")
+        val timetable = runBlocking { tfl.timetable("piccadilly", "A", "B") }
+        return train(TransportMode.TUBE, line, from, to).isServedBy(
+            tubeTo("Uxbridge", "Piccadilly").copy(time = Instant.parse(time)),
+            mapOf("piccadilly" to listOf(LineRoute("", stops))),
+            if (known) mapOf("940GZZLUHSD" to timetable) else emptyMap(),
+        )
+    }
+
+    @Test
+    fun `a Piccadilly line train counts to Turnham Green only when the timetable leaves no doubt that it calls`() {
+        // A Wednesday. Trains run past from 06:55 to 22:23, and TfL's last before that calls at 06:51.
+        for (line in listOf("District", "Piccadilly")) {
+            fun counts(time: String) = countsAt("2026-12-23T${time}Z", line, hammersmith, turnhamGreen)
+
+            assertEquals(
+                listOf(true, false, false, false, true),
+                listOf("06:40:00", "06:55:00", "12:00:00", "22:30:00", "22:36:00").map(::counts),
+            )
+        }
+        assertFalse(countsAt("2026-12-23T06:40:00Z", "District", hammersmith, turnhamGreen, known = false))
+        assertTrue(countsAt("2026-12-23T12:00:00Z", "District", hammersmith, actonTown, known = false))
+    }
+
+    @Test
+    fun `which Piccadilly line trains call at Turnham Green follows the day, in London time`() {
+        fun counts(at: String) = countsAt(at, "District", hammersmith, turnhamGreen)
+
+        // Sunday trains call until 07:46.
+        assertTrue(counts("2026-12-20T07:30:00Z"))
+        assertFalse(counts("2026-12-21T07:30:00Z"))
+        assertFalse(counts("2026-07-22T06:40:00Z"))
+        // After midnight, on Friday's timetable, and on Sunday's, which has none by then.
+        assertTrue(counts("2026-12-19T02:29:00Z"))
+        assertFalse(counts("2026-12-21T02:29:00Z"))
+    }
+
+    @Test
+    fun `from Turnham Green a Piccadilly line train counts only when it calls there`() {
+        fun counts(time: String) = countsAt("2026-12-23T${time}Z", "District", turnhamGreen, actonTown)
+
+        // Four minutes after Hammersmith.
+        assertEquals(
+            listOf(true, false, false, true),
+            listOf("06:45:00", "12:00:00", "22:36:00", "22:40:00").map(::counts),
+        )
     }
 }
