@@ -80,8 +80,8 @@ class LargeTextTest {
         return session.copy(mode = mode, followed = session.followed.copy(departure = departure))
     }
 
-    private fun shownAlarm(session: AlarmSession, fontScale: Float = 1f) =
-        shown(fontScale) { AlarmCard(session, mayBeLate = false, onEnd = {}) }
+    private fun shownAlarm(session: AlarmSession, fontScale: Float = 1f, mayBeLate: Boolean = false) =
+        shown(fontScale) { AlarmCard(session, mayBeLate, onEnd = {}) }
 
     private fun SemanticsNode.linesOfText(): List<String> {
         val results = mutableListOf<TextLayoutResult>()
@@ -94,17 +94,12 @@ class LargeTextTest {
 
     @Test
     fun `no line's name breaks inside a word on the alarm card`() {
-        val lines = listOf(
-            "Bakerloo", "Central", "Circle", "District", "Hammersmith & City", "Jubilee", "Metropolitan", "Northern",
-            "Piccadilly", "Victoria", "Waterloo & City",
-        ).associateWith { TransportMode.TUBE } +
-            listOf("Liberty", "Lioness", "Mildmay", "Suffragette", "Weaver", "Windrush")
-                .associateWith { TransportMode.OVERGROUND } +
-            ("Elizabeth line" to TransportMode.ELIZABETH_LINE)
         for (fontScale in listOf(1f, 1.15f, 1.3f, 2f)) {
-            for ((line, mode) in lines) {
-                val badge = shownAlarm(alarm(line, mode, destination = "Brixton"), fontScale).getValue(line)
-                assertEquals("at $fontScale", line, badge.linesOfText().joinToString(" "))
+            for ((mode, names) in lines) {
+                for (line in names) {
+                    val badge = shownAlarm(alarm(line, mode, destination = "Brixton"), fontScale).getValue(line)
+                    assertEquals("at $fontScale", line, badge.linesOfText().joinToString(" "))
+                }
             }
         }
     }
@@ -119,6 +114,21 @@ class LargeTextTest {
         }
 
         assertEquals(listOf(false, false, true, true), listOf(1f, 1.3f, 1.5f, 2f).map(::isButtonBelow))
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h240dp-xhdpi")
+    fun `an alarm card too tall for the window still shows when to leave, and a button beside it`() {
+        for (fontScale in listOf(1f, 2f)) {
+            val texts = shownAlarm(alarm("73", TransportMode.BUS), fontScale, mayBeLate = true)
+
+            val title = texts.entries.single { it.key.startsWith("Leave in") }.value
+            assertTrue("at $fontScale, the title is at ${title.positionInRoot}", title.positionInRoot.y >= 0)
+            if (fontScale == 1f) {
+                val button = texts.getValue(string(R.string.alarm_cancel))
+                assertEquals(button.size.height.toFloat(), button.boundsInRoot.height)
+            }
+        }
     }
 
     @Test

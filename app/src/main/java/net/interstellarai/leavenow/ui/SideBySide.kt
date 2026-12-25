@@ -5,6 +5,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 
 /**
@@ -25,15 +26,17 @@ internal fun SideBySide(modifier: Modifier = Modifier, start: @Composable () -> 
 
         val startPlaced = startParts.map { it.measure(Constraints(maxWidth = if (stacked) width else widthBesideEnd)) }
         val startHeight = startPlaced.sumOf { it.height }
-        val height = if (stacked) startHeight + 8.dp.roundToPx() + endHeight else maxOf(startHeight, endHeight)
+        val belowStart = startHeight + 8.dp.roundToPx()
+        // Compose centres a layout that reports more than its space, which would hide the top.
+        val height = constraints.constrainHeight(if (stacked) belowStart + endHeight else maxOf(startHeight, endHeight))
 
         layout(width, height) {
-            var startY = if (stacked) 0 else Alignment.CenterVertically.align(startHeight, height)
+            var startY = if (stacked) 0 else Alignment.CenterVertically.align(startHeight, height).coerceAtLeast(0)
             startPlaced.forEach {
                 it.placeRelative(0, startY)
                 startY += it.height
             }
-            var endY = if (stacked) height - endHeight else Alignment.CenterVertically.align(endHeight, height)
+            var endY = if (stacked) belowStart else Alignment.CenterVertically.align(endHeight, height)
             endPlaced.forEach {
                 it.placeRelative(if (stacked) 0 else width - it.width, endY)
                 endY += it.height
