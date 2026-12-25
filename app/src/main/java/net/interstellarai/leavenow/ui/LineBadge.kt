@@ -24,53 +24,54 @@ import net.interstellarai.leavenow.tfl.TransportMode
 
 internal data class LineColours(val background: Color, val text: Color)
 
-/** White on them would be readable only after darkening them beyond recognition. */
-private val paleLines = setOf("Circle", "Hammersmith & City", "Waterloo & City", "Lioness")
+/** What WCAG asks for between text and its background. */
+private const val READABLE_CONTRAST = 4.5f
 
-/** By [line]'s name, because a stored alarm has no ID for it. TfL's colour, darkened only until its text is readable. */
-internal fun lineColours(mode: TransportMode, line: String): LineColours {
-    val colour = tflColour(mode, line)
-    if (line in paleLines) return LineColours(colour, ink)
+/** Darkens [colour] only until the text is readable. */
+private fun whiteTextOn(colour: Color): LineColours {
     val readable = (100 downTo 0).asSequence()
         .map { percent -> colour.darkenedTo(percent / 100f) }
         .first { it.contrastWithWhite() >= READABLE_CONTRAST }
     return LineColours(readable, Color.White)
 }
 
-/** What WCAG asks for between text and its background. */
-private const val READABLE_CONTRAST = 4.5f
+/** For a pale [colour], where white would be readable only after darkening it beyond recognition. */
+private fun darkTextOn(colour: Color) = LineColours(colour, ink)
 
 private fun Color.darkenedTo(brightness: Float) = Color(red * brightness, green * brightness, blue * brightness)
 
 private fun Color.contrastWithWhite() = 1.05f / (luminance() + 0.05f)
 
-/** From TfL's Digital colour standard. A line it does not name gets its mode's colour. */
-private fun tflColour(mode: TransportMode, line: String) = when (mode) {
-    TransportMode.BUS -> Color(0xFFDC241F)
-    TransportMode.DLR -> Color(0xFF00AFAD)
-    TransportMode.ELIZABETH_LINE -> Color(0xFF60399E)
+/**
+ * By [line]'s name, because a stored alarm has no ID for it. The colours are from TfL's Digital colour standard. A line
+ * it does not name gets its mode's colour.
+ */
+internal fun lineColours(mode: TransportMode, line: String): LineColours = when (mode) {
+    TransportMode.BUS -> whiteTextOn(Color(0xFFDC241F))
+    TransportMode.DLR -> whiteTextOn(Color(0xFF00AFAD))
+    TransportMode.ELIZABETH_LINE -> whiteTextOn(Color(0xFF60399E))
     TransportMode.TUBE -> when (line) {
-        "Bakerloo" -> Color(0xFFB26300)
-        "Central" -> Color(0xFFDC241F)
-        "Circle" -> Color(0xFFFFC80A)
-        "District" -> Color(0xFF007D32)
-        "Hammersmith & City" -> Color(0xFFF589A6)
-        "Jubilee" -> Color(0xFF838D93)
-        "Metropolitan" -> Color(0xFF9B0058)
-        "Northern" -> Color(0xFF000000)
-        "Piccadilly" -> Color(0xFF0019A8)
-        "Victoria" -> Color(0xFF039BE5)
-        "Waterloo & City" -> Color(0xFF76D0BD)
-        else -> Color(0xFF0019A8)
+        "Bakerloo" -> whiteTextOn(Color(0xFFB26300))
+        "Central" -> whiteTextOn(Color(0xFFDC241F))
+        "Circle" -> darkTextOn(Color(0xFFFFC80A))
+        "District" -> whiteTextOn(Color(0xFF007D32))
+        "Hammersmith & City" -> darkTextOn(Color(0xFFF589A6))
+        "Jubilee" -> whiteTextOn(Color(0xFF838D93))
+        "Metropolitan" -> whiteTextOn(Color(0xFF9B0058))
+        "Northern" -> whiteTextOn(Color(0xFF000000))
+        "Piccadilly" -> whiteTextOn(Color(0xFF0019A8))
+        "Victoria" -> whiteTextOn(Color(0xFF039BE5))
+        "Waterloo & City" -> darkTextOn(Color(0xFF76D0BD))
+        else -> whiteTextOn(Color(0xFF0019A8))
     }
     TransportMode.OVERGROUND -> when (line) {
-        "Liberty" -> Color(0xFF61686B)
-        "Lioness" -> Color(0xFFFFA600)
-        "Mildmay" -> Color(0xFF006FE6)
-        "Suffragette" -> Color(0xFF18A95D)
-        "Weaver" -> Color(0xFF9B0058)
-        "Windrush" -> Color(0xFFDC241F)
-        else -> Color(0xFFFA7B05)
+        "Liberty" -> whiteTextOn(Color(0xFF61686B))
+        "Lioness" -> darkTextOn(Color(0xFFFFA600))
+        "Mildmay" -> whiteTextOn(Color(0xFF006FE6))
+        "Suffragette" -> whiteTextOn(Color(0xFF18A95D))
+        "Weaver" -> whiteTextOn(Color(0xFF9B0058))
+        "Windrush" -> whiteTextOn(Color(0xFFDC241F))
+        else -> whiteTextOn(Color(0xFFFA7B05))
     }
 }
 

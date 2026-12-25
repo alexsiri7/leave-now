@@ -1,0 +1,148 @@
+package net.interstellarai.leavenow.ui
+
+import android.app.Application
+import android.os.Looper
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
+import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.alarm.AlarmCard
+import net.interstellarai.leavenow.alarm.AlarmSession
+import net.interstellarai.leavenow.alarm.alarmDueIn
+import net.interstellarai.leavenow.stops.BoardState
+import net.interstellarai.leavenow.stops.DepartureRow
+import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.TransportMode
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, qualifiers = "w360dp-h800dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class LargeTextTest {
+    private var activity: ActivityController<ComponentActivity>? = null
+
+    @After
+    fun close() {
+        activity?.close()
+    }
+
+    /** The texts on the screen, by what they say. */
+    private fun shown(fontScale: Float = 1f, content: @Composable () -> Unit): Map<String, SemanticsNode> {
+        close()
+        RuntimeEnvironment.setFontScale(fontScale)
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).also { activity = it }
+        controller.get().setTheme(android.R.style.Theme_Material_NoActionBar)
+        controller.setup()
+        controller.get().setContent { LeaveNowTheme(content) }
+        shadowOf(Looper.getMainLooper()).idle()
+        val composeView = controller.get().findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+        return (composeView.getChildAt(0) as RootForTest).semanticsOwner
+            .getAllSemanticsNodes(mergingEnabled = false)
+            .mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.let { it.single().text to node } }
+            .toMap()
+    }
+
+    private fun string(id: Int, vararg values: Any) = RuntimeEnvironment.getApplication().getString(id, *values)
+
+    private fun alarm(
+        line: String,
+        mode: TransportMode,
+        destination: String? = "Victoria",
+        arrivesIn: Duration = 11.minutes + 30.seconds,
+    ): AlarmSession {
+        val now = Clock.System.now()
+        val session = alarmDueIn(6.minutes, now)
+        val departure =
+            session.followed.departure.copy(lines = listOf(line), destination = destination, time = now + arrivesIn)
+        return session.copy(mode = mode, followed = session.followed.copy(departure = departure))
+    }
+
+    private fun shownAlarm(session: AlarmSession, fontScale: Float = 1f) =
+        shown(fontScale) { AlarmCard(session, mayBeLate = false, onEnd = {}) }
+
+    private fun SemanticsNode.linesOfText(): List<String> {
+        val results = mutableListOf<TextLayoutResult>()
+        config[SemanticsActions.GetTextLayoutResult].action!!(results)
+        val layout = results.single()
+        return (0 until layout.lineCount).map {
+            layout.layoutInput.text.text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim()
+        }
+    }
+
+    @Test
+    fun `no line's name breaks inside a word on the alarm card`() {
+        val lines = listOf(
+            "Bakerloo", "Central", "Circle", "District", "Hammersmith & City", "Jubilee", "Metropolitan", "Northern",
+            "Piccadilly", "Victoria", "Waterloo & City",
+        ).associateWith { TransportMode.TUBE } +
+            listOf("Liberty", "Lioness", "Mildmay", "Suffragette", "Weaver", "Windrush")
+                .associateWith { TransportMode.OVERGROUND } +
+            ("Elizabeth line" to TransportMode.ELIZABETH_LINE)
+        for (fontScale in listOf(1f, 1.15f, 1.3f, 2f)) {
+            for ((line, mode) in lines) {
+                val badge = shownAlarm(alarm(line, mode, destination = "Brixton"), fontScale).getValue(line)
+                assertEquals("at $fontScale", line, badge.linesOfText().joinToString(" "))
+            }
+        }
+    }
+
+    @Test
+    fun `the alarm card has its button beside the departure, and below it with large text`() {
+        val session = alarm("73", TransportMode.BUS)
+        fun isButtonBelow(fontScale: Float): Boolean {
+            val texts = shownAlarm(session, fontScale)
+            val departure = texts.getValue("to Victoria arrives in 11 min").boundsInRoot
+            return texts.getValue(string(R.string.alarm_cancel)).boundsInRoot.top >= departure.bottom
+        }
+
+        assertEquals(listOf(false, false, true, true), listOf(1f, 1.3f, 1.5f, 2f).map(::isButtonBelow))
+    }
+
+    @Test
+    fun `a departure row has its minutes beside the line, and below it with large text`() {
+        val departure = Departure(listOf("73"), "Victoria", emptyList(), Clock.System.now() + 7.minutes)
+        val row = BoardState.Row(departure, secondsLeft = 420, catchable = true)
+        fun areMinutesBelow(fontScale: Float): Boolean {
+            val texts = shown(fontScale) { DepartureRow(row, TransportMode.BUS, canStartAlarm = false, {}) }
+            return texts.getValue(string(R.string.board_minutes, 7)).boundsInRoot.top >= texts.getValue("73").boundsInRoot.bottom
+        }
+
+        assertEquals(listOf(false, false, true, true), listOf(1f, 1.3f, 1.5f, 2f).map(::areMinutesBelow))
+    }
+
+    @Test
+    fun `beside its badge, the alarm card says where the departure goes and when it arrives, as far as known`() {
+        fun assertSays(text: String, destination: String?, arrivesIn: Duration) {
+            val texts = shownAlarm(alarm("73", TransportMode.BUS, destination, arrivesIn)).keys
+            assertTrue("$text in $texts", text in texts)
+        }
+
+        assertSays("to Victoria arrives in 11 min", "Victoria", 11.minutes + 30.seconds)
+        assertSays("to Victoria is due", "Victoria", 30.seconds)
+        assertSays("arrives in 11 min", null, 11.minutes + 30.seconds)
+        assertSays("is due", null, 30.seconds)
+    }
+}

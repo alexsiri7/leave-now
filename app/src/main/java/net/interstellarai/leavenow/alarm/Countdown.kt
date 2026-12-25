@@ -27,19 +27,14 @@ data class Countdown(
     fun departure(resources: Resources): String =
         if (destination == null) line else resources.getString(R.string.alarm_departure, line, destination)
 
-    fun arrival(resources: Resources): String =
-        if (minutesToArrival < 1) {
-            resources.getString(R.string.alarm_arrival_due, departure(resources))
-        } else {
-            resources.getString(R.string.alarm_arrival, departure(resources), minutesToArrival)
-        }
+    fun arrival(resources: Resources): String = "$line ${arrivalWithoutLine(resources)}"
 
     /** For where the line is shown as a badge in front. */
     fun arrivalWithoutLine(resources: Resources): String = when {
-        destination == null && minutesToArrival < 1 -> resources.getString(R.string.alarm_badge_arrival_due)
-        destination == null -> resources.getString(R.string.alarm_badge_arrival, minutesToArrival)
-        minutesToArrival < 1 -> resources.getString(R.string.alarm_badge_arrival_due_to, destination)
-        else -> resources.getString(R.string.alarm_badge_arrival_to, destination, minutesToArrival)
+        destination == null && minutesToArrival < 1 -> resources.getString(R.string.alarm_arrival_due)
+        destination == null -> resources.getString(R.string.alarm_arrival, minutesToArrival)
+        minutesToArrival < 1 -> resources.getString(R.string.alarm_arrival_due_to, destination)
+        else -> resources.getString(R.string.alarm_arrival_to, destination, minutesToArrival)
     }
 
     fun age(resources: Resources): String? = predictionAge?.let {
