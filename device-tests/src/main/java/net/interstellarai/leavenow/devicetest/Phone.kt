@@ -264,20 +264,30 @@ class Phone {
         tapUntil(By.text("Set alarm"), By.textStartsWith("Test Stop"))
     }
 
-    /** From the home screen, and back to it. The test's TfL knows `Test Stop` and `Other Stop`. */
-    fun saveStop(name: String, walkSeconds: Int) {
+    /**
+     * From the home screen, and back to it. The test's TfL knows `Test Stop` and `Other Stop`. Without [walkSeconds]
+     * the walk time depends on the position.
+     */
+    fun saveStop(name: String, walkSeconds: Int?) {
         find(By.text("Search stops"))
         tapUntil(By.clazz("android.widget.EditText"), By.text("Search stops")).text = "Test"
         tapUntil(By.text(name), By.text("Search"))
         tapUntil(By.text("Save stop"), By.text(name))
         val (nameField, walkField) = device.findObjects(By.clazz("android.widget.EditText"))
         nameField.text = name // The app proposes the stop's name with its direction.
-        walkField.text = "$walkSeconds"
+        walkField.text = walkSeconds?.toString().orEmpty()
         tapUntil(By.text("Saved stops"), By.text("Save"))
     }
 
     /** From the home screen. */
     fun openStop(name: String) = tapUntil(By.text("Edit stop"), By.text(name))
+
+    /** From the home screen, to what settings say about location, which is at their end. */
+    fun openLocationSettings() {
+        tapUntil(By.text("Walking pace"), By.text("Settings"))
+        find(By.scrollable(true)).scrollUntil(Direction.DOWN, Until.scrollFinished(Direction.DOWN))
+        find(By.text("Location"))
+    }
 
     /** From the home screen, from where the phone is to Canary Wharf. */
     fun planJourney() {

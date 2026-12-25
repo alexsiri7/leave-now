@@ -64,6 +64,7 @@ run 25m AlarmTest
 run 10m WalkRecordingTest
 run 25m MapsTest
 run 20m LookAndFeelTest
+run 10m OnDeviceDataTest
 
 echo "An alarm must sound after a restart, before the phone is unlocked"
 run 10m BeforeReboot
