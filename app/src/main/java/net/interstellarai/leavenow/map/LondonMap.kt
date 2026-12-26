@@ -92,12 +92,7 @@ internal fun LondonMap(
         style?.getSourceAs<GeoJsonSource>(POSITION)?.setGeoJson(positionGeoJson(position))
     }
     LaunchedEffect(style, lines) {
-        android.util.Log.w("LDBG", "lines effect style=${style?.hashCode()} source=${style?.getSourceAs<GeoJsonSource>(LINES) != null} ${lines.map { it.look to it.path.size }}")
         style?.getSourceAs<GeoJsonSource>(LINES)?.setGeoJson(linesGeoJson(lines))
-        kotlinx.coroutines.delay(8000)
-        val source = style?.getSourceAs<GeoJsonSource>(LINES)
-        val drawn = map?.queryRenderedFeatures(RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()), "line-Dots", "line-Dashes")
-        android.util.Log.w("LDBG", "after style=${style?.hashCode()} inSource=${source?.querySourceFeatures(null)?.size} rendered=${drawn?.size} zoom=${map?.cameraPosition?.zoom}")
     }
     val density = LocalDensity.current
     var movedByUser by remember(view) { mutableStateOf(false) }

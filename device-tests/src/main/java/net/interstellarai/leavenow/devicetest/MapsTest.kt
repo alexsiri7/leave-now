@@ -116,17 +116,10 @@ class MapsTest {
         phone.leaveOutPathOf("walking")
         phone.restartApp()
         phone.openStop("Test Stop")
-        val without = walkOnMap()
-        assertDifferent("the walk without a path", without, "a street path", path)
+        assertDifferent("the walk without a path", walkOnMap(), "a street path", path)
     }
 
-    private fun walkOnMap() = try {
-        findWalk()
-    } catch (e: AssertionError) {
-        throw AssertionError("${e.message}\n" + phone.shell("logcat -d -s LDBG Mbgl MapLibre").takeLast(20000))
-    }
-
-    private fun findWalk() = phone.expectOnMap("a line from the position to the stop", stopName) { map ->
+    private fun walkOnMap() = phone.expectOnMap("a line from the position to the stop", stopName) { map ->
         val here = map.spot(Ink.BLUE)
         val stop = map.spot(Ink.RED)
         if (here == null || stop == null) null else map.lineStyle(PointF(here), PointF(stop))
