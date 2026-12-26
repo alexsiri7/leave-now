@@ -32,7 +32,13 @@ class ShownTexts : ExternalResource() {
     private fun settle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
 
     /** The texts on the screen, by what they say. */
-    operator fun invoke(fontScale: Float = 1f, content: @Composable () -> Unit): Map<String, SemanticsNode> {
+    operator fun invoke(fontScale: Float = 1f, content: @Composable () -> Unit): Map<String, SemanticsNode> =
+        nodes(fontScale, content)
+            .mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.let { it.single().text to node } }
+            .toMap()
+
+    /** Everything on the screen. */
+    fun nodes(fontScale: Float = 1f, content: @Composable () -> Unit): List<SemanticsNode> {
         activity?.close()
         RuntimeEnvironment.setFontScale(fontScale)
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).also { activity = it }
@@ -43,7 +49,5 @@ class ShownTexts : ExternalResource() {
         val composeView = controller.get().findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
         return (composeView.getChildAt(0) as RootForTest).semanticsOwner
             .getAllSemanticsNodes(mergingEnabled = false)
-            .mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.let { it.single().text to node } }
-            .toMap()
     }
 }
