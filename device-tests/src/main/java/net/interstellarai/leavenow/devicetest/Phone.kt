@@ -38,6 +38,9 @@ class Phone {
     private val device = UiDevice.getInstance(instrumentation)
     private val density = instrumentation.context.resources.displayMetrics.density
 
+    /** Asking with other flags than UiDevice does would disconnect it. */
+    private val automation get() = instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags)
+
     val appProcess get() = shell("pidof $APP").trim()
 
     /** Pending in Android's alarm manager. */
@@ -172,6 +175,7 @@ class Phone {
     /** Of the app only, so without the clock in the status bar. */
     fun nodes(): List<Node> {
         repeat(10) {
+            forgetScreen()
             try {
                 return device.findObjects(By.pkg(APP)).map { shown ->
                     val words = listOfNotNull(shown.text, shown.contentDescription).filter(String::isNotBlank)
@@ -184,9 +188,15 @@ class Phone {
         error("The screen keeps changing")
     }
 
+    /**
+     * Android keeps what it last read of the screen until the app reports a change, and the app does not report every
+     * scroll. Setting the service's information again makes Android drop it.
+     */
+    private fun forgetScreen() {
+        automation.serviceInfo = automation.serviceInfo
+    }
+
     fun screenshot(): Picture {
-        // Asking with other flags than UiDevice does would disconnect it.
-        val automation = instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags)
         val screen = checkNotNull(automation.takeScreenshot()) { "Android took no screenshot" }
             .copy(Bitmap.Config.ARGB_8888, false)
         val pixels = IntArray(screen.width * screen.height)
@@ -264,20 +274,33 @@ class Phone {
         tapUntil(By.text("Set alarm"), By.textStartsWith("Test Stop"))
     }
 
-    /** From the home screen, and back to it. The test's TfL knows `Test Stop` and `Other Stop`. */
-    fun saveStop(name: String, walkSeconds: Int) {
+    /**
+     * From the home screen, and back to it. The test's TfL knows `Test Stop` and `Other Stop`. Without [walkSeconds]
+     * the walk time depends on the position.
+     */
+    fun saveStop(name: String, walkSeconds: Int?) {
         find(By.text("Search stops"))
         tapUntil(By.clazz("android.widget.EditText"), By.text("Search stops")).text = "Test"
         tapUntil(By.text(name), By.text("Search"))
         tapUntil(By.text("Save stop"), By.text(name))
         val (nameField, walkField) = device.findObjects(By.clazz("android.widget.EditText"))
         nameField.text = name // The app proposes the stop's name with its direction.
-        walkField.text = "$walkSeconds"
+        walkField.text = walkSeconds?.toString().orEmpty()
         tapUntil(By.text("Saved stops"), By.text("Save"))
     }
 
     /** From the home screen. */
     fun openStop(name: String) = tapUntil(By.text("Edit stop"), By.text(name))
+
+    /** From the home screen, to what settings say about location, which is at their end. */
+    fun openLocationSettings() {
+        tapUntil(By.text("Walking pace"), By.text("Settings"))
+        val settings = find(By.scrollable(true))
+        waitFor("what settings say about location") {
+            nodes().any { "Location" in it.words } || settings.scroll(Direction.DOWN, 1f).let { false }
+        }
+        settings.scroll(Direction.DOWN, 1f) // The text is below its title.
+    }
 
     /** From the home screen, from where the phone is to Canary Wharf. */
     fun planJourney() {
