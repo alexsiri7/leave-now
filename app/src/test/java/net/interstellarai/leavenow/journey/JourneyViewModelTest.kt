@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
+import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
@@ -52,6 +53,7 @@ class JourneyViewModelTest {
     private val requests = mutableListOf<Url>()
     private var location: LocationResult = LocationResult.Found(Coordinates(51.51927, 0.00095))
     private var locationReadings = 0
+    private val linesAskedFor = mutableListOf<Set<String>>()
 
     private var answer: MockRequestHandleScope.(Url) -> HttpResponseData = { url ->
         respondJson(
@@ -87,6 +89,10 @@ class JourneyViewModelTest {
             },
             flowOf(briskSettings),
             flowOf(emptyList()),
+            LineStatuses({ ids ->
+                linesAskedFor += ids
+                emptyMap()
+            }),
             now = { start + (currentTime / 1000).seconds },
         )
     }
@@ -258,6 +264,8 @@ class JourneyViewModelTest {
 
         assertEquals(listOf("19"), alarm?.followed?.departure?.lines)
         assertEquals(1, requests.count { "/Line/19/" in it.encodedPath })
+        // Every option's own line, and the earlier bus's.
+        assertEquals(setOf("piccadilly", "14", "19"), linesAskedFor.last())
     }
 
     private val russellSquare = BoardingStop("940GZZLURSQ", TransportMode.TUBE)

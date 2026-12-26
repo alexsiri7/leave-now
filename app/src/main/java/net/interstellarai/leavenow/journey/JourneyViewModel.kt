@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.journey.Screen.Endpoints
@@ -20,6 +21,8 @@ import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyAnswer
+import net.interstellarai.leavenow.tfl.LineStatus
+import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.PlaceMatch
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflException
@@ -35,10 +38,14 @@ class JourneyViewModel(
     private val readLocation: suspend () -> LocationResult,
     settings: Flow<Settings>,
     savedStops: Flow<List<SavedStop>>,
+    private val lineStatuses: LineStatuses,
     private val now: () -> Instant = Clock.System::now,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(JourneyState())
     val state: StateFlow<JourneyState> = mutableState.asStateFlow()
+
+    /** As in [LineStatuses.state]. */
+    val statuses: StateFlow<Map<String, LineStatus>> get() = lineStatuses.state
 
     private var request: Job? = null
 
@@ -135,11 +142,21 @@ class JourneyViewModel(
         }
     }
 
-    /** Keeps the live departures up to date until cancelled, which the screen does as soon as it is not visible. */
+    /**
+     * Keeps the live departures and line statuses up to date until cancelled, which the screen does as soon as it is
+     * not visible.
+     */
     suspend fun showResults() = coroutineScope {
         val results = state.value.screen as? Results ?: return@coroutineScope
         // Apart, so that a stop that fails does not hold up the others.
         for (stop in results.boardingStops) launch { keepRefreshing { load(stop) } }
+        launch { lineStatuses.keepUpToDate(state.map(::lineIds)) }
+    }
+
+    private fun lineIds(state: JourneyState): Set<String> {
+        val results = state.screen as? Results ?: return emptySet()
+        val at = now()
+        return state.options(results).flatMap { it.lines(at) }.mapNotNull { it.id }.toSet()
     }
 
     private suspend fun load(stop: BoardingStop): TflFailure? {

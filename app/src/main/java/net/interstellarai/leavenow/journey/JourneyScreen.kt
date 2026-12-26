@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,8 +46,10 @@ import net.interstellarai.leavenow.stops.details
 import net.interstellarai.leavenow.stops.label
 import net.interstellarai.leavenow.stops.secondsLeft
 import net.interstellarai.leavenow.tfl.JourneyLeg
+import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.ui.LineBadges
+import net.interstellarai.leavenow.ui.LineStatusNotices
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -197,6 +200,7 @@ private fun Results(
             viewModel.showResults()
         }
     }
+    val statuses by viewModel.statuses.collectAsState()
     LazyColumn {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -212,9 +216,10 @@ private fun Results(
                 )
                 FirstWalk(option)
                 option.legs.forEach { Leg(it) }
+                LineStatusNotices(option.lines(now), statuses)
                 if (option is JourneyOption.Transit) {
                     val live = option.ride.boardingStop?.let { screen.live[it] ?: Screen.Results.Live() }
-                    EarlierDepartures(option, live, now, onOpenSettings, onStartAlarm)
+                    EarlierDepartures(option, live, statuses, now, onOpenSettings, onStartAlarm)
                 }
             }
             HorizontalDivider()
@@ -249,6 +254,7 @@ private fun Leg(leg: JourneyLeg) = when (leg) {
 private fun EarlierDepartures(
     option: JourneyOption.Transit,
     live: Screen.Results.Live?,
+    statuses: Map<String, LineStatus>,
     now: Instant,
     onOpenSettings: () -> Unit,
     onStartAlarm: (AlarmSession) -> Unit,
@@ -266,6 +272,7 @@ private fun EarlierDepartures(
             canStartAlarm = true,
             onStartAlarm = { option.alarmFor(departure, Clock.System.now())?.let(onStartAlarm) },
             catchableLabel = stringResource(R.string.journey_earlier),
+            statuses = statuses,
         )
     }
     if (live.isComplete && earlier.isEmpty()) {

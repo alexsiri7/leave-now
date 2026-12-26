@@ -45,6 +45,11 @@
     <string name="board_no_estimate">Delayed, no estimate</string>
     <string name="board_scheduled">Scheduled %s</string>
 
+    <string name="line_status_unavailable">Line status is unavailable.</string>
+    <string name="line_status_checking">Checking line status…</string>
+    <string name="line_status_show_all">Show all of the reason</string>
+    <string name="line_status_show_less">Show less of the reason</string>
+
     <string name="recording_start">Time this walk</string>
     <string name="recording_running">Timing your walk to %s</string>
     <string name="recording_stop">Stop timing</string>

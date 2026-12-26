@@ -179,6 +179,14 @@ What a leg's earlier departures cannot tell, from TfL's data:
 
 Bus status works too, but is 580 kB for 676 routes. Ask for the routes on screen with `/Line/{ids}/Status`.
 
+`/Line/{ids}/Status` (2026-12-26, 13:06 to 13:09 UTC), which the app asks every 2 minutes for the lines on screen:
+
+- It takes up to at least 60 lines of any modes, separated by commas. 60 bus routes were 55 kB.
+- **It leaves out a line it does not know, without an error.** Only when it knows none of them does it answer `404`.
+- **Do not filter by `validityPeriods[].isNow`.** It was `false` on Tube and rail closures that were in force.
+- Every status other than good had a `reason`, with 169 to 785 characters for buses. Several bus routes often share one.
+- A line can have the same status twice for different reasons, such as two `Part Closure`s on the District line.
+
 ## App key and limits
 
 **It works without a key, at 50 requests in 60 seconds.** Once about 50 had been answered within a minute, the next was refused:
@@ -190,7 +198,7 @@ retry-after: 15
 { "statusCode": 429, "message": "Rate limit is exceeded. Try again in 15 seconds." }
 ```
 
-The limit is a rolling window: requests began to succeed again as older ones aged out. The count includes every endpoint. A board refreshed every 30 seconds uses 2 requests a minute per stop and line. The home screen shows every saved stop, so it sends only while fewer than 30 requests went out in the last minute, whoever sent them. That leaves 20 for an alarm, an open board, searches and journeys, which never wait.
+The limit is a rolling window: requests began to succeed again as older ones aged out. The count includes every endpoint. A board refreshed every 30 seconds uses 2 requests a minute per stop and line. The status of all the lines on screen adds one every 2 minutes, and one whenever a new line appears. The home screen shows every saved stop, so it sends only while fewer than 30 requests went out in the last minute, whoever sent them. That leaves 20 for an alarm, an open board, searches and journeys, which never wait.
 
 With a key, TfL publishes [500 requests a minute](https://api-portal.tfl.gov.uk/faq). This was not tested.
 
@@ -231,4 +239,5 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `line-arrivals-hampstead-northern` (2026-12-24, 08:21 UTC) | trains by both Northern line branches |
 | `departures-highbury-mildmay` (2026-12-24, about 08:25 UTC) | trains to Clapham Junction, under two IDs, and some that end before it |
 | `line-status`, `line-disruption` | good service, severe delays and a suspended line |
+| `line-status-closures` (2026-12-26, 13:06 UTC) | a line with two closures, and one with good service |
 | `error-unknown-stop` | a `404` body |

@@ -6,11 +6,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.LineStatus
+import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
@@ -22,12 +25,16 @@ class BoardViewModel(
     private val loadDepartures: suspend (naptanId: String, mode: TransportMode) -> List<Departure>,
     private val readLocation: suspend () -> LocationResult,
     private val settings: Flow<Settings>,
+    private val lineStatuses: LineStatuses,
     private val now: () -> Instant = Clock.System::now,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<BoardState?>(null)
 
     /** Can still hold the stop shown before, until [show] is called for the next. */
     val state: StateFlow<BoardState?> = mutableState.asStateFlow()
+
+    /** As in [LineStatuses.state]. */
+    val statuses: StateFlow<Map<String, LineStatus>> get() = lineStatuses.state
 
     /** Keeps the board up to date until cancelled, which the screen does as soon as it is not visible. */
     suspend fun show(stop: SavedStop) = coroutineScope {
@@ -41,6 +48,9 @@ class BoardViewModel(
                 val location = readLocation()
                 updateBoard { it.copy(location = location) }
             }
+        }
+        launch {
+            lineStatuses.keepUpToDate(state.map { board -> board?.lines.orEmpty().mapNotNull { it.id }.toSet() })
         }
         keepRefreshing { load(stop) }
     }

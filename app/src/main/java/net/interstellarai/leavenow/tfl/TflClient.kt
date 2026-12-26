@@ -160,6 +160,23 @@ class TflClient(
         }.also { timetables[key] = it }
     }
 
+    /** By line ID; empty for good service. A line that TfL says nothing about is missing. */
+    suspend fun disruptions(lineIds: Set<String>): Map<String, List<Disruption>> {
+        val ids = lineIds.filter(LINE_ID::matches).sorted().ifEmpty { return emptyMap() }
+        return send(
+            request = { url { appendPathSegments("Line", ids.joinToString(","), "Status") } },
+            // When TfL knows none of them. It leaves out an unknown one among others.
+            alsoAccepted = setOf(HttpStatusCode.NotFound),
+        ) { response ->
+            when (response.status) {
+                HttpStatusCode.NotFound -> emptyMap()
+                else -> tflJson.decodeFromString<List<LineWithStatuses>>(response.text())
+                    .mapNotNull { line -> line.toDisruptions()?.let { line.id to it } }
+                    .toMap()
+            }
+        }
+    }
+
     private suspend fun arrivalDepartures(id: String, lineId: String, lineName: String): List<Departure> =
         fetch<List<ArrivalDeparture>, _>({ it.toDepartures(lineId, lineName) }) {
             stopPointUrl(id, "ArrivalDepartures")
