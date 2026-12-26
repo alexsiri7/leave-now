@@ -91,7 +91,7 @@ class AlarmNotifications(private val context: Context) {
         val sounding = channel == ALARM_CHANNEL || countdown != null && countdown.minutesToLeave == null
         return builder(channel)
             .setContentText(countdown?.arrival(context.resources))
-            .setSubText(countdown?.let(::warnings))
+            .setSubText(countdown?.warnings(context.resources))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .addAction(endAction(if (sounding) R.string.alarm_stop else R.string.cancel))
@@ -103,12 +103,6 @@ class AlarmNotifications(private val context: Context) {
         val pending = PendingIntent.getForegroundService(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         return Notification.Action.Builder(null, context.getString(label), pending).build()
     }
-
-    /** In the one line that Android shows of these. Opening the app explains more. */
-    private fun warnings(countdown: Countdown): String? = listOfNotNull(
-        countdown.age(context.resources),
-        if (countdown.mayBeLate) context.getString(R.string.alarm_not_allowed) else null,
-    ).joinToString(" · ").ifEmpty { null }
 
     private fun builder(channel: String) = Notification.Builder(context, channel)
         .setSmallIcon(R.drawable.ic_alarm)

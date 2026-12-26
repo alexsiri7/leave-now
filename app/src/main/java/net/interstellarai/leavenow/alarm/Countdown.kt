@@ -37,6 +37,12 @@ data class Countdown(
     }
 
     fun age(resources: Resources): String? = predictionAge?.let(resources::dataAge)
+
+    /** What makes it less certain than it looks, in one line. Null when nothing does. The alarm's screen explains more. */
+    fun warnings(resources: Resources): String? = listOfNotNull(
+        age(resources),
+        if (mayBeLate) resources.getString(R.string.alarm_not_allowed) else null,
+    ).joinToString(" · ").ifEmpty { null }
 }
 
 /** In place of or beside a time that rests on data from TfL that is [age] old. */

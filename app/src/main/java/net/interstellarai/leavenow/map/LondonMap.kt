@@ -76,7 +76,7 @@ internal fun LondonMap(
 ) {
     // MapLibre's native code runs on Android only, so previews and JVM tests get the room for the map and no map.
     if (LocalInspectionMode.current) {
-        Box(modifier.semantics { contentDescription = description })
+        Box(modifier.fillMaxSize().semantics { contentDescription = description })
         return
     }
     val colours = if (isSystemInDarkTheme()) darkMap else lightMap

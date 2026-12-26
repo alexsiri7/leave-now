@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -110,9 +112,9 @@ internal fun AlarmScreen(
     val now by currentTime()
     val colors = MaterialTheme.colorScheme
     val background = if (session.isActive) colors.surface else colors.primary
-    val map = @Composable { modifier: Modifier, fade: Dp, shown: BoardState? ->
+    val map = @Composable { modifier: Modifier, fade: Dp, walkSeconds: Int? ->
         Box(modifier) {
-            if (shown == null) {
+            if (board == null) {
                 RoundMapButton(
                     painterResource(R.drawable.ic_back),
                     stringResource(R.string.back),
@@ -120,7 +122,7 @@ internal fun AlarmScreen(
                     Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             } else {
-                WalkMap(shown, session.walkSeconds, coveredBelow = fade, onBack, Modifier.fillMaxSize())
+                WalkMap(board, walkSeconds, coveredBelow = fade, onBack, Modifier.fillMaxSize())
                 Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade)
                         .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background))),
@@ -128,9 +130,9 @@ internal fun AlarmScreen(
             }
         }
     }
-    val details = @Composable { modifier: Modifier ->
+    val details = @Composable { modifier: Modifier, besideTime: (@Composable (Modifier) -> Unit)? ->
         Column(modifier) {
-            Details(session, session.countdown(now, mayBeLate), now, onFollowNext, Modifier.weight(1f))
+            Details(session, session.countdown(now, mayBeLate), now, onFollowNext, Modifier.weight(1f), besideTime)
             EndButton(session.isActive, onEnd)
         }
     }
@@ -141,22 +143,18 @@ internal fun AlarmScreen(
     ) {
         val insets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         BoxWithConstraints(Modifier.windowInsetsPadding(insets)) {
-            if (maxWidth > maxHeight) {
-                // Half of a small window, as on a split screen, is too narrow for either the map or the texts.
-                val hasRoomForMap = maxWidth >= 480.dp
-                Row {
-                    map(
-                        if (hasRoomForMap) Modifier.weight(1f).fillMaxHeight() else Modifier,
-                        0.dp,
-                        board.takeIf { hasRoomForMap },
-                    )
-                    details(Modifier.weight(1f).statusBarsPadding())
+            when {
+                maxWidth <= maxHeight -> Column {
+                    map(Modifier.weight(2f).fillMaxWidth(), 48.dp, session.walkSeconds)
+                    details(Modifier.weight(3f), null)
                 }
-            } else {
-                Column {
-                    map(Modifier.weight(2f).fillMaxWidth(), 48.dp, board)
-                    details(Modifier.weight(3f))
+                maxWidth >= 480.dp -> Row {
+                    map(Modifier.weight(1f).fillMaxHeight(), 0.dp, session.walkSeconds)
+                    details(Modifier.weight(1f).statusBarsPadding(), null)
                 }
+                // Half of a small window, as on a split screen, has room for the map or the time to leave, but is too
+                // narrow for the other texts, and for the walk time beside the map's back button.
+                else -> details(Modifier) { map(it, 0.dp, null) }
             }
         }
     }
@@ -170,7 +168,10 @@ private fun currentTime(): State<Instant> = produceState(Clock.System.now()) {
     }
 }
 
-/** What there is to know, the most important first. Scrolls when it is too tall. */
+/**
+ * What there is to know, the most important first. Scrolls when it is too tall. The time to leave shares its width with
+ * [besideTime], if there is one.
+ */
 @Composable
 private fun Details(
     session: AlarmSession,
@@ -178,23 +179,48 @@ private fun Details(
     now: Instant,
     onFollowNext: () -> Unit,
     modifier: Modifier,
+    besideTime: (@Composable (Modifier) -> Unit)?,
 ) = BoxWithConstraints(modifier) {
     val room = maxHeight
+    val width = maxWidth
     Column(
-        Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = room).padding(horizontal = 20.dp),
-        Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = room),
+        Arrangement.spacedBy(12.dp, if (besideTime == null) Alignment.CenterVertically else Alignment.Top),
         Alignment.CenterHorizontally,
     ) {
-        val width = this@BoxWithConstraints.maxWidth - 40.dp
-        if (countdown.minutesToLeave == null) {
-            // A third of the width has room for the longer word.
-            LeaveNow(minOf(92.dp, room * 0.3f, width / 3))
+        if (besideTime == null) {
+            TimeToLeave(session, countdown, now, width - 40.dp, room)
         } else {
-            val whole = session.leaveAt - session.startedAt
-            Ring(countdown, (session.leaveIn(now) / whole).toFloat(), minOf(260.dp, width, room * 0.6f))
+            // Leaves room for the departure below, unless that would make the map too low to show the walk.
+            Box(Modifier.fillMaxWidth().heightIn(min = maxOf(room * 0.7f, minOf(room, 160.dp)))) {
+                Row(Modifier.matchParentSize()) {
+                    besideTime(Modifier.weight(1f).fillMaxHeight())
+                    Spacer(Modifier.weight(1f))
+                }
+                Box(Modifier.align(Alignment.CenterEnd).width(width / 2).statusBarsPadding(), Alignment.Center) {
+                    TimeToLeave(session, countdown, now, width / 2 - 24.dp, room)
+                }
+            }
         }
-        Notices(countdown, session.dropAlert(now), onFollowNext)
-        Departure(session, countdown, now)
+        Column(
+            Modifier.padding(horizontal = 20.dp),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterHorizontally,
+        ) {
+            Notices(countdown, session.dropAlert(now), onFollowNext)
+            Departure(session, countdown, now)
+        }
+    }
+}
+
+@Composable
+private fun TimeToLeave(session: AlarmSession, countdown: Countdown, now: Instant, width: Dp, room: Dp) {
+    if (countdown.minutesToLeave == null) {
+        // A third of the width has room for the longer word.
+        LeaveNow(minOf(92.dp, room * 0.3f, width / 3))
+    } else {
+        val whole = session.leaveAt - session.startedAt
+        Ring(countdown, (session.leaveIn(now) / whole).toFloat(), minOf(260.dp, width, room * 0.6f))
     }
 }
 
@@ -371,10 +397,10 @@ private fun EndButton(isActive: Boolean, onEnd: () -> Unit) {
 
 /** The way back to the alarm, above the rest of the app. */
 @Composable
-internal fun AlarmBar(session: AlarmSession, onOpen: () -> Unit) {
+internal fun AlarmBar(session: AlarmSession, mayBeLate: Boolean, onOpen: () -> Unit) {
     val now by currentTime()
-    // The title says nothing about being late.
-    val title = session.countdown(now, mayBeLate = false).title(LocalResources.current)
+    val resources = LocalResources.current
+    val countdown = session.countdown(now, mayBeLate)
     Surface(
         Modifier.fillMaxWidth()
             .clickable(onClickLabel = stringResource(R.string.alarm_open), role = Role.Button, onClick = onOpen),
@@ -385,7 +411,11 @@ internal fun AlarmBar(session: AlarmSession, onOpen: () -> Unit) {
             start = {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_bell), contentDescription = null, Modifier.size(20.dp))
-                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Column {
+                        Text(countdown.title(resources), style = MaterialTheme.typography.titleMedium)
+                        session.dropAlert(now)?.let { WarningLabel(it.title(resources), color = LocalContentColor.current) }
+                        countdown.warnings(resources)?.let { WarningLabel(it, color = LocalContentColor.current) }
+                    }
                 }
             },
             end = { LineBadges(session.followed.departure.lines, session.mode) },
