@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Point
 import android.graphics.Rect
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -14,6 +15,8 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.rules.Timeout
+import java.io.File
+import java.time.LocalDateTime
 import java.util.regex.Pattern
 import kotlin.math.min
 
@@ -100,6 +103,21 @@ class Phone {
     /** `walking` or `northern`. */
     fun leaveOutPathOf(leg: String) = shell("settings put global leave_now_test_no_path $leg")
 
+    /**
+     * Of every journey, by the 73 from `Test Stop` to `Other Stop`, or on foot all the way without [firstBus], which is
+     * London time.
+     */
+    fun letFirstWalkBe(metres: Int, firstBus: LocalDateTime? = null) {
+        shell("settings put global leave_now_test_walk_metres $metres")
+        if (firstBus == null) {
+            shell("settings delete global leave_now_test_first_bus")
+        } else {
+            shell("settings put global leave_now_test_first_bus $firstBus")
+        }
+    }
+
+    fun failAddressSearches() = shell("settings put global leave_now_test_answer_addresses error")
+
     fun setPosition(position: Position) =
         shell("settings put global leave_now_test_position ${position.latitude},${position.longitude}")
 
@@ -138,12 +156,52 @@ class Phone {
     }
 
     /** Opens the app as if for the first time that day, with nothing loaded. */
-    fun restartApp() {
+    fun restartApp(whileStopped: () -> Unit = {}) {
         goHome()
         // The key press returns at once. A kill and a new start must not overtake the change to the home screen.
         waitFor("the app to leave the front") { !isInFront(APP) }
         killApp()
+        whileStopped()
         openApp()
+    }
+
+    /** Without its key the app cannot read its database, as when Android Keystore fails for a while. */
+    fun hideDatabaseKey() = moveInApp(DATABASE_KEY, HIDDEN_DATABASE_KEY)
+
+    fun restoreDatabaseKey() = moveInApp(HIDDEN_DATABASE_KEY, DATABASE_KEY)
+
+    private fun moveInApp(from: String, to: String) {
+        shell("run-as $APP mv $from $to")
+        check(shell("run-as $APP ls $to").trim() == to) { "$from was not moved to $to" }
+    }
+
+    /** Before the app first opens. The database is of a version from before it was encrypted. */
+    fun installDatabase(database: File) {
+        shell("run-as $APP mkdir -p databases")
+        val command = "run-as $APP dd of=databases/leave-now.db"
+        val (output, input) = automation.executeShellCommandRw(command)
+        ParcelFileDescriptor.AutoCloseOutputStream(input).use { it.write(database.readBytes()) }
+        ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() } // Ends when the command does.
+        val size = shell("run-as $APP stat -c %s databases/leave-now.db").trim()
+        check(size == "${database.length()}") { "The database was not copied: $size" }
+    }
+
+    /** Runs [test] with the phone in another time zone. */
+    fun inTimeZone(zone: String, test: () -> Unit) {
+        val before = timeZone
+        setTimeZone(zone)
+        try {
+            test()
+        } finally {
+            setTimeZone(before.ifEmpty { "GMT" })
+        }
+    }
+
+    private val timeZone get() = shell("getprop persist.sys.timezone").trim()
+
+    private fun setTimeZone(zone: String) {
+        shell("cmd alarm set-timezone $zone")
+        waitFor("the time zone to change") { timeZone == zone }
     }
 
     /** For what works today. See [expect] for what does not yet. */
@@ -256,7 +314,7 @@ class Phone {
      * Taps until [next] is on the screen and returns it. Android drops a tap on a window that is shown but not ready
      * for touches yet.
      */
-    private fun tapUntil(next: BySelector, button: BySelector): UiObject2 {
+    fun tapUntil(next: BySelector, button: BySelector): UiObject2 {
         repeat(PATIENCE_MILLIS.toInt() / 10_000) {
             try {
                 device.findObject(button)?.click()
@@ -301,13 +359,22 @@ class Phone {
         tapUntil(setAlarmButton, By.textStartsWith("Test Stop"))
     }
 
+    /** Of the stop that is open: its name, its exact walk time and its extra time to get in. */
+    fun savedFields(): List<String> {
+        val field = By.clazz("android.widget.EditText")
+        tapUntil(field, By.desc("Edit stop"))
+        return findAll(field).map { it.text.orEmpty() }
+    }
+
+    fun findAll(selector: BySelector): List<UiObject2> = device.findObjects(selector)
+
     /**
      * From the home screen, and back to it. The test's TfL knows `Test Stop` and `Other Stop`. Without [walkSeconds]
      * the walk time depends on the position.
      */
     fun saveStop(name: String, walkSeconds: Int?) {
         find(By.text("Add stop"))
-        tapUntil(By.clazz("android.widget.EditText"), By.text("Add stop")).text = "Test"
+        tapUntil(By.clazz("android.widget.EditText"), By.text("Add stop")).text = name.substringBefore(' ')
         tapUntil(By.text(name), By.text("Search"))
         tapUntil(By.text("Save stop"), By.text(name))
         val (nameField, walkField) = device.findObjects(By.clazz("android.widget.EditText"))
@@ -331,12 +398,13 @@ class Phone {
 
     /** From the home screen, from where the phone is to Canary Wharf. */
     fun planJourney() {
-        tapUntil(By.text("From"), By.text("Where to?"))
-        tapUntil(By.text("Current location"), By.text("From")).click()
-        find(By.text("Choose a place")) // The screen before has a text field too.
-        tapUntil(By.clazz("android.widget.EditText"), By.text("To")).text = "Canary Wharf"
-        tap("Use “Canary Wharf” as an address or place")
-        tapUntil(By.textContains("Northern"), By.text("Plan"))
+        with(JourneyPlanner(this)) {
+            open()
+            startAtCurrentLocation()
+            endAtStop("Canary Wharf")
+            plan()
+        }
+        find(By.textContains("Northern"))
     }
 
     /** The option is below the map, which may name the line too. */
@@ -354,8 +422,13 @@ class Phone {
         private const val SETTLED_AFTER_MILLIS = 3_000L
 
         private const val OTHER_STOP_ID = "490000130X"
-        private val TEST_SETTINGS =
-            listOf("offline", "arrival_before_buffer", "buses", "answer_$OTHER_STOP_ID", "position", "no_path")
+        private val TEST_SETTINGS = listOf(
+            "offline", "arrival_before_buffer", "buses", "answer_$OTHER_STOP_ID", "answer_addresses", "position",
+            "no_path", "walk_metres", "first_bus",
+        )
+
+        private const val DATABASE_KEY = "no_backup/leave-now.key"
+        private const val HIDDEN_DATABASE_KEY = "no_backup/hidden.key"
 
         /**
          * Clearing an open app removes its task, and one second later Android may kill whatever process the app then

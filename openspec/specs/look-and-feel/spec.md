@@ -8,7 +8,7 @@ The user glances at the app on the way out of the door. The minutes until they m
 
 ### Requirement: Time to leave comes first
 
-Wherever a catchable departure is shown with a known walk time, the app SHALL show the minutes until the user must leave more prominently than the minutes until it arrives. The home screen SHALL show this for the next catchable departure of each saved stop whose walk time is known. A stop without that number SHALL say why: its departures could not be read, none can be caught, or its walk time is unknown. One stop's failure MUST NOT hide the others.
+Wherever a catchable departure is shown with a known walk time, the app SHALL show the minutes until the user must leave more prominently than the minutes until it arrives. A journey planned for a chosen time is the exception: it shows the clock time to leave instead, as `journey-planning` says. The home screen SHALL show this for the next catchable departure of each saved stop whose walk time is known. A stop without that number SHALL say why: its departures could not be read, none can be caught, or its walk time is unknown. One stop's failure MUST NOT hide the others.
 
 #### Scenario: Home screen
 - GIVEN a saved stop with a walk time and buffer of 5 minutes and its next catchable bus 7 minutes away
