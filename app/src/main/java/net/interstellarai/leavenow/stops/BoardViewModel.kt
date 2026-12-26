@@ -42,9 +42,9 @@ class BoardViewModel(
 
     /** Keeps the board up to date until cancelled, which the screen does as soon as it is not visible. */
     suspend fun show(stop: SavedStop) = coroutineScope {
-        // The user may have moved, or corrected a rejected key, since this stop was last shown.
+        // The user may have moved since. A failure stays, so that departures from before it do not pass for live.
         mutableState.update { shown ->
-            shown?.showing(stop)?.copy(failure = null, location = null, servedFailed = false) ?: BoardState(stop)
+            shown?.showing(stop)?.copy(location = null, servedFailed = false) ?: BoardState(stop)
         }
         launch { settings.collect { latest -> updateBoard { it.copy(settings = latest) } } }
         launch {

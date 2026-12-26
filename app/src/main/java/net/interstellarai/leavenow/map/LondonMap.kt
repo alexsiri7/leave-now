@@ -56,8 +56,9 @@ import org.maplibre.android.style.sources.GeoJsonSource
 
 /**
  * A map of London out of the app itself. It opens with [camera] clear of the lowest [coveredBelow] and the highest
- * [coveredAbove], which something else lies over, and follows it until the user moves the map. [description] is what a
- * screen reader says for it. [onChoose] gets the index of the marker that was tapped.
+ * [coveredAbove], which something else lies over, and follows it until the user moves the map. When the map cannot show
+ * all of [camera], it takes [closerCamera] instead. [description] is what a screen reader says for it. [onChoose] gets
+ * the index of the marker that was tapped.
  */
 @Composable
 internal fun LondonMap(
@@ -70,6 +71,7 @@ internal fun LondonMap(
     coveredBelow: Dp,
     onChoose: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
+    closerCamera: MapCamera = camera,
 ) {
     // MapLibre's native code runs on Android only, so previews and JVM tests get the room for the map and no map.
     if (LocalInspectionMode.current) {
@@ -103,11 +105,12 @@ internal fun LondonMap(
     val density = LocalDensity.current
     var movedByUser by remember(view) { mutableStateOf(false) }
     MapTouches(map, onMove = { movedByUser = true }, onChoose)
-    LaunchedEffect(map, camera, coveredAbove, coveredBelow) {
+    LaunchedEffect(map, camera, closerCamera, coveredAbove, coveredBelow) {
         // Posted, so that the view has its size, which decides the zoom.
         view.post {
-            if (movedByUser) return@post
-            val room = with(density) {
+            val openMap = map
+            if (openMap == null || movedByUser) return@post
+            with(density) {
                 val beside = maxOf(labelRoomBeside.toDp(), informationMargin + mapButtonSize + markerRoom)
                 val (left, right) = fitted(beside.toPx(), beside.toPx(), view.width)
                 val (top, bottom) = fitted(
@@ -115,9 +118,13 @@ internal fun LondonMap(
                     (coveredBelow + markerRoom).toPx(),
                     view.height,
                 )
-                intArrayOf(left, top, right, bottom)
+                fun around(area: MapCamera) =
+                    CameraUpdateFactory.newLatLngBounds(area.toBounds(), left, top, right, bottom)
+                val whole = around(camera)
+                // MapLibre stops at the lowest zoom, also for what would need a lower one.
+                val zoom = whole.getCameraPosition(openMap)?.zoom ?: return@post
+                openMap.moveCamera(if (zoom > LOWEST_ZOOM) whole else around(closerCamera))
             }
-            map?.moveCamera(CameraUpdateFactory.newLatLngBounds(camera.toBounds(), room[0], room[1], room[2], room[3]))
         }
     }
     Box(modifier.semantics { contentDescription = description }) {
@@ -125,6 +132,9 @@ internal fun LondonMap(
         MapInformation(Modifier.align(Alignment.BottomEnd).padding(bottom = coveredBelow).padding(informationMargin))
     }
 }
+
+/** The map data in the app has nothing for lower zooms. */
+private const val LOWEST_ZOOM = 7.0
 
 /** More than a marker reaches from its place. */
 private val markerRoom = 12.dp
@@ -185,7 +195,7 @@ private fun rememberMapView(loadColour: Color): MapView {
             .compassEnabled(false)
             .rotateGesturesEnabled(false)
             .tiltGesturesEnabled(false)
-            .minZoomPreference(7.0)
+            .minZoomPreference(LOWEST_ZOOM)
             .maxZoomPreference(18.0)
             .foregroundLoadColor(loadColour.toArgb())
         MapView(context, options).apply {

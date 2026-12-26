@@ -155,6 +155,7 @@ private fun WalkMap(state: BoardState, onBack: () -> Unit, onEdit: () -> Unit, m
     var controlsHeight by remember { mutableIntStateOf(0) }
     LondonMap(
         camera = cameraAround(walk?.points ?: listOf(stop.place)),
+        closerCamera = cameraAround(listOf(stop.place)),
         markers = listOf(MapMarker(stop.place, modeColour(stop.mode), label = null)),
         lines = listOfNotNull(
             walk?.let { MapLine(it.points, colour, if (it.followsStreets) MapLine.Look.Dots else MapLine.Look.Dashes) },

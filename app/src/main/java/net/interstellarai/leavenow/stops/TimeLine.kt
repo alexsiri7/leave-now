@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.tfl.TransportMode
-import net.interstellarai.leavenow.ui.LineBadge
+import net.interstellarai.leavenow.ui.LineBadges
 import net.interstellarai.leavenow.ui.lineColours
 import net.interstellarai.leavenow.walk.wholeMinutes
 import kotlin.math.ceil
@@ -35,7 +35,7 @@ private val stemHeight = 12.dp
 private val badgeGap = 4.dp
 private const val BADGE_ROWS = 3
 
-private class Upcoming(val badge: String, val secondsLeft: Long, val catchable: Boolean?)
+private class Upcoming(val lines: List<String>, val secondsLeft: Long, val catchable: Boolean?)
 
 /**
  * The [rows] that are still to come and have a live time, along a line from now on. The first [walkSeconds] of it,
@@ -45,7 +45,7 @@ private class Upcoming(val badge: String, val secondsLeft: Long, val catchable: 
 @Composable
 internal fun TimeLine(rows: List<BoardState.Row>, mode: TransportMode, walkSeconds: Int?) {
     val departures = rows.mapNotNull { row ->
-        row.secondsLeft?.takeIf { it >= 0 }?.let { Upcoming(row.departure.lines.joinToString(" · "), it, row.catchable) }
+        row.secondsLeft?.takeIf { it >= 0 }?.let { Upcoming(row.departure.lines, it, row.catchable) }
     }
     if (departures.isEmpty()) return
     val last = departures.maxOf { it.secondsLeft }
@@ -66,11 +66,12 @@ private fun minutesShown(seconds: Long): Int = ceil(seconds * 1.1 / 60).toInt().
 private fun description(departures: List<Upcoming>, walkSeconds: Int?): String {
     val walk = walkSeconds?.let { stringResource(R.string.time_line_walk, wholeMinutes(it)) }
     val each = departures.map { departure ->
+        val names = departure.lines.joinToString(" · ")
         val minutes = departure.secondsLeft / 60
         val arrival = if (minutes == 0L) {
-            stringResource(R.string.time_line_due, departure.badge)
+            stringResource(R.string.time_line_due, names)
         } else {
-            stringResource(R.string.time_line_departure, departure.badge, minutes)
+            stringResource(R.string.time_line_departure, names, minutes)
         }
         val verdict = when (departure.catchable) {
             true -> R.string.time_line_catchable
@@ -95,10 +96,11 @@ private fun Line(departures: List<Upcoming>, mode: TransportMode, walkSeconds: I
             {
                 for (departure in departures) {
                     // The darkest colours do not show on the dark theme's background.
-                    Box(Modifier.background(if (dark) colors.outline else lineColours(mode, departure.badge).background))
+                    val colour = if (dark) colors.outline else lineColours(mode, departure.lines.first()).background
+                    Box(Modifier.background(colour))
                 }
             },
-            { for (departure in departures) LineBadge(departure.badge, mode, hollow = departure.catchable == false) },
+            { for (departure in departures) LineBadges(departure.lines, mode, hollow = departure.catchable == false) },
             {
                 Label(stringResource(R.string.time_line_now), colors.onSurface)
                 Label(stringResource(R.string.board_minutes, minutes), colors.onSurfaceVariant)
