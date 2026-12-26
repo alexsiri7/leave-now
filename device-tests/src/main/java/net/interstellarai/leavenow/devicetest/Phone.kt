@@ -209,7 +209,7 @@ class Phone {
 
     fun screenPng(): String {
         val bytes = java.io.ByteArrayOutputStream()
-        checkNotNull(automation.takeScreenshot()).compress(Bitmap.CompressFormat.PNG, 100, bytes)
+        Bitmap.createBitmap(checkNotNull(automation.takeScreenshot()), 0, 120, 320, 200).compress(Bitmap.CompressFormat.PNG, 100, bytes)
         return android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
     }
 
