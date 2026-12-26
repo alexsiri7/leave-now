@@ -7,7 +7,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.RuleChain
 import java.util.regex.Pattern
 import kotlin.math.abs
 
@@ -17,7 +16,7 @@ import kotlin.math.abs
  */
 class OnDeviceDataTest {
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(ExpectedToFailRule()).around(Phone.timeLimit())
+    val timeLimit = Phone.timeLimit()
 
     private val phone = Phone()
 
@@ -66,7 +65,6 @@ class OnDeviceDataTest {
     }
 
     @Test
-    @ExpectedToFail("#71")
     fun readingTheExplanation() {
         phone.openApp()
         phone.openLocationSettings()
