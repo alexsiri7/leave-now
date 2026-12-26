@@ -15,7 +15,6 @@ import net.interstellarai.leavenow.walk.WalkDistance
 import net.interstellarai.leavenow.walk.isCatchable
 import net.interstellarai.leavenow.walk.savedStopWalkSeconds
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** The user has not moved further than this from where a street walk starts, for it to still be theirs. */
@@ -162,10 +161,9 @@ data class BoardState(
             if (departure.status != Departure.Status.Expected) return@map Row(departure, null, catchable = false)
             val secondsLeft = secondsLeft(departure, now)
             if (walkSeconds == null || settings == null) return@map Row(departure, secondsLeft, catchable = null)
-            val timeLeft = departure.time - now
-            val catchable = isCatchable(timeLeft, walkSeconds, settings.bufferSeconds)
-            val leaveIn = timeLeft - walkSeconds.seconds - settings.bufferSeconds.seconds
-            Row(departure, secondsLeft, catchable, leaveIn.inWholeMinutes.takeIf { catchable })
+            val catchable = isCatchable(departure.time - now, walkSeconds, settings.bufferSeconds)
+            val leaveIn = if (catchable) alarmFor(departure, now)?.leaveIn(now) else null
+            Row(departure, secondsLeft, catchable, leaveIn?.inWholeMinutes)
         }
     }
 }
