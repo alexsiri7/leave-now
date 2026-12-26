@@ -123,7 +123,7 @@ class MapsTest {
     private fun walkOnMap() = try {
         findWalk()
     } catch (e: AssertionError) {
-        throw AssertionError("${e.message}\n" + phone.shell("logcat -d -t 80 -s LDBG Mbgl MapLibre").takeLast(20000))
+        throw AssertionError("${e.message}\n" + phone.shell("logcat -d -s LDBG Mbgl MapLibre").takeLast(20000))
     }
 
     private fun findWalk() = phone.expectOnMap("a line from the position to the stop", stopName) { map ->
