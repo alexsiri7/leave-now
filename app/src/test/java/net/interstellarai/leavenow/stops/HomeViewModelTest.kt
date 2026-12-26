@@ -17,6 +17,7 @@ import net.interstellarai.leavenow.settings.PaceProfile
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.BoardState.ToLeave
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.StreetWalk
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
@@ -35,6 +36,7 @@ class HomeViewModelTest {
         Settings(PaceProfile.entries.associateWith { it.defaultMetresPerSecond }, PaceProfile.Normal, 60, null),
     )
     private val here = Coordinates(51.501, -0.1)
+    private val streetWalks = MutableStateFlow(emptyMap<String, StreetWalk>())
     private val bus = Departure(listOf("87"), "Aldwych", emptyList(), start + 20.minutes)
 
     /** The milliseconds since the start of the test at which each request was sent. */
@@ -54,6 +56,7 @@ class HomeViewModelTest {
         },
         requestsInLastMinute = { requests.count { currentTime - it < 60_000 } },
         readLocation = { LocationResult.Found(here) },
+        streetWalks,
         settings,
         now = { clock() },
     )
@@ -128,5 +131,23 @@ class HomeViewModelTest {
         show(home, stop("A"))
 
         assertEquals(here, home.state.value.position)
+    }
+
+    @Test
+    fun `the street walk that an open stop got from here also counts at home, but not one from elsewhere`() = runTest {
+        val home = home()
+        val measured = stop("A").copy(exactWalkSeconds = null)
+        val elsewhere = Coordinates(51.502, -0.1)
+        show(home, measured)
+        // 111.19 m in a straight line, 139 m by street.
+        assertEquals(BoardState.Walk.Known(96), home.state.value.boardOf(measured).walk)
+
+        streetWalks.value = mapOf("A" to StreetWalk(here, 290.0, emptyList()))
+        wait(1)
+        assertEquals(BoardState.Walk.Known(200), home.state.value.boardOf(measured).walk)
+
+        streetWalks.value = mapOf("A" to StreetWalk(elsewhere, 290.0, emptyList()))
+        wait(1)
+        assertEquals(BoardState.Walk.Known(96), home.state.value.boardOf(measured).walk)
     }
 }

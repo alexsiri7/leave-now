@@ -275,6 +275,11 @@ class Phone {
 
     private fun tapDescription(description: String) = find(By.desc(description)).click()
 
+    /** Of the first departure on an open stop. A screen reader also hears when that means leaving. */
+    private val setAlarmButton = By.desc(Pattern.compile("Set alarm.*"))
+
+    fun setAlarm() = find(setAlarmButton).click()
+
     /** Leaves the board of a stop open where the only bus must be left for in [leaveInSeconds]. */
     fun openBoard(leaveInSeconds: Int, walkSeconds: Int = 60) {
         openApp()
@@ -282,7 +287,7 @@ class Phone {
         // Only now, because getting here can take a slow emulator minutes.
         val beforeBuffer = System.currentTimeMillis() + (leaveInSeconds + walkSeconds) * 1000L
         shell("settings put global leave_now_test_arrival_before_buffer $beforeBuffer")
-        tapUntil(By.text("Set alarm"), By.textStartsWith("Test Stop"))
+        tapUntil(setAlarmButton, By.textStartsWith("Test Stop"))
     }
 
     /**
@@ -301,7 +306,7 @@ class Phone {
     }
 
     /** From the home screen. */
-    fun openStop(name: String) = tapUntil(By.text("Edit stop"), By.text(name))
+    fun openStop(name: String) = tapUntil(By.desc("Edit stop"), By.text(name))
 
     /** From the home screen, to what settings say about location, which is at their end. */
     fun openLocationSettings() {

@@ -2,8 +2,10 @@ package net.interstellarai.leavenow.ui
 
 import android.app.Application
 import android.os.Looper
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalInspectionMode
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +23,7 @@ import net.interstellarai.leavenow.stops.BoardViewModel
 import net.interstellarai.leavenow.stops.BootClockTime
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.stops.SavedStopDao
+import net.interstellarai.leavenow.stops.StreetWalks
 import net.interstellarai.leavenow.stops.WalkRecording
 import net.interstellarai.leavenow.stops.WalkRecordingViewModel
 import net.interstellarai.leavenow.storage.EncryptedFile
@@ -89,12 +92,17 @@ class LineStatusOnScreensTest {
             loadDepartures = { _, _ -> departures },
             loadLines = { _, _ -> lines() },
             readLocation = { LocationResult.Refused },
+            StreetWalks { _, _ -> null },
             flowOf(briskSettings),
             statuses,
         )
         val file = EncryptedFile("walk", WalkRecording.serializer(), { folder.root }, testCipher())
         val recording = WalkRecordingViewModel(file, NoDao, flowOf(emptyList())) { BootClockTime(1, 1.hours) }
-        return shown { Board(stop, board, recording, {}, {}, {}, {}) }.keys
+        return shown {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                Board(stop, board, recording, {}, {}, {}, {})
+            }
+        }.keys
     }
 
     private fun journeys(statuses: LineStatuses): Set<String> {

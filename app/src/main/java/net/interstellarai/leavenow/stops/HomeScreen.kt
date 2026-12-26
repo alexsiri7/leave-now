@@ -47,7 +47,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.dataAge
-import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.map.LondonMap
 import net.interstellarai.leavenow.map.MapMarker
 import net.interstellarai.leavenow.map.MarkerLabel
@@ -216,12 +215,10 @@ private fun marker(stop: SavedStop, toLeave: ToLeave): MapMarker {
     val colours = lineColours(stop.mode, badge)
     val note = (toLeave as? ToLeave.In)?.minutes?.let { minutes ->
         if (minutes == 0L) {
-            stringResource(R.string.leave_in_under_a_minute_on_map)
+            stringResource(R.string.leave_in_under_a_minute_short)
         } else {
-            stringResource(R.string.leave_in_on_map, minutes)
+            stringResource(R.string.leave_in_short, minutes)
         }
     }
     return MapMarker(stop.place, colours.background, MarkerLabel(badge, colours, note))
 }
-
-private val SavedStop.place get() = Coordinates(latitude, longitude)

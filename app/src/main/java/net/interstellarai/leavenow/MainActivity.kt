@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
                     app.tfl::departures,
                     app.tfl::requestsInLastMinute,
                     app::readLocation,
+                    app.streetWalks.state,
                     app.settings.settings,
                 )
             }
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
                     app.tfl::departures,
                     app.tfl::lines,
                     app::readLocation,
+                    app.streetWalks,
                     app.settings.settings,
                     app.lineStatuses,
                 )

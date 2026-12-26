@@ -82,7 +82,6 @@ class LookAndFeelTest {
     }
 
     @Test
-    @ExpectedToFail("#65")
     fun oneTooSoon() {
         phone.openApp()
         saveStop("Test Stop")
@@ -136,7 +135,7 @@ class LookAndFeelTest {
         phone.allowNotifications()
         phone.allowExactAlarms()
         phone.openBoard(leaveInSeconds = 120)
-        phone.tap("Set alarm")
+        phone.setAlarm()
         phone.find(By.text("Cancel alarm"))
         phone.goHome()
         phone.openApp()

@@ -105,7 +105,6 @@ class MapsTest {
     }
 
     @Test
-    @ExpectedToFail("#65")
     fun tflGivesNoPath() {
         phone.allowLocation()
         phone.setPosition(nearTestStop)

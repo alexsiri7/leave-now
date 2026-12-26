@@ -16,6 +16,7 @@ import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.REFRESH_EVERY
+import net.interstellarai.leavenow.tfl.StreetWalk
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
@@ -47,6 +48,8 @@ class HomeViewModel(
     private val loadDepartures: suspend (naptanId: String, mode: TransportMode) -> List<Departure>,
     private val requestsInLastMinute: () -> Int,
     private val readLocation: suspend () -> LocationResult,
+    /** What open stops have asked TfL for. This screen may not send the position to ask itself. */
+    private val streetWalks: StateFlow<Map<String, StreetWalk>>,
     private val settings: Flow<Settings>,
     private val now: () -> Instant = Clock.System::now,
 ) : ViewModel() {
@@ -60,6 +63,9 @@ class HomeViewModel(
             shown.copy(boards = stops.associate { it.naptanId to shown.boardOf(it).copy(location = null) })
         }
         launch { settings.collect { latest -> updateBoards { it.copy(settings = latest) } } }
+        launch {
+            streetWalks.collect { walks -> updateBoards { it.copy(streetWalk = walks[it.stop.naptanId]) } }
+        }
         launch {
             // Also when every stop has an exact walk time, because the map shows it.
             val location = readLocation()

@@ -17,8 +17,8 @@
     <string name="where_to">Where to?</string>
     <string name="leave_in_title">Leave in</string>
     <string name="leave_in_under_a_minute">&lt;1 min</string>
-    <string name="leave_in_on_map">Leave in %d</string>
-    <string name="leave_in_under_a_minute_on_map">Leave in &lt;1</string>
+    <string name="leave_in_short">Leave in %d</string>
+    <string name="leave_in_under_a_minute_short">Leave in &lt;1</string>
     <string name="leave_in_unread">Could not read departures from TfL</string>
     <string name="leave_in_no_location">This phone gave no location</string>
     <string name="leave_in_loading">Loading…</string>
@@ -28,6 +28,9 @@
     <string name="map_information">Map information</string>
     <string name="map_credit">Map data © OpenStreetMap contributors, under the Open Database License</string>
 
+    <string name="board_map">Map of %s</string>
+    <string name="board_map_with_walk">Map of the walk to %s</string>
+    <string name="board_live">Live</string>
     <string name="board_walk">Walk time %1$d s, plus %2$d s buffer.</string>
     <string name="board_walk_working_out">Working out your walk time…</string>
     <string name="board_location_refused">Walk time unknown, because precise location is not allowed. Allow it in Settings, or edit this stop to set an exact walk time.</string>
@@ -37,7 +40,8 @@
     <string name="board_retrying">Retrying automatically.</string>
     <string name="board_empty">No live departures.</string>
     <string name="board_destination_unknown">Destination unknown</string>
-    <string name="board_catchable">Catchable</string>
+    <string name="board_too_soon">Too soon</string>
+    <string name="walk">Walk</string>
     <string name="board_minutes">%d min</string>
     <string name="board_due">Due</string>
     <string name="board_time_passed">Time passed</string>
@@ -45,6 +49,13 @@
     <string name="board_no_estimate">Delayed, no estimate</string>
     <string name="board_scheduled">Scheduled %s</string>
 
+    <string name="time_line_walk">Your walk takes %d min with the buffer.</string>
+    <string name="time_line_departure">%1$s in %2$d min</string>
+    <string name="time_line_due">%s due</string>
+    <string name="time_line_too_soon">%s, too soon.</string>
+    <string name="time_line_catchable">%s, can be caught.</string>
+    <string name="time_line_unjudged">%s.</string>
+    <string name="time_line_now">Now</string>
     <string name="line_status_unavailable">Line status is unavailable.</string>
     <string name="line_status_others_unavailable">Line status is unavailable for lines not listed here.</string>
     <string name="line_status_checking">Checking line status…</string>
@@ -66,6 +77,8 @@
     <string name="recording_not_stored">This phone could not store the start of your walk, so it is not being timed. Try again.</string>
 
     <string name="alarm_set">Set alarm</string>
+    <string name="alarm_set_leave_in">Set alarm: leave in %d min</string>
+    <string name="alarm_set_leave_soon">Set alarm: leave in less than 1 min</string>
     <string name="alarm_cancel">Cancel alarm</string>
     <string name="alarm_stop">Stop</string>
     <string name="alarm_leave_in">Leave in %d min</string>

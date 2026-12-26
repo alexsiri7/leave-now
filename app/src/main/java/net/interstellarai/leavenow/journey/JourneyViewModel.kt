@@ -17,6 +17,7 @@ import net.interstellarai.leavenow.journey.Screen.PickPlace
 import net.interstellarai.leavenow.journey.Screen.Results
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
+import net.interstellarai.leavenow.location.toQuery
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.Departure
@@ -28,7 +29,6 @@ import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.keepRefreshing
-import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -216,8 +216,6 @@ class JourneyViewModel(
 }
 
 /** Coordinates rather than an ID: TfL does not accept an interchange's, and leaves out the walk from a stop's. */
-internal fun Coordinates.toQuery() = String.format(Locale.ROOT, "%.6f,%.6f", latitude, longitude)
-
 private fun Place.query(here: Coordinates?) = when (this) {
     Place.CurrentLocation -> checkNotNull(here) { "Location not read" }.toQuery()
     is Place.Named -> query

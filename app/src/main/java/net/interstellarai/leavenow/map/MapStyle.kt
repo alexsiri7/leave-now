@@ -17,7 +17,7 @@ internal const val LABEL_LAYER = "marker-label"
 
 /** Properties of what is in [MARKERS] and [LINES]. */
 internal const val COLOUR = "colour"
-internal const val DASHED = "dashed"
+internal const val LOOK = "look"
 
 /** Which of the markers it is. */
 internal const val INDEX = "index"
@@ -77,8 +77,8 @@ internal fun mapStyle(colours: MapColours): String {
          "paint": {"text-color": "${colours.label.toCss()}", "text-halo-color": "${colours.labelEdge.toCss()}",
                    "text-halo-width": 1.5}}"""
     val alongStreet = """"symbol-placement": "line", "text-size": 12, "symbol-spacing": 300"""
-    fun added(id: String, filter: String, dashes: String) = """
-        {"id": "$id", "type": "line", "source": "$LINES", "filter": $filter,
+    fun added(look: MapLine.Look, dashes: String = "") = """
+        {"id": "line-${look.name}", "type": "line", "source": "$LINES", "filter": ["==", ["get", "$LOOK"], "${look.name}"],
          "layout": {"line-cap": "round", "line-join": "round"},
          "paint": {"line-color": ["get", "$COLOUR"], "line-width": 5$dashes}}"""
     return """
@@ -102,8 +102,9 @@ internal fun mapStyle(colours: MapColours): String {
            ${names("minor-name", "roads", minor, alongStreet, """"minzoom": 14""")},
            ${names("major-name", "roads", major, alongStreet, """"minzoom": 13""")},
            ${names("place-name", "places", """["has", "name"]""", """"text-size": 14""", """"maxzoom": 14""")},
-           ${added("solid-line", """["!", ["get", "$DASHED"]]""", "")},
-           ${added("dashed-line", """["get", "$DASHED"]""", """, "line-dasharray": [0.1, 2]""")},
+           ${added(MapLine.Look.Solid)},
+           ${added(MapLine.Look.Dots, """, "line-dasharray": [0.1, 2]""")},
+           ${added(MapLine.Look.Dashes, """, "line-dasharray": [2, 2]""")},
            {"id": "position-halo", "type": "circle", "source": "$POSITION",
             "paint": {"circle-color": "$POSITION_BLUE", "circle-radius": 22, "circle-opacity": 0.18}},
            {"id": "position", "type": "circle", "source": "$POSITION",

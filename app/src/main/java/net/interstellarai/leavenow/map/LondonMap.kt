@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +71,11 @@ internal fun LondonMap(
     onChoose: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // MapLibre's native code runs on Android only, so previews and JVM tests get the room for the map and no map.
+    if (LocalInspectionMode.current) {
+        Box(modifier.semantics { contentDescription = description })
+        return
+    }
     val colours = if (isSystemInDarkTheme()) darkMap else lightMap
     val view = rememberMapView(colours.ground)
     val map by produceState<MapLibreMap?>(null, view) { view.getMapAsync { value = it } }

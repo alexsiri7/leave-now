@@ -22,6 +22,7 @@ import kotlinx.io.readString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.toQuery
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.minutes
@@ -119,12 +120,7 @@ class TflClient(
             )
         }
         return send(
-            request = {
-                url {
-                    appendPathSegments("Journey", "JourneyResults", places[0], "to", places[1], encodeSlash = true)
-                }
-                parameter("mode", (TransportMode.entries.map { it.tflId } + "walking").joinToString(","))
-            },
+            request = { journeyUrl(places[0], places[1], TransportMode.entries.map { it.tflId } + WALKING) },
             alsoAccepted = setOf(HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound),
         ) { response ->
             when (response.status) {
@@ -136,6 +132,23 @@ class TflClient(
                 )
             }
         }
+    }
+
+    /** Null when TfL has none, as for one of more than about 2 to 3 km. */
+    suspend fun walk(from: Coordinates, to: Coordinates): StreetWalk? = send(
+        request = { journeyUrl(from.toQuery(), to.toQuery(), listOf(WALKING)) },
+        alsoAccepted = setOf(HttpStatusCode.NotFound),
+    ) { response ->
+        when (response.status) {
+            HttpStatusCode.NotFound -> null
+            else -> tflJson.decodeFromString<ItineraryResult>(response.text())
+                .journeys.firstOrNull()?.toStreetWalk(from)
+        }
+    }
+
+    private fun HttpRequestBuilder.journeyUrl(from: String, to: String, modes: List<String>) {
+        url { appendPathSegments("Journey", "JourneyResults", from, "to", to, encodeSlash = true) }
+        parameter("mode", modes.joinToString(","))
     }
 
     /** The usual routes of a line, in both directions. Empty when TfL has none for it. */

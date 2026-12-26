@@ -17,7 +17,7 @@ class BeforeReboot {
         phone.allowExactAlarms()
         // With a walk this long the alarm still sounds, at once, if the phone takes over two minutes to restart.
         phone.openBoard(leaveInSeconds = 120, walkSeconds = 1800)
-        phone.tap("Set alarm")
+        phone.setAlarm()
         phone.find(By.text("Cancel alarm"))
     }
 }

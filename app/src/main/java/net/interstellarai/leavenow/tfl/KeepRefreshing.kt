@@ -9,21 +9,20 @@ private val FIRST_RETRY_AFTER = 5.seconds
 
 /**
  * Calls [load] again and again until cancelled, or until a failure that no retry can fix. Waits [every] after a
- * success. After any other failure each retry waits longer, until one succeeds. [load] records its own outcome, and
- * returns its failure.
+ * success. [load] records its own outcome, and returns its failure.
  */
 internal suspend fun keepRefreshing(every: Duration = REFRESH_EVERY, load: suspend () -> TflFailure?) {
+    while (retryUntilLoaded(load)) delay(every)
+}
+
+/** Each retry waits longer. False after a failure that no retry can fix. [load] is as in [keepRefreshing]. */
+internal suspend fun retryUntilLoaded(load: suspend () -> TflFailure?): Boolean {
     var retryAfter = Duration.ZERO
     while (true) {
-        val failure = load()
-        if (failure == null) {
-            retryAfter = Duration.ZERO
-            delay(every)
-        } else {
-            if (!failure.isRetried) return
-            retryAfter = nextRetry(retryAfter, failure)
-            delay(retryAfter)
-        }
+        val failure = load() ?: return true
+        if (!failure.isRetried) return false
+        retryAfter = nextRetry(retryAfter, failure)
+        delay(retryAfter)
     }
 }
 

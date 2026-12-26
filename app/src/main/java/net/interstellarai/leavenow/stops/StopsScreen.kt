@@ -56,8 +56,11 @@ fun StopsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     BackHandler(enabled = state.screen.parent != null, onBack = viewModel::back)
-    // The map on the home screen reaches the edges.
-    val margins = if (state.screen == Screen.Saved) Modifier else Modifier.statusBarsPadding().padding(16.dp)
+    // A map reaches the edges.
+    val margins = when (state.screen) {
+        Screen.Saved, is Screen.Board -> Modifier
+        is Screen.Search, is Screen.Choose, is Screen.Edit -> Modifier.statusBarsPadding().padding(16.dp)
+    }
     Column(modifier.fillMaxSize().then(margins), Arrangement.spacedBy(12.dp)) {
         when (val screen = state.screen) {
             Screen.Saved -> Home(

@@ -7,6 +7,7 @@ import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Line
+import net.interstellarai.leavenow.tfl.StreetWalk
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.linesOf
 import net.interstellarai.leavenow.walk.Pace
@@ -17,15 +18,20 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
+/** The user has not moved further than this from where a street walk starts, for it to still be theirs. */
+private const val SAME_START_WITHIN_METRES = 50
+
 data class BoardState(
     val stop: SavedStop,
     /** The last answer from TfL, kept while later requests fail. Null until the first. */
     val loaded: Loaded? = null,
     /** Why the latest request failed; null once one succeeds. */
     val failure: TflFailure? = null,
-    /** Null until read, and for a stop with an exact walk time, which needs none. */
+    /** Null until read. A stop with an exact walk time needs it only for the map. */
     val location: LocationResult? = null,
     val settings: Settings? = null,
+    /** TfL's last answer, which can be from where the user no longer is. */
+    val streetWalk: StreetWalk? = null,
     /** Every line that serves the stop, also one without departures. Null until read. */
     val served: List<Line>? = null,
     /** Whether the latest attempt to read [served] failed. */
@@ -46,7 +52,12 @@ data class BoardState(
         val secondsLeft: Long?,
         /** Null while the walk time is unknown. */
         val catchable: Boolean?,
+        /** Rounded down, so 0 in the last minute. Set only when it is [catchable]. */
+        val minutesToLeave: Long? = null,
     )
+
+    /** The walk to the stop as it goes on a map, with both ends. */
+    data class DrawnWalk(val points: List<Coordinates>, val followsStreets: Boolean)
 
     /** When to leave for the next departure that can be caught, or why that is not known. */
     sealed interface ToLeave {
@@ -81,7 +92,7 @@ data class BoardState(
             val seconds = settings?.let {
                 savedStopWalkSeconds(
                     stop.exactWalkSeconds,
-                    (location as? LocationResult.Found)?.let(::distanceFrom),
+                    distance,
                     Pace(it.activeMetresPerSecond),
                     stop.entryOverheadSeconds,
                 )
@@ -94,9 +105,27 @@ data class BoardState(
             }
         }
 
-    private fun distanceFrom(location: LocationResult.Found) = WalkDistance.StraightLine(
-        location.coordinates.straightLineMetresTo(Coordinates(stop.latitude, stop.longitude)),
-    )
+    val position: Coordinates? get() = (location as? LocationResult.Found)?.coordinates
+
+    private val walkFromHere: StreetWalk?
+        get() = streetWalk?.takeIf { walk ->
+            position?.let { it.straightLineMetresTo(walk.from) <= SAME_START_WITHIN_METRES } == true
+        }
+
+    private val distance: WalkDistance?
+        get() = walkFromHere?.let { WalkDistance.Street(it.metres) }
+            ?: position?.let { WalkDistance.StraightLine(it.straightLineMetresTo(stop.place)) }
+
+    /** Null while the position is unknown. */
+    val drawnWalk: DrawnWalk?
+        get() = position?.let { from ->
+            val path = walkFromHere?.path.orEmpty()
+            DrawnWalk(listOf(from) + path + stop.place, followsStreets = path.isNotEmpty())
+        }
+
+    /** How far ahead a departure must be to be caught. */
+    val walkWithBufferSeconds: Int?
+        get() = (walk as? Walk.Known)?.let { known -> settings?.let { known.seconds + it.bufferSeconds } }
 
     /** Null when no time to leave is known for [departure], or it has already gone. */
     fun alarmFor(departure: Departure, now: Instant): AlarmSession? {
@@ -113,8 +142,8 @@ data class BoardState(
 
     fun toLeave(now: Instant): ToLeave {
         if (loaded == null && failure != null) return ToLeave.Unread(failure)
-        val walkSeconds = when (val walk = walk) {
-            is Walk.Known -> walk.seconds
+        when (walk) {
+            is Walk.Known -> Unit
             Walk.LocationRefused -> return ToLeave.LocationRefused
             Walk.LocationUnavailable -> return ToLeave.LocationUnavailable
             Walk.WorkingOut -> return ToLeave.Loading
@@ -123,21 +152,20 @@ data class BoardState(
         val age = now - loaded.at
         if (failure != null || age > FRESH_FOR) return ToLeave.Old(age)
         if (loaded.departures.isEmpty()) return ToLeave.NoDepartures
-        val next = rows(now).find { it.catchable == true }?.departure ?: return ToLeave.NoneCatchable
-        val leaveIn = next.time - now - walkSeconds.seconds - settings.bufferSeconds.seconds
-        return ToLeave.In(leaveIn.inWholeMinutes, next)
+        return rows(now).firstNotNullOfOrNull { row -> row.minutesToLeave?.let { ToLeave.In(it, row.departure) } }
+            ?: ToLeave.NoneCatchable
     }
 
     fun rows(now: Instant): List<Row> {
         val walkSeconds = (walk as? Walk.Known)?.seconds
         return loaded?.departures.orEmpty().map { departure ->
             if (departure.status != Departure.Status.Expected) return@map Row(departure, null, catchable = false)
-            val catchable = if (walkSeconds == null || settings == null) {
-                null
-            } else {
-                isCatchable(departure.time - now, walkSeconds, settings.bufferSeconds)
-            }
-            Row(departure, secondsLeft(departure, now), catchable)
+            val secondsLeft = secondsLeft(departure, now)
+            if (walkSeconds == null || settings == null) return@map Row(departure, secondsLeft, catchable = null)
+            val timeLeft = departure.time - now
+            val catchable = isCatchable(timeLeft, walkSeconds, settings.bufferSeconds)
+            val leaveIn = timeLeft - walkSeconds.seconds - settings.bufferSeconds.seconds
+            Row(departure, secondsLeft, catchable, leaveIn.inWholeMinutes.takeIf { catchable })
         }
     }
 }

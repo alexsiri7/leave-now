@@ -12,9 +12,11 @@ import net.interstellarai.leavenow.stops.BoardState
 import net.interstellarai.leavenow.stops.DepartureRow
 import net.interstellarai.leavenow.stops.HomeRow
 import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.stops.TimeLine
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TransportMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -114,16 +116,47 @@ class LargeTextTest {
         }
     }
 
+    private fun bus(line: String, secondsLeft: Long, catchable: Boolean) = BoardState.Row(
+        Departure(listOf(line), "Victoria", emptyList(), Clock.System.now() + secondsLeft.seconds),
+        secondsLeft,
+        catchable,
+        minutesToLeave = if (catchable) secondsLeft / 60 - 5 else null,
+    )
+
     @Test
-    fun `a departure row has its minutes beside the line, and below it with large text`() {
-        val departure = Departure(listOf("73"), "Victoria", emptyList(), Clock.System.now() + 7.minutes)
-        val row = BoardState.Row(departure, secondsLeft = 420, catchable = true)
-        fun areMinutesBelow(fontScale: Float): Boolean {
-            val texts = shown(fontScale) { DepartureRow(row, TransportMode.BUS, canStartAlarm = false, {}, emptyMap()) }
-            return texts.getValue(string(R.string.board_minutes, 7)).boundsInRoot.top >= texts.getValue("73").boundsInRoot.bottom
+    fun `a departure row has its button beside the line, and below it with large text`() {
+        fun isButtonBelow(fontScale: Float): Boolean {
+            val texts = shown(fontScale) { DepartureRow(bus("73", 420, catchable = true), TransportMode.BUS, {}, emptyMap()) }
+            val button = texts.getValue(string(R.string.leave_in_short, 2)).boundsInRoot
+            return button.top >= texts.getValue("73").boundsInRoot.bottom
         }
 
-        assertEquals(listOf(false, false, true, true), listOf(1f, 1.3f, 1.5f, 2f).map(::areMinutesBelow))
+        assertEquals(listOf(false, false, true, true), listOf(1f, 1.3f, 1.5f, 2f).map(::isButtonBelow))
+    }
+
+    @Test
+    fun `badges and labels on a crowded line of time do not overlap`() {
+        val rows = List(40) { bus("N$it", secondsLeft = 120L + it * 20, catchable = it > 8) }
+        for (fontScale in listOf(1f, 2f)) {
+            val texts = shown(fontScale) { TimeLine(rows, TransportMode.BUS, walkSeconds = 300) }
+                .filterValues { it.layoutInfo.isPlaced }
+
+            val shownBadges = texts.keys.count { it.startsWith("N") && it != "Now" }
+            assertTrue("$shownBadges badges at $fontScale", shownBadges in 5..39)
+            val bounds = texts.mapValues { it.value.boundsInRoot }.toList()
+            for ((index, one) in bounds.withIndex()) {
+                for (other in bounds.drop(index + 1)) {
+                    assertFalse("$one overlaps $other at $fontScale", one.second.overlaps(other.second))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a line of time can be shown however far away the stop is`() {
+        val texts = shown { TimeLine(listOf(bus("73", 420, catchable = false)), TransportMode.BUS, walkSeconds = 5_000_000) }
+
+        assertTrue("73" in texts)
     }
 
     @Test

@@ -50,7 +50,6 @@ class LineStatusNoticesTest {
             DepartureRow(
                 BoardState.Row(departure, secondsLeft = 420, catchable = true),
                 TransportMode.TUBE,
-                canStartAlarm = false,
                 onStartAlarm = {},
                 statuses = mapOf("victoria" to severeDelays),
             )

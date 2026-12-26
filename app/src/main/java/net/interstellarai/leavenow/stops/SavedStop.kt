@@ -6,6 +6,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.tfl.TransportMode
 
 @Entity(tableName = "saved_stop")
@@ -18,6 +19,8 @@ data class SavedStop(
     val exactWalkSeconds: Int?,
     val entryOverheadSeconds: Int,
 )
+
+internal val SavedStop.place get() = Coordinates(latitude, longitude)
 
 @Dao
 interface SavedStopDao {

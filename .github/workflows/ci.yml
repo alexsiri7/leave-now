@@ -75,6 +75,8 @@ jobs:
           # Without Google's apps, whose notifications can push the app's off the screen.
           target: default
           arch: x86_64
+          # The action's own options, but for the renderer: SwiftShader's GL at times draws no dashed lines of MapLibre.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: scripts/device-tests.sh
 
   # The signing key can never be replaced, so it is only fetched on a runner that has
