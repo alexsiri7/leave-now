@@ -1,0 +1,118 @@
+{
+  "id": "HUBLST",
+  "commonName": "Liverpool Street",
+  "modes": [
+    "bus",
+    "elizabeth-line",
+    "national-rail",
+    "overground",
+    "tube"
+  ],
+  "lat": 51.51794,
+  "lon": -0.083162,
+  "lineModeGroups": [
+    {
+      "modeName": "national-rail",
+      "lineIdentifier": [
+        "c2c",
+        "greater-anglia"
+      ]
+    },
+    {
+      "modeName": "tube",
+      "lineIdentifier": [
+        "central",
+        "circle",
+        "hammersmith-city",
+        "metropolitan"
+      ]
+    },
+    {
+      "modeName": "elizabeth-line",
+      "lineIdentifier": [
+        "elizabeth"
+      ]
+    },
+    {
+      "modeName": "overground",
+      "lineIdentifier": [
+        "weaver"
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "id": "c2c",
+      "name": "c2c"
+    },
+    {
+      "id": "central",
+      "name": "Central"
+    },
+    {
+      "id": "circle",
+      "name": "Circle"
+    },
+    {
+      "id": "elizabeth",
+      "name": "Elizabeth line"
+    },
+    {
+      "id": "greater-anglia",
+      "name": "Greater Anglia"
+    },
+    {
+      "id": "hammersmith-city",
+      "name": "Hammersmith & City"
+    },
+    {
+      "id": "metropolitan",
+      "name": "Metropolitan"
+    },
+    {
+      "id": "weaver",
+      "name": "Weaver"
+    }
+  ],
+  "children": [
+    {
+      "id": "940GZZLULVT",
+      "commonName": "Liverpool Street Underground Station",
+      "modes": [
+        "tube"
+      ],
+      "lat": 51.517372,
+      "lon": -0.083182,
+      "lineModeGroups": [
+        {
+          "modeName": "tube",
+          "lineIdentifier": [
+            "central",
+            "circle",
+            "hammersmith-city",
+            "metropolitan"
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "central",
+          "name": "Central"
+        },
+        {
+          "id": "circle",
+          "name": "Circle"
+        },
+        {
+          "id": "hammersmith-city",
+          "name": "Hammersmith & City"
+        },
+        {
+          "id": "metropolitan",
+          "name": "Metropolitan"
+        }
+      ],
+      "children": []
+    }
+  ]
+}

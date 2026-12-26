@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.Line
 import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.TflException
@@ -19,10 +20,12 @@ import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.keepRefreshing
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 class BoardViewModel(
     private val loadDepartures: suspend (naptanId: String, mode: TransportMode) -> List<Departure>,
+    private val loadLines: suspend (naptanId: String, mode: TransportMode) -> List<Line>,
     private val readLocation: suspend () -> LocationResult,
     private val settings: Flow<Settings>,
     private val lineStatuses: LineStatuses,
@@ -40,7 +43,7 @@ class BoardViewModel(
     suspend fun show(stop: SavedStop) = coroutineScope {
         // The user may have moved, or corrected a rejected key, since this stop was last shown.
         mutableState.update { shown ->
-            shown?.showing(stop)?.copy(failure = null, location = null) ?: BoardState(stop)
+            shown?.showing(stop)?.copy(failure = null, location = null, servedFailed = false) ?: BoardState(stop)
         }
         launch { settings.collect { latest -> updateBoard { it.copy(settings = latest) } } }
         if (stop.exactWalkSeconds == null) {
@@ -52,7 +55,20 @@ class BoardViewModel(
         launch {
             lineStatuses.keepUpToDate(state.map { board -> board?.lines.orEmpty().mapNotNull { it.id }.toSet() })
         }
+        // Once is enough: the lines at a stop do not change while it is shown.
+        if (state.value?.served == null) launch { keepRefreshing(every = Duration.INFINITE) { loadServed(stop) } }
         keepRefreshing { load(stop) }
+    }
+
+    private suspend fun loadServed(stop: SavedStop): TflFailure? {
+        val lines = try {
+            loadLines(stop.naptanId, stop.mode)
+        } catch (e: TflException) {
+            updateBoard { it.copy(servedFailed = true) }
+            return e.failure
+        }
+        updateBoard { it.copy(served = lines, servedFailed = false) }
+        return null
     }
 
     private suspend fun load(stop: SavedStop): TflFailure? {

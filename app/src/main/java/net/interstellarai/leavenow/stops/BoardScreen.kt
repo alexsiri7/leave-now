@@ -93,6 +93,11 @@ internal fun Board(
                 WalkTime(state, onOpenSettings)
                 Freshness(state.loaded?.at, state.failure, now, onOpenSettings)
                 LineStatusNotices(state.lines, statuses)
+                if (state.served == null) {
+                    val text =
+                        if (state.servedFailed) R.string.line_status_others_unavailable else R.string.line_status_checking
+                    Text(stringResource(text))
+                }
                 if (state.loaded?.departures?.isEmpty() == true) Text(stringResource(R.string.board_empty))
             }
         }
@@ -151,8 +156,8 @@ internal fun DepartureRow(
     mode: TransportMode,
     canStartAlarm: Boolean,
     onStartAlarm: () -> Unit,
+    statuses: Map<String, LineStatus>,
     catchableLabel: String = stringResource(R.string.board_catchable),
-    statuses: Map<String, LineStatus> = emptyMap(),
 ) {
     val departure = row.departure
     val color =

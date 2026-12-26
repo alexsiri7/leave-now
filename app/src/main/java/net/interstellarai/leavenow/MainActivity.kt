@@ -68,7 +68,13 @@ class MainActivity : ComponentActivity() {
     private val board: BoardViewModel by viewModels {
         viewModelFactory {
             initializer {
-                BoardViewModel(app.tfl::departures, app::readLocation, app.settings.settings, app.lineStatuses)
+                BoardViewModel(
+                    app.tfl::departures,
+                    app.tfl::lines,
+                    app::readLocation,
+                    app.settings.settings,
+                    app.lineStatuses,
+                )
             }
         }
     }

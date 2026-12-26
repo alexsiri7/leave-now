@@ -119,7 +119,7 @@ class LargeTextTest {
         val departure = Departure(listOf("73"), "Victoria", emptyList(), Clock.System.now() + 7.minutes)
         val row = BoardState.Row(departure, secondsLeft = 420, catchable = true)
         fun areMinutesBelow(fontScale: Float): Boolean {
-            val texts = shown(fontScale) { DepartureRow(row, TransportMode.BUS, canStartAlarm = false, {}) }
+            val texts = shown(fontScale) { DepartureRow(row, TransportMode.BUS, canStartAlarm = false, {}, emptyMap()) }
             return texts.getValue(string(R.string.board_minutes, 7)).boundsInRoot.top >= texts.getValue("73").boundsInRoot.bottom
         }
 

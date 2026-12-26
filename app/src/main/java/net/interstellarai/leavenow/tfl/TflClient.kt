@@ -50,8 +50,8 @@ class TflClient(
     /** When each request of the last minute was sent, oldest first. */
     private val sent = ArrayDeque<TimeMark>()
 
-    /** By station. The lines at a station do not change while the app runs. */
-    private val overgroundLineIds = ConcurrentHashMap<String, List<String>>()
+    /** Names by line ID, by stop and mode. The lines at a stop do not change while the app runs. */
+    private val lineNames = ConcurrentHashMap<Pair<String, TransportMode>, Map<String, String>>()
 
     /** By line. A line's usual routes do not change while the app runs. */
     private val routes = ConcurrentHashMap<String, List<LineRoute>>()
@@ -94,12 +94,19 @@ class TflClient(
     suspend fun departures(id: String, mode: TransportMode): List<Departure> = when (mode) {
         TransportMode.BUS, TransportMode.TUBE, TransportMode.DLR ->
             fetch<List<Prediction>, _>({ it.toDepartures(mode) }) { stopPointUrl(id, "Arrivals") }
-        TransportMode.ELIZABETH_LINE -> arrivalDepartures(id, "elizabeth", lineName = "Elizabeth line")
+        TransportMode.ELIZABETH_LINE -> arrivalDepartures(id, ELIZABETH_LINE_ID, ELIZABETH_LINE_NAME)
         // One request per line, because the rows do not say which line they are for.
-        TransportMode.OVERGROUND -> overgroundLineIds(id).flatMap { lineId ->
-            arrivalDepartures(id, lineId, lineName = lineId.replaceFirstChar(Char::uppercase))
+        TransportMode.OVERGROUND -> lineNames(id, mode).flatMap { (lineId, lineName) ->
+            arrivalDepartures(id, lineId, lineName)
         }
     }.sortedBy { it.time }
+
+    /** Every line of [mode] that serves the stop, also one without departures. */
+    suspend fun lines(id: String, mode: TransportMode): List<Line> = when (mode) {
+        TransportMode.DLR -> mapOf("dlr" to "DLR")
+        TransportMode.ELIZABETH_LINE -> mapOf(ELIZABETH_LINE_ID to ELIZABETH_LINE_NAME)
+        TransportMode.BUS, TransportMode.TUBE, TransportMode.OVERGROUND -> lineNames(id, mode)
+    }.map { (lineId, name) -> Line(mode, name, lineId) }
 
     /** Each end is `lat,lon`, the query of a [PlaceMatch], or the name of a place. */
     suspend fun journeys(from: String, to: String): JourneyAnswer {
@@ -183,10 +190,10 @@ class TflClient(
             parameter("lineIds", lineId)
         }
 
-    private suspend fun overgroundLineIds(id: String): List<String> =
-        overgroundLineIds[id] ?: stopPoint(id) { it.lineIdsFor(id, TransportMode.OVERGROUND) }
+    private suspend fun lineNames(id: String, mode: TransportMode): Map<String, String> =
+        lineNames[id to mode] ?: stopPoint(id) { it.lineNamesFor(id, mode) }
             .ifEmpty { throw TflException(TflFailure.Unexpected) }
-            .also { overgroundLineIds[id] = it }
+            .also { lineNames[id to mode] = it }
 
     private suspend fun <R> stopPoint(id: String, convert: (StopPoint) -> R): R =
         fetch<StopPoint, _>(convert) { stopPointUrl(id) }
@@ -247,6 +254,9 @@ private suspend fun HttpResponse.text(): String {
     check(channel.exhausted()) { "TfL's answer is over $MAX_RESPONSE_BYTES bytes" }
     return text
 }
+
+private const val ELIZABETH_LINE_ID = "elizabeth"
+private const val ELIZABETH_LINE_NAME = "Elizabeth line"
 
 private val STOP_ID = Regex("[A-Za-z0-9]+")
 private val LINE_ID = Regex("[A-Za-z0-9-]+")

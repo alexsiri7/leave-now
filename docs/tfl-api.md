@@ -106,6 +106,8 @@ Do not choose by `stopType`: `490000333Z` (seen about 14:25 UTC) is `NaptanRailA
 
 **`lineModeGroups` on the station gives the `lineIds` for ArrivalDepartures**, such as `weaver` for `overground` at `910GLIVST` (18:18 UTC).
 
+**`lineModeGroups` and `lines` on the stop itself give the lines that serve it**, for all modes. At 8 stops, every name in `lines` was the one Arrivals uses (2026-12-26, about 15:37 UTC). They include lines that are not running now, such as night buses at `490013766E`.
+
 **To tell bus directions apart**, use `stopLetter`, `indicator` (`Stop G`) and the `Towards` entry in `additionalProperties`. Search results for a single stop usually carry `towards` as well, but not always: `490000138N` had none (18:18 UTC). Groups do not.
 
 None of these is certain to be there, or to differ. From the 21,029 bus stops listed under `/StopPoint/Type/NaptanPublicBusCoachTram` between 18:11 and 18:17 UTC:
@@ -198,7 +200,7 @@ retry-after: 15
 { "statusCode": 429, "message": "Rate limit is exceeded. Try again in 15 seconds." }
 ```
 
-The limit is a rolling window: requests began to succeed again as older ones aged out. The count includes every endpoint. A board refreshed every 30 seconds uses 2 requests a minute per stop and line. The status of all the lines on screen adds one every 2 minutes, and one whenever a new line appears. The home screen shows every saved stop, so it sends only while fewer than 30 requests went out in the last minute, whoever sent them. That leaves 20 for an alarm, an open board, searches and journeys, which never wait.
+The limit is a rolling window: requests began to succeed again as older ones aged out. The count includes every endpoint. A board refreshed every 30 seconds uses 2 requests a minute per stop and line. The status of all the lines on screen adds one every 2 minutes, and one whenever a new line appears. Opening a Tube, bus or Overground stop asks for its lines, once while the app runs. The first opening of an Overground stop can send that request twice, because its departures need the lines too and load at the same time. The home screen shows every saved stop, so it sends only while fewer than 30 requests went out in the last minute, whoever sent them. That leaves 20 for an alarm, an open board, searches and journeys, which never wait.
 
 With a key, TfL publishes [500 requests a minute](https://api-portal.tfl.gov.uk/faq). This was not tested.
 
@@ -216,6 +218,7 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `search-covent-garden`, `search-hampstead-heath` | a Tube and an Overground station usable directly |
 | `stop-point-canary-wharf-hub`, `stop-point-trafalgar-square-hub` | resolving a hub; two bus directions in one group |
 | `stop-point-liverpool-street-hub` (about 14:25 UTC) | a station serving two modes, `lineModeGroups`, a bus stop with no `Towards`, a platform and an entrance |
+| `stop-point-liverpool-street-tube-lines` (2026-12-26, about 15:37 UTC) | the lines that serve a Tube station, with their names |
 | `stop-point-bus-stop`, `stop-point-bus-stop-access-area` (about 14:25 UTC) | one bus stop; one whose `stopType` is not a bus stop |
 | `stop-point-loughton-station` (15:49 UTC) | bus stops outside London inside a Tube station, with their group, platforms and an entrance |
 | `stop-point-stratford-city-bus-station` (17:53 UTC) | bus stops with an arrow or nothing as `stopLetter`, two facing the same way |
