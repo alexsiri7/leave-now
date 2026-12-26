@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the device tests and runs them on the one connected emulator or phone. They erase the app's data there,
 # set and clear a lock-screen PIN, so the phone must have none, reset its choice of keyboards, replace its colour
-# correction with greyscale and turn that off, and leave its light theme on and airplane mode off.
+# correction with greyscale and turn that off, change its time zone for a while, and leave its light theme on and
+# airplane mode off.
 # Usage: scripts/device-tests.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -64,7 +65,9 @@ run 25m AlarmTest
 run 10m WalkRecordingTest
 run 25m MapsTest
 run 20m LookAndFeelTest
-run 10m OnDeviceDataTest
+run 20m OnDeviceDataTest
+run 40m JourneyPlanningTest
+run 25m SavedPlacesTest
 
 echo "An alarm must sound after a restart, before the phone is unlocked"
 run 10m BeforeReboot

@@ -24,6 +24,9 @@ android {
         }
     }
 
+    // For a database as an earlier version of the app left it.
+    sourceSets["main"].assets.srcDir("../app/schemas")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
