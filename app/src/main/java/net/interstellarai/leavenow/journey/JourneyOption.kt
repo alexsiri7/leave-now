@@ -10,12 +10,14 @@ import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.Stop
+import net.interstellarai.leavenow.tfl.Timetable
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.walk.Pace
 import net.interstellarai.leavenow.walk.WalkDistance
 import net.interstellarai.leavenow.walk.isCatchable
 import net.interstellarai.leavenow.walk.walkSeconds
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -28,6 +30,8 @@ data class LiveDepartures(
     /** By line ID. A line that is missing has not been looked up. */
     val routes: Map<String, List<LineRoute>>,
     val at: Instant,
+    /** The Piccadilly line's towards Turnham Green, by the station they start from. */
+    val timetables: Map<String, Timetable> = emptyMap(),
 )
 
 /** One of TfL's journeys, judged with the user's own walk time. */
@@ -81,6 +85,16 @@ sealed interface JourneyOption {
             return if (service.mode == TransportMode.BUS) lines - service.lineId else lines
         }
 
+        /** The station whose timetable tells which of [departures] are [earlier] ones, if one is needed. */
+        fun timetableToLookUp(
+            departures: List<Departure>,
+            routes: Map<String, List<LineRoute>>,
+            now: Instant,
+        ): String? {
+            if (departures.catchableBeforeRide(now).none { PICCADILLY in it.lineIds }) return null
+            return ride.timetableStart(routes[PICCADILLY].orEmpty())
+        }
+
         /** Null once [departure] is no longer one of the [earlier] ones. */
         fun alarmFor(departure: Departure, now: Instant): AlarmSession? {
             if (departure !in earlier(now)) return null
@@ -99,7 +113,8 @@ sealed interface JourneyOption {
             it.status == Departure.Status.Expected && it.time < ride.departsAt && isCatchable(it.time - now)
         }
 
-        private fun isServed(departure: Departure) = ride.isServedBy(departure, live?.routes.orEmpty())
+        private fun isServed(departure: Departure) =
+            ride.isServedBy(departure, live?.routes.orEmpty(), live?.timetables.orEmpty())
 
         private fun isCatchable(timeLeft: Duration) = isCatchable(timeLeft, walkSeconds, bufferSeconds)
 
@@ -160,22 +175,52 @@ private fun List<SavedStop>.sameStationAs(stop: Stop): SavedStop? {
         .minByOrNull { (_, metres) -> metres }?.first
 }
 
-/** Whether [departure] takes the user where this leg does. [routes] are by line ID, as in [LiveDepartures]. */
-internal fun Ride.isServedBy(departure: Departure, routes: Map<String, List<LineRoute>>): Boolean {
+/** Whether [departure] takes the user where this leg does. [routes] and [timetables] are as in [LiveDepartures]. */
+internal fun Ride.isServedBy(
+    departure: Departure,
+    routes: Map<String, List<LineRoute>>,
+    timetables: Map<String, Timetable> = emptyMap(),
+): Boolean {
     if (service == null) return false
     if (service.mode == TransportMode.BUS && service.lineId in departure.lineIds) {
         // A bus stop serves one direction, so an unknown one is no reason to doubt it.
         return departure.direction == null || service.direction == null ||
             departure.direction.equals(service.direction, ignoreCase = true)
     }
-    // TfL's Piccadilly routes list it, but for most of the day no train calls there.
-    if (service.lineId != PICCADILLY && PICCADILLY in departure.lineIds && TURNHAM_GREEN in to.ids) return false
     val linesRoutes = departure.lineIds.flatMap { routes[it] ?: return false }
     return if (service.mode == TransportMode.BUS) {
         linesRoutes.allGoOn(from, to)
     } else {
-        departure.callsAt(to, after = from, linesRoutes)
+        departure.callsAt(to, after = from, linesRoutes) && callsAtTurnhamGreen(departure, routes, timetables)
     }
+}
+
+/**
+ * True for a leg or a train that this does not concern. The Piccadilly line's routes and live departures list Turnham
+ * Green all day, but most of its trains run past, and only the timetable tells which.
+ */
+private fun Ride.callsAtTurnhamGreen(
+    departure: Departure,
+    routes: Map<String, List<LineRoute>>,
+    timetables: Map<String, Timetable>,
+): Boolean {
+    if (PICCADILLY !in departure.lineIds || TURNHAM_GREEN !in from.ids + to.ids) return true
+    val timetable = timetables[timetableStart(routes[PICCADILLY].orEmpty())] ?: return false
+    val minutesThere = timetable.trains.mapNotNull { it.calls[TURNHAM_GREEN] }.minOrNull() ?: return false
+    val leaves = if (TURNHAM_GREEN in from.ids) departure.time - minutesThere.minutes else departure.time
+    // Without the trains that end before it.
+    val candidates = timetable.leavingBetween(leaves - LATE_BY_UP_TO, leaves + EARLY_BY_UP_TO)
+        .filter { train -> train.calls.values.any { it >= minutesThere } }
+    return candidates.isNotEmpty() && candidates.all { TURNHAM_GREEN in it.calls }
+}
+
+/** Where the user boards, or the stop before when that is Turnham Green. Null for a leg to and from elsewhere. */
+private fun Ride.timetableStart(piccadilly: List<LineRoute>): String? = piccadilly.firstNotNullOfOrNull { route ->
+    val there = route.stops.indexOfFirst { TURNHAM_GREEN in it.ids }
+    val board = route.stops.indexOfFirst(from::isSamePlaceAs)
+    val alight = route.stops.indexOfLast(to::isSamePlaceAs)
+    val start = if (board == there) there - 1 else board
+    route.stops.getOrNull(start)?.ids?.first().takeIf { board in 0..<alight && (board == there || alight == there) }
 }
 
 /**
@@ -204,8 +249,16 @@ private fun Departure.callsAt(stop: Stop, after: Stop, routes: List<LineRoute>):
     return taken.isNotEmpty() && endingThere.ifEmpty { possible }.all { (_, calls) -> calls.any(stop::isSamePlaceAs) }
 }
 
-private const val PICCADILLY = "piccadilly"
-private const val TURNHAM_GREEN = "940GZZLUTNG"
+internal const val PICCADILLY = "piccadilly"
+internal const val TURNHAM_GREEN = "940GZZLUTNG"
+
+/**
+ * Nothing links a live train to its timetabled one, so every one that it could be has to call. A wide window
+ * misses real ones around 06:55 and 22:25, when trains stop and start calling; a narrow one lets through a train that
+ * runs past. `docs/tfl-api.md` has what these cost.
+ */
+private val LATE_BY_UP_TO = 10.minutes
+private val EARLY_BY_UP_TO = 2.minutes
 
 private const val VIA = " via "
 

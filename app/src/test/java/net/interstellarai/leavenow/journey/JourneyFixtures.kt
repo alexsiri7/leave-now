@@ -20,7 +20,7 @@ val briskSettings = Settings(
     tflKey = null,
 )
 
-private fun tflAnswering(fixture: String) = TflClient(MockEngine { respondJson(fixture(fixture)) })
+fun tflAnswering(fixture: String) = TflClient(MockEngine { respondJson(fixture(fixture)) })
 
 fun recordedJourneys(fixture: String): List<Journey> = runBlocking {
     (tflAnswering(fixture).journeys("51.5,-0.1", "51.6,-0.1") as JourneyAnswer.Planned).journeys

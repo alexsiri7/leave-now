@@ -46,6 +46,9 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
     /** By line. A line's usual routes do not change while the app runs. */
     private val routes = ConcurrentHashMap<String, List<LineRoute>>()
 
+    /** By line and stations. */
+    private val timetables = ConcurrentHashMap<List<String>, Timetable>()
+
     private val http = HttpClient(engine) {
         expectSuccess = false
         // A redirect could leave TfL or drop to plain HTTP.
@@ -128,6 +131,17 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
                 else -> tflJson.decodeFromString<RouteSequence>(response.text()).toRoutes()
             }
         }.also { routes[lineId] = it }
+    }
+
+    /** The trains from one station towards another, also those that do not call there. Empty when TfL has none. */
+    suspend fun timetable(lineId: String, from: String, to: String): Timetable {
+        if (!LINE_ID.matches(lineId) || !STOP_ID.matches(from) || !STOP_ID.matches(to)) {
+            throw TflException(TflFailure.Unexpected)
+        }
+        val key = listOf(lineId, from, to)
+        return timetables[key] ?: fetch<TimetableResponse, _>({ it.toTimetable() }) {
+            url { appendPathSegments("Line", lineId, "Timetable", from, "to", to) }
+        }.also { timetables[key] = it }
     }
 
     private suspend fun arrivalDepartures(id: String, lineId: String, lineName: String): List<Departure> =

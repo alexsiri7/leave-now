@@ -20,7 +20,6 @@ import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyAnswer
-import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.PlaceMatch
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflException
@@ -150,32 +149,40 @@ class JourneyViewModel(
             updateLive(stop) { it.copy(failure = e.failure) }
             return e.failure
         }
-        val at = now()
-        val (routes, failure) = routesFor(stop, departures, at)
-        updateLive(stop) { Results.Live(LiveDepartures(departures, routes, at), failure) }
+        val (loaded, failure) = withCalls(stop, departures, now())
+        updateLive(stop) { Results.Live(loaded, failure) }
         return failure
     }
 
-    /** Adds to the routes already known, up to the first failure: after a rate limit the others would fail too. */
-    private suspend fun routesFor(
+    /**
+     * With where the trains and buses call. Adds to what is already known, up to the first failure: after a rate limit
+     * the others would fail too.
+     */
+    private suspend fun withCalls(
         stop: BoardingStop,
         departures: List<Departure>,
         at: Instant,
-    ): Pair<Map<String, List<LineRoute>>, TflFailure?> {
+    ): Pair<LiveDepartures, TflFailure?> {
         val current = state.value
-        val results = current.screen as? Results ?: return emptyMap<String, List<LineRoute>>() to null
-        val routes = results.live[stop]?.loaded?.routes.orEmpty().toMutableMap()
-        val lines = current.options(results).filterIsInstance<JourneyOption.Transit>()
+        val results = current.screen as? Results ?: return LiveDepartures(departures, emptyMap(), at) to null
+        val known = results.live[stop]?.loaded
+        val routes = known?.routes.orEmpty().toMutableMap()
+        val timetables = known?.timetables.orEmpty().toMutableMap()
+        val options = current.options(results).filterIsInstance<JourneyOption.Transit>()
             .filter { it.ride.boardingStop == stop }
-            .flatMap { it.linesToLookUp(departures, at) }
-        for (line in lines.toSet() - routes.keys) {
-            routes[line] = try {
-                tfl.routes(line)
-            } catch (e: TflException) {
-                return routes to e.failure
+        val failure = try {
+            for (line in options.flatMap { it.linesToLookUp(departures, at) }.toSet() - routes.keys) {
+                routes[line] = tfl.routes(line)
             }
+            val starts = options.mapNotNull { it.timetableToLookUp(departures, routes, at) }.toSet()
+            for (start in starts - timetables.keys) {
+                timetables[start] = tfl.timetable(PICCADILLY, start, TURNHAM_GREEN)
+            }
+            null
+        } catch (e: TflException) {
+            e.failure
         }
-        return routes to null
+        return LiveDepartures(departures, routes, at, timetables) to failure
     }
 
     private fun updateLive(stop: BoardingStop, change: (Results.Live) -> Results.Live) =

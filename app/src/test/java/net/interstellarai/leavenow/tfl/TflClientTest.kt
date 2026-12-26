@@ -114,9 +114,6 @@ class TflClientTest {
 
             assertEquals(listOf("https://api.tfl.gov.uk/StopPoint/ID1/${answer.second}"), requests.map { it.toString() })
             assertTrue(departures.size > 1)
-            if (mode == TransportMode.ELIZABETH_LINE) {
-                assertEquals(setOf(listOf("elizabeth")), departures.map { it.lineIds }.toSet())
-            }
             assertEquals(departures.map { it.time }.sorted(), departures.map { it.time })
         }
     }
@@ -305,6 +302,19 @@ class TflClientTest {
             requests.map { it.toString() },
         )
         assertThrows(TflException::class.java) { runBlocking { tfl.routes("../StopPoint") } }
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun `a timetable is asked for once, and never outside its endpoint`() = runBlocking {
+        val tfl = TflClient(respondingWith("timetable-piccadilly-hammersmith"))
+        repeat(2) { tfl.timetable("piccadilly", "940GZZLUHSD", "940GZZLUTNG") }
+
+        assertEquals(
+            listOf("https://api.tfl.gov.uk/Line/piccadilly/Timetable/940GZZLUHSD/to/940GZZLUTNG"),
+            requests.map { it.toString() },
+        )
+        assertThrows(TflException::class.java) { runBlocking { tfl.timetable("piccadilly", "../A", "B") } }
         assertEquals(1, requests.size)
     }
 

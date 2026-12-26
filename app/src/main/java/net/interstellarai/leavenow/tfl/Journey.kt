@@ -145,7 +145,7 @@ internal data class PlannedLeg(
     }
 }
 
-private val london = ZoneId.of("Europe/London")
+internal val london = ZoneId.of("Europe/London")
 
 /** Journey times come without a zone, unlike every other time from TfL. */
 private fun londonTime(time: String): Instant =
