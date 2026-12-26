@@ -1,9 +1,7 @@
 package net.interstellarai.leavenow.ui
 
 import android.app.Application
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.toSize
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmScreen
@@ -54,15 +52,6 @@ class LargeTextTest {
 
     private fun shownAlarm(session: AlarmSession, fontScale: Float = 1f, mayBeLate: Boolean = false) =
         shown(fontScale) { AlarmScreen(session, mayBeLate, board = null, {}, {}, {}) }
-
-    private fun SemanticsNode.linesOfText(): List<String> {
-        val results = mutableListOf<TextLayoutResult>()
-        config[SemanticsActions.GetTextLayoutResult].action!!(results)
-        val layout = results.single()
-        return (0 until layout.lineCount).map {
-            layout.layoutInput.text.text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim()
-        }
-    }
 
     @Test
     fun `no line's name breaks inside a word on the alarm screen`() {

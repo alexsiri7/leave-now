@@ -186,7 +186,7 @@ class MainActivity : ComponentActivity() {
         when {
             openForm != null -> SettingsScreen(openForm, settings, Modifier.statusBarsPadding())
             journeyState.screen != null ->
-                JourneyScreen(journeyState, journey, settings::open, alarm::start, Modifier.statusBarsPadding())
+                JourneyScreen(journeyState, journey, settings::open, alarm::start)
             else -> StopsScreen(stops, home, board, walkRecording, settings::open, alarm::start, journey::open)
         }
     }

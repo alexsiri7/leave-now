@@ -21,7 +21,8 @@ internal data class MarkerLabel(val badge: String, val badgeColours: LineColours
     val imageId get() = toString()
 }
 
-data class MapLine(val path: List<Coordinates>, val colour: Color, val look: Look) {
+/** [edge] is drawn on both sides, for a [colour] that can be close to that of the map. */
+data class MapLine(val path: List<Coordinates>, val colour: Color, val look: Look, val edge: Color? = null) {
     enum class Look {
         /** A ride along its path. */
         Solid,
@@ -84,6 +85,7 @@ internal fun linesGeoJson(lines: List<MapLine>): FeatureCollection = FeatureColl
         Feature.fromGeometry(LineString.fromLngLats(line.path.map { it.toPoint() })).apply {
             addStringProperty(COLOUR, line.colour.toCss())
             addStringProperty(LOOK, line.look.name)
+            line.edge?.let { addStringProperty(EDGE, it.toCss()) }
         }
     },
 )

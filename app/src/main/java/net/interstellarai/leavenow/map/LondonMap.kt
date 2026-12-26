@@ -58,7 +58,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
  * A map of London out of the app itself. It opens with [camera] clear of the lowest [coveredBelow] and the highest
  * [coveredAbove], which something else lies over, and follows it until the user moves the map. When the map cannot show
  * all of [camera], it takes [closerCamera] instead. [description] is what a screen reader says for it. [onChoose] gets
- * the index of the marker that was tapped.
+ * the index of the marker that was tapped. A new [subject] is shown even after the user has moved the map.
  */
 @Composable
 internal fun LondonMap(
@@ -72,6 +72,7 @@ internal fun LondonMap(
     onChoose: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
     closerCamera: MapCamera = camera,
+    subject: Any? = null,
 ) {
     // MapLibre's native code runs on Android only, so previews and JVM tests get the room for the map and no map.
     if (LocalInspectionMode.current) {
@@ -103,18 +104,25 @@ internal fun LondonMap(
         style?.getSourceAs<GeoJsonSource>(LINES)?.setGeoJson(linesGeoJson(lines))
     }
     val density = LocalDensity.current
-    var movedByUser by remember(view) { mutableStateOf(false) }
+    var movedByUser by remember(view, subject) { mutableStateOf(false) }
     MapTouches(map, onMove = { movedByUser = true }, onChoose)
-    LaunchedEffect(map, camera, closerCamera, coveredAbove, coveredBelow) {
+    val labelled = markers.any { it.label != null }
+    LaunchedEffect(map, subject, camera, closerCamera, labelled, coveredAbove, coveredBelow) {
         // Posted, so that the view has its size, which decides the zoom.
         view.post {
             val openMap = map
             if (openMap == null || movedByUser) return@post
             with(density) {
-                val beside = maxOf(labelRoomBeside.toDp(), informationMargin + mapButtonSize + markerRoom)
-                val (left, right) = fitted(beside.toPx(), beside.toPx(), view.width)
+                val besideButton = informationMargin + mapButtonSize + markerRoom
+                val besideLabels = maxOf(labelRoomBeside.toDp(), besideButton)
+                val (left, right) = fitted(
+                    (if (labelled) besideLabels else markerRoom).toPx(),
+                    (if (labelled) besideLabels else besideButton).toPx(),
+                    view.width,
+                )
+                val aboveMarkers = if (labelled) labelRoomAbove.toDp() + markerRoom else markerRoom
                 val (top, bottom) = fitted(
-                    (coveredAbove + labelRoomAbove.toDp() + markerRoom).toPx(),
+                    (coveredAbove + aboveMarkers).toPx(),
                     (coveredBelow + markerRoom).toPx(),
                     view.height,
                 )

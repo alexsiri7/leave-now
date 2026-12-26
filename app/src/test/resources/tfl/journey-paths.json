@@ -1,0 +1,370 @@
+{
+ "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.ItineraryResult, Tfl.Api.Presentation.Entities",
+ "journeys": [
+  {
+   "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Journey, Tfl.Api.Presentation.Entities",
+   "startDateTime": "2026-12-26T19:20:00",
+   "duration": 34,
+   "arrivalDateTime": "2026-12-26T19:54:00",
+   "alternativeRoute": false,
+   "legs": [
+    {
+     "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Leg, Tfl.Api.Presentation.Entities",
+     "duration": 10,
+     "instruction": {
+      "$type": "Tfl.Api.Presentation.Entities.Instruction, Tfl.Api.Presentation.Entities",
+      "summary": "Walk to Angel Station",
+      "detailed": "Walk to Angel Station",
+      "steps": []
+     },
+     "departureTime": "2026-12-26T19:20:00",
+     "arrivalTime": "2026-12-26T19:30:00",
+     "departurePoint": {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "platformName": "",
+      "icsCode": "99999997",
+      "commonName": "13 CHAPEL MARKET, LONDON",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "lat": 51.5333805,
+      "lon": -0.10997639999999999
+     },
+     "arrivalPoint": {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZLUAGL",
+      "platformName": "",
+      "icsCode": "1000007",
+      "individualStopId": "9400ZZLUAGL2",
+      "commonName": "Angel Underground Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "lat": 51.531786282908996,
+      "lon": -0.10591886047299999
+     },
+     "path": {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Path, Tfl.Api.Presentation.Entities",
+      "lineString": "[[51.53338050000, -0.10997640000],[51.53337799218, -0.10997174456],[51.53341710850, -0.10940580593],[51.53341152045, -0.10936089016],[51.53341710850, -0.10930699125],[51.53337799218, -0.10929800809],[51.53333887583, -0.10933394070],[51.53326623109, -0.10931597440],[51.53324387884, -0.10928004179],[51.53319917430, -0.10927105863],[51.53318241009, -0.10928902494],[51.53287506511, -0.10924410918],[51.53283594833, -0.10923512602],[51.53280241963, -0.10923512602],[51.53280241963, -0.10877698523],[51.53279124339, -0.10860630532],[51.53279683151, -0.10752832698],[51.53279683151, -0.10675577584],[51.53279124339, -0.10661204539],[51.53277447903, -0.10643238234],[51.53276330279, -0.10627966874],[51.53273536216, -0.10627966874],[51.53207595846, -0.10637848342],[51.53207595846, -0.10630661820],[51.53207037025, -0.10627966874],[51.53207037025, -0.10616288775],[51.53204801741, -0.10615390460],[51.53202007635, -0.10611797199],[51.53200331170, -0.10609102253],[51.53198095883, -0.10603712361],[51.53197537061, -0.10603712361],[51.53195860595, -0.10604610676],[51.53194184128, -0.10605508992],[51.53193066483, -0.10606407307],[51.53191390015, -0.10607305622],[51.53190272370, -0.10608203937],[51.53188595901, -0.10598322469],[51.53188037078, -0.10599220785],[51.53180213547, -0.10602814046],[51.53178537074, -0.10602814046],[51.53176301776, -0.10592932578],[51.53176301776, -0.10592932578],[51.53188980000, -0.10589040000]]"
+     },
+     "routeOptions": [
+      {
+       "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.RouteOption, Tfl.Api.Presentation.Entities",
+       "name": "",
+       "directions": [
+        ""
+       ],
+       "direction": ""
+      }
+     ],
+     "mode": {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "walking",
+      "name": "walking",
+      "type": "Mode",
+      "routeType": "Unknown",
+      "status": "Unknown",
+      "motType": "100",
+      "network": ""
+     },
+     "disruptions": [],
+     "plannedWorks": [],
+     "distance": 490.0,
+     "isDisrupted": false,
+     "hasFixedLocations": true,
+     "scheduledDepartureTime": "2026-12-26T19:20:00",
+     "scheduledArrivalTime": "2026-12-26T19:30:00"
+    },
+    {
+     "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Leg, Tfl.Api.Presentation.Entities",
+     "duration": 6,
+     "instruction": {
+      "$type": "Tfl.Api.Presentation.Entities.Instruction, Tfl.Api.Presentation.Entities",
+      "summary": "Northern line to Bank",
+      "detailed": "Northern line towards Morden",
+      "steps": []
+     },
+     "departureTime": "2026-12-26T19:30:00",
+     "arrivalTime": "2026-12-26T19:36:00",
+     "departurePoint": {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZLUAGL",
+      "platformName": "",
+      "icsCode": "1000007",
+      "individualStopId": "9400ZZLUAGL2",
+      "commonName": "Angel Underground Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "lat": 51.531786282908996,
+      "lon": -0.10591886047299999
+     },
+     "arrivalPoint": {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZLUBNK",
+      "platformName": "",
+      "icsCode": "1000013",
+      "individualStopId": "9400ZZLUBNK5",
+      "commonName": "Bank Underground Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "lat": 51.512091938786,
+      "lon": -0.088692349522
+     },
+     "path": {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Path, Tfl.Api.Presentation.Entities",
+      "lineString": "[[51.53188970000, -0.10589040000],[51.53187360000, -0.10576350000],[51.53182870000, -0.10551680000],[51.53160340000, -0.10464880000],[51.53087510000, -0.10187020000],[51.52969710000, -0.09776250000],[51.52803720000, -0.09117910000],[51.52737090000, -0.08872470000],[51.52701920000, -0.08821240000],[51.52669700000, -0.08795570000],[51.52563660000, -0.08754300000],[51.52544560000, -0.08752860000],[51.52433370000, -0.08744540000],[51.52221480000, -0.08700500000],[51.52169250000, -0.08700490000],[51.52066230000, -0.08716850000],[51.51978140000, -0.08724890000],[51.51951440000, -0.08732540000],[51.51914850000, -0.08748900000],[51.51889490000, -0.08764970000],[51.51851200000, -0.08789230000],[51.51838820000, -0.08800360000],[51.51826500000, -0.08810260000],[51.51717930000, -0.08862470000],[51.51537340000, -0.08936500000],[51.51456440000, -0.08967360000],[51.51429950000, -0.08973870000],[51.51404890000, -0.08972830000],[51.51373590000, -0.08968880000],[51.51340890000, -0.08954860000],[51.51294120000, -0.08929780000],[51.51208760000, -0.08872340000]]"
+     },
+     "routeOptions": [
+      {
+       "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.RouteOption, Tfl.Api.Presentation.Entities",
+       "name": "Northern",
+       "directions": [
+        "Morden"
+       ],
+       "lineIdentifier": {
+        "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+        "id": "northern",
+        "name": "Northern",
+        "uri": "/Line/northern",
+        "type": "Line",
+        "crowding": {
+         "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+        },
+        "routeType": "Unknown",
+        "status": "Unknown"
+       },
+       "direction": "Inbound"
+      }
+     ],
+     "mode": {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "tube",
+      "name": "tube",
+      "type": "Mode",
+      "routeType": "Unknown",
+      "status": "Unknown",
+      "motType": "1",
+      "network": "tfl"
+     },
+     "disruptions": [
+      {
+       "$type": "Tfl.Api.Presentation.Entities.Disruption, Tfl.Api.Presentation.Entities",
+       "category": "PlannedWork",
+       "type": "stopInfo",
+       "categoryDescription": "PlannedWork",
+       "description": "BANK AND MONUMENT STATIONS: From Monday 20 October 2025 until early 2027. Replacement of escalators 4 and 5. These connect the Northern line platforms with the District and Circle line platforms. While this work takes place, the walking route between these platforms will be closed. Please allow a little longer for your journey and follow the signs, which will direct you via an alternative walking route. Depending on your journey, this route may be via street level. To pay the correct fare, just touch out as you exit and touch back in again, as you re-enter.",
+       "summary": "",
+       "additionalInfo": "",
+       "created": "2025-10-07T15:02:00",
+       "lastUpdate": "2026-10-16T14:58:00"
+      }
+     ],
+     "plannedWorks": [],
+     "distance": 103.0,
+     "isDisrupted": true,
+     "hasFixedLocations": true,
+     "scheduledDepartureTime": "2026-12-26T19:30:00",
+     "scheduledArrivalTime": "2026-12-26T19:36:00",
+     "interChangeDuration": "3",
+     "interChangePosition": "AFTER"
+    },
+    {
+     "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Leg, Tfl.Api.Presentation.Entities",
+     "duration": 11,
+     "instruction": {
+      "$type": "Tfl.Api.Presentation.Entities.Instruction, Tfl.Api.Presentation.Entities",
+      "summary": "DLR to Canary Wharf DLR Station",
+      "detailed": "DLR towards Lewisham DLR Station",
+      "steps": []
+     },
+     "departureTime": "2026-12-26T19:40:00",
+     "arrivalTime": "2026-12-26T19:51:00",
+     "departurePoint": {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZDLBNK",
+      "platformName": "",
+      "icsCode": "1000013",
+      "individualStopId": "9400ZZDLBNK1",
+      "commonName": "Bank DLR Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "lat": 51.512070510833006,
+      "lon": -0.087929423023
+     },
+     "arrivalPoint": {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZDLCAN",
+      "platformName": "",
+      "icsCode": "1003008",
+      "individualStopId": "9400ZZDLCAN2",
+      "commonName": "Canary Wharf DLR Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "lat": 51.505021757889004,
+      "lon": -0.020801990011000002
+     },
+     "path": {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Path, Tfl.Api.Presentation.Entities",
+      "lineString": "[[51.51207660000, -0.08789260000],[51.51170320000, -0.08759510000],[51.51137170000, -0.08732280000],[51.51101330000, -0.08696280000],[51.51094430000, -0.08687340000],[51.51089800000, -0.08678830000],[51.51085230000, -0.08668030000],[51.51080730000, -0.08656630000],[51.51078730000, -0.08647550000],[51.51068180000, -0.08586050000],[51.51063980000, -0.08549100000],[51.51061260000, -0.08431550000],[51.51050260000, -0.08330370000],[51.51029960000, -0.08255690000],[51.50958250000, -0.08046400000],[51.50944160000, -0.07897320000],[51.50942260000, -0.07875740000],[51.50940890000, -0.07842190000],[51.50934930000, -0.07765130000],[51.50937110000, -0.07697760000],[51.50944660000, -0.07626210000],[51.50964630000, -0.07510660000],[51.50978790000, -0.07452910000],[51.50997290000, -0.07375650000],[51.51036790000, -0.07240130000],[51.51042100000, -0.07223780000],[51.51048720000, -0.07198730000],[51.51052570000, -0.07180510000],[51.51066730000, -0.07068900000],[51.51076210000, -0.07006430000],[51.51079560000, -0.06980200000],[51.51083850000, -0.06951190000],[51.51085880000, -0.06926240000],[51.51089140000, -0.06874230000],[51.51095700000, -0.06810490000],[51.51098490000, -0.06789880000],[51.51102320000, -0.06763790000],[51.51106210000, -0.06728910000],[51.51109480000, -0.06686570000],[51.51112810000, -0.06634090000],[51.51119940000, -0.06545040000],[51.51124200000, -0.06476780000],[51.51126430000, -0.06428740000],[51.51131500000, -0.06327890000],[51.51133770000, -0.06270940000],[51.51135760000, -0.06238400000],[51.51137300000, -0.06217000000],[51.51139130000, -0.06195700000],[51.51141060000, -0.06177900000],[51.51143280000, -0.06162610000],[51.51145350000, -0.06145640000],[51.51148860000, -0.06108560000],[51.51151010000, -0.06076900000],[51.51153070000, -0.06051960000],[51.51154700000, -0.06009200000],[51.51157820000, -0.05940710000],[51.51159480000, -0.05895290000],[51.51162940000, -0.05832510000],[51.51164880000, -0.05776970000],[51.51167230000, -0.05722340000],[51.51169870000, -0.05675080000],[51.51171870000, -0.05644330000],[51.51174350000, -0.05597030000],[51.51182780000, -0.05474180000],[51.51188920000, -0.05333770000],[51.51190610000, -0.05235950000],[51.51192080000, -0.05198550000],[51.51193900000, -0.05160830000],[51.51196330000, -0.05086720000],[51.51203410000, -0.04943150000],[51.51205200000, -0.04899220000],[51.51208660000, -0.04789010000],[51.51210910000, -0.04733210000],[51.51212950000, -0.04664070000],[51.51213620000, -0.04606270000],[51.51219360000, -0.04451770000],[51.51222750000, -0.04384210000],[51.51225300000, -0.04314820000],[51.51225180000, -0.04303830000],[51.51220880000, -0.04239940000],[51.51220630000, -0.04219830000],[51.51222820000, -0.04166340000],[51.51223970000, -0.04131890000],[51.51225690000, -0.04106470000],[51.51227810000, -0.04089660000],[51.51234360000, -0.04049570000],[51.51237120000, -0.04029490000],[51.51237910000, -0.04018630000],[51.51237910000, -0.03998760000],[51.51236350000, -0.03958110000],[51.51232230000, -0.03850700000],[51.51223440000, -0.03734690000],[51.51216020000, -0.03659450000],[51.51211800000, -0.03628670000],[51.51207440000, -0.03592980000],[51.51197780000, -0.03526650000],[51.51193970000, -0.03501130000],[51.51184000000, -0.03440950000],[51.51168360000, -0.03354790000],[51.51147780000, -0.03258060000],[51.51127350000, -0.03177600000],[51.51116180000, -0.03136900000],[51.51083340000, -0.03027720000],[51.51063710000, -0.02967720000],[51.51029080000, -0.02875150000],[51.51021250000, -0.02856960000],[51.50970060000, -0.02735350000],[51.50940230000, -0.02658850000],[51.50936200000, -0.02648500000],[51.50926970000, -0.02623300000],[51.50897900000, -0.02542350000],[51.50892360000, -0.02525640000],[51.50889210000, -0.02514030000],[51.50886600000, -0.02501940000],[51.50885550000, -0.02496020000],[51.50883820000, -0.02483960000],[51.50881520000, -0.02472070000],[51.50869130000, -0.02425710000],[51.50859240000, -0.02393150000],[51.50834860000, -0.02294400000],[51.50811590000, -0.02188840000],[51.50801950000, -0.02136960000],[51.50791260000, -0.02087520000],[51.50782780000, -0.02055670000],[51.50780600000, -0.02045830000],[51.50776720000, -0.02029920000],[51.50775340000, -0.02025670000],[51.50773310000, -0.02020870000],[51.50770870000, -0.02015830000],[51.50768000000, -0.02010970000],[51.50764320000, -0.02005570000],[51.50760890000, -0.02001720000],[51.50757260000, -0.01998770000],[51.50753780000, -0.01996070000],[51.50750060000, -0.01994210000],[51.50746370000, -0.01992830000],[51.50742760000, -0.01992050000],[51.50738340000, -0.01992010000],[51.50735770000, -0.01992370000],[51.50732100000, -0.01993230000],[51.50728450000, -0.01994270000],[51.50720610000, -0.01999190000],[51.50717540000, -0.02001470000],[51.50710890000, -0.02007030000],[51.50698880000, -0.02015640000],[51.50691920000, -0.02018650000],[51.50662020000, -0.02027470000],[51.50640480000, -0.02033500000],[51.50616140000, -0.02043120000],[51.50607340000, -0.02046180000],[51.50589630000, -0.02050780000],[51.50573880000, -0.02054260000],[51.50560330000, -0.02059280000],[51.50501720000, -0.02075410000]]"
+     },
+     "routeOptions": [
+      {
+       "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.RouteOption, Tfl.Api.Presentation.Entities",
+       "name": "DLR",
+       "directions": [
+        "Lewisham DLR Station"
+       ],
+       "lineIdentifier": {
+        "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+        "id": "dlr",
+        "name": "DLR",
+        "uri": "/Line/dlr",
+        "type": "Line",
+        "crowding": {
+         "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+        },
+        "routeType": "Unknown",
+        "status": "Unknown"
+       },
+       "direction": "Outbound"
+      }
+     ],
+     "mode": {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "dlr",
+      "name": "dlr",
+      "type": "Mode",
+      "routeType": "Unknown",
+      "status": "Unknown",
+      "motType": "2",
+      "network": "tfl"
+     },
+     "disruptions": [],
+     "plannedWorks": [],
+     "distance": 66.0,
+     "isDisrupted": false,
+     "hasFixedLocations": true,
+     "scheduledDepartureTime": "2026-12-26T19:40:00",
+     "scheduledArrivalTime": "2026-12-26T19:51:00"
+    },
+    {
+     "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Leg, Tfl.Api.Presentation.Entities",
+     "duration": 3,
+     "instruction": {
+      "$type": "Tfl.Api.Presentation.Entities.Instruction, Tfl.Api.Presentation.Entities",
+      "summary": "Walk to Canary Wharf DLR, LONDON",
+      "detailed": "Walk to Canary Wharf DLR, LONDON",
+      "steps": []
+     },
+     "departureTime": "2026-12-26T19:51:00",
+     "arrivalTime": "2026-12-26T19:54:00",
+     "departurePoint": {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZDLCAN",
+      "platformName": "",
+      "icsCode": "1003008",
+      "individualStopId": "9400ZZDLCAN2",
+      "commonName": "Canary Wharf DLR Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "lat": 51.505021757889004,
+      "lon": -0.020801990011000002
+     },
+     "arrivalPoint": {
+      "$type": "Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities",
+      "commonName": "Canary Wharf DLR, LONDON",
+      "placeType": "StopPoint",
+      "lat": 51.505095299999994,
+      "lon": -0.0208997
+     },
+     "path": {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Path, Tfl.Api.Presentation.Entities",
+      "lineString": "[[51.50501729540, -0.02075418745],[51.50504264606, -0.02097400093],[51.50476949540, -0.02106888745],[51.50475630612, -0.02105845564],[51.50476553519, -0.02107246535],[51.50481920875, -0.02105573025],[51.50485491013, -0.02103977380],[51.50487288231, -0.02103899511],[51.50509656259, -0.02097166476],[51.50508636153, -0.02090005834],[51.50509530000, -0.02089970000]]"
+     },
+     "routeOptions": [
+      {
+       "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.RouteOption, Tfl.Api.Presentation.Entities",
+       "name": "",
+       "directions": [
+        ""
+       ],
+       "direction": ""
+      }
+     ],
+     "mode": {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "walking",
+      "name": "walking",
+      "type": "Mode",
+      "routeType": "Unknown",
+      "status": "Unknown",
+      "motType": "100",
+      "network": ""
+     },
+     "disruptions": [],
+     "plannedWorks": [],
+     "distance": 131.0,
+     "isDisrupted": false,
+     "hasFixedLocations": false,
+     "scheduledDepartureTime": "2026-12-26T19:51:00",
+     "scheduledArrivalTime": "2026-12-26T19:54:00",
+     "interChangeDuration": "2",
+     "interChangePosition": "BEFORE"
+    }
+   ],
+   "fare": {
+    "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.JourneyFare, Tfl.Api.Presentation.Entities",
+    "totalCost": 310,
+    "fares": [
+     {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Fare, Tfl.Api.Presentation.Entities",
+      "lowZone": 1,
+      "highZone": 2,
+      "cost": 310,
+      "chargeProfileName": "Normal",
+      "isHopperFare": false,
+      "chargeLevel": "Off Peak",
+      "peak": 360,
+      "offPeak": 310,
+      "taps": [
+       {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.FareTap, Tfl.Api.Presentation.Entities",
+        "atcoCode": "940GZZLUAGL",
+        "tapDetails": {
+         "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.FareTapDetails, Tfl.Api.Presentation.Entities",
+         "modeType": "Rail",
+         "validationType": "None",
+         "hostDeviceType": "Gate",
+         "nationalLocationCode": 507,
+         "tapTimestamp": "2026-12-26T19:30:00+00:00"
+        }
+       },
+       {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.FareTap, Tfl.Api.Presentation.Entities",
+        "atcoCode": "940GZZDLCAN",
+        "tapDetails": {
+         "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.FareTapDetails, Tfl.Api.Presentation.Entities",
+         "modeType": "Rail",
+         "validationType": "None",
+         "hostDeviceType": "PVal",
+         "nationalLocationCode": 842,
+         "tapTimestamp": "2026-12-26T19:51:00+00:00"
+        }
+       }
+      ]
+     }
+    ],
+    "caveats": [
+     {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.FareCaveat, Tfl.Api.Presentation.Entities",
+      "text": "<p>Fares between two stations may vary depending on the direction of travel, time of day and day of the week.</p><p>We charge higher fares at the busiest times of the day (usually between 06:30 and 09:30, and between 16:00 and 19:00, Monday to Friday).</p><p>When you pay as you go, you must touch your contactless or Oyster card on a yellow reader at the start and end of your journey.</p><p>Some journeys are charged via Zone 1 regardless of the route taken.</p><p>If your journey avoids Zone 1 and you see a pink card reader when changing trains, touch your contactless or Oyster card on it to pay the right fare.</p>",
+      "type": "allRailModes"
+     },
+     {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.FareCaveat, Tfl.Api.Presentation.Entities",
+      "text": "The price shown is a single adult pay as you go fare.",
+      "type": "generic"
+     }
+    ]
+   }
+  }
+ ]
+}

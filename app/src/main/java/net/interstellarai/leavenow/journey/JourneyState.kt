@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.journey
 
+import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.Journey
@@ -80,6 +81,10 @@ sealed interface Screen {
     data class Results(
         override val parent: Endpoints,
         val journeys: List<Journey>,
+        /** Where the user was when it was planned. Null unless an end is [Place.CurrentLocation]. */
+        val position: Coordinates? = null,
+        /** The index of the one on the map. */
+        val selected: Int = 0,
         val live: Map<BoardingStop, Live> = emptyMap(),
     ) : Screen {
         data class Live(

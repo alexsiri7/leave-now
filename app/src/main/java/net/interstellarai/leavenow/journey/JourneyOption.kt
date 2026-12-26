@@ -38,7 +38,10 @@ data class LiveDepartures(
 
 /** One of TfL's journeys, judged with the user's own walk time. */
 sealed interface JourneyOption {
-    /** From TfL's start to its end, without the walks that [walkSeconds] replaces. */
+    /** TfL's walks before the first ride, which [walkSeconds] replaces. */
+    val walks: List<JourneyLeg.Walk>
+
+    /** What follows the [walks], to TfL's end. */
     val legs: List<JourneyLeg>
 
     /** The first walk, or the way into the station for a journey that starts at one. */
@@ -47,6 +50,7 @@ sealed interface JourneyOption {
     val arrivesAt: Instant
 
     data class WalkOnly(
+        override val walks: List<JourneyLeg.Walk>,
         override val walkSeconds: Int,
         override val leaveAt: Instant,
     ) : JourneyOption {
@@ -57,22 +61,26 @@ sealed interface JourneyOption {
     data class Transit(
         /** The first that is not a walk, which every time here follows from. */
         val ride: Ride,
+        override val walks: List<JourneyLeg.Walk>,
         override val legs: List<JourneyLeg>,
         override val arrivesAt: Instant,
-        /** False when TfL's first leg was not a walk, so the user is taken to be at the stop already. */
-        val startsWithWalk: Boolean,
         override val walkSeconds: Int,
         private val bufferSeconds: Int,
         private val live: LiveDepartures?,
     ) : JourneyOption {
-        override val leaveAt get() = ride.departsAt - walkSeconds.seconds - bufferSeconds.seconds
+        /** For the departure that TfL chose, by its live time when that is known. */
+        override val leaveAt: Instant
+            get() {
+                val chosen = live?.departures.orEmpty()
+                    .find { it.status == Departure.Status.Expected && isTflChoice(it) }
+                return (chosen?.time ?: ride.departsAt) - walkSeconds.seconds - bufferSeconds.seconds
+            }
 
-        /** Whether the user can still walk to the departure that TfL chose, by its live time when that is known. */
-        fun isTflChoiceCatchable(now: Instant): Boolean {
-            val chosen = live?.departures.orEmpty()
-                .find { it.status == Departure.Status.Expected && isTflChoice(it) }
-            return isCatchable((chosen?.time ?: ride.departsAt) - now)
-        }
+        /** False when TfL's first leg was not a walk, so the user is taken to be at the stop already. */
+        val startsWithWalk get() = walks.isNotEmpty()
+
+        /** Whether the user can still walk to the departure that TfL chose. */
+        fun isTflChoiceCatchable(now: Instant) = leaveAt >= now
 
         /** The departures that the user can catch before the one that TfL chose, soonest first. */
         fun earlier(now: Instant): List<Departure> = live?.departures.orEmpty().catchableBeforeRide(now)
@@ -148,16 +156,16 @@ internal fun Journey.judgedWith(settings: Settings, savedStops: List<SavedStop>,
     val walks = legs.takeWhile { it is JourneyLeg.Walk }.filterIsInstance<JourneyLeg.Walk>()
     val distance = WalkDistance.Street(walks.sumOf { it.metres })
     val ride = firstRide
-        ?: return JourneyOption.WalkOnly(walkSeconds(distance, pace, entryOverheadSeconds = 0), startsAt)
+        ?: return JourneyOption.WalkOnly(walks, walkSeconds(distance, pace, entryOverheadSeconds = 0), startsAt)
     val saved = savedStops.boardedBy(ride)
     // An exact time is from the user's usual door, so it stands only when TfL does not say how far the walk is.
     val exactWalkSeconds = saved?.exactWalkSeconds.takeIf { walks.isEmpty() }
     val overhead = saved?.entryOverheadSeconds ?: ride.service?.mode?.defaultEntryOverheadSeconds ?: 0
     return JourneyOption.Transit(
         ride,
+        walks,
         legs.drop(walks.size),
         arrivesAt,
-        startsWithWalk = walks.isNotEmpty(),
         exactWalkSeconds ?: walkSeconds(distance, pace, overhead),
         settings.bufferSeconds,
         live,
