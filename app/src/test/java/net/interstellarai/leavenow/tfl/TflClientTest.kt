@@ -16,7 +16,9 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TestTimeSource
 
 class TflClientTest {
     private val requests = mutableListOf<Url>()
@@ -57,6 +59,26 @@ class TflClientTest {
         assertEquals("King's Cross & St/Pancras", url.parameters["query"])
         assertEquals("bus,tube,overground,elizabeth-line,dlr", url.parameters["modes"])
         assertFalse("app_key" in url.parameters)
+    }
+
+    @Test
+    fun `counts the requests of the last 60 seconds, failed ones too`() = runBlocking {
+        val time = TestTimeSource()
+        val tfl = TflClient(MockEngine { respond("", HttpStatusCode.InternalServerError) }, time)
+        suspend fun request() = try {
+            tfl.departures("490013766E", TransportMode.BUS)
+        } catch (_: TflException) {
+            emptyList()
+        }
+
+        request()
+        time += 30.seconds
+        request()
+        assertEquals(2, tfl.requestsInLastMinute())
+        time += 30.seconds
+        assertEquals(1, tfl.requestsInLastMinute())
+        time += 30.seconds
+        assertEquals(0, tfl.requestsInLastMinute())
     }
 
     @Test

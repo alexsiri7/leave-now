@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.stops
 
 import net.interstellarai.leavenow.alarm.AlarmSession
+import net.interstellarai.leavenow.alarm.FRESH_FOR
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
@@ -10,6 +11,8 @@ import net.interstellarai.leavenow.walk.Pace
 import net.interstellarai.leavenow.walk.WalkDistance
 import net.interstellarai.leavenow.walk.isCatchable
 import net.interstellarai.leavenow.walk.savedStopWalkSeconds
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 data class BoardState(
@@ -38,6 +41,26 @@ data class BoardState(
         /** Null while the walk time is unknown. */
         val catchable: Boolean?,
     )
+
+    /** When to leave for the next departure that can be caught, or why that is not known. */
+    sealed interface ToLeave {
+        /** [minutes] is rounded down, so 0 in the last minute. */
+        data class In(val minutes: Long, val departure: Departure) : ToLeave
+        data class Unread(val failure: TflFailure) : ToLeave
+        data object LocationRefused : ToLeave
+        data object LocationUnavailable : ToLeave
+        data object Loading : ToLeave
+        data class Old(val age: Duration) : ToLeave
+        data object NoDepartures : ToLeave
+        data object NoneCatchable : ToLeave
+    }
+
+    /** This board with TfL's whole answer for the stop, read [at]. */
+    fun answered(departures: List<Departure>, at: Instant): BoardState {
+        // A train without an estimate can still be coming after its scheduled time.
+        val upcoming = departures.filter { it.time >= at || it.status == Departure.Status.NoEstimate }
+        return copy(loaded = Loaded(upcoming, at), failure = null)
+    }
 
     /** This board for [other], keeping the departures if they are that stop's too, as after an edit. */
     fun showing(other: SavedStop): BoardState =
@@ -76,6 +99,23 @@ data class BoardState(
             walkSeconds = (walk as? Walk.Known)?.seconds ?: return null,
             bufferSeconds = settings?.bufferSeconds ?: return null,
         )
+    }
+
+    fun toLeave(now: Instant): ToLeave {
+        if (loaded == null && failure != null) return ToLeave.Unread(failure)
+        val walkSeconds = when (val walk = walk) {
+            is Walk.Known -> walk.seconds
+            Walk.LocationRefused -> return ToLeave.LocationRefused
+            Walk.LocationUnavailable -> return ToLeave.LocationUnavailable
+            Walk.WorkingOut -> return ToLeave.Loading
+        }
+        if (loaded == null || settings == null) return ToLeave.Loading
+        val age = now - loaded.at
+        if (failure != null || age > FRESH_FOR) return ToLeave.Old(age)
+        if (loaded.departures.isEmpty()) return ToLeave.NoDepartures
+        val next = rows(now).find { it.catchable == true }?.departure ?: return ToLeave.NoneCatchable
+        val leaveIn = next.time - now - walkSeconds.seconds - settings.bufferSeconds.seconds
+        return ToLeave.In(leaveIn.inWholeMinutes, next)
     }
 
     fun rows(now: Instant): List<Row> {
