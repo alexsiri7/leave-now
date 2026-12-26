@@ -463,6 +463,28 @@ class TflClientTest {
         assertEquals(1, calls)
     }
 
+    private fun legPaths(answer: String): List<LegPath?> = runBlocking {
+        val journeys = TflClient(MockEngine { respondJson(answer) }).journeys("A", "B") as JourneyAnswer.Planned
+        journeys.journeys.single().legs.map { it.path }
+    }
+
+    @Test
+    fun `every leg of a journey has TfL's path, and one without a path has its two ends`() {
+        val recorded = fixture("journey-paths")
+        val paths = legPaths(recorded).map { it!! }
+
+        assertEquals(listOf(43, 32, 154, 11), paths.map { it.points.size })
+        assertTrue(paths.all { it.isTfls })
+        assertEquals(Coordinates(51.5333805, -0.1099764), paths.first().points.first())
+
+        val lineStrings = Regex(""""lineString": *"[^"]*"""").findAll(recorded).toList()
+        val withoutSecond = legPaths(recorded.replaceRange(lineStrings[1].range, """"other": 1"""))
+        val angel = Coordinates(51.531786282908996, -0.10591886047299999)
+        assertEquals(false to angel, withoutSecond[1]!!.run { isTfls to points.first() })
+        assertEquals(2, withoutSecond[1]!!.points.size)
+        assertEquals(paths - paths[1], withoutSecond - withoutSecond[1])
+    }
+
     private val here = Coordinates(51.5325, -0.12)
     private val stop = Coordinates(51.53045, -0.12328)
 

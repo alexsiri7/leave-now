@@ -6,10 +6,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import org.junit.rules.ExternalResource
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
@@ -49,5 +51,14 @@ class ShownTexts : ExternalResource() {
         val composeView = controller.get().findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
         return (composeView.getChildAt(0) as RootForTest).semanticsOwner
             .getAllSemanticsNodes(mergingEnabled = false)
+    }
+}
+
+internal fun SemanticsNode.linesOfText(): List<String> {
+    val results = mutableListOf<TextLayoutResult>()
+    config[SemanticsActions.GetTextLayoutResult].action!!(results)
+    val layout = results.single()
+    return (0 until layout.lineCount).map {
+        layout.layoutInput.text.text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim()
     }
 }

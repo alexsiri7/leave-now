@@ -46,7 +46,10 @@ class JourneyOptionTest {
     )
 
     /** 525 m at 1.75 m/s is 300 s, so with the buffer the user needs 6 minutes. */
-    private val journey = journey(Walk("Walk to King's Cross", 525.0), ride)
+    private val journey = journey(walk("Walk to King's Cross", 525.0), ride)
+
+    /** TfL's duration, which the user's own walk time replaces. */
+    private fun walk(summary: String, metres: Double) = Walk(summary, metres, duration = 15.minutes)
 
     private fun journey(vararg legs: JourneyLeg) = Journey(now, now + 30.minutes, legs.toList())
 
@@ -73,7 +76,7 @@ class JourneyOptionTest {
     fun `an option's lines are those of every ride and of the earlier departures, once each`() {
         val victoria = Line(TransportMode.TUBE, "Victoria", "victoria")
         val later = ride.copy(line = victoria, service = null)
-        val option = journey(Walk("Walk to King's Cross", 525.0), ride, later).transit(
+        val option = journey(walk("Walk to King's Cross", 525.0), ride, later).transit(
             bus(8.minutes),
             bus(9.minutes, line = "390"),
             // Too soon to catch.
@@ -107,7 +110,7 @@ class JourneyOptionTest {
 
     @Test
     fun `brisk walker, 700 metres to a bus stop at 1,75 metres per second is shown as 400 seconds`() {
-        assertEquals(400, journey(Walk("Walk", 700.0), ride).transit().walkSeconds)
+        assertEquals(400, journey(walk("Walk", 700.0), ride).transit().walkSeconds)
     }
 
     @Test
@@ -169,7 +172,7 @@ class JourneyOptionTest {
 
     /** The Mildmay train that TfL chose, 12 minutes away, after a walk of 300 s with 60 s of buffer. */
     private val overground = journey(
-        Walk("Walk to B", 525.0),
+        walk("Walk to B", 525.0),
         ride.copy(
             from = Stop(listOf("B"), "Name of B"),
             to = Stop(listOf("C"), "Name of C"),
@@ -204,9 +207,18 @@ class JourneyOptionTest {
     }
 
     @Test
+    fun `the time to leave follows the live time of TfL's choice`() {
+        fun leaveIn(vararg departures: Departure) =
+            overground.transit(*departures, routes = mildmayRoutes).leaveAt - now
+
+        assertEquals(6.minutes, leaveIn())
+        assertEquals(9.minutes, leaveIn(mildmay(15.minutes)))
+    }
+
+    @Test
     fun `TfL's distance is used for the first walk, even to a stop saved with an exact walk time`() {
         val saved = SavedStop("490000129D", "Home", 51.5, -0.1, TransportMode.BUS, exactWalkSeconds = 240, 0)
-        val far = journey(Walk("Walk to King's Cross", 1500.0), ride)
+        val far = journey(walk("Walk to King's Cross", 1500.0), ride)
 
         assertEquals(858, far.transit(savedStops = listOf(saved)).walkSeconds)
         assertEquals(903, far.transit(savedStops = listOf(saved.copy(entryOverheadSeconds = 45))).walkSeconds)
@@ -238,7 +250,7 @@ class JourneyOptionTest {
 
     @Test
     fun `a slower user may miss TfL's choice, and still sees when it arrives`() {
-        val far = journey(Walk("Walk", 800.0), ride)
+        val far = journey(walk("Walk", 800.0), ride)
 
         assertTrue(far.transit().isTflChoiceCatchable(now))
         val slower = far.transit(pace = PaceProfile.Leisurely)
@@ -256,7 +268,7 @@ class JourneyOptionTest {
 
     @Test
     fun `walking all the way takes the user's time from TfL's start, without a buffer`() {
-        val option = journey(Walk("Walk to the park", 700.0)).judgedWith(briskSettings, emptyList(), null)
+        val option = journey(walk("Walk to the park", 700.0)).judgedWith(briskSettings, emptyList(), null)
 
         assertEquals(now to now + 400.seconds, option.leaveAt to option.arrivesAt)
     }

@@ -5,17 +5,32 @@ import kotlinx.serialization.SerializationException
 import net.interstellarai.leavenow.location.Coordinates
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
 
 data class Journey(val startsAt: Instant, val arrivesAt: Instant, val legs: List<JourneyLeg>)
 
+/** Where a leg goes. The [points] are only its two ends when TfL gives no path that can be read. */
+data class LegPath(val points: List<Coordinates>, val isTfls: Boolean)
+
 sealed interface JourneyLeg {
     /** TfL's wording, such as `Walk to Russell Square Station`. */
     val summary: String
 
+    /** As TfL plans it. */
+    val duration: Duration
+
+    /** Null when TfL gives neither a path nor both ends. */
+    val path: LegPath?
+
     /** [metres] are along the street. */
-    data class Walk(override val summary: String, val metres: Double) : JourneyLeg
+    data class Walk(
+        override val summary: String,
+        val metres: Double,
+        override val duration: Duration,
+        override val path: LegPath? = null,
+    ) : JourneyLeg
 
     data class Ride(
         override val summary: String,
@@ -29,7 +44,10 @@ sealed interface JourneyLeg {
         val line: Line?,
         /** Null when the app cannot look up its live departures, such as for a mode it does not cover. */
         val service: Service?,
-    ) : JourneyLeg
+        override val path: LegPath? = null,
+    ) : JourneyLeg {
+        override val duration get() = arrivesAt - departsAt
+    }
 
     data class Service(
         val mode: TransportMode,
@@ -141,6 +159,8 @@ internal data class PlannedLeg(
         val lat: Double? = null,
         val lon: Double? = null,
     ) {
+        val coordinates get() = if (lat != null && lon != null) Coordinates(lat, lon) else null
+
         fun toStop(mode: TransportMode?) = Stop(
             // For a bus, naptanId can be the group of stops. For a train, individualStopId is a platform.
             ids = when (mode) {
@@ -148,21 +168,33 @@ internal data class PlannedLeg(
                 else -> listOfNotNull(naptanId, individualStopId?.let(::stationOfPlatform)).distinct()
             },
             name = stationName(commonName),
-            coordinates = if (lat != null && lon != null) Coordinates(lat, lon) else null,
+            coordinates = coordinates,
         )
     }
 
+    private fun legPath(): LegPath? {
+        val points = path?.toCoordinates().orEmpty()
+        if (points.isNotEmpty()) return LegPath(points, isTfls = true)
+        val ends = listOf(departurePoint.coordinates ?: return null, arrivalPoint.coordinates ?: return null)
+        return LegPath(ends, isTfls = false)
+    }
+
     fun toJourneyLeg(): JourneyLeg {
-        if (mode.id == WALKING) return JourneyLeg.Walk(instruction.summary, checkNotNull(distance) { "No distance" })
+        val departsAt = londonTime(departureTime)
+        val arrivesAt = londonTime(arrivalTime)
+        if (mode.id == WALKING) {
+            val metres = checkNotNull(distance) { "No distance" }
+            return JourneyLeg.Walk(instruction.summary, metres, arrivesAt - departsAt, legPath())
+        }
         val covered = TransportMode.entries.find { it.tflId == mode.id }
         val from = departurePoint.toStop(covered)
         val route = routeOptions.firstOrNull()
         val line = route?.lineIdentifier
         return JourneyLeg.Ride(
             instruction.summary,
-            londonTime(departureTime),
+            departsAt,
             scheduledDepartureTime?.let(::londonTime),
-            londonTime(arrivalTime),
+            arrivesAt,
             from,
             to = arrivalPoint.toStop(covered),
             line = if (covered != null && line != null && line.name.isNotBlank()) {
@@ -175,6 +207,7 @@ internal data class PlannedLeg(
             } else {
                 null
             },
+            path = legPath(),
         )
     }
 }

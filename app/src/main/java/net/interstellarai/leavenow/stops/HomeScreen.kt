@@ -1,7 +1,6 @@
 package net.interstellarai.leavenow.stops
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +16,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +52,7 @@ import net.interstellarai.leavenow.stops.BoardState.ToLeave
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.ui.LineBadges
 import net.interstellarai.leavenow.ui.MapPanel
+import net.interstellarai.leavenow.ui.MapPill
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.SideBySide
 import net.interstellarai.leavenow.ui.TimeToLeave
@@ -120,27 +118,13 @@ private fun MapControls(onPlanJourney: () -> Unit, onOpenSettings: () -> Unit, m
     Arrangement.spacedBy(10.dp),
     Alignment.CenterVertically,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onPlanJourney,
-        Modifier.weight(1f),
-        shape = CircleShape,
-        color = if (isSystemInDarkTheme()) colors.surfaceVariant else colors.surface,
-        contentColor = colors.onSurface,
-        shadowElevation = 4.dp,
-    ) {
-        Row(
-            Modifier.heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 8.dp),
-            Arrangement.spacedBy(12.dp),
-            Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ic_search), contentDescription = null, Modifier.size(21.dp))
-            Text(
-                stringResource(R.string.where_to),
-                color = colors.onSurfaceVariant,
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
+    MapPill(onPlanJourney, Modifier.weight(1f)) {
+        Icon(painterResource(R.drawable.ic_search), contentDescription = null, Modifier.size(21.dp))
+        Text(
+            stringResource(R.string.where_to),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleMedium,
+        )
     }
     RoundMapButton(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title), onOpenSettings)
 }

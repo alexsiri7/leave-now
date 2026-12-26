@@ -125,7 +125,7 @@ class LineStatusOnScreensTest {
         return shown {
             // A fixed state would leave the progress indicator turning, and the test would never end.
             val state by journey.state.collectAsState()
-            JourneyScreen(state, journey, {}, {})
+            CompositionLocalProvider(LocalInspectionMode provides true) { JourneyScreen(state, journey, {}, {}) }
         }.keys
     }
 

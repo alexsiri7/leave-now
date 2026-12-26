@@ -213,6 +213,24 @@ class JourneyViewModelTest {
             assertEquals(emptyList<Url>(), requests)
         }
 
+    @Test
+    fun `the selected option stays selected while live departures refresh, and planning again selects the first`() =
+        runTest(main) {
+            val journey = planned(Place.CurrentLocation, tower)
+            fun results() = journey.screen as Screen.Results
+            assertEquals(0, results().selected)
+            journey.select(1)
+            backgroundScope.launch { journey.showResults() }
+            runCurrent()
+            assertTrue(results().live.isNotEmpty())
+            assertEquals(1, results().selected)
+
+            journey.plan()
+            runCurrent()
+
+            assertEquals(0, results().selected)
+        }
+
     private fun bus(line: String, time: String) =
         """{"lineId":"$line","lineName":"$line","direction":"inbound","expectedArrival":"$time"}"""
 

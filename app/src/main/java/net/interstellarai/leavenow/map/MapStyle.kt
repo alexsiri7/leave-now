@@ -18,6 +18,7 @@ internal const val LABEL_LAYER = "marker-label"
 /** Properties of what is in [MARKERS] and [LINES]. */
 internal const val COLOUR = "colour"
 internal const val LOOK = "look"
+internal const val EDGE = "edge"
 
 /** Which of the markers it is. */
 internal const val INDEX = "index"
@@ -102,6 +103,9 @@ internal fun mapStyle(colours: MapColours): String {
            ${names("minor-name", "roads", minor, alongStreet, """"minzoom": 14""")},
            ${names("major-name", "roads", major, alongStreet, """"minzoom": 13""")},
            ${names("place-name", "places", """["has", "name"]""", """"text-size": 14""", """"maxzoom": 14""")},
+           {"id": "line-edge", "type": "line", "source": "$LINES", "filter": ["has", "$EDGE"],
+            "layout": {"line-cap": "round", "line-join": "round"},
+            "paint": {"line-color": ["get", "$EDGE"], "line-width": 9}},
            ${added(MapLine.Look.Solid)},
            ${added(MapLine.Look.Dots, """, "line-dasharray": [0.1, 2]""")},
            ${added(MapLine.Look.Dashes, """, "line-dasharray": [2, 2]""")},

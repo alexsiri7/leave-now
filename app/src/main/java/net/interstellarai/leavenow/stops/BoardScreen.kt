@@ -293,17 +293,15 @@ private fun ageText(age: Duration) =
         stringResource(R.string.board_updated_minutes, age.inWholeMinutes)
     }
 
-/** [note] is anything else to say about the departure. */
 @Composable
 internal fun DepartureRow(
     row: BoardState.Row,
     mode: TransportMode,
     onStartAlarm: () -> Unit,
     statuses: Map<String, LineStatus>,
-    note: String? = null,
 ) {
     HorizontalDivider()
-    val departure = @Composable { DepartureDetails(row, mode, note, statuses) }
+    val departure = @Composable { DepartureDetails(row, mode, statuses) }
     val hasGone = row.secondsLeft != null && row.secondsLeft < 0
     val modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
     @Composable
@@ -324,7 +322,6 @@ internal fun DepartureRow(
 private fun DepartureDetails(
     row: BoardState.Row,
     mode: TransportMode,
-    note: String?,
     statuses: Map<String, LineStatus>,
 ) {
     val departure = row.departure
@@ -347,14 +344,13 @@ private fun DepartureDetails(
                 color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            note?.let { Text(it, color = colors.primary, style = MaterialTheme.typography.bodyMedium) }
             DisruptionLabels(departure.linesOf(mode).map { it.statusIn(statuses) })
         }
     }
 }
 
 @Composable
-private fun LeaveInButton(minutes: Long, onStartAlarm: () -> Unit) {
+internal fun LeaveInButton(minutes: Long, onStartAlarm: () -> Unit) {
     val underAMinute = minutes == 0L
     val description =
         if (underAMinute) stringResource(R.string.alarm_set_leave_soon) else stringResource(R.string.alarm_set_leave_in, minutes)

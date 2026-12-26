@@ -237,6 +237,7 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `departures-elizabeth`, `departures-elizabeth-terminus` | delayed trains, one with a cause; a terminus, with a delayed train that has no estimate |
 | `journey-stop-to-stop`, `journey-coordinates`, `journey-bus` | journeys (map paths, walking steps, obstacles and the `lines` list removed) |
 | `journey-walk` (2026-12-26, 13:52 UTC) | a walk between coordinates, with its map path (walking steps, obstacles, `lines`, `searchCriteria` and `journeyVector` removed) |
+| `journey-paths` (2026-12-26, about 19:20 UTC) | a journey by two lines, with the map path of every leg (walking steps, obstacles, `path.stopPoints`, `lines`, `stopMessages`, `searchCriteria` and `journeyVector` removed) |
 | `journey-disambiguation` | the `300` answer to free text |
 | `journey-none` (2026-12-24, 08:19 UTC) | the `404` answer when there is no journey |
 | `journey-no-naptan-id` (2026-12-24, 08:26 UTC) | a rail leg that names only its platform |

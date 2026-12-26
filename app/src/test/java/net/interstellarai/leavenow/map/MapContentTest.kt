@@ -58,6 +58,14 @@ class MapContentTest {
     }
 
     @Test
+    fun `only a line with an edge says so, because the style draws one for each that does`() {
+        val line = MapLine(listOf(angel, canaryWharf), Color.Black, MapLine.Look.Solid)
+        val features = linesGeoJson(listOf(line, line.copy(edge = Color.White))).features()!!
+
+        assertEquals(listOf(null, "#FFFFFF"), features.map { it.getStringProperty("edge") })
+    }
+
+    @Test
     fun `both styles are valid JSON`() {
         for (colours in listOf(lightMap, darkMap)) Json.parseToJsonElement(mapStyle(colours))
     }

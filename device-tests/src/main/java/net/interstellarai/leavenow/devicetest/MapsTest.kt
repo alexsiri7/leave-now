@@ -11,13 +11,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.RuleChain
 import java.util.regex.Pattern
 
 /** One test for each scenario of `openspec/specs/maps/spec.md`, by its name. */
 class MapsTest {
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(ExpectedToFailRule()).around(Phone.timeLimit())
+    val timeLimit = Phone.timeLimit()
 
     private val phone = Phone()
 
@@ -150,7 +149,6 @@ class MapsTest {
     }
 
     @Test
-    @ExpectedToFail("#67")
     fun twoLines() {
         val drawn = planAndSelectJourney()
 
@@ -160,7 +158,6 @@ class MapsTest {
     }
 
     @Test
-    @ExpectedToFail("#67")
     fun aLegWithoutAPath() {
         val withPath = planAndSelectJourney()
 

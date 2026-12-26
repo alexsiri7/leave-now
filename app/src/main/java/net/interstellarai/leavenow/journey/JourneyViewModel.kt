@@ -103,6 +103,8 @@ class JourneyViewModel(
         is PickPlace, is PickMatch, null -> Unit
     }
 
+    fun select(index: Int) = updateScreen<Results> { it.copy(selected = index) }
+
     private fun plan(endpoints: Endpoints) {
         val from = endpoints.from ?: return
         val to = endpoints.to ?: return
@@ -132,7 +134,11 @@ class JourneyViewModel(
         val idle = endpoints.copy(status = Endpoints.Status.Idle)
         return when (answer) {
             is JourneyAnswer.Planned ->
-                if (answer.journeys.isEmpty()) failed(Endpoints.Status.NoJourney) else Results(idle, answer.journeys)
+                if (answer.journeys.isEmpty()) {
+                    failed(Endpoints.Status.NoJourney)
+                } else {
+                    Results(idle, answer.journeys, position = here)
+                }
             JourneyAnswer.None -> failed(Endpoints.Status.NoJourney)
             is JourneyAnswer.Ambiguous -> {
                 // One end at a time: if the other is unclear too, TfL says so again once this one is chosen.

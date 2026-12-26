@@ -1,29 +1,49 @@
 package net.interstellarai.leavenow.journey
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -34,24 +54,36 @@ import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.toQuery
-import net.interstellarai.leavenow.stops.BoardState
-import net.interstellarai.leavenow.stops.DepartureRow
+import net.interstellarai.leavenow.map.LondonMap
+import net.interstellarai.leavenow.map.MapMarker
+import net.interstellarai.leavenow.map.cameraAround
 import net.interstellarai.leavenow.stops.Failure
 import net.interstellarai.leavenow.stops.Freshness
+import net.interstellarai.leavenow.stops.LeaveInButton
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.stops.SearchField
 import net.interstellarai.leavenow.stops.StopRow
+import net.interstellarai.leavenow.stops.Title
 import net.interstellarai.leavenow.stops.TitleWithBack
 import net.interstellarai.leavenow.stops.clockTime
 import net.interstellarai.leavenow.stops.details
 import net.interstellarai.leavenow.stops.label
-import net.interstellarai.leavenow.stops.secondsLeft
+import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.TflFailure
+import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.ui.LegBar
 import net.interstellarai.leavenow.ui.LineBadges
 import net.interstellarai.leavenow.ui.LineStatusNotices
+import net.interstellarai.leavenow.ui.MapPanel
+import net.interstellarai.leavenow.ui.MapPill
+import net.interstellarai.leavenow.ui.RoundMapButton
+import net.interstellarai.leavenow.ui.SideBySide
+import net.interstellarai.leavenow.ui.mapBehindPanel
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -64,7 +96,9 @@ fun JourneyScreen(
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = viewModel::back)
-    Column(modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(12.dp)) {
+    // A map reaches the edges.
+    val margins = if (state.screen is Screen.Results) Modifier else Modifier.statusBarsPadding().padding(16.dp)
+    Column(modifier.fillMaxSize().then(margins), Arrangement.spacedBy(12.dp)) {
         when (val screen = state.screen) {
             is Screen.Endpoints -> Endpoints(screen, viewModel, onOpenSettings)
             is Screen.PickPlace -> PickPlace(screen, state.savedStops, viewModel)
@@ -79,8 +113,8 @@ fun JourneyScreen(
 private fun Endpoints(screen: Screen.Endpoints, viewModel: JourneyViewModel, onOpenSettings: () -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
         TitleWithBack(stringResource(R.string.journey_plan_title), viewModel::back)
-        StopRow(stringResource(R.string.journey_from), listOf(label(screen.from))) { viewModel.pickPlace(End.From) }
-        StopRow(stringResource(R.string.journey_to), listOf(label(screen.to))) { viewModel.pickPlace(End.To) }
+        EndCard(stringResource(R.string.journey_from), label(screen.from)) { viewModel.pickPlace(End.From) }
+        EndCard(stringResource(R.string.journey_to), label(screen.to)) { viewModel.pickPlace(End.To) }
         Button(viewModel::plan, enabled = screen.from != null && screen.to != null) {
             Text(stringResource(R.string.journey_plan))
         }
@@ -106,6 +140,19 @@ private fun Endpoints(screen: Screen.Endpoints, viewModel: JourneyViewModel, onO
                 if (status.failure == TflFailure.InvalidKey) SettingsButton(onOpenSettings)
             }
         }
+    }
+}
+
+@Composable
+private fun EndCard(end: String, place: String, onClick: () -> Unit) = Surface(
+    onClick,
+    Modifier.fillMaxWidth(),
+    shape = MaterialTheme.shapes.medium,
+    color = MaterialTheme.colorScheme.surfaceContainer,
+) {
+    Column(Modifier.padding(16.dp)) {
+        Text(end, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Text(place, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -202,30 +249,153 @@ private fun Results(
         }
     }
     val statuses by viewModel.statuses.collectAsState()
-    LazyColumn {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TitleWithBack(stringResource(R.string.journey_results_title), viewModel::back)
-                Button(viewModel::plan) { Text(stringResource(R.string.journey_plan_again)) }
-            }
-        }
-        items(options) { option ->
-            Column(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(4.dp)) {
-                Text(
-                    stringResource(R.string.journey_times, clockTime(option.leaveAt), clockTime(option.arrivesAt)),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                FirstWalk(option)
-                option.legs.forEach { Leg(it) }
-                LineStatusNotices(option.lines(now), statuses)
-                if (option is JourneyOption.Transit) {
-                    val live = option.ride.boardingStop?.let { screen.live[it] ?: Screen.Results.Live() }
-                    EarlierDepartures(option, live, statuses, now, onOpenSettings, onStartAlarm)
+    val destination = label(screen.parent.to)
+    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(-mapBehindPanel)) {
+        JourneyMap(screen, options.getOrNull(screen.selected), destination, viewModel::back, Modifier.weight(3f))
+        MapPanel(Modifier.weight(4f)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item {
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Title(destination)
+                        FilledTonalButton(viewModel::plan) { Text(stringResource(R.string.journey_plan_again)) }
+                    }
+                }
+                itemsIndexed(options) { index, option ->
+                    OptionCard(
+                        option,
+                        isSelected = index == screen.selected,
+                        live = screen.liveFor(option),
+                        statuses,
+                        now,
+                        onSelect = { viewModel.select(index) },
+                        onOpenSettings,
+                        onStartAlarm,
+                    )
                 }
             }
-            HorizontalDivider()
         }
     }
+}
+
+/** Null when the app cannot look up live departures for the first ride. */
+private fun Screen.Results.liveFor(option: JourneyOption): Screen.Results.Live? =
+    (option as? JourneyOption.Transit)?.ride?.boardingStop?.let { live[it] ?: Screen.Results.Live() }
+
+/** The way that [option] takes, under the buttons of the screen. */
+@Composable
+private fun JourneyMap(
+    screen: Screen.Results,
+    option: JourneyOption?,
+    destination: String,
+    onBack: () -> Unit,
+    modifier: Modifier,
+) = Box(modifier) {
+    val colour = MaterialTheme.colorScheme.onSurface
+    val lines = option?.mapLines(walkColour = colour).orEmpty()
+    var controlsHeight by remember { mutableIntStateOf(0) }
+    LondonMap(
+        camera = cameraAround(lines.flatMap { it.path } + listOfNotNull(screen.position)),
+        markers = option?.let(screen::marks).orEmpty().map { MapMarker(it, colour, label = null) },
+        lines = lines,
+        position = screen.position,
+        description = stringResource(R.string.journey_map, destination),
+        coveredAbove = with(LocalDensity.current) { controlsHeight.toDp() },
+        coveredBelow = mapBehindPanel,
+        onChoose = {},
+        subject = screen.selected,
+    )
+    Row(
+        Modifier
+            .onSizeChanged { controlsHeight = it.height }
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        Arrangement.spacedBy(10.dp),
+        Alignment.CenterVertically,
+    ) {
+        RoundMapButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack)
+        MapPill(onBack, Modifier.weight(1f)) {
+            Text(
+                destination,
+                Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Icon(
+                painterResource(R.drawable.ic_swap),
+                stringResource(R.string.journey_change_ends),
+                Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** [live] is null when the app cannot look up live departures for the first ride. */
+@Composable
+internal fun OptionCard(
+    option: JourneyOption,
+    isSelected: Boolean,
+    live: Screen.Results.Live?,
+    statuses: Map<String, LineStatus>,
+    now: Instant,
+    onSelect: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onStartAlarm: (AlarmSession) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        isSelected,
+        onSelect,
+        Modifier.fillMaxWidth().semantics { role = Role.RadioButton },
+        shape = MaterialTheme.shapes.medium,
+        color = if (isSelected) colors.surface else colors.surfaceContainer,
+        border = BorderStroke(2.dp, if (isSelected) colors.onSurface else colors.surfaceContainer),
+    ) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+            SideBySide(start = { WhenToLeave(option, now) }, end = { Times(option) })
+            LegBar(option.walkSeconds.seconds.takeIf { option.walks.isNotEmpty() }, option.legs)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FirstWalk(option)
+                if (isSelected) option.legs.forEach { Leg(it) }
+            }
+            LineStatusNotices(option.lines(now), statuses)
+            if (option is JourneyOption.Transit && live != null) {
+                EarlierDepartures(option, live, now, onOpenSettings, onStartAlarm)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WhenToLeave(option: JourneyOption, now: Instant) {
+    val timeLeft = option.leaveAt - now
+    val isTooLate = option is JourneyOption.Transit && !option.isTflChoiceCatchable(now)
+    Text(
+        when {
+            isTooLate -> stringResource(R.string.journey_too_late)
+            timeLeft < Duration.ZERO -> stringResource(R.string.alarm_leave_now)
+            timeLeft < 1.minutes -> stringResource(R.string.alarm_leave_soon)
+            else -> stringResource(R.string.alarm_leave_in, timeLeft.inWholeMinutes)
+        },
+        color = if (isTooLate) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        style = if (isTooLate) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+    )
+}
+
+@Composable
+private fun Times(option: JourneyOption) {
+    val leave = clockTime(option.leaveAt)
+    val arrive = clockTime(option.arrivesAt)
+    val description = stringResource(R.string.journey_times, leave, arrive)
+    Text(
+        stringResource(R.string.journey_time_range, leave, arrive),
+        Modifier.semantics { contentDescription = description },
+        style = MaterialTheme.typography.titleMedium,
+    )
 }
 
 @Composable
@@ -250,34 +420,49 @@ private fun Leg(leg: JourneyLeg) = when (leg) {
     }
 }
 
-/** [live] is null when the app cannot look up live departures for the first ride. */
 @Composable
 private fun EarlierDepartures(
     option: JourneyOption.Transit,
-    live: Screen.Results.Live?,
-    statuses: Map<String, LineStatus>,
+    live: Screen.Results.Live,
     now: Instant,
     onOpenSettings: () -> Unit,
     onStartAlarm: (AlarmSession) -> Unit,
 ) {
-    if (!option.isTflChoiceCatchable(now)) {
-        Text(stringResource(R.string.journey_too_late), color = MaterialTheme.colorScheme.error)
-    }
-    val mode = option.ride.service?.mode
-    if (live == null || mode == null) return
     val earlier = option.earlier(now)
-    earlier.forEach { departure ->
-        val minutesToLeave = option.alarmFor(departure, now)?.leaveIn(now)?.inWholeMinutes
-        DepartureRow(
-            BoardState.Row(departure, secondsLeft(departure, now), catchable = true, minutesToLeave),
-            mode,
-            onStartAlarm = { option.alarmFor(departure, Clock.System.now())?.let(onStartAlarm) },
-            note = stringResource(R.string.journey_earlier),
-            statuses = statuses,
+    for (departure in earlier) {
+        val alarm = option.alarmFor(departure, now) ?: continue
+        SideBySide(
+            Modifier.fillMaxWidth(),
+            start = { EarlierDeparture(departure, alarm.mode, option.ride.departsAt - departure.time) },
+            end = {
+                LeaveInButton(alarm.leaveIn(now).inWholeMinutes) {
+                    option.alarmFor(departure, Clock.System.now())?.let(onStartAlarm)
+                }
+            },
         )
     }
-    if (live.isComplete && earlier.isEmpty()) {
-        Text(stringResource(R.string.journey_no_earlier))
-    }
-    Freshness(live.loaded?.at, live.failure, now, onOpenSettings)
+    if (live.isComplete && earlier.isEmpty()) Text(stringResource(R.string.journey_no_earlier))
+    Column { Freshness(live.loaded?.at, live.failure, now, onOpenSettings) }
 }
+
+@Composable
+private fun EarlierDeparture(departure: Departure, mode: TransportMode, earlierBy: Duration) =
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LineBadges(departure.lines, mode) {
+            Text(
+                if (earlierBy < 1.minutes) {
+                    stringResource(R.string.journey_under_a_minute_earlier)
+                } else {
+                    stringResource(R.string.journey_minutes_earlier, earlierBy.inWholeMinutes)
+                },
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        val destination = departure.destination ?: stringResource(R.string.board_destination_unknown)
+        Text(
+            (listOf(destination) + departure.platforms).joinToString(" · "),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }

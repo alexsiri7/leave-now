@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +49,27 @@ internal fun RoundMapButton(icon: Painter, description: String, onClick: () -> U
         shadowElevation = 4.dp,
     ) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, description, Modifier.size(22.dp)) }
+    }
+}
+
+/** Beside a [RoundMapButton]. */
+@Composable
+internal fun MapPill(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick,
+        modifier,
+        shape = CircleShape,
+        color = if (isSystemInDarkTheme()) colors.surfaceVariant else colors.surface,
+        contentColor = colors.onSurface,
+        shadowElevation = 4.dp,
+    ) {
+        Row(
+            Modifier.heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 8.dp),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+            content,
+        )
     }
 }
 
