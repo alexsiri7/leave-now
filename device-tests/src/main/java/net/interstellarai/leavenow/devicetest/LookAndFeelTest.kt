@@ -130,7 +130,6 @@ class LookAndFeelTest {
     }
 
     @Test
-    @ExpectedToFail("#66")
     fun timeToLeave() {
         phone.allowNotifications()
         phone.allowExactAlarms()

@@ -28,9 +28,14 @@ import androidx.compose.ui.unit.offset
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.map
+import net.interstellarai.leavenow.alarm.AlarmBar
+import net.interstellarai.leavenow.alarm.AlarmProblem
+import net.interstellarai.leavenow.alarm.AlarmScreen
 import net.interstellarai.leavenow.alarm.AlarmService
-import net.interstellarai.leavenow.alarm.AlarmStatus
+import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.AlarmViewModel
+import net.interstellarai.leavenow.alarm.AlarmWalkViewModel
+import net.interstellarai.leavenow.alarm.fillsScreen
 import net.interstellarai.leavenow.alarm.missingAlarmPermissions
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
@@ -109,6 +114,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val alarmWalk: AlarmWalkViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                AlarmWalkViewModel(
+                    app.database.savedStops()::find,
+                    app.tfl::stopOptions,
+                    app::readLocation,
+                    app.streetWalks,
+                )
+            }
+        }
+    }
+
     /** Takes up an alarm that is stored but not running, such as after the app was force-stopped. */
     override fun onStart() {
         super.onStart()
@@ -120,23 +138,42 @@ class MainActivity : ComponentActivity() {
         app.appUpdate.check(this)
     }
 
+    /** The next opening of the app shows the alarm again, but not a rotation. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) alarm.openScreen()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             LeaveNowTheme {
-                // Without the top, because the map on the home screen goes on under the status bar.
-                val insets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                Scaffold(contentWindowInsets = insets) { padding ->
-                    Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
-                        Column(Modifier.belowStatusBar()) {
-                            AlarmStatus(alarm)
-                            UpdateReady(app.appUpdate)
-                        }
-                        // The insets that are left there, which are none at the top when something is above it.
-                        Box(Modifier.fillMaxSize().recalculateWindowInsets()) { OpenScreen() }
-                    }
+                val session by alarm.session.collectAsState()
+                val left by alarm.left.collectAsState()
+                val shownAlarm = session
+                if (shownAlarm != null && shownAlarm.fillsScreen(left)) {
+                    AlarmScreen(shownAlarm, alarm, alarmWalk)
+                } else {
+                    RestOfApp(shownAlarm)
                 }
+                AlarmProblem(alarm)
+            }
+        }
+    }
+
+    @Composable
+    private fun RestOfApp(session: AlarmSession?) {
+        // Without the top, because the map on the home screen goes on under the status bar.
+        val insets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        Scaffold(contentWindowInsets = insets) { padding ->
+            Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
+                Column(Modifier.belowStatusBar()) {
+                    session?.let { AlarmBar(it, alarm::openScreen) }
+                    UpdateReady(app.appUpdate)
+                }
+                // The insets that are left there, which are none at the top when something is above it.
+                Box(Modifier.fillMaxSize().recalculateWindowInsets()) { OpenScreen() }
             }
         }
     }
