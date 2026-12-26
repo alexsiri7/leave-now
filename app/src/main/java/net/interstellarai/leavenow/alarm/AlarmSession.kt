@@ -133,4 +133,4 @@ private const val DROPPED_AFTER = 2
 private val GONE_WITHIN = 60.seconds
 
 /** The longest [AlarmSession.refreshInterval] plus the 30 seconds that a request may take. */
-private val FRESH_FOR = 150.seconds
+internal val FRESH_FOR = 150.seconds

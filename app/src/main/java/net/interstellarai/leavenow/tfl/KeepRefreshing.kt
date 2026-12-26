@@ -4,7 +4,7 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-private val REFRESH_EVERY = 30.seconds
+internal val REFRESH_EVERY = 30.seconds
 private val FIRST_RETRY_AFTER = 5.seconds
 
 /**

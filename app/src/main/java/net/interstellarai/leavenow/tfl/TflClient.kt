@@ -24,6 +24,9 @@ import kotlinx.serialization.json.Json
 import net.interstellarai.leavenow.location.Coordinates
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 data class StopSearchResult(
     val id: String,
@@ -39,7 +42,14 @@ data class StopSearchResult(
  *
  * Do not install Ktor's Logging plugin: request URLs contain the user's app key.
  */
-class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> String? = { null }) {
+class TflClient(
+    engine: HttpClientEngine,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+    private val appKey: suspend () -> String? = { null },
+) {
+    /** When each request of the last minute was sent, oldest first. */
+    private val sent = ArrayDeque<TimeMark>()
+
     /** By station. The lines at a station do not change while the app runs. */
     private val overgroundLineIds = ConcurrentHashMap<String, List<String>>()
 
@@ -62,6 +72,12 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
             url("https://api.tfl.gov.uk/")
             accept(ContentType.Application.Json)
         }
+    }
+
+    /** What counts towards TfL's limit, whoever asked for it. */
+    fun requestsInLastMinute(): Int = synchronized(sent) {
+        while (sent.firstOrNull()?.let { it.elapsedNow() >= 1.minutes } == true) sent.removeFirst()
+        sent.size
     }
 
     suspend fun searchStops(query: String): List<StopSearchResult> =
@@ -176,6 +192,7 @@ class TflClient(engine: HttpClientEngine, private val appKey: suspend () -> Stri
         read: suspend (HttpResponse) -> R,
     ): R {
         val key = appKey()?.ifBlank { null }
+        synchronized(sent) { sent += timeSource.markNow() }
         val failure = try {
             return http.prepareGet {
                 request()

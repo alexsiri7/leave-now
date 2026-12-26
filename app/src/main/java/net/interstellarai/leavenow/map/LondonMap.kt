@@ -1,5 +1,7 @@
 package net.interstellarai.leavenow.map
 
+import android.graphics.PointF
+import android.graphics.RectF
 import android.view.View
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,10 +35,12 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.mapButtonSize
 import org.maplibre.android.MapLibre
@@ -49,16 +54,20 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 
 /**
- * A map of London out of the app itself. It opens with [camera] clear of the lowest [coveredBelow], which something else
- * lies over. [description] is what a screen reader says for it.
+ * A map of London out of the app itself. It opens with [camera] clear of the lowest [coveredBelow] and the highest
+ * [coveredAbove], which something else lies over, and follows it until the user moves the map. [description] is what a
+ * screen reader says for it. [onChoose] gets the index of the marker that was tapped.
  */
 @Composable
-fun LondonMap(
+internal fun LondonMap(
     camera: MapCamera,
     markers: List<MapMarker>,
     lines: List<MapLine>,
+    position: Coordinates?,
     description: String,
+    coveredAbove: Dp,
     coveredBelow: Dp,
+    onChoose: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colours = if (isSystemInDarkTheme()) darkMap else lightMap
@@ -69,31 +78,95 @@ fun LondonMap(
         style = null
         map?.setStyle(Style.Builder().fromJson(mapStyle(colours))) { style = it }
     }
+    val drawLabel = markerLabelDrawing()
+    var labels by remember(style) { mutableStateOf(emptySet<MarkerLabel>()) }
     LaunchedEffect(style, markers) {
-        style?.getSourceAs<GeoJsonSource>(MARKERS)?.setGeoJson(markersGeoJson(markers))
+        val shownStyle = style ?: return@LaunchedEffect
+        val needed = markers.mapNotNull { it.label }.toSet()
+        for (label in needed - labels) shownStyle.addImage(label.imageId, drawLabel(label))
+        shownStyle.getSourceAs<GeoJsonSource>(MARKERS)?.setGeoJson(markersGeoJson(markers))
+        for (label in labels - needed) shownStyle.removeImage(label.imageId)
+        labels = needed
+    }
+    LaunchedEffect(style, position) {
+        style?.getSourceAs<GeoJsonSource>(POSITION)?.setGeoJson(positionGeoJson(position))
     }
     LaunchedEffect(style, lines) {
         style?.getSourceAs<GeoJsonSource>(LINES)?.setGeoJson(linesGeoJson(lines))
     }
     val density = LocalDensity.current
-    LaunchedEffect(map, camera) {
-        val (edge, right, bottom) = with(density) {
-            listOf(markerRoom, informationMargin + mapButtonSize + markerRoom, coveredBelow + markerRoom).map { it.roundToPx() }
-        }
+    var movedByUser by remember(view) { mutableStateOf(false) }
+    MapTouches(map, onMove = { movedByUser = true }, onChoose)
+    LaunchedEffect(map, camera, coveredAbove, coveredBelow) {
         // Posted, so that the view has its size, which decides the zoom.
         view.post {
-            map?.moveCamera(CameraUpdateFactory.newLatLngBounds(camera.toBounds(), edge, edge, right, bottom))
+            if (movedByUser) return@post
+            val room = with(density) {
+                val beside = maxOf(labelRoomBeside.toDp(), informationMargin + mapButtonSize + markerRoom)
+                val (left, right) = fitted(beside.toPx(), beside.toPx(), view.width)
+                val (top, bottom) = fitted(
+                    (coveredAbove + labelRoomAbove.toDp() + markerRoom).toPx(),
+                    (coveredBelow + markerRoom).toPx(),
+                    view.height,
+                )
+                intArrayOf(left, top, right, bottom)
+            }
+            map?.moveCamera(CameraUpdateFactory.newLatLngBounds(camera.toBounds(), room[0], room[1], room[2], room[3]))
         }
     }
     Box(modifier.semantics { contentDescription = description }) {
         AndroidView({ view }, Modifier.fillMaxSize())
-        MapInformation(Modifier.align(Alignment.TopEnd).padding(informationMargin))
+        MapInformation(Modifier.align(Alignment.BottomEnd).padding(bottom = coveredBelow).padding(informationMargin))
     }
 }
 
 /** More than a marker reaches from its place. */
 private val markerRoom = 12.dp
 private val informationMargin = 12.dp
+
+/** For a label over a marker at the edge. They grow with the text in it. */
+private val labelRoomAbove = 44.sp
+private val labelRoomBeside = 72.sp
+
+/** Makes the room at both ends smaller where it would take more than half of [length], as on a phone on its side. */
+private fun fitted(start: Float, end: Float, length: Int): Pair<Int, Int> {
+    val scale = minOf(1f, length / 2 / (start + end))
+    return (start * scale).toInt() to (end * scale).toInt()
+}
+
+/** How far from a marker a tap still counts as one on it. */
+private val tapReach = 24.dp
+
+@Composable
+private fun MapTouches(map: MapLibreMap?, onMove: () -> Unit, onChoose: (index: Int) -> Unit) {
+    val currentOnMove by rememberUpdatedState(onMove)
+    val currentOnChoose by rememberUpdatedState(onChoose)
+    val reach = with(LocalDensity.current) { tapReach.toPx() }
+    DisposableEffect(map, reach) {
+        val moves = MapLibreMap.OnCameraMoveStartedListener { reason ->
+            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) currentOnMove()
+        }
+        val clicks = MapLibreMap.OnMapClickListener { at ->
+            val index = map?.markerAt(map.projection.toScreenLocation(at), reach)
+            index?.let(currentOnChoose)
+            index != null
+        }
+        map?.addOnCameraMoveStartedListener(moves)
+        map?.addOnMapClickListener(clicks)
+        onDispose {
+            map?.removeOnCameraMoveStartedListener(moves)
+            map?.removeOnMapClickListener(clicks)
+        }
+    }
+}
+
+/** What is right under the finger goes before what is only near it. */
+private fun MapLibreMap.markerAt(at: PointF, reach: Float): Int? {
+    val near = RectF(at.x - reach, at.y - reach, at.x + reach, at.y + reach)
+    val marker = queryRenderedFeatures(at, LABEL_LAYER, MARKER_LAYER).firstOrNull()
+        ?: queryRenderedFeatures(near, LABEL_LAYER, MARKER_LAYER).firstOrNull()
+    return marker?.getNumberProperty(INDEX)?.toInt()
+}
 
 @Composable
 private fun rememberMapView(loadColour: Color): MapView {

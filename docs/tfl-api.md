@@ -190,7 +190,7 @@ retry-after: 15
 { "statusCode": 429, "message": "Rate limit is exceeded. Try again in 15 seconds." }
 ```
 
-The limit is a rolling window: requests began to succeed again as older ones aged out. The count includes every endpoint. A board refreshed every 30 seconds uses 2 requests a minute per stop and line.
+The limit is a rolling window: requests began to succeed again as older ones aged out. The count includes every endpoint. A board refreshed every 30 seconds uses 2 requests a minute per stop and line. The home screen shows every saved stop, so it sends only while fewer than 30 requests went out in the last minute, whoever sent them. That leaves 20 for an alarm, an open board, searches and journeys, which never wait.
 
 With a key, TfL publishes [500 requests a minute](https://api-portal.tfl.gov.uk/faq). This was not tested.
 

@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.map
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.ui.LineColours
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
@@ -11,7 +12,14 @@ import org.maplibre.geojson.Point
 /** The area that a map opens on. It shows at least this much, whatever its shape. */
 data class MapCamera(val southWest: Coordinates, val northEast: Coordinates)
 
-data class MapMarker(val at: Coordinates, val colour: Color)
+/** [label] is drawn above the marker, where there is room for it. */
+internal data class MapMarker(val at: Coordinates, val colour: Color, val label: MarkerLabel?)
+
+/** A line's badge, and beside it what else there is to say. */
+internal data class MarkerLabel(val badge: String, val badgeColours: LineColours, val note: String?) {
+    /** The same for equal labels only. */
+    val imageId get() = toString()
+}
 
 data class MapLine(val path: List<Coordinates>, val colour: Color, val dashed: Boolean = false)
 
@@ -36,13 +44,29 @@ fun cameraAround(places: List<Coordinates>): MapCamera {
     )
 }
 
+/** Further away than this, the user's position would leave the places around it too small to tell apart. */
+private const val NEAR_METRES = 2_000
+
+/** Around all of [places], and [position] when it is near one of them. */
+fun cameraAround(places: List<Coordinates>, position: Coordinates?): MapCamera {
+    val isNear = position != null && places.any { it.straightLineMetresTo(position) <= NEAR_METRES }
+    return cameraAround(if (isNear) places + position else places)
+}
+
 internal fun Color.toCss() = "#%06X".format(toArgb() and 0xFFFFFF)
 
 internal fun markersGeoJson(markers: List<MapMarker>): FeatureCollection = FeatureCollection.fromFeatures(
-    markers.map { marker ->
-        Feature.fromGeometry(marker.at.toPoint()).apply { addStringProperty(COLOUR, marker.colour.toCss()) }
+    markers.mapIndexed { index, marker ->
+        Feature.fromGeometry(marker.at.toPoint()).apply {
+            addStringProperty(COLOUR, marker.colour.toCss())
+            addNumberProperty(INDEX, index)
+            marker.label?.let { addStringProperty(LABEL, it.imageId) }
+        }
     },
 )
+
+internal fun positionGeoJson(position: Coordinates?): FeatureCollection =
+    FeatureCollection.fromFeatures(listOfNotNull(position?.let { Feature.fromGeometry(it.toPoint()) }))
 
 internal fun linesGeoJson(lines: List<MapLine>): FeatureCollection = FeatureCollection.fromFeatures(
     lines.map { line ->

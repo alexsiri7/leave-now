@@ -53,9 +53,7 @@ class BoardViewModel(
             return e.failure
         }
         val at = now()
-        // A train without an estimate can still be coming after its scheduled time.
-        val upcoming = departures.filter { it.time >= at || it.status == Departure.Status.NoEstimate }
-        updateBoard { it.copy(loaded = BoardState.Loaded(upcoming, at), failure = null) }
+        updateBoard { it.answered(departures, at) }
         return null
     }
 

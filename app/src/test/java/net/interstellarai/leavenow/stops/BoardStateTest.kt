@@ -4,8 +4,10 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.PaceProfile
 import net.interstellarai.leavenow.settings.Settings
+import net.interstellarai.leavenow.stops.BoardState.ToLeave
 import net.interstellarai.leavenow.stops.BoardState.Walk
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -120,6 +122,46 @@ class BoardStateTest {
 
         assertEquals(listOf(false, false), board.verdicts())
         assertEquals(listOf(null, null), board.rows(now).map { it.secondsLeft })
+    }
+
+    @Test
+    fun `the time to leave is that of the next departure that can be caught, in whole minutes`() {
+        val gone = departure(4.minutes)
+        val next = departure(7.minutes + 50.seconds)
+        val board = board(gone, next, departure(20.minutes), stop = exact.copy(exactWalkSeconds = 240))
+
+        assertEquals(ToLeave.In(2, next), board.toLeave(now))
+        assertEquals(ToLeave.In(0, next), board.toLeave(now + 2.minutes))
+    }
+
+    @Test
+    fun `without a time to leave, a stop says why`() {
+        val board = board(departure(10.minutes))
+        val unasked = board.copy(loaded = null)
+        val failure = TflFailure.ServerError
+
+        assertEquals(ToLeave.Loading, unasked.toLeave(now))
+        assertEquals(ToLeave.Unread(failure), unasked.copy(failure = failure).toLeave(now))
+        assertEquals(ToLeave.NoDepartures, board().toLeave(now))
+        assertEquals(ToLeave.NoneCatchable, board(departure(1.minutes)).toLeave(now))
+
+        val away = board(departure(10.minutes), stop = measured)
+        assertEquals(ToLeave.Loading, away.toLeave(now))
+        assertEquals(ToLeave.LocationRefused, away.copy(location = LocationResult.Refused).toLeave(now))
+        assertEquals(ToLeave.LocationUnavailable, away.copy(location = LocationResult.Unavailable).toLeave(now))
+    }
+
+    @Test
+    fun `departures from before a failure, or over 150 seconds old, give their age in place of a time to leave`() {
+        val departure = departure(20.minutes)
+        val board = board(departure)
+
+        assertEquals(
+            ToLeave.Old(40.seconds),
+            board.copy(failure = TflFailure.Unreachable).toLeave(now + 40.seconds),
+        )
+        assertEquals(ToLeave.In(13, departure), board.toLeave(now + 150.seconds))
+        assertEquals(ToLeave.Old(151.seconds), board.toLeave(now + 151.seconds))
     }
 
     @Test

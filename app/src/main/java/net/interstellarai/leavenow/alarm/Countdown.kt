@@ -37,14 +37,16 @@ data class Countdown(
         else -> resources.getString(R.string.alarm_arrival_to, destination, minutesToArrival)
     }
 
-    fun age(resources: Resources): String? = predictionAge?.let {
-        if (it.inWholeMinutes < 1) {
-            resources.getString(R.string.alarm_data_age_seconds, it.inWholeSeconds)
-        } else {
-            resources.getString(R.string.alarm_data_age_minutes, it.inWholeMinutes)
-        }
-    }
+    fun age(resources: Resources): String? = predictionAge?.let(resources::dataAge)
 }
+
+/** In place of or beside a time that rests on data from TfL that is [age] old. */
+internal fun Resources.dataAge(age: Duration): String =
+    if (age.inWholeMinutes < 1) {
+        getString(R.string.alarm_data_age_seconds, age.inWholeSeconds)
+    } else {
+        getString(R.string.alarm_data_age_minutes, age.inWholeMinutes)
+    }
 
 fun AlarmSession.countdown(now: Instant, mayBeLate: Boolean) = Countdown(
     minutesToLeave = if (isActive) leaveIn(now).inWholeMinutes.coerceAtLeast(0) else null,

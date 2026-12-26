@@ -37,7 +37,6 @@ class LookAndFeelTest {
     private fun saveStop(name: String) = phone.saveStop(name, walkSeconds = 240)
 
     @Test
-    @ExpectedToFail("#64")
     fun homeScreen() {
         phone.openApp()
         saveStop("Test Stop")
@@ -48,7 +47,6 @@ class LookAndFeelTest {
     }
 
     @Test
-    @ExpectedToFail("#64")
     fun departuresCannotBeRead() {
         phone.openApp()
         saveStop("Test Stop")

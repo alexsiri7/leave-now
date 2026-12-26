@@ -290,14 +290,14 @@ class Phone {
      * the walk time depends on the position.
      */
     fun saveStop(name: String, walkSeconds: Int?) {
-        find(By.text("Search stops"))
-        tapUntil(By.clazz("android.widget.EditText"), By.text("Search stops")).text = "Test"
+        find(By.text("Add stop"))
+        tapUntil(By.clazz("android.widget.EditText"), By.text("Add stop")).text = "Test"
         tapUntil(By.text(name), By.text("Search"))
         tapUntil(By.text("Save stop"), By.text(name))
         val (nameField, walkField) = device.findObjects(By.clazz("android.widget.EditText"))
         nameField.text = name // The app proposes the stop's name with its direction.
         walkField.text = walkSeconds?.toString().orEmpty()
-        tapUntil(By.text("Saved stops"), By.text("Save"))
+        tapUntil(By.text("Add stop"), By.text("Save"))
     }
 
     /** From the home screen. */
@@ -305,7 +305,7 @@ class Phone {
 
     /** From the home screen, to what settings say about location, which is at their end. */
     fun openLocationSettings() {
-        tapUntil(By.text("Walking pace"), By.text("Settings"))
+        tapUntil(By.text("Walking pace"), By.desc("Settings"))
         val settings = find(By.scrollable(true))
         waitFor("what settings say about location") {
             nodes().any { "Location" in it.words } || settings.scroll(Direction.DOWN, 1f).let { false }
@@ -315,7 +315,7 @@ class Phone {
 
     /** From the home screen, from where the phone is to Canary Wharf. */
     fun planJourney() {
-        tapUntil(By.text("From"), By.text("Plan a journey"))
+        tapUntil(By.text("From"), By.text("Where to?"))
         tapUntil(By.text("Current location"), By.text("From")).click()
         find(By.text("Choose a place")) // The screen before has a text field too.
         tapUntil(By.clazz("android.widget.EditText"), By.text("To")).text = "Canary Wharf"
