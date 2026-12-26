@@ -31,6 +31,11 @@ android {
         compose = true
     }
 
+    androidResources {
+        // MapLibre reads parts of it from wherever they are, which compression would prevent.
+        noCompress += "pmtiles"
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -57,6 +62,8 @@ dependencies {
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.ktor.client.okhttp)
+
+    implementation(libs.maplibre.android)
 
     implementation(libs.play.services.location)
     implementation(libs.play.app.update)

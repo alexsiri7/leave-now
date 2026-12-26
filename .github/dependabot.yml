@@ -13,6 +13,10 @@ updates:
     registries: [google]
     schedule:
       interval: weekly
+    ignore:
+      # Experimental builds, such as 2026.11.2-globe, which sort above the real versions.
+      - dependency-name: "org.maplibre.gl:android-sdk-opengl"
+        versions: [">= 2026"]
 
   - package-ecosystem: github-actions
     directory: /
