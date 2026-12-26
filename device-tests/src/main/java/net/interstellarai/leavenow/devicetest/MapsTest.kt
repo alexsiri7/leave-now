@@ -123,7 +123,7 @@ class MapsTest {
     private fun walkOnMap() = try {
         findWalk()
     } catch (e: AssertionError) {
-        throw AssertionError("${e.message}\nSCREEN_PNG:${phone.screenPng()}")
+        throw AssertionError("${e.message}\n" + phone.screenPng().chunked(4000).joinToString("\n") { "PNG $it" })
     }
 
     private fun findWalk() = phone.expectOnMap("a line from the position to the stop", stopName) { map ->
