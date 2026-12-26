@@ -17,6 +17,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TestTimeSource
@@ -483,6 +484,13 @@ class TflClientTest {
         assertEquals(false to angel, withoutSecond[1]!!.run { isTfls to points.first() })
         assertEquals(2, withoutSecond[1]!!.points.size)
         assertEquals(paths - paths[1], withoutSecond - withoutSecond[1])
+    }
+
+    @Test
+    fun `every leg of a journey lasts as long as TfL says`() = runBlocking {
+        val answer = TflClient(respondingWith("journey-paths")).journeys("A", "B") as JourneyAnswer.Planned
+
+        assertEquals(listOf(10, 6, 11, 3).map { it.minutes }, answer.journeys.single().legs.map { it.duration })
     }
 
     private val here = Coordinates(51.5325, -0.12)

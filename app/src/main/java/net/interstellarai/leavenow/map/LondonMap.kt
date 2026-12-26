@@ -2,6 +2,7 @@ package net.interstellarai.leavenow.map
 
 import android.graphics.PointF
 import android.graphics.RectF
+import android.util.DisplayMetrics
 import android.view.View
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import net.interstellarai.leavenow.R
@@ -85,7 +87,8 @@ internal fun LondonMap(
     var style by remember { mutableStateOf<Style?>(null) }
     LaunchedEffect(map, colours) {
         style = null
-        map?.setStyle(Style.Builder().fromJson(mapStyle(colours))) { style = it }
+        val builder = Style.Builder().fromJson(mapStyle(colours)).withImage(OBSTACLE, obstacleImage())
+        map?.setStyle(builder) { style = it }
     }
     val drawLabel = markerLabelDrawing()
     var labels by remember(style) { mutableStateOf(emptySet<MarkerLabel>()) }
@@ -103,11 +106,15 @@ internal fun LondonMap(
     LaunchedEffect(style, lines) {
         style?.getSourceAs<GeoJsonSource>(LINES)?.setGeoJson(linesGeoJson(lines))
     }
+    LaunchedEffect(style, markers, lines, position) {
+        style?.getSourceAs<GeoJsonSource>(NAMES)?.setGeoJson(namesGeoJson(markers, lines, position))
+    }
     val density = LocalDensity.current
     var movedByUser by remember(view, subject) { mutableStateOf(false) }
     MapTouches(map, onMove = { movedByUser = true }, onChoose)
     val labelled = markers.any { it.label != null }
-    LaunchedEffect(map, subject, camera, closerCamera, labelled, coveredAbove, coveredBelow) {
+    val named = markers.any { it.name != null }
+    LaunchedEffect(map, subject, camera, closerCamera, labelled, named, coveredAbove, coveredBelow) {
         // Posted, so that the view has its size, which decides the zoom.
         view.post {
             val openMap = map
@@ -122,8 +129,8 @@ internal fun LondonMap(
                 )
                 val aboveMarkers = if (labelled) labelRoomAbove.toDp() + markerRoom else markerRoom
                 val (top, bottom) = fitted(
-                    (coveredAbove + aboveMarkers).toPx(),
-                    (coveredBelow + markerRoom).toPx(),
+                    (coveredAbove + aboveMarkers + if (named) nameRoomAbove else 0.dp).toPx(),
+                    (coveredBelow + markerRoom + if (named) nameRoomBelow else 0.dp).toPx(),
                     view.height,
                 )
                 fun around(area: MapCamera) =
@@ -151,6 +158,14 @@ private val informationMargin = 12.dp
 /** For a label over a marker at the edge. They grow with the text in it. */
 private val labelRoomAbove = 44.sp
 private val labelRoomBeside = 72.sp
+
+/** For a name over or under a marker at the edge. The map's text does not grow with the system's. */
+private val nameRoomAbove = 20.dp
+private val nameRoomBelow = 16.dp
+
+/** Transparent, and at this density one of its pixels is one of the map's own. */
+private fun obstacleImage() =
+    createBitmap(OBSTACLE_SIZE, OBSTACLE_SIZE).apply { density = DisplayMetrics.DENSITY_DEFAULT }
 
 /** Makes the room at both ends smaller where it would take more than half of [length], as on a phone on its side. */
 private fun fitted(start: Float, end: Float, length: Int): Pair<Int, Int> {

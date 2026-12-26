@@ -66,6 +66,25 @@ class MapContentTest {
     }
 
     @Test
+    fun `names come with every line and marker they must not cover, and only when there are any`() {
+        val bank = Coordinates(51.5133, -0.0886)
+        val lines = listOf(MapLine(listOf(angel, bank, canaryWharf), Color.Black, MapLine.Look.Solid))
+        val unnamed = MapMarker(bank, Color.Black, label = null)
+        val markers = listOf(unnamed.copy(at = angel, name = "Angel"), unnamed, unnamed.copy(canaryWharf, name = "Wharf"))
+
+        val features = namesGeoJson(markers, lines, position = bank).features()!!
+        assertEquals(
+            listOf("Angel" to "west", null to null, "Wharf" to "east", null to null, null to null),
+            features.map { it.getStringProperty("name") to it.getStringProperty("side") },
+        )
+        assertEquals(
+            listOf("Point", "Point", "Point", "LineString", "Point"),
+            features.map { it.geometry()!!.type() },
+        )
+        assertEquals(0, namesGeoJson(listOf(unnamed), lines, position = bank).features()!!.size)
+    }
+
+    @Test
     fun `both styles are valid JSON`() {
         for (colours in listOf(lightMap, darkMap)) Json.parseToJsonElement(mapStyle(colours))
     }

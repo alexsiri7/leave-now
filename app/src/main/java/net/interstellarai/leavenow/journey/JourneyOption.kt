@@ -68,13 +68,20 @@ sealed interface JourneyOption {
         private val bufferSeconds: Int,
         private val live: LiveDepartures?,
     ) : JourneyOption {
-        /** For the departure that TfL chose, by its live time when that is known. */
-        override val leaveAt: Instant
-            get() {
-                val chosen = live?.departures.orEmpty()
-                    .find { it.status == Departure.Status.Expected && isTflChoice(it) }
-                return (chosen?.time ?: ride.departsAt) - walkSeconds.seconds - bufferSeconds.seconds
-            }
+        /** The departure that TfL chose, as last seen live. Null when it is not known which one that is. */
+        val tflChoice: Departure? = live?.departures.orEmpty().find(::isTflChoice)
+
+        /** When the departure that TfL chose leaves, by its live time when there is one. */
+        val tflDepartsAt: Instant =
+            tflChoice?.takeIf { it.status == Departure.Status.Expected }?.time ?: ride.departsAt
+
+        /** False once live data says that TfL's plan no longer holds for the first ride. */
+        val isAsPlanned: Boolean
+            get() = tflChoice == null || tflChoice.status == Departure.Status.Expected &&
+                (tflDepartsAt - ride.departsAt).absoluteValue < 1.minutes
+
+        /** For the departure that TfL chose. */
+        override val leaveAt: Instant get() = tflDepartsAt - walkSeconds.seconds - bufferSeconds.seconds
 
         /** False when TfL's first leg was not a walk, so the user is taken to be at the stop already. */
         val startsWithWalk get() = walks.isNotEmpty()
@@ -120,7 +127,7 @@ sealed interface JourneyOption {
         }
 
         private fun List<Departure>.catchableBeforeRide(now: Instant) = filter {
-            it.status == Departure.Status.Expected && it.time < ride.departsAt && isCatchable(it.time - now)
+            it.status == Departure.Status.Expected && it.time < tflDepartsAt && isCatchable(it.time - now)
         }
 
         private fun isServed(departure: Departure) =

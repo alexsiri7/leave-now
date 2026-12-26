@@ -14,6 +14,7 @@ import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.Line
+import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.Stop
 import net.interstellarai.leavenow.tfl.TransportMode
 import org.junit.Assert.assertEquals
@@ -47,10 +48,16 @@ class JourneyOptionCardTest {
             Stop(listOf("490000129D"), "King's Cross"), Stop(listOf("490000248Z"), "Victoria"),
             Line(TransportMode.BUS, "73", "73"), JourneyLeg.Service(TransportMode.BUS, "73", "Outbound"),
         )
-        val walk = JourneyLeg.Walk("Walk to King's Cross", 525.0, 15.minutes)
         val bus = Departure(listOf("73"), "Victoria", listOf("Stop D"), now + earlier, lineIds = listOf("73"))
         val live = LiveDepartures(listOf(bus), emptyMap(), now)
-        val option = Journey(now, now + 40.minutes, listOf(walk, ride)).judgedWith(briskSettings, emptyList(), live)
+        return shownWith(ride, live)
+    }
+
+    /** After the same walk. */
+    private fun shownWith(ride: JourneyLeg.Ride, live: LiveDepartures): List<String> {
+        val now = live.at
+        val walk = JourneyLeg.Walk("Walk to ${ride.from.name}", 525.0, 15.minutes)
+        val option = Journey(now, ride.arrivesAt, listOf(walk, ride)).judgedWith(briskSettings, emptyList(), live)
         val nodes = shown.nodes {
             OptionCard(
                 option, isSelected = false, Screen.Results.Live(live), statuses = emptyMap(), now,
@@ -77,5 +84,50 @@ class JourneyOptionCardTest {
         assertTrue("$texts", "You cannot catch this departure at your pace." in texts)
         assertTrue("$texts", texts.none { it.startsWith("Leave") })
         assertEquals(emptyList<AlarmSession>(), alarms)
+    }
+
+    /** TfL chose the Mildmay train in 12 minutes, which is now [tfls] away. */
+    private fun shownWithTrains(tfls: Duration, status: Departure.Status, other: Duration? = null): List<String> {
+        val now = Clock.System.now() - 30.seconds
+        val ends = listOf(Stop(listOf("B"), "Camden Road"), Stop(listOf("C"), "Stratford"))
+        val planned = now + 12.minutes
+        val ride = JourneyLeg.Ride(
+            "Mildmay line to Stratford", planned, planned, now + 40.minutes, ends[0], ends[1],
+            Line(TransportMode.OVERGROUND, "Mildmay", "mildmay"),
+            JourneyLeg.Service(TransportMode.OVERGROUND, "mildmay", "Outbound"),
+        )
+        val chosen = Departure(
+            listOf("Mildmay"), "Stratford", emptyList(), now + tfls, status,
+            scheduledTime = planned, destinationNaptanId = "C", lineIds = listOf("mildmay"),
+        )
+        val another = other?.let {
+            chosen.copy(time = now + it, status = Departure.Status.Expected, scheduledTime = now + it)
+        }
+        val routes = mapOf("mildmay" to listOf(LineRoute("", ends)))
+        return shownWith(ride, LiveDepartures(listOfNotNull(chosen, another), routes, now))
+    }
+
+    @Test
+    fun `with TfL's train late, the times and how much earlier another train is follow its live time`() {
+        val texts = shownWithTrains(tfls = 17.minutes, Departure.Status.Expected, other = 14.minutes)
+
+        assertTrue("$texts", texts.containsAll(listOf("Leave in 11 min", "3 min earlier than TfL")))
+        assertTrue("$texts", texts.any { it.startsWith("Planned arrival") })
+        assertTrue("$texts", texts.none { " – " in it })
+    }
+
+    @Test
+    fun `with TfL's train cancelled or without an estimate, an option says so instead of when to leave`() {
+        val said = mapOf(
+            Departure.Status.Cancelled to "Cancelled",
+            Departure.Status.NoEstimate to "Delayed, no estimate",
+        )
+        for ((status, text) in said) {
+            val texts = shownWithTrains(tfls = 12.minutes, status)
+
+            assertTrue("$texts", text in texts)
+            assertTrue("$texts", texts.any { it.startsWith("Planned arrival") })
+            assertTrue("$texts", texts.none { it.startsWith("Leave") || " – " in it })
+        }
     }
 }

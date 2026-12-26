@@ -11,11 +11,14 @@ internal const val MARKERS = "markers"
 internal const val LINES = "lines"
 internal const val POSITION = "position"
 
+/** The names of places, and what they must not cover. */
+internal const val NAMES = "names"
+
 /** The layers of [MARKERS], which can be tapped. */
 internal const val MARKER_LAYER = "marker"
 internal const val LABEL_LAYER = "marker-label"
 
-/** Properties of what is in [MARKERS] and [LINES]. */
+/** Properties of what is in [MARKERS], [LINES] and [NAMES]. */
 internal const val COLOUR = "colour"
 internal const val LOOK = "look"
 internal const val EDGE = "edge"
@@ -26,7 +29,25 @@ internal const val INDEX = "index"
 /** The ID of the image that holds the marker's label. */
 internal const val LABEL = "label"
 
+internal const val NAME = "name"
+
+/** Which side of the map a name is on, [WEST] or [EAST]. */
+internal const val SIDE = "side"
+internal const val WEST = "west"
+internal const val EAST = "east"
+
+/** The ID of an image that shows nothing, but keeps names away from where it is. */
+internal const val OBSTACLE = "obstacle"
+
+/** A larger one takes a marker's own name off the places diagonal to it. */
+internal const val OBSTACLE_SIZE = 16
+
 private const val POSITION_BLUE = "#1D5BFF"
+
+private const val WESTERN_ANCHORS =
+    """"left", "top-left", "bottom-left", "top", "bottom", "right", "top-right", "bottom-right""""
+private const val EASTERN_ANCHORS =
+    """"right", "top-right", "bottom-right", "top", "bottom", "left", "top-left", "bottom-left""""
 
 internal class MapColours(
     val ground: Color,
@@ -58,7 +79,10 @@ internal val darkMap = MapColours(
     labelEdge = ink,
 )
 
-/** A MapLibre style that takes everything from the app's assets. The layers are those `scripts/make-map.sh` keeps. */
+/**
+ * A MapLibre style that takes everything from the app's assets, except the image [OBSTACLE]. The layers are those
+ * `scripts/make-map.sh` keeps. MapLibre places the symbols of the last layer first, and the others where there is room.
+ */
 internal fun mapStyle(colours: MapColours): String {
     val major = """["in", ["get", "kind"], ["literal", ["highway", "major_road"]]]"""
     val minor = """["==", ["get", "kind"], "minor_road"]"""
@@ -82,6 +106,19 @@ internal fun mapStyle(colours: MapColours): String {
         {"id": "line-${look.name}", "type": "line", "source": "$LINES", "filter": ["==", ["get", "$LOOK"], "${look.name}"],
          "layout": {"line-cap": "round", "line-join": "round"},
          "paint": {"line-color": ["get", "$COLOUR"], "line-width": 5$dashes}}"""
+    // An anchor is the side of the name that is at its place, so these try to put the name towards the middle first.
+    fun placeNames(side: String, anchors: String) = """
+        {"id": "name-$side", "type": "symbol", "source": "$NAMES", "filter": ["==", ["get", "$SIDE"], "$side"],
+         "layout": {"text-field": ["get", "$NAME"], "text-font": ["Figtree-SemiBold"], "text-size": 14,
+                    "text-variable-anchor": [$anchors], "text-radial-offset": 1, "text-justify": "auto",
+                    "text-padding": 1},
+         "paint": {"text-color": ["get", "$COLOUR"], "text-halo-color": "${colours.labelEdge.toCss()}",
+                   "text-halo-width": 2}}"""
+    fun obstacles(geometry: String, placement: String) = """
+        {"id": "obstacle-$geometry", "type": "symbol", "source": "$NAMES",
+         "filter": ["==", ["geometry-type"], "$geometry"],
+         "layout": {"icon-image": "$OBSTACLE", "icon-allow-overlap": true, "icon-padding": 0, $placement}}"""
+    val alongLine = """"symbol-placement": "line", "symbol-spacing": 8, "icon-rotation-alignment": "viewport""""
     return """
         {"version": 8,
          "glyphs": "asset://map/glyphs/{fontstack}/{range}.pbf",
@@ -89,6 +126,7 @@ internal fun mapStyle(colours: MapColours): String {
            "london": {"type": "vector", "url": "pmtiles://asset://map/london.pmtiles"},
            "$LINES": {"type": "geojson", "data": ${linesGeoJson(emptyList()).toJson()}},
            "$POSITION": {"type": "geojson", "data": ${positionGeoJson(null).toJson()}},
+           "$NAMES": {"type": "geojson", "data": ${namesGeoJson(emptyList(), emptyList(), null).toJson()}},
            "$MARKERS": {"type": "geojson", "data": ${markersGeoJson(emptyList()).toJson()}}
          },
          "layers": [
@@ -117,6 +155,10 @@ internal fun mapStyle(colours: MapColours): String {
            {"id": "$MARKER_LAYER", "type": "circle", "source": "$MARKERS",
             "paint": {"circle-color": ["get", "$COLOUR"], "circle-radius": 6, "circle-stroke-width": 3,
                       "circle-stroke-color": "#FFFFFF"}},
+           ${placeNames(WEST, WESTERN_ANCHORS)},
+           ${placeNames(EAST, EASTERN_ANCHORS)},
+           ${obstacles("LineString", alongLine)},
+           ${obstacles("Point", """"symbol-placement": "point"""")},
            {"id": "$LABEL_LAYER", "type": "symbol", "source": "$MARKERS", "filter": ["has", "$LABEL"],
             "layout": {"icon-image": ["get", "$LABEL"], "icon-anchor": "bottom", "icon-offset": [0, -13]}}
          ]}"""

@@ -26,20 +26,39 @@ import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import kotlin.time.Duration
 
-/**
- * Shares [width] by [weights], but gives each at least its [smallest]. All of [smallest] together must fit in [width].
- */
-internal fun sharedWidths(width: Int, weights: List<Long>, smallest: List<Int>): List<Int> {
-    val counted = weights.map { it.coerceAtLeast(1) }
+/** Shares [width] by weight among parts that together have [total]. */
+private class Scale(val width: Int, val total: Long) {
+    fun widthOf(weight: Long) = (width * weight / total).toInt()
+}
+
+/** The one with which parts fill [width], when those that need more than their share get their [smallest]. */
+private fun scaleToFill(width: Int, weights: List<Long>, smallest: List<Int>): Scale {
     var sharing = weights.indices.toSet()
     while (true) {
-        val left = width - (weights.indices - sharing).sumOf { smallest[it] }
-        val total = sharing.sumOf { counted[it] }
-        fun share(index: Int) = (left * counted[index] / total).toInt()
-        val short = sharing.filter { share(it) < smallest[it] }
-        if (short.isEmpty()) return weights.indices.map { if (it in sharing) share(it) else smallest[it] }
+        val scale = Scale(width - (weights.indices - sharing).sumOf { smallest[it] }, sharing.sumOf { weights[it] })
+        val short = sharing.filter { scale.widthOf(weights[it]) < smallest[it] }
+        if (short.isEmpty()) return scale
         sharing = sharing - short.toSet()
     }
+}
+
+/**
+ * How wide each part is in a bar of [rows], which hold the indices of the parts. All follow [weights] on one scale, so
+ * a row can end before [width], but each gets at least its [smallest]. All of those in a row must fit in [width], with
+ * a [gap] between them.
+ */
+internal fun sharedWidths(
+    rows: List<List<Int>>,
+    width: Int,
+    gap: Int,
+    weights: List<Long>,
+    smallest: List<Int>,
+): List<Int> {
+    val counted = weights.map { it.coerceAtLeast(1) }
+    val scale = rows
+        .map { scaleToFill(width - gap * (it.size - 1), it.map(counted::get), it.map(smallest::get)) }
+        .minByOrNull { it.width.toDouble() / it.total } ?: return emptyList()
+    return counted.zip(smallest) { weight, needed -> maxOf(needed, scale.widthOf(weight)) }
 }
 
 /** As many as fit go in each row. */
@@ -79,10 +98,11 @@ internal fun LegBar(firstWalk: Duration?, legs: List<JourneyLeg>, modifier: Modi
     val gap = 4.dp.roundToPx()
     val weights = (listOfNotNull(firstWalk) + legs.map { it.duration }).map { it.inWholeSeconds }
     val smallest = parts.map { it.maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(width) }
-    val rows = rowsOf(smallest, gap, width).map { row ->
-        val widths = sharedWidths(width - gap * (row.size - 1), row.map(weights::get), row.map(smallest::get))
-        val height = row.zip(widths).maxOf { (index, partWidth) -> parts[index].minIntrinsicHeight(partWidth) }
-        row.zip(widths) { index, partWidth -> parts[index].measure(Constraints.fixed(partWidth, height)) }
+    val indices = rowsOf(smallest, gap, width)
+    val widths = sharedWidths(indices, width, gap, weights, smallest)
+    val rows = indices.map { row ->
+        val height = row.maxOf { parts[it].minIntrinsicHeight(widths[it]) }
+        row.map { parts[it].measure(Constraints.fixed(widths[it], height)) }
     }
     layout(width, rows.sumOf { it.first().height } + gap * (rows.size - 1).coerceAtLeast(0)) {
         var y = 0
