@@ -207,6 +207,12 @@ class Phone {
         automation.serviceInfo = automation.serviceInfo
     }
 
+    fun screenPng(): String {
+        val bytes = java.io.ByteArrayOutputStream()
+        checkNotNull(automation.takeScreenshot()).compress(Bitmap.CompressFormat.PNG, 100, bytes)
+        return android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+    }
+
     fun screenshot(): Picture {
         val screen = checkNotNull(automation.takeScreenshot()) { "Android took no screenshot" }
             .copy(Bitmap.Config.ARGB_8888, false)

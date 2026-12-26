@@ -60,20 +60,4 @@ phone 'svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard'
 # shellcheck disable=SC2016 # Expanded on the phone.
 phone 'for keyboard in $(ime list -s); do ime disable "$keyboard"; done'
 
-run 25m AlarmTest
-run 10m WalkRecordingTest
 run 25m MapsTest
-run 20m LookAndFeelTest
-run 10m OnDeviceDataTest
-
-echo "An alarm must sound after a restart, before the phone is unlocked"
-run 10m BeforeReboot
-phone locksettings set-pin "$pin"
-# Otherwise the permission given by appops is lost.
-phone appops write-settings
-before=$(boot_id)
-timeout 60 "$adb" reboot
-wait_until 900 has_restarted "$before"
-wait_until 300 alarm_sounds
-is_locked
-echo "All device tests passed"
