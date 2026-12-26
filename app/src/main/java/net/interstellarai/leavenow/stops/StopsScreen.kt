@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,20 +28,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmSession
+import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.preciseLocationAllowed
+import net.interstellarai.leavenow.map.LondonMap
+import net.interstellarai.leavenow.map.MapMarker
+import net.interstellarai.leavenow.map.cameraAround
 import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.ui.MapPanel
+import net.interstellarai.leavenow.ui.lineColours
 
 @Composable
 fun StopsScreen(
@@ -54,7 +64,9 @@ fun StopsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     BackHandler(enabled = state.screen.parent != null, onBack = viewModel::back)
-    Column(modifier.fillMaxSize().padding(16.dp), Arrangement.spacedBy(12.dp)) {
+    // The map on the home screen reaches the edges.
+    val margin = if (state.screen == Screen.Saved) 0.dp else 16.dp
+    Column(modifier.fillMaxSize().padding(margin), Arrangement.spacedBy(12.dp)) {
         when (val screen = state.screen) {
             Screen.Saved -> SavedStops(state, viewModel, walkRecording, onOpenSettings, onPlanJourney)
             is Screen.Board -> state.savedStops?.find { it.naptanId == screen.naptanId }?.let { stop ->
@@ -82,6 +94,45 @@ private fun SavedStops(
     walkRecording: WalkRecordingViewModel,
     onOpenSettings: () -> Unit,
     onPlanJourney: () -> Unit,
+) = Layout(
+    {
+        SavedStopsMap(state.savedStops.orEmpty())
+        MapPanel { SavedStopsList(state, viewModel, walkRecording, onOpenSettings, onPlanJourney) }
+    },
+    Modifier.fillMaxSize(),
+) { (map, panel), constraints ->
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    val panelTop = height * 2 / 5
+    // The map goes on behind the panel's round corners.
+    val mapPlaced = map.measure(Constraints.fixed(width, minOf(panelTop + 28.dp.roundToPx(), height)))
+    val panelPlaced = panel.measure(Constraints.fixed(width, height - panelTop))
+    layout(width, height) {
+        mapPlaced.place(0, 0)
+        panelPlaced.place(0, panelTop)
+    }
+}
+
+@Composable
+private fun SavedStopsMap(stops: List<SavedStop>) {
+    val markers = remember(stops) {
+        stops.map { MapMarker(Coordinates(it.latitude, it.longitude), lineColours(it.mode, line = "").background) }
+    }
+    LondonMap(
+        camera = cameraAround(markers.map { it.at }),
+        markers = markers,
+        lines = emptyList(),
+        description = stringResource(R.string.saved_map),
+    )
+}
+
+@Composable
+private fun SavedStopsList(
+    state: StopsState,
+    viewModel: StopsViewModel,
+    walkRecording: WalkRecordingViewModel,
+    onOpenSettings: () -> Unit,
+    onPlanJourney: () -> Unit,
 ) {
     val locationAllowed = preciseLocationAllowed()
     LazyColumn {
@@ -89,11 +140,13 @@ private fun SavedStops(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 WalkRecordingStatus(walkRecording)
                 Title(stringResource(R.string.saved_title))
-                if (!state.savedStopsLocked) {
-                    Button(viewModel::openSearch) { Text(stringResource(R.string.search_stops)) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!state.savedStopsLocked) {
+                        Button(viewModel::openSearch) { Text(stringResource(R.string.search_stops)) }
+                    }
+                    Button(onPlanJourney) { Text(stringResource(R.string.journey_plan_title)) }
+                    TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
                 }
-                Button(onPlanJourney) { Text(stringResource(R.string.journey_plan_title)) }
-                TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
                 if (state.savedStopsLocked) Text(stringResource(R.string.saved_locked))
                 if (state.savedStops?.isEmpty() == true) Text(stringResource(R.string.saved_empty))
             }

@@ -12,7 +12,11 @@
     <string name="saved_empty">No saved stops yet. Search for one you travel from.</string>
     <string name="saved_needs_location">Needs location or an exact walk time</string>
     <string name="saved_locked">This phone could not unlock your saved stops. Nothing was deleted. Close the app and open it again to retry.</string>
+    <string name="saved_map">Map of your saved stops</string>
     <string name="search_stops">Search stops</string>
+
+    <string name="map_information">Map information</string>
+    <string name="map_credit">Map data © OpenStreetMap contributors, under the Open Database License</string>
 
     <string name="board_walk">Walk time %1$d s, plus %2$d s buffer.</string>
     <string name="board_walk_working_out">Working out your walk time…</string>

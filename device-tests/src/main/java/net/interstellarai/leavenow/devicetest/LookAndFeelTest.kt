@@ -158,7 +158,6 @@ class LookAndFeelTest {
     }
 
     @Test
-    @ExpectedToFail("#64")
     fun darkTheme() {
         phone.useDarkTheme()
         phone.openApp()
