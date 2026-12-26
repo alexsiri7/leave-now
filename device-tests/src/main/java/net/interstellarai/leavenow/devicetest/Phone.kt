@@ -137,11 +137,22 @@ class Phone {
 
     /** For what works today. See [expect] for what does not yet. */
     fun find(selector: BySelector, millis: Long = PATIENCE_MILLIS): UiObject2 =
-        checkNotNull(device.wait(Until.findObject(selector), millis)) { notShown(selector) }
+        checkNotNull(look(selector, millis)) { notShown(selector) }
 
     /** For what the test is there to prove: fails its assertion. */
     fun expect(selector: BySelector, millis: Long = EXPECTED_WITHIN_MILLIS): UiObject2 =
-        device.wait(Until.findObject(selector), millis) ?: throw AssertionError(notShown(selector))
+        look(selector, millis) ?: throw AssertionError(notShown(selector))
+
+    /** Null when it does not appear within [millis]. */
+    private fun look(selector: BySelector, millis: Long): UiObject2? {
+        val deadline = System.currentTimeMillis() + millis
+        while (true) {
+            forgetScreen()
+            device.findObject(selector)?.let { return it }
+            if (System.currentTimeMillis() >= deadline) return null
+            Thread.sleep(100)
+        }
+    }
 
     /** [expect]s a text or a description in the app. */
     fun expectWords(words: Pattern) = expect("words that match $words") { nodes().find { it.says(words) } }
@@ -162,10 +173,8 @@ class Phone {
         throw AssertionError("Not on the screen: $what. It shows ${nodes().flatMap { it.words }}")
     }
 
-    private fun notShown(selector: BySelector): String {
-        val shown = device.findObjects(By.text(Pattern.compile("(?s).+"))).map { it.text }
-        return "Not on the screen: $selector. It shows $shown"
-    }
+    private fun notShown(selector: BySelector) =
+        "Not on the screen: $selector. It shows ${nodes(By.text(Pattern.compile("(?s).+"))).flatMap { it.words }}"
 
     /** What a screen reader reads out for one thing on the screen, and where that is. */
     class Node(val words: List<String>, val bounds: Rect) {
@@ -173,11 +182,13 @@ class Phone {
     }
 
     /** Of the app only, so without the clock in the status bar. */
-    fun nodes(): List<Node> {
+    fun nodes(): List<Node> = nodes(By.pkg(APP))
+
+    private fun nodes(selector: BySelector): List<Node> {
         repeat(10) {
             forgetScreen()
             try {
-                return device.findObjects(By.pkg(APP)).map { shown ->
+                return device.findObjects(selector).map { shown ->
                     val words = listOfNotNull(shown.text, shown.contentDescription).filter(String::isNotBlank)
                     Node(words, shown.visibleBounds)
                 }.filter { it.words.isNotEmpty() }
@@ -190,7 +201,7 @@ class Phone {
 
     /**
      * Android keeps what it last read of the screen until the app reports a change, and the app does not report every
-     * scroll. Setting the service's information again makes Android drop it.
+     * change. Setting the service's information again makes Android drop it.
      */
     private fun forgetScreen() {
         automation.serviceInfo = automation.serviceInfo
@@ -241,7 +252,7 @@ class Phone {
             } catch (_: StaleObjectException) {
                 // The screen changed in between, perhaps to the one with [next].
             }
-            device.wait(Until.findObject(next), 10_000)?.let { return it }
+            look(next, 10_000)?.let { return it }
         }
         return find(next)
     }
