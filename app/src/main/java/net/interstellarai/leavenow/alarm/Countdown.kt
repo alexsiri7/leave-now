@@ -29,8 +29,7 @@ data class Countdown(
 
     fun arrival(resources: Resources): String = "$line ${arrivalWithoutLine(resources)}"
 
-    /** For where the line is shown as a badge in front. */
-    fun arrivalWithoutLine(resources: Resources): String = when {
+    private fun arrivalWithoutLine(resources: Resources): String = when {
         destination == null && minutesToArrival < 1 -> resources.getString(R.string.alarm_arrival_due)
         destination == null -> resources.getString(R.string.alarm_arrival, minutesToArrival)
         minutesToArrival < 1 -> resources.getString(R.string.alarm_arrival_due_to, destination)

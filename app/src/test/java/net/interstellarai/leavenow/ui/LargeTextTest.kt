@@ -4,8 +4,9 @@ import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.toSize
 import net.interstellarai.leavenow.R
-import net.interstellarai.leavenow.alarm.AlarmCard
+import net.interstellarai.leavenow.alarm.AlarmScreen
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.alarmDueIn
 import net.interstellarai.leavenow.stops.BoardState
@@ -42,18 +43,17 @@ class LargeTextTest {
     private fun alarm(
         line: String,
         mode: TransportMode,
-        destination: String? = "Victoria",
-        arrivesIn: Duration = 11.minutes + 30.seconds,
+        destination: String = "Victoria",
     ): AlarmSession {
         val now = Clock.System.now()
         val session = alarmDueIn(6.minutes, now)
         val departure =
-            session.followed.departure.copy(lines = listOf(line), destination = destination, time = now + arrivesIn)
+            session.followed.departure.copy(lines = listOf(line), destination = destination, time = now + 11.minutes + 30.seconds)
         return session.copy(mode = mode, followed = session.followed.copy(departure = departure))
     }
 
     private fun shownAlarm(session: AlarmSession, fontScale: Float = 1f, mayBeLate: Boolean = false) =
-        shown(fontScale) { AlarmCard(session, mayBeLate, onEnd = {}) }
+        shown(fontScale) { AlarmScreen(session, mayBeLate, board = null, {}, {}, {}) }
 
     private fun SemanticsNode.linesOfText(): List<String> {
         val results = mutableListOf<TextLayoutResult>()
@@ -65,7 +65,7 @@ class LargeTextTest {
     }
 
     @Test
-    fun `no line's name breaks inside a word on the alarm card`() {
+    fun `no line's name breaks inside a word on the alarm screen`() {
         for (fontScale in listOf(1f, 1.15f, 1.3f, 2f)) {
             for ((mode, names) in lines) {
                 for (line in names) {
@@ -76,45 +76,47 @@ class LargeTextTest {
         }
     }
 
-    @Test
-    fun `the alarm card has its button beside the departure, and below it with large text`() {
-        val session = alarm("73", TransportMode.BUS)
-        fun isButtonBelow(fontScale: Float): Boolean {
-            val texts = shownAlarm(session, fontScale)
-            val departure = texts.getValue("to Victoria arrives in 11 min").boundsInRoot
-            return texts.getValue(string(R.string.alarm_cancel)).boundsInRoot.top >= departure.bottom
-        }
+    private val SemanticsNode.isWholeInWindow get() = boundsInRoot.size == size.toSize() && size.height > 0
 
-        assertEquals(listOf(false, false, true, true), listOf(1f, 1.3f, 1.5f, 2f).map(::isButtonBelow))
+    private fun SemanticsNode.bottom() = positionInRoot.y + size.height
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun `a small phone shows when to leave, the age of the data and the button without scrolling`() {
+        val session = alarm("73", TransportMode.BUS).copy(lastRefreshFailed = true)
+        val texts = shownAlarm(session)
+
+        for (start in listOf("Leave in ", "TfL data is", string(R.string.alarm_cancel))) {
+            val node = texts.entries.single { it.key.startsWith(start) }.value
+            assertTrue("$start is at ${node.boundsInRoot}", node.isWholeInWindow)
+        }
     }
 
-    @Test
-    @Config(qualifiers = "w320dp-h240dp-xhdpi")
-    fun `an alarm card too tall for the window still shows when to leave, and a button beside it`() {
+    private fun assertShowsTitleAboveButton() {
         for (fontScale in listOf(1f, 2f)) {
-            val texts = shownAlarm(alarm("73", TransportMode.BUS), fontScale, mayBeLate = true)
+            for ((leaveIn, titleStart, endsAlarm) in listOf(
+                Triple(6.minutes, "Leave in ", R.string.alarm_cancel),
+                Triple(0.minutes, "Leave now", R.string.alarm_stop_alarm),
+            )) {
+                val session = alarmDueIn(leaveIn, Clock.System.now())
+                val texts = shownAlarm(session.tick(session.startedAt), fontScale, mayBeLate = leaveIn > Duration.ZERO)
 
-            val title = texts.entries.single { it.key.startsWith("Leave in") }.value
-            assertTrue("at $fontScale, the title is at ${title.positionInRoot}", title.positionInRoot.y >= 0)
-            if (fontScale == 1f) {
-                val button = texts.getValue(string(R.string.alarm_cancel))
-                assertEquals(button.size.height.toFloat(), button.boundsInRoot.height)
+                val title = texts.entries.single { it.key.startsWith(titleStart) }.value
+                val button = texts.getValue(string(endsAlarm))
+                assertTrue("at $fontScale, $titleStart is at ${title.boundsInRoot}", title.isWholeInWindow)
+                assertTrue("at $fontScale, its button is at ${button.boundsInRoot}", button.isWholeInWindow)
+                assertTrue("at $fontScale, the button is over $titleStart", button.boundsInRoot.top >= title.bottom())
             }
         }
     }
 
     @Test
-    @Config(qualifiers = "w320dp-h240dp-xhdpi")
-    fun `an alarm card too tall for the window does not draw the button below over its texts`() {
-        val texts = shownAlarm(alarm("73", TransportMode.BUS), fontScale = 2f, mayBeLate = true)
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun `a small phone shows when to leave above the button, also with large text`() = assertShowsTitleAboveButton()
 
-        val button = texts.getValue(string(R.string.alarm_cancel))
-        for ((text, node) in texts - string(R.string.alarm_cancel)) {
-            // Not boundsInRoot, which is cut off at the window.
-            val bottom = node.positionInRoot.y + node.size.height
-            assertTrue("$text ends at $bottom, the button is at ${button.positionInRoot}", button.positionInRoot.y >= bottom)
-        }
-    }
+    @Test
+    @Config(qualifiers = "w320dp-h240dp-xhdpi")
+    fun `a tiny window shows when to leave above the button, also with large text`() = assertShowsTitleAboveButton()
 
     private fun bus(line: String, secondsLeft: Long, catchable: Boolean) = BoardState.Row(
         Departure(listOf(line), "Victoria", emptyList(), Clock.System.now() + secondsLeft.seconds),
@@ -181,18 +183,5 @@ class LargeTextTest {
         }
 
         assertEquals(listOf(false, false, true, true), listOf(1f, 1.3f, 1.5f, 2f).map(::areMinutesBelow))
-    }
-
-    @Test
-    fun `beside its badge, the alarm card says where the departure goes and when it arrives, as far as known`() {
-        fun assertSays(text: String, destination: String?, arrivesIn: Duration) {
-            val texts = shownAlarm(alarm("73", TransportMode.BUS, destination, arrivesIn)).keys
-            assertTrue("$text in $texts", text in texts)
-        }
-
-        assertSays("to Victoria arrives in 11 min", "Victoria", 11.minutes + 30.seconds)
-        assertSays("to Victoria is due", "Victoria", 30.seconds)
-        assertSays("arrives in 11 min", null, 11.minutes + 30.seconds)
-        assertSays("is due", null, 30.seconds)
     }
 }

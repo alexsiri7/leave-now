@@ -1,0 +1,81 @@
+package net.interstellarai.leavenow.alarm
+
+import android.app.Application
+import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.ui.ShownTexts
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, qualifiers = "w360dp-h800dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class AlarmScreenTest {
+    @get:Rule
+    val shown = ShownTexts()
+
+    private val now = Clock.System.now()
+
+    private fun string(id: Int, vararg values: Any) = RuntimeEnvironment.getApplication().getString(id, *values)
+
+    private fun texts(session: AlarmSession, mayBeLate: Boolean = false): Set<String> =
+        shown { AlarmScreen(session, mayBeLate, board = null, {}, {}, {}) }.keys
+
+    private fun assertShows(texts: Set<String>, vararg expected: String) =
+        assertTrue("$texts", texts.containsAll(expected.toList()))
+
+    @Test
+    fun `counting down, it says when to leave and what for, with a button that cancels`() {
+        val texts = texts(alarmDueIn(6.minutes + 30.seconds, now))
+
+        assertShows(texts, "Leave in 6 min", "73", "Victoria", "11 min", string(R.string.alarm_cancel))
+        assertFalse("$texts", string(R.string.alarm_stop_alarm) in texts)
+    }
+
+    @Test
+    fun `from the time to leave, it says so with the time to spare, and one button stops the alarm`() {
+        val texts = texts(alarmDueIn(30.seconds, now - 30.seconds).tick(now))
+
+        assertShows(texts, string(R.string.alarm_leave_now), string(R.string.alarm_to_spare_under_a_minute))
+        val ends = listOf(R.string.alarm_stop_alarm, R.string.alarm_cancel, R.string.alarm_stop).map { string(it) }
+        assertEquals(listOf(string(R.string.alarm_stop_alarm)), ends.filter { it in texts })
+    }
+
+    @Test
+    fun `a dropped departure is reported with the next one, which can be followed, before and after the time to leave`() {
+        for (session in listOf(droppedAlarmDueIn(6.minutes, now), droppedAlarmDueIn(Duration.ZERO, now).tick(now))) {
+            assertShows(
+                texts(session),
+                "73 to Victoria has dropped",
+                "Next: 73 to Victoria arrives in 14 min",
+                string(R.string.alarm_follow_next),
+            )
+        }
+    }
+
+    @Test
+    fun `a dropped departure without a next one is reported, with nothing to follow`() {
+        val texts = texts(alarmDueIn(6.minutes, now).copy(state = AlarmSession.State.Dropped(next = null)))
+
+        assertShows(texts, "73 to Victoria has dropped", string(R.string.alarm_dropped_no_next, "73"))
+        assertFalse("$texts", string(R.string.alarm_follow_next) in texts)
+    }
+
+    @Test
+    fun `an alarm that may be late says why, with the way to allow it`() = assertShows(
+        texts(alarmDueIn(6.minutes, now), mayBeLate = true),
+        string(R.string.alarm_needs_exact_alarms),
+        string(R.string.alarm_open_exact_alarm_settings),
+    )
+}

@@ -19,9 +19,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -76,23 +78,29 @@ internal fun TimeToLeave(minutes: Long, modifier: Modifier = Modifier) {
     val text =
         if (minutes == 0L) stringResource(R.string.leave_in_under_a_minute) else stringResource(R.string.board_minutes, minutes)
     Text(
-        buildAnnotatedString {
-            append(text)
-            // Not found by the number itself, which some languages write in digits of their own.
-            val digits = SpanStyle(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-            addStyle(digits, text.indexOfFirst { it.isDigit() || it == '<' }, text.indexOfLast(Char::isDigit) + 1)
-        },
+        withLargeNumber(text),
         modifier,
         color = MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.labelLarge.copy(lineHeight = TextUnit.Unspecified),
     )
 }
 
+/** [text] must have a number in it. */
+internal fun withLargeNumber(text: String): AnnotatedString = buildAnnotatedString {
+    append(text)
+    // Not found by the number itself, which some languages write in digits of their own.
+    val digits = SpanStyle(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+    addStyle(digits, text.indexOfFirst { it.isDigit() || it == '<' }, text.indexOfLast(Char::isDigit) + 1)
+}
+
 /** Says that something is wrong, such as a disruption, with a sign as well as by colour. */
 @Composable
-internal fun WarningLabel(text: String, modifier: Modifier = Modifier) =
+internal fun WarningLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.tertiary,
+) =
     Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-        val color = MaterialTheme.colorScheme.tertiary
         Icon(painterResource(R.drawable.ic_warning), contentDescription = null, Modifier.size(18.dp), color)
         Text(text, color = color, style = MaterialTheme.typography.labelLarge)
     }

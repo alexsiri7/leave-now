@@ -1,0 +1,394 @@
+package net.interstellarai.leavenow.alarm
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.stops.BoardState
+import net.interstellarai.leavenow.stops.WalkMap
+import net.interstellarai.leavenow.stops.clockTime
+import net.interstellarai.leavenow.ui.LineBadges
+import net.interstellarai.leavenow.ui.RoundMapButton
+import net.interstellarai.leavenow.ui.SideBySide
+import net.interstellarai.leavenow.ui.WarningLabel
+import net.interstellarai.leavenow.ui.withLargeNumber
+import kotlin.math.hypot
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+/** Fills the window with the alarm until the user goes back to the rest of the app. */
+@Composable
+fun AlarmScreen(session: AlarmSession, alarm: AlarmViewModel, walk: AlarmWalkViewModel) {
+    val mayBeLate by alarm.mayBeLate.collectAsState()
+    val board by walk.state.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(session.naptanId, session.mode, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { walk.show(session.naptanId, session.mode) }
+    }
+    BackHandler(onBack = alarm::leaveScreen)
+    AlarmScreen(session, mayBeLate, board, alarm::leaveScreen, alarm::end, alarm::followNext)
+}
+
+/** Without a [board], leaves the room for the map empty. */
+@Composable
+internal fun AlarmScreen(
+    session: AlarmSession,
+    mayBeLate: Boolean,
+    board: BoardState?,
+    onBack: () -> Unit,
+    onEnd: () -> Unit,
+    onFollowNext: () -> Unit,
+) {
+    val now by currentTime()
+    val colors = MaterialTheme.colorScheme
+    val background = if (session.isActive) colors.surface else colors.primary
+    val map = @Composable { modifier: Modifier, fade: Dp, shown: BoardState? ->
+        Box(modifier) {
+            if (shown == null) {
+                RoundMapButton(
+                    painterResource(R.drawable.ic_back),
+                    stringResource(R.string.back),
+                    onBack,
+                    Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            } else {
+                WalkMap(shown, session.walkSeconds, coveredBelow = fade, onBack, Modifier.fillMaxSize())
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade)
+                        .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background))),
+                )
+            }
+        }
+    }
+    val details = @Composable { modifier: Modifier ->
+        Column(modifier) {
+            Details(session, session.countdown(now, mayBeLate), now, onFollowNext, Modifier.weight(1f))
+            EndButton(session.isActive, onEnd)
+        }
+    }
+    Surface(
+        Modifier.fillMaxSize(),
+        color = background,
+        contentColor = if (session.isActive) colors.onSurface else colors.onPrimary,
+    ) {
+        val insets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        BoxWithConstraints(Modifier.windowInsetsPadding(insets)) {
+            if (maxWidth > maxHeight) {
+                // Half of a small window, as on a split screen, is too narrow for either the map or the texts.
+                val hasRoomForMap = maxWidth >= 480.dp
+                Row {
+                    map(
+                        if (hasRoomForMap) Modifier.weight(1f).fillMaxHeight() else Modifier,
+                        0.dp,
+                        board.takeIf { hasRoomForMap },
+                    )
+                    details(Modifier.weight(1f).statusBarsPadding())
+                }
+            } else {
+                Column {
+                    map(Modifier.weight(2f).fillMaxWidth(), 48.dp, board)
+                    details(Modifier.weight(3f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun currentTime(): State<Instant> = produceState(Clock.System.now()) {
+    while (true) {
+        value = Clock.System.now()
+        delay(1.seconds)
+    }
+}
+
+/** What there is to know, the most important first. Scrolls when it is too tall. */
+@Composable
+private fun Details(
+    session: AlarmSession,
+    countdown: Countdown,
+    now: Instant,
+    onFollowNext: () -> Unit,
+    modifier: Modifier,
+) = BoxWithConstraints(modifier) {
+    val room = maxHeight
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = room).padding(horizontal = 20.dp),
+        Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        Alignment.CenterHorizontally,
+    ) {
+        val width = this@BoxWithConstraints.maxWidth - 40.dp
+        if (countdown.minutesToLeave == null) {
+            // A third of the width has room for the longer word.
+            LeaveNow(minOf(92.dp, room * 0.3f, width / 3))
+        } else {
+            val whole = session.leaveAt - session.startedAt
+            Ring(countdown, (session.leaveIn(now) / whole).toFloat(), minOf(260.dp, width, room * 0.6f))
+        }
+        Notices(countdown, session.dropAlert(now), onFollowNext)
+        Departure(session, countdown, now)
+    }
+}
+
+@Composable
+private fun LeaveNow(size: Dp) = Text(
+    stringResource(R.string.alarm_leave_now),
+    textAlign = TextAlign.Center,
+    style = largeText(size),
+)
+
+/** As large at every font size, because it has the room it needs and no more. */
+@Composable
+private fun largeText(size: Dp): TextStyle =
+    MaterialTheme.typography.displayLarge.copy(fontSize = with(LocalDensity.current) { size.toSp() }, lineHeight = 1.em)
+
+/** The minutes to leave inside a ring, of which [left] is still to come. No ring where the texts would not fit in it. */
+@Composable
+private fun Ring(countdown: Countdown, left: Float, diameter: Dp) {
+    val minutes = countdown.minutesToLeave ?: return
+    val number = if (minutes == 0L) stringResource(R.string.alarm_under_a_minute) else "$minutes"
+    val above = stringResource(R.string.leave_in_title)
+    val below = stringResource(R.string.alarm_minutes_unit)
+    val captionStyle = MaterialTheme.typography.titleMedium
+    val numberStyle = largeText(maxOf(diameter * 0.37f, 40.dp))
+
+    val measurer = rememberTextMeasurer()
+    val caption = measurer.measure(above, captionStyle).size
+    val digits = measurer.measure(number, numberStyle).size
+    val stroke = with(LocalDensity.current) { 14.dp.toPx() }
+    val inside = with(LocalDensity.current) { diameter.toPx() } / 2 - stroke
+    val textsFit = hypot(caption.width / 2f, digits.height / 2f + caption.height) <= inside &&
+        hypot(digits.width / 2f, digits.height / 2f) <= inside
+
+    val colors = MaterialTheme.colorScheme
+    val ring = Modifier.size(diameter).drawBehind {
+        val corner = Offset(stroke / 2, stroke / 2)
+        val arc = Size(size.width - stroke, size.height - stroke)
+        drawArc(colors.surfaceVariant, 0f, 360f, useCenter = false, corner, arc, style = Stroke(stroke))
+        val angle = 360 * left.coerceIn(0f, 1f)
+        drawArc(colors.primary, -90f, angle, useCenter = false, corner, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+    }
+    val title = countdown.title(LocalResources.current)
+    Column(
+        Modifier.clearAndSetSemantics { text = AnnotatedString(title) }.then(if (textsFit) ring else Modifier),
+        Arrangement.Center,
+        Alignment.CenterHorizontally,
+    ) {
+        Text(above, color = colors.onSurfaceVariant, style = captionStyle)
+        Text(number, style = numberStyle)
+        Text(below, color = colors.onSurfaceVariant, style = captionStyle)
+    }
+}
+
+/** What makes the countdown less certain than it looks. */
+@Composable
+private fun Notices(countdown: Countdown, drop: DropAlert?, onFollowNext: () -> Unit) {
+    val resources = LocalResources.current
+    drop?.let {
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+            val isCountingDown = countdown.minutesToLeave != null
+            WarningLabel(
+                it.title(resources),
+                color = if (isCountingDown) MaterialTheme.colorScheme.tertiary else LocalContentColor.current,
+            )
+            Text(it.text(resources))
+            if (it.next is DropAlert.Next.Catchable) {
+                val color = LocalContentColor.current
+                OutlinedButton(
+                    onFollowNext,
+                    Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
+                    border = BorderStroke(2.dp, color),
+                ) { Text(stringResource(R.string.alarm_follow_next)) }
+            }
+        }
+    }
+    countdown.age(resources)?.let { Text(it) }
+    if (countdown.mayBeLate) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.alarm_needs_exact_alarms))
+            AllowExactAlarms()
+        }
+    }
+}
+
+@Composable
+private fun Departure(session: AlarmSession, countdown: Countdown, now: Instant) {
+    val colors = MaterialTheme.colorScheme
+    val background = when {
+        session.isActive -> colors.surfaceContainer
+        // Away from the colour of the text, so that it stays readable.
+        isSystemInDarkTheme() -> Color.White.copy(alpha = 0.35f)
+        else -> Color.Black.copy(alpha = 0.2f)
+    }
+    SideBySide(
+        Modifier.fillMaxWidth().background(background, RoundedCornerShape(22.dp)).padding(18.dp, 14.dp),
+        start = {
+            LineBadges(session.followed.departure.lines, session.mode) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        countdown.destination ?: stringResource(R.string.board_destination_unknown),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    val time = if (session.isActive) {
+                        stringResource(R.string.alarm_leave_at, clockTime(session.leaveAt))
+                    } else {
+                        timeToSpare(session, now)
+                    }
+                    time?.let {
+                        Text(
+                            it,
+                            color = if (session.isActive) colors.onSurfaceVariant else LocalContentColor.current,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+        },
+        end = { MinutesToArrival(countdown.minutesToArrival) },
+    )
+}
+
+/** Null when there is none, or the departure may not come at all. */
+@Composable
+private fun timeToSpare(session: AlarmSession, now: Instant): String? {
+    val toSpare = session.followed.departure.time - now - session.walkSeconds.seconds
+    return when {
+        session.drop != null || toSpare < Duration.ZERO -> null
+        toSpare.inWholeMinutes < 1 -> stringResource(R.string.alarm_to_spare_under_a_minute)
+        else -> stringResource(R.string.alarm_to_spare, toSpare.inWholeMinutes)
+    }
+}
+
+/** A screen reader also says that this is the arrival, not the time to leave. */
+@Composable
+private fun MinutesToArrival(minutes: Long) {
+    val isDue = minutes < 1
+    val description =
+        if (isDue) stringResource(R.string.alarm_arrival_due) else stringResource(R.string.alarm_arrival, minutes)
+    Text(
+        if (isDue) {
+            AnnotatedString(stringResource(R.string.board_due))
+        } else {
+            withLargeNumber(stringResource(R.string.board_minutes, minutes))
+        },
+        Modifier.semantics { contentDescription = description },
+        style = if (isDue) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge.copy(lineHeight = 1.em),
+    )
+}
+
+@Composable
+private fun EndButton(isActive: Boolean, onEnd: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 56.dp)
+    // Less than usual at the sides, so that large text stays on one line.
+    val padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+    if (isActive) {
+        OutlinedButton(
+            onEnd,
+            modifier,
+            contentPadding = padding,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
+            border = BorderStroke(2.dp, colors.outline),
+        ) { Text(stringResource(R.string.alarm_cancel), textAlign = TextAlign.Center) }
+    } else {
+        Button(
+            onEnd,
+            modifier,
+            contentPadding = padding,
+            colors = ButtonDefaults.buttonColors(containerColor = colors.surface, contentColor = colors.onSurface),
+        ) { Text(stringResource(R.string.alarm_stop_alarm), textAlign = TextAlign.Center) }
+    }
+}
+
+/** The way back to the alarm, above the rest of the app. */
+@Composable
+internal fun AlarmBar(session: AlarmSession, onOpen: () -> Unit) {
+    val now by currentTime()
+    // The title says nothing about being late.
+    val title = session.countdown(now, mayBeLate = false).title(LocalResources.current)
+    Surface(
+        Modifier.fillMaxWidth()
+            .clickable(onClickLabel = stringResource(R.string.alarm_open), role = Role.Button, onClick = onOpen),
+        color = MaterialTheme.colorScheme.primary,
+    ) {
+        SideBySide(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            start = {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_bell), contentDescription = null, Modifier.size(20.dp))
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                }
+            },
+            end = { LineBadges(session.followed.departure.lines, session.mode) },
+        )
+    }
+}

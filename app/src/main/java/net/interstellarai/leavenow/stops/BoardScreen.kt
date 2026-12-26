@@ -48,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -74,6 +75,7 @@ import net.interstellarai.leavenow.ui.MapPanel
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.SideBySide
 import net.interstellarai.leavenow.ui.mapBehindPanel
+import net.interstellarai.leavenow.ui.mapButtonSize
 import net.interstellarai.leavenow.ui.modeColour
 import net.interstellarai.leavenow.walk.wholeMinutes
 import kotlin.time.Clock
@@ -109,7 +111,10 @@ internal fun Board(
     val state = shown?.showing(stop) ?: BoardState(stop)
     val statuses by viewModel.statuses.collectAsState()
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(-mapBehindPanel)) {
-        WalkMap(state, onBack, onEdit, Modifier.weight(3f))
+        val walkSeconds = (state.walk as? BoardState.Walk.Known)?.seconds
+        WalkMap(state, walkSeconds, mapBehindPanel, onBack, Modifier.weight(3f)) {
+            RoundMapButton(painterResource(R.drawable.ic_edit), stringResource(R.string.edit_saved_title), onEdit)
+        }
         MapPanel(Modifier.weight(4f)) {
             val rows = state.rows(now)
             LazyColumn {
@@ -146,9 +151,20 @@ internal fun Board(
     }
 }
 
-/** The walk from the user to the stop, under the buttons of the screen. */
+/**
+ * The walk from the user to the stop, which takes [walkSeconds], under a button back and [action]. Something else lies
+ * over the lowest [coveredBelow].
+ */
 @Composable
-private fun WalkMap(state: BoardState, onBack: () -> Unit, onEdit: () -> Unit, modifier: Modifier) = Box(modifier) {
+internal fun WalkMap(
+    state: BoardState,
+    walkSeconds: Int?,
+    coveredBelow: Dp,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    // As wide as a button, which keeps the walk time in the middle.
+    action: @Composable () -> Unit = { Spacer(Modifier.size(mapButtonSize)) },
+) = Box(modifier) {
     val stop = state.stop
     val walk = state.drawnWalk
     val colour = MaterialTheme.colorScheme.onSurface
@@ -163,7 +179,7 @@ private fun WalkMap(state: BoardState, onBack: () -> Unit, onEdit: () -> Unit, m
         position = state.position,
         description = stringResource(if (walk == null) R.string.board_map else R.string.board_map_with_walk, stop.name),
         coveredAbove = with(LocalDensity.current) { controlsHeight.toDp() },
-        coveredBelow = mapBehindPanel,
+        coveredBelow = coveredBelow,
         onChoose = {},
     )
     Row(
@@ -177,10 +193,9 @@ private fun WalkMap(state: BoardState, onBack: () -> Unit, onEdit: () -> Unit, m
     ) {
         RoundMapButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack)
         Box(Modifier.weight(1f), Alignment.Center) {
-            val known = state.walk as? BoardState.Walk.Known
-            if (walk != null && known != null) WalkLabel(known.seconds)
+            if (walk != null && walkSeconds != null) WalkLabel(walkSeconds)
         }
-        RoundMapButton(painterResource(R.drawable.ic_edit), stringResource(R.string.edit_saved_title), onEdit)
+        action()
     }
 }
 

@@ -11,7 +11,7 @@ import net.interstellarai.leavenow.tfl.retryUntilLoaded
 
 /**
  * TfL's last walk to each stop. Shared, so that the home screen, which may not send the position, has the same time to
- * leave as the open stop. Never stored, because it shows where the user was.
+ * leave as the open stop, and an active alarm the same walk. Never stored, because it shows where the user was.
  */
 class StreetWalks(private val load: suspend (from: Coordinates, to: Coordinates) -> StreetWalk?) {
     private val mutableState = MutableStateFlow(emptyMap<String, StreetWalk>())
@@ -19,7 +19,7 @@ class StreetWalks(private val load: suspend (from: Coordinates, to: Coordinates)
     /** By the stop's `naptanId`. */
     val state: StateFlow<Map<String, StreetWalk>> = mutableState.asStateFlow()
 
-    /** Sends the position to TfL, so only for a stop that is open. Tries again until TfL answers. */
+    /** Sends the position to TfL, so only for a stop that is open or has an active alarm. Tries again until TfL answers. */
     suspend fun read(stop: SavedStop, from: Coordinates) {
         retryUntilLoaded {
             try {

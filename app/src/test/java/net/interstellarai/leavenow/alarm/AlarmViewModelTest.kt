@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import net.interstellarai.leavenow.alarm.AlarmViewModel.Problem
 import net.interstellarai.leavenow.storage.StorageCipher
@@ -13,6 +14,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -104,5 +106,50 @@ class AlarmViewModelTest {
         assertEquals(Problem.NotStored, viewModel.problem.value)
         assertNull(viewModel.session.value)
         assertEquals(0, serviceStarts)
+    }
+
+    private val AlarmViewModel.alarmFillsScreen get() = session.value!!.fillsScreen(left.value)
+
+    @Test
+    fun `back leaves the alarm set, and a newer prediction does not bring its screen back, but opening it does`() =
+        runTest {
+            val alarms = alarms()
+            val viewModel = viewModel(alarms)
+            viewModel.start(session)
+            assertTrue(viewModel.alarmFillsScreen)
+
+            viewModel.leaveScreen()
+            assertFalse(viewModel.alarmFillsScreen)
+            assertTrue(alarms.isStored)
+
+            alarms.refreshed(session.startedAt, listOf(session.arrivingLater(by = 1.minutes)))
+            assertFalse(viewModel.alarmFillsScreen)
+
+            viewModel.openScreen()
+            assertTrue(viewModel.alarmFillsScreen)
+        }
+
+    @Test
+    fun `after back, the alarm fills the screen again once it triggers, until the user goes back again`() = runTest {
+        val alarms = alarms()
+        val viewModel = viewModel(alarms)
+        viewModel.start(session)
+        viewModel.leaveScreen()
+        now += 6.minutes
+        alarms.tick()
+        assertTrue(viewModel.alarmFillsScreen)
+
+        viewModel.leaveScreen()
+        assertFalse(viewModel.alarmFillsScreen)
+    }
+
+    @Test
+    fun `after back, a new alarm fills the screen`() {
+        val viewModel = viewModel(alarms())
+        viewModel.start(session)
+        viewModel.leaveScreen()
+        viewModel.start(alarmDueIn(8.minutes, startedAt = alarmStart + 1.minutes))
+
+        assertTrue(viewModel.alarmFillsScreen)
     }
 }

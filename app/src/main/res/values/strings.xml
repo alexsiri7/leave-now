@@ -81,6 +81,13 @@
     <string name="alarm_set_leave_soon">Set alarm: leave in less than 1 min</string>
     <string name="alarm_cancel">Cancel alarm</string>
     <string name="alarm_stop">Stop</string>
+    <string name="alarm_stop_alarm">Stop alarm</string>
+    <string name="alarm_open">Open the alarm</string>
+    <string name="alarm_leave_at">Leave at %s</string>
+    <string name="alarm_minutes_unit">min</string>
+    <string name="alarm_under_a_minute">&lt;1</string>
+    <string name="alarm_to_spare">%d min to spare</string>
+    <string name="alarm_to_spare_under_a_minute">Less than 1 min to spare</string>
     <string name="alarm_leave_in">Leave in %d min</string>
     <string name="alarm_leave_soon">Leave in less than 1 min</string>
     <string name="alarm_leave_now">Leave now</string>
