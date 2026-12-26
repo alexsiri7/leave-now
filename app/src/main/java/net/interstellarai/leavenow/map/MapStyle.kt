@@ -81,6 +81,8 @@ internal fun mapStyle(colours: MapColours): String {
         {"id": "line-${look.name}", "type": "line", "source": "$LINES", "filter": ["==", ["get", "$LOOK"], "${look.name}"],
          "layout": {"line-cap": "round", "line-join": "round"},
          "paint": {"line-color": ["get", "$COLOUR"], "line-width": 5$dashes}}"""
+    // The dashes are short enough to show as dashes on the walk to a near stop, which a small phone draws only about
+    // 60 dp long.
     return """
         {"version": 8,
          "glyphs": "asset://map/glyphs/{fontstack}/{range}.pbf",
@@ -104,7 +106,7 @@ internal fun mapStyle(colours: MapColours): String {
            ${names("place-name", "places", """["has", "name"]""", """"text-size": 14""", """"maxzoom": 14""")},
            ${added(MapLine.Look.Solid)},
            ${added(MapLine.Look.Dots, """, "line-dasharray": [0.1, 2]""")},
-           ${added(MapLine.Look.Dashes, """, "line-dasharray": [2, 2]""")},
+           ${added(MapLine.Look.Dashes, """, "line-dasharray": [1, 1.5]""")},
            {"id": "position-halo", "type": "circle", "source": "$POSITION",
             "paint": {"circle-color": "$POSITION_BLUE", "circle-radius": 22, "circle-opacity": 0.18}},
            {"id": "position", "type": "circle", "source": "$POSITION",
