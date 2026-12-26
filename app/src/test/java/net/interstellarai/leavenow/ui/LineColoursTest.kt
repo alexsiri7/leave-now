@@ -11,21 +11,22 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+/** The names on badges, by mode. "Unknown" stands for one that TfL adds later. */
+internal val lines = mapOf(
+    TransportMode.BUS to listOf("73"),
+    TransportMode.TUBE to listOf(
+        "Bakerloo", "Central", "Circle", "District", "Hammersmith & City", "Jubilee", "Metropolitan", "Northern",
+        "Piccadilly", "Victoria", "Waterloo & City", "Unknown",
+    ),
+    TransportMode.OVERGROUND to
+        listOf("Liberty", "Lioness", "Mildmay", "Suffragette", "Weaver", "Windrush", "Unknown"),
+    TransportMode.ELIZABETH_LINE to listOf("Elizabeth line"),
+    TransportMode.DLR to listOf("DLR"),
+)
+
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class)
 class LineColoursTest {
-    private val lines = mapOf(
-        TransportMode.BUS to listOf("73"),
-        TransportMode.TUBE to listOf(
-            "Bakerloo", "Central", "Circle", "District", "Hammersmith & City", "Jubilee", "Metropolitan", "Northern",
-            "Piccadilly", "Victoria", "Waterloo & City", "Unknown",
-        ),
-        TransportMode.OVERGROUND to
-            listOf("Liberty", "Lioness", "Mildmay", "Suffragette", "Weaver", "Windrush", "Unknown"),
-        TransportMode.ELIZABETH_LINE to listOf("Elizabeth line"),
-        TransportMode.DLR to listOf("DLR"),
-    )
-
     @Test
     fun `the name of every line is readable on its colour`() {
         for (mode in TransportMode.entries) {

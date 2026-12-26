@@ -52,12 +52,10 @@
     <string name="alarm_leave_soon">Leave in less than 1 min</string>
     <string name="alarm_leave_now">Leave now</string>
     <string name="alarm_departure">%1$s to %2$s</string>
-    <string name="alarm_arrival">%1$s arrives in %2$d min</string>
-    <string name="alarm_arrival_due">%s is due</string>
-    <string name="alarm_badge_arrival">arrives in %d min</string>
-    <string name="alarm_badge_arrival_due">is due</string>
-    <string name="alarm_badge_arrival_to">to %1$s arrives in %2$d min</string>
-    <string name="alarm_badge_arrival_due_to">to %s is due</string>
+    <string name="alarm_arrival">arrives in %d min</string>
+    <string name="alarm_arrival_due">is due</string>
+    <string name="alarm_arrival_to">to %1$s arrives in %2$d min</string>
+    <string name="alarm_arrival_due_to">to %s is due</string>
     <string name="alarm_data_age_seconds">TfL data is %d s old</string>
     <string name="alarm_data_age_minutes">TfL data is %d min old</string>
     <string name="alarm_restoring">Reading your alarm…</string>

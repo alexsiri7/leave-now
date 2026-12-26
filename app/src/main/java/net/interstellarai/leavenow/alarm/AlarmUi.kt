@@ -71,7 +71,7 @@ private fun NotSet(@StringRes reason: Int, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun AlarmCard(session: AlarmSession, mayBeLate: Boolean, onEnd: () -> Unit) {
+internal fun AlarmCard(session: AlarmSession, mayBeLate: Boolean, onEnd: () -> Unit) {
     var now by remember { mutableStateOf(Clock.System.now()) }
     LaunchedEffect(Unit) {
         while (true) {
