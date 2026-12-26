@@ -244,7 +244,7 @@ class TflClientTest {
         assertEquals("/Journey/JourneyResults/51.507800,-0.127200/to/10%20Downing%20Street", url.encodedPath)
         assertEquals("bus,tube,overground,elizabeth-line,dlr,walking", url.parameters["mode"])
         val ride = (answer as JourneyAnswer.Planned).journeys.first().legs[1] as JourneyLeg.Ride
-        assertEquals(JourneyLeg.Line(TransportMode.BUS, "29"), ride.line)
+        assertEquals(Line(TransportMode.BUS, "29", "29"), ride.line)
         assertEquals(JourneyLeg.Service(TransportMode.BUS, "29", "Inbound"), ride.service)
         // Not the group that naptanId names, which has no departures.
         assertEquals(listOf("490013767C"), ride.from.ids)
@@ -256,7 +256,7 @@ class TflClientTest {
         val answer = TflClient(MockEngine { respondJson(withoutStop) }).journeys("A", "B") as JourneyAnswer.Planned
 
         val ride = answer.journeys.first().legs[1] as JourneyLeg.Ride
-        assertEquals(JourneyLeg.Line(TransportMode.BUS, "29"), ride.line)
+        assertEquals(Line(TransportMode.BUS, "29", "29"), ride.line)
         assertNull(ride.service)
     }
 
@@ -347,6 +347,45 @@ class TflClientTest {
 
         repeat(2) { assertEquals(emptyList<LineRoute>(), tfl.routes("ul1")) }
         assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun `asks for all lines at once, and tells good service from a line that TfL leaves out`() = runBlocking {
+        val disruptions = TflClient(respondingWith("line-status")).disruptions(setOf("northern", "bakerloo", "ul1"))
+
+        assertEquals(listOf("/Line/bakerloo,northern,ul1/Status"), requests.map { it.encodedPath })
+        assertEquals("Severe Delays", disruptions.getValue("northern").single().status)
+        assertTrue(disruptions.getValue("northern").single().reason!!.startsWith("Northern Line: Severe delays between"))
+        assertEquals(emptyList<Disruption>(), disruptions["bakerloo"])
+        assertFalse("ul1" in disruptions)
+    }
+
+    @Test
+    fun `a line keeps two closures that differ only in the reason`() = runBlocking {
+        val disruptions = TflClient(respondingWith("line-status-closures")).disruptions(setOf("district", "victoria"))
+
+        assertEquals(listOf("Part Closure", "Part Closure"), disruptions.getValue("district").map { it.status })
+        assertEquals(emptyList<Disruption>(), disruptions["victoria"])
+    }
+
+    @Test
+    fun `lines that TfL does not know have no status, nor does a line without one`() = runBlocking {
+        val unknown = answering(HttpStatusCode.NotFound, "error-unknown-stop")
+        val withoutStatus = TflClient(MockEngine { respondJson("""[{"id":"ul1","lineStatuses":[]}]""") })
+
+        for (tfl in listOf(unknown, withoutStatus)) {
+            assertEquals(emptyMap<String, List<Disruption>>(), tfl.disruptions(setOf("ul1")))
+        }
+    }
+
+    @Test
+    fun `a line ID that could reach another endpoint is not sent, and does not spoil the others`() = runBlocking {
+        val tfl = TflClient(respondingWith("line-status"))
+
+        assertEquals(emptyMap<String, List<Disruption>>(), tfl.disruptions(setOf("../StopPoint")))
+        assertTrue(requests.isEmpty())
+        tfl.disruptions(setOf("../StopPoint", "northern"))
+        assertEquals("/Line/northern/Status", requests.single().encodedPath)
     }
 
     /** Request URLs carry the key, and the plugin would log them. */

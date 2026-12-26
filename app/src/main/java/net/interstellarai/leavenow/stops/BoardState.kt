@@ -6,8 +6,10 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.Line
 import net.interstellarai.leavenow.tfl.StreetWalk
 import net.interstellarai.leavenow.tfl.TflFailure
+import net.interstellarai.leavenow.tfl.linesOf
 import net.interstellarai.leavenow.walk.Pace
 import net.interstellarai.leavenow.walk.WalkDistance
 import net.interstellarai.leavenow.walk.isCatchable
@@ -76,6 +78,9 @@ data class BoardState(
     /** This board for [other], keeping the departures if they are that stop's too, as after an edit. */
     fun showing(other: SavedStop): BoardState =
         if (stop.naptanId == other.naptanId && stop.mode == other.mode) copy(stop = other) else BoardState(other)
+
+    /** Those of the departures, in their order. */
+    val lines: List<Line> get() = loaded?.departures.orEmpty().flatMap { it.linesOf(stop.mode) }.distinct()
 
     val walk: Walk
         get() {

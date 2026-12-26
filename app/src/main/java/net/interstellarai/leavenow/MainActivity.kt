@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
     private val board: BoardViewModel by viewModels {
         viewModelFactory {
             initializer {
-                BoardViewModel(app.tfl::departures, app::readLocation, app.streetWalks, app.settings.settings)
+                BoardViewModel(app.tfl::departures, app::readLocation, app.streetWalks, app.settings.settings, app.lineStatuses)
             }
         }
     }
@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val savedStops = stops.state.map { it.savedStops.orEmpty() }
-                JourneyViewModel(app.tfl, app::readLocation, app.settings.settings, savedStops)
+                JourneyViewModel(app.tfl, app::readLocation, app.settings.settings, savedStops, app.lineStatuses)
             }
         }
     }

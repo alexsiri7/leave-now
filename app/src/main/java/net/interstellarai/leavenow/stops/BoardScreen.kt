@@ -61,10 +61,15 @@ import net.interstellarai.leavenow.map.MapLine
 import net.interstellarai.leavenow.map.MapMarker
 import net.interstellarai.leavenow.map.cameraAround
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.isRetried
+import net.interstellarai.leavenow.tfl.linesOf
+import net.interstellarai.leavenow.tfl.statusIn
+import net.interstellarai.leavenow.ui.DisruptionLabels
 import net.interstellarai.leavenow.ui.LineBadges
+import net.interstellarai.leavenow.ui.LineStatusNotices
 import net.interstellarai.leavenow.ui.MapPanel
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.SideBySide
@@ -102,6 +107,7 @@ internal fun Board(
     }
     val shown by viewModel.state.collectAsState()
     val state = shown?.showing(stop) ?: BoardState(stop)
+    val statuses by viewModel.statuses.collectAsState()
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(-mapBehindPanel)) {
         WalkMap(state, onBack, onEdit, Modifier.weight(3f))
         MapPanel(Modifier.weight(4f)) {
@@ -114,6 +120,7 @@ internal fun Board(
                         state.failure?.let { DataFailure(it, onOpenSettings) }
                         WhyWalkIsUnknown(state.walk, onOpenSettings)
                         TimeLine(rows, stop.mode, state.walkWithBufferSeconds)
+                        LineStatusNotices(state.lines, statuses)
                         if (state.loaded?.departures?.isEmpty() == true) Text(stringResource(R.string.board_empty))
                     }
                 }
@@ -122,6 +129,7 @@ internal fun Board(
                         row,
                         stop.mode,
                         onStartAlarm = { state.alarmFor(row.departure, Clock.System.now())?.let(onStartAlarm) },
+                        statuses = statuses,
                     )
                 }
                 item { WalkTime(state, walkRecording) }
@@ -268,9 +276,10 @@ internal fun DepartureRow(
     mode: TransportMode,
     onStartAlarm: () -> Unit,
     note: String? = null,
+    statuses: Map<String, LineStatus> = emptyMap(),
 ) {
     HorizontalDivider()
-    val departure = @Composable { DepartureDetails(row, mode, note) }
+    val departure = @Composable { DepartureDetails(row, mode, note, statuses) }
     val hasGone = row.secondsLeft != null && row.secondsLeft < 0
     val modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
     @Composable
@@ -288,7 +297,12 @@ internal fun DepartureRow(
 }
 
 @Composable
-private fun DepartureDetails(row: BoardState.Row, mode: TransportMode, note: String?) {
+private fun DepartureDetails(
+    row: BoardState.Row,
+    mode: TransportMode,
+    note: String?,
+    statuses: Map<String, LineStatus>,
+) {
     val departure = row.departure
     val colors = MaterialTheme.colorScheme
     LineBadges(departure.lines, mode) {
@@ -310,6 +324,7 @@ private fun DepartureDetails(row: BoardState.Row, mode: TransportMode, note: Str
                 style = MaterialTheme.typography.bodyMedium,
             )
             note?.let { Text(it, color = colors.primary, style = MaterialTheme.typography.bodyMedium) }
+            DisruptionLabels(departure.linesOf(mode).map { it.statusIn(statuses) })
         }
     }
 }

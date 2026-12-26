@@ -30,6 +30,14 @@ data class Departure(
     enum class Status { Expected, NoEstimate, Cancelled }
 }
 
+/** [Departure.lines] with their IDs, or without when TfL left one out, as nothing then tells whose is missing. */
+internal fun Departure.linesOf(mode: TransportMode): List<Line> =
+    if (lines.size == lineIds.size) {
+        lines.zip(lineIds) { name, id -> Line(mode, name, id) }
+    } else {
+        lines.map { Line(mode, it, id = null) }
+    }
+
 /** A row of Arrivals: bus, Tube and DLR. */
 @Serializable
 internal data class Prediction(

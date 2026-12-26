@@ -9,6 +9,7 @@ import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import net.interstellarai.leavenow.tfl.JourneyLeg.Walk
+import net.interstellarai.leavenow.tfl.Line
 import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.Stop
 import net.interstellarai.leavenow.tfl.Timetable
@@ -40,7 +41,7 @@ class JourneyOptionTest {
         arrivesAt = now + 30.minutes,
         from = stop,
         to = Stop(listOf("490000248Z"), "Victoria"),
-        line = JourneyLeg.Line(TransportMode.BUS, "73"),
+        line = Line(TransportMode.BUS, "73", "73"),
         service = busService,
     )
 
@@ -67,6 +68,21 @@ class JourneyOptionTest {
     ) as JourneyOption.Transit
 
     private fun route(vararg stopIds: String) = LineRoute("", stopIds.map { Stop(listOf(it), "Name of $it") })
+
+    @Test
+    fun `an option's lines are those of every ride and of the earlier departures, once each`() {
+        val victoria = Line(TransportMode.TUBE, "Victoria", "victoria")
+        val later = ride.copy(line = victoria, service = null)
+        val option = journey(Walk("Walk to King's Cross", 525.0), ride, later).transit(
+            bus(8.minutes),
+            bus(9.minutes, line = "390"),
+            // Too soon to catch.
+            bus(1.minutes, line = "17"),
+            routes = listOf("390", "17").associateWith { listOf(route("490000129D", "490000248Z")) },
+        )
+
+        assertEquals(listOf("73", "victoria", "390"), option.lines(now).map { it.id })
+    }
 
     @Test
     fun `planning a trip lists the options with their legs and arrival times`() {

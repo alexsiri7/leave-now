@@ -52,6 +52,7 @@ internal class FakeTfl(private val settings: ContentResolver) {
                 HttpStatusCode.OK to if (stop == null || told == "none") "[]" else arrivals(stop.id)
             path.startsWith("/Journey/") ->
                 HttpStatusCode.OK to journey(walkOnly = url.parameters["mode"] == "walking")
+            path.startsWith("/Line/") && path.endsWith("/Status") -> HttpStatusCode.OK to goodService(url.segments[1])
             // The routes of a line, which TfL may not know.
             path.startsWith("/Line/") -> HttpStatusCode.NotFound to ""
             else -> HttpStatusCode.OK to details(stop ?: stops.first())
@@ -62,6 +63,10 @@ internal class FakeTfl(private val settings: ContentResolver) {
 
     private fun search() = stops.joinToString(prefix = """{"matches": [""", postfix = "]}") {
         """{"id": "${it.id}", "name": "${it.name}", "modes": ["bus"]}"""
+    }
+
+    private fun goodService(lineIds: String) = lineIds.split(",").joinToString(prefix = "[", postfix = "]") {
+        """{"id": "$it", "lineStatuses": [{"statusSeverity": 10, "statusSeverityDescription": "Good Service"}]}"""
     }
 
     private fun details(stop: Place) = """
@@ -92,6 +97,7 @@ internal class FakeTfl(private val settings: ContentResolver) {
         {
             "vehicleId": "$vehicleId",
             "naptanId": "$stopId",
+            "lineId": "$line",
             "lineName": "$line",
             "destinationName": "Victoria",
             "expectedArrival": "$arrival"

@@ -31,8 +31,6 @@ sealed interface JourneyLeg {
         val service: Service?,
     ) : JourneyLeg
 
-    data class Line(val mode: TransportMode, val name: String)
-
     data class Service(
         val mode: TransportMode,
         val lineId: String,
@@ -168,7 +166,7 @@ internal data class PlannedLeg(
             from,
             to = arrivalPoint.toStop(covered),
             line = if (covered != null && line != null && line.name.isNotBlank()) {
-                JourneyLeg.Line(covered, line.name)
+                Line(covered, line.name, line.id)
             } else {
                 null
             },
