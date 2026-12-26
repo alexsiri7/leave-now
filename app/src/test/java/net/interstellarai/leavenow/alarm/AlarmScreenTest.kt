@@ -78,4 +78,32 @@ class AlarmScreenTest {
         string(R.string.alarm_needs_exact_alarms),
         string(R.string.alarm_open_exact_alarm_settings),
     )
+
+    @Test
+    fun `no time to spare is promised for a dropped departure, or once the walk no longer fits`() {
+        val dropped = droppedAlarmDueIn(Duration.ZERO, now).tick(now)
+        val tooLate = alarmDueIn(1.minutes, now - 3.minutes).tick(now)
+
+        val promises = (0..60).map { string(R.string.alarm_to_spare, it) } + string(R.string.alarm_to_spare_under_a_minute)
+
+        for (session in listOf(dropped, tooLate)) {
+            val texts = texts(session)
+            assertShows(texts, string(R.string.alarm_leave_now))
+            assertFalse("$texts", texts.any(promises::contains))
+        }
+    }
+
+    private fun barTexts(session: AlarmSession, mayBeLate: Boolean = false): Set<String> =
+        shown { AlarmBar(session, mayBeLate) {} }.keys
+
+    @Test
+    fun `the way back to the alarm says what makes the countdown uncertain, and nothing when it is sound`() {
+        val session = alarmDueIn(6.minutes + 30.seconds, now)
+        assertEquals(setOf("Leave in 6 min", "73"), barTexts(session))
+
+        val old = barTexts(session.copy(lastRefreshFailed = true))
+        assertTrue("$old", old.any { it.startsWith("TfL data is") })
+        assertShows(barTexts(session, mayBeLate = true), string(R.string.alarm_not_allowed))
+        assertShows(barTexts(droppedAlarmDueIn(6.minutes, now)), "73 to Victoria has dropped")
+    }
 }

@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -144,6 +145,12 @@ class MainActivity : ComponentActivity() {
         if (!isChangingConfigurations) alarm.openScreen()
     }
 
+    /** Opened again while in front, such as from the alarm's notification. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        alarm.openScreen()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -164,12 +171,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun RestOfApp(session: AlarmSession?) {
+        val mayBeLate by alarm.mayBeLate.collectAsState()
         // Without the top, because the map on the home screen goes on under the status bar.
         val insets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         Scaffold(contentWindowInsets = insets) { padding ->
             Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
                 Column(Modifier.belowStatusBar()) {
-                    session?.let { AlarmBar(it, alarm::openScreen) }
+                    session?.let { AlarmBar(it, mayBeLate, alarm::openScreen) }
                     UpdateReady(app.appUpdate)
                 }
                 // The insets that are left there, which are none at the top when something is above it.

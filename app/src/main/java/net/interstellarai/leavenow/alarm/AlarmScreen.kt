@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -62,6 +64,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -71,6 +74,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.stops.BoardState
+import net.interstellarai.leavenow.stops.WalkLabel
 import net.interstellarai.leavenow.stops.WalkMap
 import net.interstellarai.leavenow.stops.clockTime
 import net.interstellarai.leavenow.ui.LineBadges
@@ -110,9 +114,9 @@ internal fun AlarmScreen(
     val now by currentTime()
     val colors = MaterialTheme.colorScheme
     val background = if (session.isActive) colors.surface else colors.primary
-    val map = @Composable { modifier: Modifier, fade: Dp, shown: BoardState? ->
+    val map = @Composable { modifier: Modifier, fade: Dp, walkSeconds: Int? ->
         Box(modifier) {
-            if (shown == null) {
+            if (board == null) {
                 RoundMapButton(
                     painterResource(R.drawable.ic_back),
                     stringResource(R.string.back),
@@ -120,7 +124,7 @@ internal fun AlarmScreen(
                     Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             } else {
-                WalkMap(shown, session.walkSeconds, coveredBelow = fade, onBack, Modifier.fillMaxSize())
+                WalkMap(board, walkSeconds, coveredBelow = fade, onBack, Modifier.fillMaxSize())
                 Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade)
                         .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background))),
@@ -128,9 +132,9 @@ internal fun AlarmScreen(
             }
         }
     }
-    val details = @Composable { modifier: Modifier ->
+    val details = @Composable { modifier: Modifier, besideTime: (@Composable (Modifier) -> Unit)? ->
         Column(modifier) {
-            Details(session, session.countdown(now, mayBeLate), now, onFollowNext, Modifier.weight(1f))
+            Details(session, session.countdown(now, mayBeLate), now, onFollowNext, Modifier.weight(1f), besideTime)
             EndButton(session.isActive, onEnd)
         }
     }
@@ -141,22 +145,18 @@ internal fun AlarmScreen(
     ) {
         val insets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         BoxWithConstraints(Modifier.windowInsetsPadding(insets)) {
-            if (maxWidth > maxHeight) {
-                // Half of a small window, as on a split screen, is too narrow for either the map or the texts.
-                val hasRoomForMap = maxWidth >= 480.dp
-                Row {
-                    map(
-                        if (hasRoomForMap) Modifier.weight(1f).fillMaxHeight() else Modifier,
-                        0.dp,
-                        board.takeIf { hasRoomForMap },
-                    )
-                    details(Modifier.weight(1f).statusBarsPadding())
+            when {
+                maxWidth <= maxHeight -> Column {
+                    map(Modifier.weight(2f).fillMaxWidth(), 48.dp, session.walkSeconds)
+                    details(Modifier.weight(3f), null)
                 }
-            } else {
-                Column {
-                    map(Modifier.weight(2f).fillMaxWidth(), 48.dp, board)
-                    details(Modifier.weight(3f))
+                maxWidth >= 480.dp -> Row {
+                    map(Modifier.weight(1f).fillMaxHeight(), 0.dp, session.walkSeconds)
+                    details(Modifier.weight(1f).statusBarsPadding(), null)
                 }
+                // Half of a small window, as on a split screen, has room for the map or the time to leave, but is too
+                // narrow for the other texts, and for the walk time beside the map's back button. It is below the map.
+                else -> details(Modifier) { map(it, 0.dp, null) }
             }
         }
     }
@@ -170,7 +170,10 @@ private fun currentTime(): State<Instant> = produceState(Clock.System.now()) {
     }
 }
 
-/** What there is to know, the most important first. Scrolls when it is too tall. */
+/**
+ * What there is to know, the most important first. Scrolls when it is too tall. The time to leave shares its width with
+ * [besideTime], if there is one.
+ */
 @Composable
 private fun Details(
     session: AlarmSession,
@@ -178,23 +181,101 @@ private fun Details(
     now: Instant,
     onFollowNext: () -> Unit,
     modifier: Modifier,
+    besideTime: (@Composable (Modifier) -> Unit)?,
 ) = BoxWithConstraints(modifier) {
     val room = maxHeight
+    val width = maxWidth
+    val drop = session.dropAlert(now)
     Column(
-        Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = room).padding(horizontal = 20.dp),
-        Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = room),
+        Arrangement.spacedBy(12.dp, if (besideTime == null) Alignment.CenterVertically else Alignment.Top),
         Alignment.CenterHorizontally,
     ) {
-        val width = this@BoxWithConstraints.maxWidth - 40.dp
-        if (countdown.minutesToLeave == null) {
-            // A third of the width has room for the longer word.
-            LeaveNow(minOf(92.dp, room * 0.3f, width / 3))
+        if (besideTime == null) {
+            TimeToLeave(session, countdown, now, width - 40.dp, room)
         } else {
-            val whole = session.leaveAt - session.startedAt
-            Ring(countdown, (session.leaveIn(now) / whole).toFloat(), minOf(260.dp, width, room * 0.6f))
+            BesideEachOther(
+                room,
+                start = { besideTime(Modifier) },
+                end = {
+                    Box(Modifier.statusBarsPadding(), Alignment.Center) {
+                        TimeToLeave(session, countdown, now, width / 2 - 40.dp, room)
+                    }
+                },
+                below = { WarningsAndWalk(countdown, drop, session.walkSeconds) },
+            )
         }
-        Notices(countdown, session.dropAlert(now), onFollowNext)
-        Departure(session, countdown, now)
+        Column(
+            Modifier.padding(horizontal = 20.dp),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterHorizontally,
+        ) {
+            Notices(countdown, drop, onFollowNext, areSummedUp = besideTime != null)
+            Departure(session, countdown, now)
+        }
+    }
+}
+
+/**
+ * [start] and [end] get half of the width each. Their height leaves [below] inside [room], and room for what follows
+ * unless [start] would be too low to show the walk. It always fits [end].
+ */
+@Composable
+private fun BesideEachOther(
+    room: Dp,
+    start: @Composable () -> Unit,
+    end: @Composable () -> Unit,
+    below: @Composable () -> Unit,
+) = Layout(listOf(start, end, below)) { (starts, ends, belows), constraints ->
+    val half = constraints.maxWidth / 2
+    val placedBelow = belows.single().measure(Constraints.fixedWidth(constraints.maxWidth))
+    val placedEnd = ends.single().measure(Constraints.fixedWidth(half))
+    val height = maxOf(
+        placedEnd.height,
+        minOf(room.roundToPx() - placedBelow.height, 160.dp.roundToPx()),
+        (room * 0.7f).roundToPx() - placedBelow.height,
+    )
+    val placedStart = starts.single().measure(Constraints.fixed(half, height))
+    layout(constraints.maxWidth, height + placedBelow.height) {
+        placedStart.place(0, 0)
+        placedEnd.place(half, (height - placedEnd.height) / 2)
+        placedBelow.place(0, height)
+    }
+}
+
+/** The warnings go first, because they must show without scrolling, also with large text. */
+@Composable
+private fun WarningsAndWalk(countdown: Countdown, drop: DropAlert?, walkSeconds: Int) = FlowRow(
+    Modifier.padding(start = 12.dp, top = 4.dp, end = 12.dp),
+    Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+    Arrangement.spacedBy(4.dp),
+    Alignment.CenterVertically,
+) {
+    Warnings(countdown, drop, warningColor(countdown))
+    WalkLabel(walkSeconds)
+}
+
+/** In short, what makes the countdown less certain than it looks. */
+@Composable
+private fun Warnings(countdown: Countdown, drop: DropAlert?, color: Color) {
+    val resources = LocalResources.current
+    drop?.let { WarningLabel(it.title(resources), color = color) }
+    countdown.warnings(resources)?.let { WarningLabel(it, color = color) }
+}
+
+/** Readable on the colour that fills the screen from the time to leave. */
+@Composable
+private fun warningColor(countdown: Countdown) =
+    if (countdown.minutesToLeave != null) MaterialTheme.colorScheme.tertiary else LocalContentColor.current
+
+@Composable
+private fun TimeToLeave(session: AlarmSession, countdown: Countdown, now: Instant, width: Dp, room: Dp) {
+    if (countdown.minutesToLeave == null) {
+        // A third of the width has room for the longer word.
+        LeaveNow(minOf(92.dp, room * 0.3f, width / 3))
+    } else {
+        val whole = session.leaveAt - session.startedAt
+        Ring(countdown, (session.leaveIn(now) / whole).toFloat(), minOf(260.dp, width, room * 0.6f))
     }
 }
 
@@ -243,22 +324,26 @@ private fun Ring(countdown: Countdown, left: Float, diameter: Dp) {
         Alignment.CenterHorizontally,
     ) {
         Text(above, color = colors.onSurfaceVariant, style = captionStyle)
-        Text(number, style = numberStyle)
-        Text(below, color = colors.onSurfaceVariant, style = captionStyle)
+        if (textsFit) {
+            Text(number, style = numberStyle)
+            Text(below, color = colors.onSurfaceVariant, style = captionStyle)
+        } else {
+            // Beside each other, which leaves height for what is below.
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(number, Modifier.alignByBaseline(), style = numberStyle)
+                Text(below, Modifier.alignByBaseline(), color = colors.onSurfaceVariant, style = captionStyle)
+            }
+        }
     }
 }
 
-/** What makes the countdown less certain than it looks. */
+/** What makes the countdown less certain than it looks. Only what [Warnings] leaves out if they [areSummedUp] there. */
 @Composable
-private fun Notices(countdown: Countdown, drop: DropAlert?, onFollowNext: () -> Unit) {
+private fun Notices(countdown: Countdown, drop: DropAlert?, onFollowNext: () -> Unit, areSummedUp: Boolean) {
     val resources = LocalResources.current
     drop?.let {
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
-            val isCountingDown = countdown.minutesToLeave != null
-            WarningLabel(
-                it.title(resources),
-                color = if (isCountingDown) MaterialTheme.colorScheme.tertiary else LocalContentColor.current,
-            )
+            if (!areSummedUp) WarningLabel(it.title(resources), color = warningColor(countdown))
             Text(it.text(resources))
             if (it.next is DropAlert.Next.Catchable) {
                 val color = LocalContentColor.current
@@ -271,7 +356,7 @@ private fun Notices(countdown: Countdown, drop: DropAlert?, onFollowNext: () -> 
             }
         }
     }
-    countdown.age(resources)?.let { Text(it) }
+    if (!areSummedUp) countdown.age(resources)?.let { Text(it) }
     if (countdown.mayBeLate) {
         Column(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.alarm_needs_exact_alarms))
@@ -371,10 +456,10 @@ private fun EndButton(isActive: Boolean, onEnd: () -> Unit) {
 
 /** The way back to the alarm, above the rest of the app. */
 @Composable
-internal fun AlarmBar(session: AlarmSession, onOpen: () -> Unit) {
+internal fun AlarmBar(session: AlarmSession, mayBeLate: Boolean, onOpen: () -> Unit) {
     val now by currentTime()
-    // The title says nothing about being late.
-    val title = session.countdown(now, mayBeLate = false).title(LocalResources.current)
+    val resources = LocalResources.current
+    val countdown = session.countdown(now, mayBeLate)
     Surface(
         Modifier.fillMaxWidth()
             .clickable(onClickLabel = stringResource(R.string.alarm_open), role = Role.Button, onClick = onOpen),
@@ -385,7 +470,10 @@ internal fun AlarmBar(session: AlarmSession, onOpen: () -> Unit) {
             start = {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_bell), contentDescription = null, Modifier.size(20.dp))
-                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Column {
+                        Text(countdown.title(resources), style = MaterialTheme.typography.titleMedium)
+                        Warnings(countdown, session.dropAlert(now), LocalContentColor.current)
+                    }
                 }
             },
             end = { LineBadges(session.followed.departure.lines, session.mode) },

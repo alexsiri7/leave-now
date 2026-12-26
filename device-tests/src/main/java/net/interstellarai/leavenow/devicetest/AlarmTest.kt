@@ -69,6 +69,35 @@ class AlarmTest {
     }
 
     @Test
+    fun backShowsTheRestOfTheAppAndEveryWayBackShowsTheAlarm() {
+        startAlarm(leaveInSeconds = 900)
+        phone.openApp()
+
+        leaveAlarmScreen()
+        // With the unit, unlike the button of a departure.
+        phone.find(By.text(Pattern.compile("Leave in \\d+ min"))).click()
+        phone.find(By.text("Cancel alarm"))
+
+        // As from its notification, while the rest of the app is in front.
+        leaveAlarmScreen()
+        phone.openApp()
+        phone.find(By.text("Cancel alarm"))
+
+        // Android gives the app no new intent for this.
+        leaveAlarmScreen()
+        phone.turnScreenOffAndOn()
+        phone.find(By.text("Cancel alarm"))
+    }
+
+    private fun leaveAlarmScreen() {
+        phone.find(By.text("Cancel alarm"))
+        phone.goBack()
+        phone.find(By.desc("Edit stop"))
+        assertFalse(phone.shows("Cancel alarm"))
+        assertTrue(phone.alarmServiceRuns && phone.systemAlarmIsSet)
+    }
+
+    @Test
     fun aGhostBusIsReportedAndOneTapMovesTheAlarmToTheNext() {
         startAlarm(leaveInSeconds = 240) // Six minutes before the bus.
         // TfL no longer predicts the bus, but another one on its line.

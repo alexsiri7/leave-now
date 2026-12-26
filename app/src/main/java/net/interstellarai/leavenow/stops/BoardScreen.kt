@@ -200,7 +200,7 @@ internal fun WalkMap(
 }
 
 @Composable
-private fun WalkLabel(seconds: Int) = Surface(
+internal fun WalkLabel(seconds: Int) = Surface(
     shape = RoundedCornerShape(12.dp),
     color = MaterialTheme.colorScheme.inverseSurface,
 ) {
