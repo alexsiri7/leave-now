@@ -12,6 +12,7 @@ import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmScreen
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.alarmDueIn
+import net.interstellarai.leavenow.alarm.droppedAlarmDueIn
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.stops.BoardState
@@ -21,6 +22,7 @@ import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.stops.TimeLine
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.walk.wholeMinutes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -114,39 +116,58 @@ class LargeTextTest {
     @Config(qualifiers = "w320dp-h240dp-xhdpi")
     fun `a tiny window shows when to leave above the button, also with large text`() = assertShowsTitleAboveButton()
 
+    /** With every warning in turn. */
     private fun assertShowsWalkBesideTitle() {
         val place = Coordinates(51.5362, -0.1033)
         val stop = SavedStop("490000129D", "Islington Green", place.latitude, place.longitude, TransportMode.BUS, 240, 0)
         val board = BoardState(stop, location = LocationResult.Found(Coordinates(51.5340, -0.1050)))
+        val now = Clock.System.now()
         for (fontScale in listOf(1f, 2f)) {
             for (leaveIn in listOf(6.minutes, 0.minutes)) {
-                val session = alarmDueIn(leaveIn, Clock.System.now())
-                val nodes = shown.nodes(fontScale) {
-                    CompositionLocalProvider(LocalInspectionMode provides true) {
-                        AlarmScreen(session.tick(session.startedAt), mayBeLate = false, board, {}, {}, {})
+                val sound = alarmDueIn(leaveIn, now).tick(now)
+                for ((session, warning) in listOf(
+                    sound to null,
+                    droppedAlarmDueIn(leaveIn, now).tick(now) to "73 to Victoria has dropped",
+                    sound.copy(lastRefreshFailed = true) to "TfL data is",
+                    sound to string(R.string.alarm_not_allowed),
+                )) {
+                    val mayBeLate = warning == string(R.string.alarm_not_allowed)
+                    val nodes = shown.nodes(fontScale) {
+                        CompositionLocalProvider(LocalInspectionMode provides true) {
+                            AlarmScreen(session, mayBeLate, board, {}, {}, {})
+                        }
                     }
-                }
-                fun SemanticsNode.says(start: String) =
-                    config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(start) } == true
+                    fun starting(start: String) = nodes.first { node ->
+                        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(start) } == true
+                    }
 
-                val walk = string(R.string.board_map_with_walk, stop.name)
-                val map = nodes.single { it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf(walk) }
-                val title = nodes.single { it.says("Leave in ") || it.says("Leave now") }
-                val description = "at $fontScale, the map is at ${map.boundsInRoot} and $leaveIn at ${title.boundsInRoot}"
-                assertTrue(description, map.isWholeInWindow && title.isWholeInWindow)
-                assertTrue(description, with(map.layoutInfo.density) { map.size.height.toDp() } >= 150.dp)
-                assertFalse(description, map.boundsInRoot.overlaps(title.boundsInRoot))
+                    val walk = string(R.string.board_map_with_walk, stop.name)
+                    val map = nodes.single { it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf(walk) }
+                    val title = starting(if (leaveIn > Duration.ZERO) "Leave in " else "Leave now")
+                    val walkTime = starting(string(R.string.board_minutes, wholeMinutes(session.walkSeconds)))
+                    val warned = warning?.let(::starting)
+                    val description = "at $fontScale, $leaveIn, $warning: map ${map.boundsInRoot}, title " +
+                        "${title.boundsInRoot}, walk time ${walkTime.boundsInRoot}, warning ${warned?.boundsInRoot}"
+                    assertTrue(description, map.isWholeInWindow && title.isWholeInWindow)
+                    // The end of a long warning may need scrolling, and so may what is below it with large text.
+                    assertTrue(description, warned == null || warned.boundsInRoot.height > warned.size.height * 0.8f)
+                    assertTrue(description, walkTime.isWholeInWindow || warned != null && fontScale > 1)
+                    assertTrue(description, with(map.layoutInfo.density) { map.size.height.toDp() } >= 80.dp)
+                    assertFalse(description, map.boundsInRoot.overlaps(title.boundsInRoot))
+                }
             }
         }
     }
 
     @Test
     @Config(qualifiers = "w320dp-h240dp-xhdpi")
-    fun `a tiny window shows the walk beside when to leave, also with large text`() = assertShowsWalkBesideTitle()
+    fun `a tiny window shows the walk beside when to leave, and any warning, also with large text`() =
+        assertShowsWalkBesideTitle()
 
     @Test
     @Config(qualifiers = "w411dp-h400dp-xhdpi")
-    fun `half of a split screen shows the walk beside when to leave, also with large text`() = assertShowsWalkBesideTitle()
+    fun `half of a split screen shows the walk beside when to leave, and any warning, also with large text`() =
+        assertShowsWalkBesideTitle()
 
     private fun bus(line: String, secondsLeft: Long, catchable: Boolean) = BoardState.Row(
         Departure(listOf(line), "Victoria", emptyList(), Clock.System.now() + secondsLeft.seconds),

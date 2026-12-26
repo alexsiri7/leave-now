@@ -83,9 +83,9 @@ class AlarmTest {
         phone.openApp()
         phone.find(By.text("Cancel alarm"))
 
+        // Android gives the app no new intent for this.
         leaveAlarmScreen()
-        phone.goHome()
-        phone.openApp()
+        phone.turnScreenOffAndOn()
         phone.find(By.text("Cancel alarm"))
     }
 

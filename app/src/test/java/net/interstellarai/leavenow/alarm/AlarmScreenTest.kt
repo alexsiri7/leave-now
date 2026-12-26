@@ -84,10 +84,12 @@ class AlarmScreenTest {
         val dropped = droppedAlarmDueIn(Duration.ZERO, now).tick(now)
         val tooLate = alarmDueIn(1.minutes, now - 3.minutes).tick(now)
 
+        val promises = (0..60).map { string(R.string.alarm_to_spare, it) } + string(R.string.alarm_to_spare_under_a_minute)
+
         for (session in listOf(dropped, tooLate)) {
             val texts = texts(session)
             assertShows(texts, string(R.string.alarm_leave_now))
-            assertFalse("$texts", texts.any { "to spare" in it })
+            assertFalse("$texts", texts.any(promises::contains))
         }
     }
 

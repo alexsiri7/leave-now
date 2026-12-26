@@ -123,6 +123,14 @@ class Phone {
 
     fun goBack() = device.pressBack()
 
+    /** The app in front stops, and comes back as it was. */
+    fun turnScreenOffAndOn() {
+        device.sleep()
+        waitFor("the app to stop") { "mStopped=true" in shell("dumpsys activity $APP/.MainActivity") }
+        device.wakeUp()
+        shell("wm dismiss-keyguard")
+    }
+
     fun killApp() {
         val process = appProcess
         shell("run-as $APP kill -9 $process")
