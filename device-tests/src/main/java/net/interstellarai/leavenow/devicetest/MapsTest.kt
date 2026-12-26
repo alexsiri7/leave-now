@@ -120,6 +120,17 @@ class MapsTest {
     }
 
     @Test
+    fun aLongWalk() {
+        val southKensington = Position(51.4950, -0.1700)
+        phone.allowLocation()
+        phone.setPosition(southKensington)
+        openAppWithSavedStop()
+        phone.openStop("Test Stop")
+
+        walkOnMap()
+    }
+
+    @Test
     fun tooFarAwayForTheWholeWalk() {
         val edinburgh = Position(55.9533, -3.1883)
         phone.allowLocation()

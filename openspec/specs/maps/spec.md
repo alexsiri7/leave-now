@@ -45,12 +45,17 @@ The home screen SHALL show the saved stops on a map, each at its place with its 
 
 ### Requirement: The walk to a stop is drawn
 
-An open stop, and an active alarm, SHALL show the walk from the user's position to the stop on the map with its walk time. The walk SHALL follow the streets when TfL gives its path, and otherwise be drawn as a straight line that looks different from a street path. When the position is not known, the stop SHALL be shown without a walk. When the map cannot show the whole walk at once, it SHALL show the stop.
+An open stop, and an active alarm, SHALL show the walk from the user's position to the stop on the map with its walk time. The walk SHALL follow the streets when TfL gives its path, and otherwise be drawn as a straight line that looks different from a street path. When the position is not known, the stop SHALL be shown without a walk. The map SHALL show the whole walk at once, or the stop when it cannot.
 
 #### Scenario: TfL gives no path
 - GIVEN the position is known and TfL's path to the stop could not be read
 - WHEN the user opens the stop
 - THEN a straight line that looks different from a street path joins the two
+
+#### Scenario: A long walk
+- GIVEN the user is in the same city, several kilometres from the stop
+- WHEN the user opens the stop
+- THEN the map shows the user's position, the stop and the walk between them
 
 #### Scenario: Too far away for the whole walk
 - GIVEN the user is in another city, too far away for the map to show the whole walk
