@@ -32,6 +32,10 @@ data class BoardState(
     val settings: Settings? = null,
     /** TfL's last answer, which can be from where the user no longer is. */
     val streetWalk: StreetWalk? = null,
+    /** Every line that serves the stop, also one without departures. Null until read. */
+    val served: List<Line>? = null,
+    /** Whether the latest attempt to read [served] failed. */
+    val servedFailed: Boolean = false,
 ) {
     data class Loaded(val departures: List<Departure>, val at: Instant)
 
@@ -79,8 +83,9 @@ data class BoardState(
     fun showing(other: SavedStop): BoardState =
         if (stop.naptanId == other.naptanId && stop.mode == other.mode) copy(stop = other) else BoardState(other)
 
-    /** Those of the departures, in their order. */
-    val lines: List<Line> get() = loaded?.departures.orEmpty().flatMap { it.linesOf(stop.mode) }.distinct()
+    /** Those of the departures, in their order, then the others that serve the stop. */
+    val lines: List<Line>
+        get() = (loaded?.departures.orEmpty().flatMap { it.linesOf(stop.mode) } + served.orEmpty()).distinct()
 
     val walk: Walk
         get() {

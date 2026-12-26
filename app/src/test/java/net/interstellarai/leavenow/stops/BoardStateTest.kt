@@ -7,6 +7,7 @@ import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.BoardState.ToLeave
 import net.interstellarai.leavenow.stops.BoardState.Walk
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.Line
 import net.interstellarai.leavenow.tfl.StreetWalk
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
@@ -47,6 +48,15 @@ class BoardStateTest {
 
         assertEquals(listOf(259L, 259L, 260L), board.rows(now).map { it.secondsLeft })
         assertEquals(listOf(false, false, true), board.verdicts())
+    }
+
+    @Test
+    fun `the lines are those of the departures, then the others that serve the stop`() {
+        val withDepartures = Line(TransportMode.BUS, "87", "87")
+        val without = Line(TransportMode.BUS, "3", "3")
+        val board = board(departure(10.minutes).copy(lineIds = listOf("87")))
+
+        assertEquals(listOf(withDepartures, without), board.copy(served = listOf(without, withDepartures)).lines)
     }
 
     @Test

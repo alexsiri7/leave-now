@@ -126,7 +126,7 @@ class LargeTextTest {
     @Test
     fun `a departure row has its button beside the line, and below it with large text`() {
         fun isButtonBelow(fontScale: Float): Boolean {
-            val texts = shown(fontScale) { DepartureRow(bus("73", 420, catchable = true), TransportMode.BUS, {}) }
+            val texts = shown(fontScale) { DepartureRow(bus("73", 420, catchable = true), TransportMode.BUS, {}, emptyMap()) }
             val button = texts.getValue(string(R.string.leave_in_short, 2)).boundsInRoot
             return button.top >= texts.getValue("73").boundsInRoot.bottom
         }

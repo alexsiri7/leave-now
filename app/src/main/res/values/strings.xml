@@ -57,6 +57,7 @@
     <string name="time_line_unjudged">%s.</string>
     <string name="time_line_now">Now</string>
     <string name="line_status_unavailable">Line status is unavailable.</string>
+    <string name="line_status_others_unavailable">Line status is unavailable for lines not listed here.</string>
     <string name="line_status_checking">Checking line status…</string>
     <string name="line_status_show_all">Show all of the reason</string>
     <string name="line_status_show_less">Show less of the reason</string>

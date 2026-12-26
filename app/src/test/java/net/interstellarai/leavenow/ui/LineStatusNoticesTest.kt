@@ -59,6 +59,12 @@ class LineStatusNoticesTest {
     }
 
     @Test
+    fun `a line without an ID is unavailable, not good service`() = assertEquals(
+        setOf("Victoria", string(R.string.line_status_unavailable)),
+        shown { LineStatusNotices(listOf(victoria.copy(id = null)), emptyMap()) }.keys,
+    )
+
+    @Test
     fun `only good service shows nothing, not a status that is unavailable or not read yet`() {
         assertEquals(emptySet<String>(), noticesFor(LineStatus.Reported(emptyList())))
         assertEquals(

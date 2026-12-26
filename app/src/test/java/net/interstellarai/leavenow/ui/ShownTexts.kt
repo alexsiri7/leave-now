@@ -15,6 +15,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
+import java.time.Duration
 
 /** Shows content in an activity of its own, which it closes after the test. */
 class ShownTexts : ExternalResource() {
@@ -22,7 +23,13 @@ class ShownTexts : ExternalResource() {
 
     override fun after() {
         activity?.close()
+        // Compose keeps one frame dispatcher for all tests. A frame still due would be dropped with this test, and the
+        // dispatcher would wait for it in the next one.
+        settle()
     }
+
+    /** Long enough for what changed after the first frame to be drawn too. */
+    private fun settle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
 
     /** The texts on the screen, by what they say. */
     operator fun invoke(fontScale: Float = 1f, content: @Composable () -> Unit): Map<String, SemanticsNode> {
@@ -32,7 +39,7 @@ class ShownTexts : ExternalResource() {
         controller.get().setTheme(android.R.style.Theme_Material_NoActionBar)
         controller.setup()
         controller.get().setContent { LeaveNowTheme(content) }
-        shadowOf(Looper.getMainLooper()).idle()
+        settle()
         val composeView = controller.get().findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
         return (composeView.getChildAt(0) as RootForTest).semanticsOwner
             .getAllSemanticsNodes(mergingEnabled = false)

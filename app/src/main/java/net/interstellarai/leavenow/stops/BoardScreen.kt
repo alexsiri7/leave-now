@@ -121,6 +121,14 @@ internal fun Board(
                         WhyWalkIsUnknown(state.walk, onOpenSettings)
                         TimeLine(rows, stop.mode, state.walkWithBufferSeconds)
                         LineStatusNotices(state.lines, statuses)
+                        if (state.served == null) {
+                            val text = if (state.servedFailed) {
+                                R.string.line_status_others_unavailable
+                            } else {
+                                R.string.line_status_checking
+                            }
+                            Text(stringResource(text))
+                        }
                         if (state.loaded?.departures?.isEmpty() == true) Text(stringResource(R.string.board_empty))
                     }
                 }
@@ -275,8 +283,8 @@ internal fun DepartureRow(
     row: BoardState.Row,
     mode: TransportMode,
     onStartAlarm: () -> Unit,
+    statuses: Map<String, LineStatus>,
     note: String? = null,
-    statuses: Map<String, LineStatus> = emptyMap(),
 ) {
     HorizontalDivider()
     val departure = @Composable { DepartureDetails(row, mode, note, statuses) }

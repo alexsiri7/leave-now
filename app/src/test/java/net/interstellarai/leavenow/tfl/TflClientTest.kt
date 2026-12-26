@@ -170,6 +170,37 @@ class TflClientTest {
     }
 
     @Test
+    fun `the lines that serve a stop are those of its mode, by TfL's names, and are looked up once`() = runBlocking {
+        val tfl = TflClient(respondingWith("stop-point-liverpool-street-tube-lines"))
+
+        val lines = List(2) { tfl.lines("940GZZLULVT", TransportMode.TUBE) }.distinct().single()
+
+        assertEquals(
+            mapOf(
+                "central" to "Central",
+                "circle" to "Circle",
+                "hammersmith-city" to "Hammersmith & City",
+                "metropolitan" to "Metropolitan",
+            ),
+            lines.associate { it.id to it.name },
+        )
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun `the DLR is the line that its departures name, without a request`() = runBlocking {
+        val tfl = TflClient(respondingWith("arrivals-dlr"))
+        val departures = tfl.departures("940GZZDLCAN", TransportMode.DLR)
+        requests.clear()
+
+        assertEquals(
+            departures.flatMap { it.linesOf(TransportMode.DLR) }.distinct(),
+            tfl.lines("940GZZDLCAN", TransportMode.DLR),
+        )
+        assertEquals(emptyList<Any>(), requests)
+    }
+
+    @Test
     fun `an Overground station without lines is a failure, not an empty board, and is looked up again`() {
         val tfl = TflClient(respondingWith("stop-point-bus-stop"))
         repeat(2) {
