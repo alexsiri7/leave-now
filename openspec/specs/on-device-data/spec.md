@@ -2,13 +2,13 @@
 
 ## Purpose
 
-This is a personal app for one person commuting in London. It has no accounts, no server of its own and no adverts, so where the user lives, works and walks is stored only on their phone. The one service that learns a position is TfL, and only when the app asks it for a walk or a journey.
+This is a personal app for one person commuting in London. It has no accounts, no server of its own and no adverts, so where the user lives, works and walks is stored only on their phone. The one service that learns a position or an address is TfL, and only when the app asks it for a search, a walk or a journey.
 
 ## Requirements
 
 ### Requirement: Everything is stored on the device
 
-Saved stops, walk times, settings and alarms SHALL be stored only on the device and SHALL survive restarts and app updates. The app MUST NOT include analytics, advertising or an account.
+Saved stops, saved places, walk times, settings and alarms SHALL be stored only on the device and SHALL survive restarts and app updates. The app MUST NOT include analytics, advertising or an account.
 
 #### Scenario: Restart
 - GIVEN saved stops and a changed pace
@@ -17,12 +17,26 @@ Saved stops, walk times, settings and alarms SHALL be stored only on the device 
 
 ### Requirement: TfL is the only service contacted
 
-The app SHALL send journey and stop requests only to TfL's API, over HTTPS.
+The app SHALL send journey, address and stop requests only to TfL's API, over HTTPS.
 
 #### Scenario: A day's use
 - GIVEN the app is used to search, view departures and run an alarm
 - WHEN its own network requests are inspected
 - THEN every one goes to TfL's API
+
+### Requirement: An address is sent only for a search or a journey
+
+The app SHALL send an address, or the position of a saved place, only when the user searches for it or plans a journey that starts or ends there. The text being typed MUST NOT be sent before the user asks for the search. The name the user gave a saved place MUST NOT be sent. Addresses, saved places and searches MUST NOT appear in logs.
+
+#### Scenario: Typing without searching
+- GIVEN the user is choosing the end of a journey
+- WHEN they type part of an address and go back without searching
+- THEN no request contains what they typed
+
+#### Scenario: Looking at saved places
+- GIVEN Home and Work are set
+- WHEN the user opens the app and looks at the saved places without planning a journey
+- THEN no request contains the address or position of either
 
 ### Requirement: The TfL key is the user's setting
 
@@ -56,6 +70,21 @@ The database that holds saved stops SHALL be encrypted, with a key protected by 
 - GIVEN an encrypted database that the phone temporarily cannot unlock
 - WHEN the user opens the app
 - THEN the app says so and deletes nothing, and the saved stops are back once the phone can unlock it
+
+### Requirement: Saved places are stored encrypted
+
+Saved places SHALL be stored encrypted in the same way as saved stops and excluded from backup. Adding them to the app MUST NOT change or lose any saved stop.
+
+#### Scenario: Updating from a version without saved places
+- GIVEN stops saved by a version of the app that had no saved places
+- WHEN the app is updated and a place is saved
+- THEN every saved stop is unchanged
+
+#### Scenario: Places cannot be unlocked
+- GIVEN saved places that the phone temporarily cannot unlock
+- WHEN the user chooses the end of a journey
+- THEN the app says that saved places cannot be read, rather than offering to set Home and Work again
+- AND they are back once the phone can unlock them
 
 ### Requirement: Location only on demand
 
