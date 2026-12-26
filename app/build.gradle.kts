@@ -36,6 +36,11 @@ android {
         noCompress += "pmtiles"
     }
 
+    lint {
+        // MapLibre brings Timber, whose own check would have the app use it too.
+        disable += "LogNotTimber"
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
