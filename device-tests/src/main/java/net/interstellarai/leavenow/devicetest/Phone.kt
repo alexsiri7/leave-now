@@ -51,9 +51,10 @@ class Phone {
 
     /** By the ID of its notification. */
     val dropAlertIsShown get() = "|$APP|4|" in shell("cmd notification list")
-    val settingsAreOpen
-        get() = shell("dumpsys activity activities").lines()
-            .any { "topResumedActivity" in it && "com.android.settings" in it }
+    val settingsAreOpen get() = isInFront("com.android.settings")
+
+    private fun isInFront(app: String) =
+        shell("dumpsys activity activities").lines().any { "topResumedActivity" in it && " $app/" in it }
 
     fun shell(command: String): String = device.executeShellCommand(command)
 
@@ -131,6 +132,8 @@ class Phone {
     /** Opens the app as if for the first time that day, with nothing loaded. */
     fun restartApp() {
         goHome()
+        // The key press returns at once. A kill and a new start must not overtake the change to the home screen.
+        waitFor("the app to leave the front") { !isInFront(APP) }
         killApp()
         openApp()
     }
