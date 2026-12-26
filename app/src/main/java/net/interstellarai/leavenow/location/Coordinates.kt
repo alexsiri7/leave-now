@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.location
 
+import java.util.Locale
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
@@ -20,3 +21,6 @@ data class Coordinates(val latitude: Double, val longitude: Double) {
         return 2 * EARTH_RADIUS_METRES * asin(sqrt(haversine))
     }
 }
+
+/** As TfL's journey planner takes a place. */
+internal fun Coordinates.toQuery() = String.format(Locale.ROOT, "%.6f,%.6f", latitude, longitude)

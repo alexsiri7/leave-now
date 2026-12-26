@@ -127,6 +127,9 @@ Search returns `200` with an empty `matches` when nothing is found. `?modes=` li
 - **`:`, `<`, `>`, `*` or `%` in a place gives `500`**, even when encoded. An encoded `/` gives `404`, and so does `+`, as in `Bar+Block` (2026-12-24).
 - **Times have no zone** (`2026-12-22T07:21:00`), unlike Arrivals, which uses UTC with `Z`. They are London local time: the first Victoria line train from King's Cross is at 05:29 for a date in July and one in January alike (2026-12-24). UTC would give 04:29 in July. When the clocks go back, 01:00 to 02:00 comes twice and nothing says which is meant; the app reads it as the first.
 - **`duration` is minutes; `distance` is metres** on walking legs. On transit legs `distance` was a small number that is not the ride length.
+- **With `mode=walking` the answer is the walk alone**, one journey of one leg, with `distance` along the streets. It was 4 to 18 kB and took about 0.4 s (2026-12-26). Beyond about 2 to 3 km it is `404`, also with `maxWalkingMinutes=120`.
+- **`path.lineString` of a leg is a string that holds JSON**: `"[[51.53247, -0.11993],[51.53246, -0.11993],…]"`, latitude first. It starts at the nearest street, which was up to 97 m from the position asked for.
+- **Give a saved stop's coordinates for its walk, not its ID.** With an ID, TfL picks another part of the interchange: the path ended up to 274 m from the stop, and in 19 of 20 cases the distance was shorter, by up to 355 m. With coordinates it ended within 12 m every time (10 stops of all five modes, each from two sides, 2026-12-26).
 - **National Rail appears by default.** Pass `mode=tube,bus,overground,elizabeth-line,dlr,walking` to leave it out.
 - **A bus stop ID is treated as a place to start from.** From stop `490013766E` the planner offered the Tube at Charing Cross.
 - **To look up departures for a leg:** for rail use `departurePoint.naptanId`; for buses use `departurePoint.individualStopId`. On bus legs `naptanId` is sometimes absent or a `490G…` group, and on rail legs `individualStopId` is a platform, which returns `[]`. A rail leg can lack `naptanId` too, such as the Elizabeth line at Liverpool Street; the platform names the station: `9100LIVSTLL0` is in `910GLIVSTLL` (2026-12-24).
@@ -222,6 +225,7 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `departures-overground` | cancelled trains, and trains ending or starting here |
 | `departures-elizabeth`, `departures-elizabeth-terminus` | delayed trains, one with a cause; a terminus, with a delayed train that has no estimate |
 | `journey-stop-to-stop`, `journey-coordinates`, `journey-bus` | journeys (map paths, walking steps, obstacles and the `lines` list removed) |
+| `journey-walk` (2026-12-26, 13:52 UTC) | a walk between coordinates, with its map path (walking steps, obstacles, `lines`, `searchCriteria` and `journeyVector` removed) |
 | `journey-disambiguation` | the `300` answer to free text |
 | `journey-none` (2026-12-24, 08:19 UTC) | the `404` answer when there is no journey |
 | `journey-no-naptan-id` (2026-12-24, 08:26 UTC) | a rail leg that names only its platform |

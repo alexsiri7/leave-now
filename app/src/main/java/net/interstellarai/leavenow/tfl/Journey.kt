@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.tfl
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import net.interstellarai.leavenow.location.Coordinates
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -40,6 +41,14 @@ sealed interface JourneyLeg {
     )
 }
 
+/** A walk along the streets, asked for [from] where the user was. */
+data class StreetWalk(
+    val from: Coordinates,
+    val metres: Double,
+    /** From the street nearest to [from]. Empty when TfL gives none that can be read. */
+    val path: List<Coordinates>,
+)
+
 /** TfL can know one station by several IDs, so two that share an ID or a name are the same place. */
 data class Stop(
     /** The one that live departures accept comes first. Empty when TfL gives none. */
@@ -76,7 +85,18 @@ internal data class PlannedJourney(
     val legs: List<PlannedLeg>,
 ) {
     fun toJourney() = Journey(londonTime(startDateTime), londonTime(arrivalDateTime), legs.map { it.toJourneyLeg() })
+
+    /** Null unless it is a walk all the way, and TfL says how long. */
+    fun toStreetWalk(from: Coordinates): StreetWalk? {
+        if (legs.isEmpty() || legs.any { it.mode.id != WALKING }) return null
+        val metres = legs.sumOf { it.distance ?: return null }
+        val paths = legs.map { it.path?.toCoordinates().orEmpty() }
+        return StreetWalk(from, metres, if (paths.any { it.isEmpty() }) emptyList() else paths.flatten())
+    }
 }
+
+/** TfL's mode for a leg on foot. */
+internal const val WALKING = "walking"
 
 @Serializable
 internal data class PlannedLeg(
@@ -89,12 +109,28 @@ internal data class PlannedLeg(
     val arrivalPoint: LegPoint,
     val routeOptions: List<RouteOption> = emptyList(),
     val distance: Double? = null,
+    val path: Path? = null,
 ) {
     @Serializable
     data class Identifier(val id: String, val name: String = "")
 
     @Serializable
     data class Instruction(val summary: String)
+
+    /** [lineString] is itself JSON, a list of `[latitude, longitude]`. */
+    @Serializable
+    data class Path(val lineString: String? = null) {
+        /** Empty when it cannot be read, or is no line. */
+        fun toCoordinates(): List<Coordinates> {
+            val points = try {
+                tflJson.decodeFromString<List<List<Double>>>(lineString ?: return emptyList())
+            } catch (_: SerializationException) {
+                return emptyList()
+            }
+            if (points.size < 2 || points.any { it.size < 2 }) return emptyList()
+            return points.map { (latitude, longitude) -> Coordinates(latitude, longitude) }
+        }
+    }
 
     @Serializable
     data class RouteOption(val lineIdentifier: Identifier? = null, val direction: String = "")
@@ -119,7 +155,7 @@ internal data class PlannedLeg(
     }
 
     fun toJourneyLeg(): JourneyLeg {
-        if (mode.id == "walking") return JourneyLeg.Walk(instruction.summary, checkNotNull(distance) { "No distance" })
+        if (mode.id == WALKING) return JourneyLeg.Walk(instruction.summary, checkNotNull(distance) { "No distance" })
         val covered = TransportMode.entries.find { it.tflId == mode.id }
         val from = departurePoint.toStop(covered)
         val route = routeOptions.firstOrNull()

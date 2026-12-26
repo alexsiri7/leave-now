@@ -9,6 +9,7 @@ import io.ktor.http.Url
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import net.interstellarai.leavenow.location.Coordinates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -390,5 +391,37 @@ class TflClientTest {
 
         assertEquals(TflFailure.Unexpected, error.failure)
         assertEquals(1, calls)
+    }
+
+    private val here = Coordinates(51.5325, -0.12)
+    private val stop = Coordinates(51.53045, -0.12328)
+
+    @Test
+    fun `a walk is asked for on foot only, between coordinates, and has its street distance and path`() = runBlocking {
+        val walk = TflClient(respondingWith("journey-walk")).walk(here, stop)!!
+
+        val url = requests.single()
+        assertEquals("/Journey/JourneyResults/51.532500,-0.120000/to/51.530450,-0.123280", url.encodedPath)
+        assertEquals("walking", url.parameters["mode"])
+        assertEquals(here, walk.from)
+        assertEquals(380.0, walk.metres, 0.0)
+        assertEquals(41, walk.path.size)
+        assertEquals(Coordinates(51.53247035696, -0.11993375521), walk.path.first())
+    }
+
+    @Test
+    fun `a walk without a path that can be read still has its distance`() = runBlocking {
+        val path = Regex(""""lineString": *"[^"]*"""")
+        for (broken in listOf(""""other": 1""", """"lineString": "[[51.5, -0.1], [51"""", """"lineString": "[[51.5, -0.1]]"""")) {
+            val answer = fixture("journey-walk").replace(path, broken)
+            val walk = TflClient(MockEngine { respondJson(answer) }).walk(here, stop)
+
+            assertEquals(broken, StreetWalk(here, 380.0, emptyList()), walk)
+        }
+    }
+
+    @Test
+    fun `a walk that is too long for TfL is no walk, not a failure`() = runBlocking {
+        assertNull(answering(HttpStatusCode.NotFound, "journey-none").walk(here, stop))
     }
 }

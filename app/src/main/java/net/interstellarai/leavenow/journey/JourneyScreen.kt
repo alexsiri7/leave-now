@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.toQuery
 import net.interstellarai.leavenow.stops.BoardState
 import net.interstellarai.leavenow.stops.DepartureRow
 import net.interstellarai.leavenow.stops.Failure

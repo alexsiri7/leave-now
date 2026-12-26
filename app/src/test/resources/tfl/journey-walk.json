@@ -1,0 +1,77 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.ItineraryResult, Tfl.Api.Presentation.Entities",
+  "journeys": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Journey, Tfl.Api.Presentation.Entities",
+      "startDateTime": "2026-12-26T13:52:00",
+      "duration": 6,
+      "arrivalDateTime": "2026-12-26T13:58:00",
+      "alternativeRoute": false,
+      "legs": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Leg, Tfl.Api.Presentation.Entities",
+          "duration": 6,
+          "instruction": {
+            "$type": "Tfl.Api.Presentation.Entities.Instruction, Tfl.Api.Presentation.Entities",
+            "summary": "Walk to 9-11 EUSTON ROAD",
+            "detailed": "Walk to 9-11 EUSTON ROAD"
+          },
+          "departureTime": "2026-12-26T13:52:00",
+          "arrivalTime": "2026-12-26T13:58:00",
+          "departurePoint": {
+            "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+            "platformName": "",
+            "icsCode": "99999997",
+            "commonName": "64A CALEDONIAN ROAD",
+            "placeType": "StopPoint",
+            "additionalProperties": [],
+            "lat": 51.532461399999995,
+            "lon": -0.1199341
+          },
+          "arrivalPoint": {
+            "$type": "Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities",
+            "commonName": "9-11 EUSTON ROAD",
+            "placeType": "StopPoint",
+            "lat": 51.5304374,
+            "lon": -0.1232614
+          },
+          "path": {
+            "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Path, Tfl.Api.Presentation.Entities",
+            "lineString": "[[51.53247035696, -0.11993375521],[51.53246154314, -0.11993406106],[51.53222683981, -0.12023050511],[51.53219889886, -0.12026643772],[51.53218772247, -0.12027542087],[51.53215978149, -0.12031135348],[51.53213184050, -0.12034728609],[51.53212066409, -0.12036525240],[51.53202007635, -0.12049101654],[51.53195301773, -0.12058084807],[51.53188595901, -0.12064373014],[51.53189154724, -0.12066169644],[51.53190272370, -0.12069762905],[51.53191390015, -0.12074254482],[51.53191948838, -0.12076051112],[51.53192507660, -0.12077847743],[51.53193066483, -0.12079644374],[51.53175742952, -0.12093119103],[51.53174066477, -0.12095814049],[51.53171831177, -0.12096712364],[51.53169037051, -0.12097610679],[51.53167360574, -0.12096712364],[51.53124889624, -0.12105695517],[51.53096389159, -0.12111085409],[51.53093594986, -0.12111983724],[51.53087447799, -0.12187442208],[51.53086330128, -0.12227866396],[51.53085771293, -0.12238646179],[51.53085771293, -0.12241341125],[51.53085771293, -0.12244036071],[51.53085212457, -0.12247629332],[51.53085212457, -0.12252120908],[51.53084653621, -0.12257510800],[51.53079065259, -0.12254815854],[51.53076271076, -0.12253019223],[51.53075153402, -0.12253917539],[51.53074594565, -0.12254815854],[51.53073476891, -0.12256612485],[51.53062300133, -0.12277273736],[51.53043299581, -0.12325782762],[51.53044636911, -0.12326108009]]",
+            "stopPoints": [],
+            "elevation": []
+          },
+          "routeOptions": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.RouteOption, Tfl.Api.Presentation.Entities",
+              "name": "",
+              "directions": [
+                ""
+              ],
+              "direction": ""
+            }
+          ],
+          "mode": {
+            "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+            "id": "walking",
+            "name": "walking",
+            "type": "Mode",
+            "routeType": "Unknown",
+            "status": "Unknown",
+            "motType": "100",
+            "network": ""
+          },
+          "disruptions": [],
+          "plannedWorks": [],
+          "distance": 380.0,
+          "isDisrupted": false,
+          "hasFixedLocations": false,
+          "scheduledDepartureTime": "2026-12-26T13:52:00",
+          "scheduledArrivalTime": "2026-12-26T13:58:00"
+        }
+      ]
+    }
+  ],
+  "stopMessages": [],
+  "recommendedMaxAgeMinutes": 5
+}
