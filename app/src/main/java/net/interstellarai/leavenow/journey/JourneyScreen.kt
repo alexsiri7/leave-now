@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.journey
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -372,21 +373,30 @@ internal fun OptionCard(
 @Composable
 private fun WhenToLeave(option: JourneyOption, now: Instant) {
     val timeLeft = option.leaveAt - now
-    val isTooLate = option is JourneyOption.Transit && !option.isTflChoiceCatchable(now)
+    val problem = (option as? JourneyOption.Transit)?.problem(now)
     Text(
         when {
-            isTooLate -> stringResource(R.string.journey_too_late)
+            problem != null -> stringResource(problem)
             timeLeft < Duration.ZERO -> stringResource(R.string.alarm_leave_now)
             timeLeft < 1.minutes -> stringResource(R.string.alarm_leave_soon)
             else -> stringResource(R.string.alarm_leave_in, timeLeft.inWholeMinutes)
         },
-        color = if (isTooLate) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-        style = if (isTooLate) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+        color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        style = if (problem != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
     )
+}
+
+/** Why there is no time to leave for the departure that TfL chose. */
+@StringRes
+private fun JourneyOption.Transit.problem(now: Instant): Int? = when (tflChoice?.status) {
+    Departure.Status.Cancelled -> R.string.board_cancelled
+    Departure.Status.NoEstimate -> R.string.board_no_estimate
+    Departure.Status.Expected, null -> R.string.journey_too_late.takeUnless { isTflChoiceCatchable(now) }
 }
 
 @Composable
 private fun Times(option: JourneyOption) {
+    if (option is JourneyOption.Transit && !option.isAsPlanned) return ChangedTimes(option)
     val leave = clockTime(option.leaveAt)
     val arrive = clockTime(option.arrivesAt)
     val description = stringResource(R.string.journey_times, leave, arrive)
@@ -394,6 +404,25 @@ private fun Times(option: JourneyOption) {
         stringResource(R.string.journey_time_range, leave, arrive),
         Modifier.semantics { contentDescription = description },
         style = MaterialTheme.typography.titleMedium,
+    )
+}
+
+/** TfL's arrival is only the plan's here, as a late or early train can miss or make another connection. */
+@Composable
+private fun ChangedTimes(option: JourneyOption.Transit) = Column(horizontalAlignment = Alignment.End) {
+    if (option.tflChoice?.status == Departure.Status.Expected) {
+        val leave = clockTime(option.leaveAt)
+        val description = stringResource(R.string.alarm_leave_at, leave)
+        Text(
+            leave,
+            Modifier.semantics { contentDescription = description },
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+    Text(
+        stringResource(R.string.journey_planned_arrival, clockTime(option.arrivesAt)),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
     )
 }
 
@@ -432,7 +461,7 @@ private fun EarlierDepartures(
         val alarm = option.alarmFor(departure, now) ?: continue
         SideBySide(
             Modifier.fillMaxWidth(),
-            start = { EarlierDeparture(departure, alarm.mode, option.ride.departsAt - departure.time) },
+            start = { EarlierDeparture(departure, alarm.mode, option.tflDepartsAt - departure.time) },
             end = {
                 LeaveInButton(alarm.leaveIn(now).inWholeMinutes) {
                     option.alarmFor(departure, Clock.System.now())?.let(onStartAlarm)

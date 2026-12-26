@@ -138,6 +138,7 @@
     <string name="journey_change_ends">Change start or destination</string>
     <string name="journey_time_range">%1$s – %2$s</string>
     <string name="journey_times">Leave %1$s, arrive %2$s</string>
+    <string name="journey_planned_arrival">Planned arrival %s</string>
     <string name="journey_walk">Walk %d s</string>
     <string name="journey_starts_at_stop">Starts at %1$s, so only %2$d s is counted for getting to the departure.</string>
     <string name="journey_ride">%1$s to %2$s: %3$s</string>

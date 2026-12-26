@@ -195,6 +195,17 @@ class JourneyOptionTest {
     }
 
     @Test
+    fun `what is earlier than an Overground train that TfL chose follows its live time`() {
+        fun earlier(tflsAway: Duration, other: Departure) =
+            overground.transit(mildmay(tflsAway), other, routes = mildmayRoutes).earlier(now)
+        val afterThePlan = mildmay(14.minutes, scheduled = 14.minutes)
+        val beforeThePlan = mildmay(11.minutes, scheduled = 11.minutes)
+
+        assertEquals(listOf(afterThePlan), earlier(tflsAway = 17.minutes, afterThePlan))
+        assertEquals(emptyList<Departure>(), earlier(tflsAway = 9.minutes, beforeThePlan))
+    }
+
+    @Test
     fun `whether TfL's choice can still be caught follows its live time, not that of a train the other way`() {
         val later = now + 8.minutes
         fun catchable(vararg departures: Departure) =
