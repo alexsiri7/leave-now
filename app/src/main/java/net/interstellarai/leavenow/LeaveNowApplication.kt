@@ -21,6 +21,7 @@ import net.interstellarai.leavenow.storage.EncryptedFile
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.keystoreCipher
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
@@ -32,6 +33,7 @@ open class LeaveNowApplication : Application() {
     val database by lazy { LeaveNowDatabase.open(this) }
     val settings by lazy { SettingsStore(settingsDataStore, keystoreTflKeyCipher) }
     val tfl by lazy { tflClient(httpEngine(), settings) }
+    val lineStatuses by lazy { LineStatuses(tfl::disruptions) }
 
     private val currentLocation by lazy { CurrentLocation(this) }
 

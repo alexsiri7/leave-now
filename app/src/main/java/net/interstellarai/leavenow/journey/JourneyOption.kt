@@ -8,10 +8,12 @@ import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
+import net.interstellarai.leavenow.tfl.Line
 import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.Stop
 import net.interstellarai.leavenow.tfl.Timetable
 import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.tfl.linesOf
 import net.interstellarai.leavenow.walk.Pace
 import net.interstellarai.leavenow.walk.WalkDistance
 import net.interstellarai.leavenow.walk.isCatchable
@@ -127,6 +129,15 @@ sealed interface JourneyOption {
                 ride.service?.lineId in departure.lineIds && isServed(departure)
     }
 }
+
+/** Those of every ride, then those of the earlier departures. */
+internal fun JourneyOption.lines(now: Instant): List<Line> {
+    val ofRides = legs.filterIsInstance<Ride>().mapNotNull { it.line }
+    val mode = (this as? JourneyOption.Transit)?.ride?.service?.mode ?: return ofRides.withoutRepeats()
+    return (ofRides + earlier(now).flatMap { it.linesOf(mode) }).withoutRepeats()
+}
+
+private fun List<Line>.withoutRepeats() = distinctBy { it.id ?: it.name }
 
 internal val Ride.boardingStop get() = service?.let { BoardingStop(from.ids.first(), it.mode) }
 

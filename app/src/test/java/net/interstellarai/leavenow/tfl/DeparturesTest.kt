@@ -162,6 +162,26 @@ class DeparturesTest {
     }
 
     @Test
+    fun `a departure's lines have their own IDs, or none when TfL left one out`() {
+        val departure = Departure(
+            listOf("Metropolitan", "Hammersmith & City"),
+            null,
+            emptyList(),
+            at("07:30:00"),
+            lineIds = listOf("metropolitan", "hammersmith-city"),
+        )
+
+        assertEquals(
+            listOf("Metropolitan" to "metropolitan", "Hammersmith & City" to "hammersmith-city"),
+            departure.linesOf(TransportMode.TUBE).map { it.name to it.id },
+        )
+        assertEquals(
+            listOf("Metropolitan" to null, "Hammersmith & City" to null),
+            departure.copy(lineIds = listOf("hammersmith-city")).linesOf(TransportMode.TUBE).map { it.name to it.id },
+        )
+    }
+
+    @Test
     fun `trains that end here are left out and a cancelled one is marked`() {
         val trains = departures("departures-overground", "windrush", "Windrush")
 

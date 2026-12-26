@@ -1,17 +1,8 @@
 package net.interstellarai.leavenow.ui
 
 import android.app.Application
-import android.os.Looper
-import android.view.ViewGroup
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getAllSemanticsNodes
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmCard
@@ -23,16 +14,13 @@ import net.interstellarai.leavenow.stops.HomeRow
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TransportMode
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.time.Clock
@@ -44,28 +32,8 @@ import kotlin.time.Duration.Companion.seconds
 @Config(application = Application::class, qualifiers = "w360dp-h800dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LargeTextTest {
-    private var activity: ActivityController<ComponentActivity>? = null
-
-    @After
-    fun close() {
-        activity?.close()
-    }
-
-    /** The texts on the screen, by what they say. */
-    private fun shown(fontScale: Float = 1f, content: @Composable () -> Unit): Map<String, SemanticsNode> {
-        close()
-        RuntimeEnvironment.setFontScale(fontScale)
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java).also { activity = it }
-        controller.get().setTheme(android.R.style.Theme_Material_NoActionBar)
-        controller.setup()
-        controller.get().setContent { LeaveNowTheme(content) }
-        shadowOf(Looper.getMainLooper()).idle()
-        val composeView = controller.get().findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
-        return (composeView.getChildAt(0) as RootForTest).semanticsOwner
-            .getAllSemanticsNodes(mergingEnabled = false)
-            .mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.let { it.single().text to node } }
-            .toMap()
-    }
+    @get:Rule
+    val shown = ShownTexts()
 
     private fun string(id: Int, vararg values: Any) = RuntimeEnvironment.getApplication().getString(id, *values)
 

@@ -33,10 +33,15 @@ import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.isRetried
+import net.interstellarai.leavenow.tfl.linesOf
+import net.interstellarai.leavenow.tfl.statusIn
+import net.interstellarai.leavenow.ui.DisruptionLabels
 import net.interstellarai.leavenow.ui.LineBadges
+import net.interstellarai.leavenow.ui.LineStatusNotices
 import net.interstellarai.leavenow.ui.SideBySide
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -68,6 +73,7 @@ internal fun Board(
     }
     val shown by viewModel.state.collectAsState()
     val state = shown?.showing(stop) ?: BoardState(stop)
+    val statuses by viewModel.statuses.collectAsState()
     val recordingState by walkRecording.state.collectAsState()
     LazyColumn {
         item {
@@ -86,6 +92,7 @@ internal fun Board(
                 }
                 WalkTime(state, onOpenSettings)
                 Freshness(state.loaded?.at, state.failure, now, onOpenSettings)
+                LineStatusNotices(state.lines, statuses)
                 if (state.loaded?.departures?.isEmpty() == true) Text(stringResource(R.string.board_empty))
             }
         }
@@ -95,6 +102,7 @@ internal fun Board(
                 stop.mode,
                 canStartAlarm = state.alarmFor(row.departure, now) != null,
                 onStartAlarm = { state.alarmFor(row.departure, Clock.System.now())?.let(onStartAlarm) },
+                statuses = statuses,
             )
         }
     }
@@ -144,6 +152,7 @@ internal fun DepartureRow(
     canStartAlarm: Boolean,
     onStartAlarm: () -> Unit,
     catchableLabel: String = stringResource(R.string.board_catchable),
+    statuses: Map<String, LineStatus> = emptyMap(),
 ) {
     val departure = row.departure
     val color =
@@ -161,6 +170,7 @@ internal fun DepartureRow(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+                DisruptionLabels(departure.linesOf(mode).map { it.statusIn(statuses) })
             }
             if (canStartAlarm) TextButton(onStartAlarm) { Text(stringResource(R.string.alarm_set)) }
         },
