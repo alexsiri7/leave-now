@@ -26,6 +26,7 @@ import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.settings.SettingsStore
 import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.Line
 import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.TflException
@@ -61,6 +62,7 @@ class BoardViewModelTest {
     private val bus = departure(20)
 
     private var answer: () -> List<Departure> = { listOf(bus) }
+    private var served: () -> List<Line> = { listOf(Line(TransportMode.BUS, "87", "87")) }
     private var locationReadings = 0
 
     /** Seconds since the start of the test. */
@@ -79,6 +81,7 @@ class BoardViewModelTest {
             requests += currentTime / 1000
             answer()
         },
+        loadLines = { _, _ -> served() },
         readLocation = {
             locationReadings++
             LocationResult.Refused
@@ -126,6 +129,23 @@ class BoardViewModelTest {
         assertEquals(LineStatus.Unavailable, board.statuses.value["87"])
         assertEquals(BoardState.Loaded(answer(), start), board.state.value!!.loaded)
         assertNull(board.state.value!!.failure)
+    }
+
+    @Test
+    fun `without departures the status of the lines that serve the stop is asked for, once those are read`() = runTest {
+        answer = { emptyList() }
+        val works = served
+        served = { throw TflException(TflFailure.Unreachable) }
+        val board = board()
+        show(board)
+        assertTrue(board.state.value!!.servedFailed)
+        assertEquals(emptySet<Set<String>>(), linesAskedFor)
+
+        served = works
+        wait(5)
+        assertEquals(setOf(setOf("87")), linesAskedFor)
+        assertEquals(works(), board.state.value!!.lines)
+        assertEquals(false, board.state.value!!.servedFailed)
     }
 
     @Test
@@ -265,7 +285,13 @@ class BoardViewModelTest {
         run { stops, store ->
             // 111.19 m in a straight line, 139 m by street: 80 s at 1.75 m/s and 96 s at 1.45 m/s.
             val location = LocationResult.Found(Coordinates(stop.latitude + 0.001, stop.longitude))
-            val board = BoardViewModel({ _, _ -> emptyList() }, { location }, store.settings, LineStatuses({ emptyMap() }))
+            val board = BoardViewModel(
+                loadDepartures = { _, _ -> emptyList() },
+                loadLines = { _, _ -> emptyList() },
+                readLocation = { location },
+                store.settings,
+                LineStatuses({ emptyMap() }),
+            )
             val showing = launch { board.show(stops.observeAll().first().single()) }
 
             val state = withTimeout(10_000) {

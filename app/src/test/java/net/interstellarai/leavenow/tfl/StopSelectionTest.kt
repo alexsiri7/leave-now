@@ -61,8 +61,8 @@ class StopSelectionTest {
     fun `the lines of a station are only its own, for the mode asked`() {
         val hub = tflJson.decodeFromString<StopPoint>(fixture("stop-point-liverpool-street-hub"))
 
-        assertEquals(listOf("weaver"), hub.lineIdsFor("910GLIVST", OVERGROUND))
-        assertEquals(emptyList<String>(), hub.lineIdsFor("910GLIVSTLL", OVERGROUND))
+        assertEquals(mapOf("weaver" to "Weaver"), hub.lineNamesFor("910GLIVST", OVERGROUND))
+        assertEquals(emptyMap<String, String>(), hub.lineNamesFor("910GLIVSTLL", OVERGROUND))
     }
 
     @Test

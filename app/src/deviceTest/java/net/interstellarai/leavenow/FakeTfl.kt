@@ -72,6 +72,7 @@ internal class FakeTfl(private val settings: ContentResolver) {
     private fun details(stop: Place) = """
         {
             "id": "${stop.id}", "commonName": "${stop.name}", "modes": ["bus"],
+            "lineModeGroups": [{"modeName": "bus", "lineIdentifier": ["73"]}],
             "lat": ${stop.at.latitude}, "lon": ${stop.at.longitude}
         }
     """

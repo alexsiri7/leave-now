@@ -24,11 +24,15 @@ internal data class StopPoint(
     val indicator: String? = null,
     val additionalProperties: List<AdditionalProperty> = emptyList(),
     val lineModeGroups: List<LineModeGroup> = emptyList(),
+    val lines: List<NamedLine> = emptyList(),
     val children: List<StopPoint> = emptyList(),
 )
 
 @Serializable
 internal data class LineModeGroup(val modeName: String, val lineIdentifier: List<String> = emptyList())
+
+@Serializable
+internal data class NamedLine(val id: String, val name: String)
 
 @Serializable
 internal data class AdditionalProperty(val key: String, val value: String = "")
@@ -40,11 +44,14 @@ internal fun StopPoint.optionsFor(requestedId: String): List<StopOption> {
     return stops.find { it.id == requestedId }?.selfAndDescendants().orEmpty().flatMap { it.options(busStops) }
 }
 
-/** Finds the station by [requestedId], for the same reason as [optionsFor]. */
-internal fun StopPoint.lineIdsFor(requestedId: String, mode: TransportMode): List<String> =
-    selfAndDescendants().find { it.id == requestedId }?.lineModeGroups.orEmpty()
-        .filter { it.modeName == mode.tflId }
+/** Names by line ID. Finds the stop by [requestedId], for the same reason as [optionsFor]. */
+internal fun StopPoint.lineNamesFor(requestedId: String, mode: TransportMode): Map<String, String> {
+    val stop = selfAndDescendants().find { it.id == requestedId } ?: return emptyMap()
+    val names = stop.lines.associate { it.id to it.name }
+    return stop.lineModeGroups.filter { it.modeName == mode.tflId }
         .flatMap { it.lineIdentifier }
+        .associateWith { id -> names[id] ?: id.replaceFirstChar(Char::uppercase) }
+}
 
 /** Naming compares every bus stop with every other. The largest hubs seen hold about 50 stops. */
 private const val MAX_STOPS = 500
