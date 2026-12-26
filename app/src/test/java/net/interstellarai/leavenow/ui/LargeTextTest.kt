@@ -19,6 +19,8 @@ import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.alarmDueIn
 import net.interstellarai.leavenow.stops.BoardState
 import net.interstellarai.leavenow.stops.DepartureRow
+import net.interstellarai.leavenow.stops.HomeRow
+import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TransportMode
 import org.junit.After
@@ -151,6 +153,19 @@ class LargeTextTest {
         fun areMinutesBelow(fontScale: Float): Boolean {
             val texts = shown(fontScale) { DepartureRow(row, TransportMode.BUS, canStartAlarm = false, {}) }
             return texts.getValue(string(R.string.board_minutes, 7)).boundsInRoot.top >= texts.getValue("73").boundsInRoot.bottom
+        }
+
+        assertEquals(listOf(false, false, true, true), listOf(1f, 1.3f, 1.5f, 2f).map(::areMinutesBelow))
+    }
+
+    @Test
+    fun `a saved stop has its minutes to leave beside its name, and below it with large text`() {
+        val stop = SavedStop("490000129D", "Islington Green", 51.5, -0.1, TransportMode.BUS, 240, 0)
+        val departure = Departure(listOf("73"), "Oxford Circus", emptyList(), Clock.System.now())
+        fun areMinutesBelow(fontScale: Float): Boolean {
+            val texts = shown(fontScale) { HomeRow(stop, BoardState.ToLeave.In(2, departure), {}) }
+            val name = texts.getValue("Islington Green").boundsInRoot
+            return texts.getValue(string(R.string.board_minutes, 2)).boundsInRoot.top >= name.bottom
         }
 
         assertEquals(listOf(false, false, true, true), listOf(1f, 1.3f, 1.5f, 2f).map(::areMinutesBelow))

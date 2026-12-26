@@ -9,10 +9,20 @@
     <string name="update_restart">Restart</string>
 
     <string name="saved_title">Saved stops</string>
-    <string name="saved_empty">No saved stops yet. Search for one you travel from.</string>
+    <string name="saved_empty">No saved stops yet. Add one you travel from.</string>
     <string name="saved_needs_location">Needs location or an exact walk time</string>
     <string name="saved_locked">This phone could not unlock your saved stops. Nothing was deleted. Close the app and open it again to retry.</string>
     <string name="saved_map">Map of your saved stops</string>
+    <string name="add_stop">Add stop</string>
+    <string name="where_to">Where to?</string>
+    <string name="leave_in_title">Leave in</string>
+    <string name="leave_in_under_a_minute">&lt;1 min</string>
+    <string name="leave_in_on_map">Leave in %d</string>
+    <string name="leave_in_under_a_minute_on_map">Leave in &lt;1</string>
+    <string name="leave_in_unread">Could not read departures from TfL</string>
+    <string name="leave_in_no_location">This phone gave no location</string>
+    <string name="leave_in_loading">Loading…</string>
+    <string name="leave_in_none_catchable">None you can catch</string>
     <string name="search_stops">Search stops</string>
 
     <string name="map_information">Map information</string>
@@ -166,7 +176,7 @@
     <string name="key_not_stored">Nothing was saved, because this phone could not encrypt the key. Try again, or clear the key to save the rest.</string>
 
     <string name="location_title">Location</string>
-    <string name="location_allowed">Precise location is allowed. It is read only while you use the app, when a distance to a stop is needed or a journey starts or ends where you are. TfL gets it only for the walk to a stop that is open or has an active alarm, and for such a journey.</string>
+    <string name="location_allowed">Precise location is allowed. It is read only while you use the app, to show where you are on the map, when a distance to a stop is needed or a journey starts or ends where you are. TfL gets it only for the walk to a stop that is open or has an active alarm, and for such a journey.</string>
     <string name="location_missing">Precise location is not allowed. Without it, only stops with an exact walk time can be judged, and a journey cannot start or end where you are.</string>
     <string name="location_allow">Allow location</string>
     <string name="location_open_settings">Open Android settings</string>

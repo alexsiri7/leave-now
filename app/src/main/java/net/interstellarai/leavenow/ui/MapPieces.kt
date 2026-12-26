@@ -70,16 +70,17 @@ internal fun MapPanel(modifier: Modifier = Modifier, content: @Composable Column
     }
 }
 
-/** One text, so that a screen reader reads the number with its unit. */
+/** One text, so that a screen reader reads the number with its unit. Zero [minutes] is less than one. */
 @Composable
 internal fun TimeToLeave(minutes: Long, modifier: Modifier = Modifier) {
-    val text = stringResource(R.string.board_minutes, minutes)
+    val text =
+        if (minutes == 0L) stringResource(R.string.leave_in_under_a_minute) else stringResource(R.string.board_minutes, minutes)
     Text(
         buildAnnotatedString {
             append(text)
             // Not found by the number itself, which some languages write in digits of their own.
             val digits = SpanStyle(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-            addStyle(digits, text.indexOfFirst(Char::isDigit), text.indexOfLast(Char::isDigit) + 1)
+            addStyle(digits, text.indexOfFirst { it.isDigit() || it == '<' }, text.indexOfLast(Char::isDigit) + 1)
         },
         modifier,
         color = MaterialTheme.colorScheme.primary,

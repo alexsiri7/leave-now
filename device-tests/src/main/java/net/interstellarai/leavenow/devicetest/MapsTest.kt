@@ -81,7 +81,6 @@ class MapsTest {
     }
 
     @Test
-    @ExpectedToFail("#64")
     fun openingAStopFromTheMap() {
         openAppWithSavedStop()
         val stop = phone.expectOnMap("the stop", stopName) { it.blob(Ink.RED) }
@@ -92,7 +91,6 @@ class MapsTest {
     }
 
     @Test
-    @ExpectedToFail("#64")
     fun locationRefused() {
         phone.setPosition(nearTestStop)
         openAppWithSavedStop()

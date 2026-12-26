@@ -9,10 +9,23 @@ import net.interstellarai.leavenow.ui.mutedWhite
 
 internal const val MARKERS = "markers"
 internal const val LINES = "lines"
+internal const val POSITION = "position"
+
+/** The layers of [MARKERS], which can be tapped. */
+internal const val MARKER_LAYER = "marker"
+internal const val LABEL_LAYER = "marker-label"
 
 /** Properties of what is in [MARKERS] and [LINES]. */
 internal const val COLOUR = "colour"
 internal const val DASHED = "dashed"
+
+/** Which of the markers it is. */
+internal const val INDEX = "index"
+
+/** The ID of the image that holds the marker's label. */
+internal const val LABEL = "label"
+
+private const val POSITION_BLUE = "#1D5BFF"
 
 internal class MapColours(
     val ground: Color,
@@ -74,6 +87,7 @@ internal fun mapStyle(colours: MapColours): String {
          "sources": {
            "london": {"type": "vector", "url": "pmtiles://asset://map/london.pmtiles"},
            "$LINES": {"type": "geojson", "data": ${linesGeoJson(emptyList()).toJson()}},
+           "$POSITION": {"type": "geojson", "data": ${positionGeoJson(null).toJson()}},
            "$MARKERS": {"type": "geojson", "data": ${markersGeoJson(emptyList()).toJson()}}
          },
          "layers": [
@@ -90,8 +104,15 @@ internal fun mapStyle(colours: MapColours): String {
            ${names("place-name", "places", """["has", "name"]""", """"text-size": 14""", """"maxzoom": 14""")},
            ${added("solid-line", """["!", ["get", "$DASHED"]]""", "")},
            ${added("dashed-line", """["get", "$DASHED"]""", """, "line-dasharray": [0.1, 2]""")},
-           {"id": "marker", "type": "circle", "source": "$MARKERS",
+           {"id": "position-halo", "type": "circle", "source": "$POSITION",
+            "paint": {"circle-color": "$POSITION_BLUE", "circle-radius": 22, "circle-opacity": 0.18}},
+           {"id": "position", "type": "circle", "source": "$POSITION",
+            "paint": {"circle-color": "$POSITION_BLUE", "circle-radius": 7, "circle-stroke-width": 3,
+                      "circle-stroke-color": "#FFFFFF"}},
+           {"id": "$MARKER_LAYER", "type": "circle", "source": "$MARKERS",
             "paint": {"circle-color": ["get", "$COLOUR"], "circle-radius": 6, "circle-stroke-width": 3,
-                      "circle-stroke-color": "#FFFFFF"}}
+                      "circle-stroke-color": "#FFFFFF"}},
+           {"id": "$LABEL_LAYER", "type": "symbol", "source": "$MARKERS", "filter": ["has", "$LABEL"],
+            "layout": {"icon-image": ["get", "$LABEL"], "icon-anchor": "bottom", "icon-offset": [0, -13]}}
          ]}"""
 }
