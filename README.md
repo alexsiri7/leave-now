@@ -41,6 +41,25 @@ When the Gradle wrapper downloads a Gradle distribution, it refuses a zip that d
 ./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <checksum>
 ```
 
+## Map
+
+The app draws its map of London from `app/src/main/assets/map`, and never asks a service for map data. `london.pmtiles` covers everywhere that TfL's lines and buses go, from Reading to Shenfield, at zooms 7 to 14, and holds only what the style in `MapStyle.kt` draws. The data is OpenStreetMap's, under the Open Database License, as published by [Protomaps](https://docs.protomaps.com/basemaps/downloads). To make it again from a newer build:
+
+```bash
+scripts/make-map.sh <build, as YYYYMMDD>
+```
+
+Each new version adds about 39 MB to the repository for good, so do this rarely.
+
+The street names are in the app's own typeface, as glyphs made from `figtree.ttf` with [fonttools](https://github.com/fonttools/fonttools) and `build_pbf_glyphs` from [sdf_font_tools](https://github.com/stadiamaps/sdf_font_tools) (`cli-v1.5.1`). Only the ranges for Latin letters and punctuation are included:
+
+```bash
+mkdir in
+fonttools varLib.instancer app/src/main/res/font/figtree.ttf wght=600 -o in/Figtree-SemiBold.ttf
+build_pbf_glyphs in out
+cp out/Figtree-SemiBold/{0-255,256-511,8192-8447}.pbf app/src/main/assets/map/glyphs/Figtree-SemiBold/
+```
+
 ## Installing
 
 Every push to `main` publishes a signed APK. Download the `leave-now-<commit>` artifact from that CI run, unzip it, and run:
