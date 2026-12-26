@@ -112,20 +112,21 @@ class MapsTest {
         // TfL's path is straight here, so only its look can tell it from the line that stands in for it.
         phone.openStop("Test Stop")
         val path = walkOnMap()
-        val before = phone.screenPng()
 
         phone.leaveOutPathOf("walking")
         phone.restartApp()
         phone.openStop("Test Stop")
-        val without = try {
-            walkOnMap()
-        } catch (e: AssertionError) {
-            throw AssertionError("${e.message}\nPATH_PNG:$before\nNOPATH_PNG:${phone.screenPng()}")
-        }
+        val without = walkOnMap()
         assertDifferent("the walk without a path", without, "a street path", path)
     }
 
-    private fun walkOnMap() = phone.expectOnMap("a line from the position to the stop", stopName) { map ->
+    private fun walkOnMap() = try {
+        findWalk()
+    } catch (e: AssertionError) {
+        throw AssertionError("${e.message}\nSCREEN_PNG:${phone.screenPng()}")
+    }
+
+    private fun findWalk() = phone.expectOnMap("a line from the position to the stop", stopName) { map ->
         val here = map.spot(Ink.BLUE)
         val stop = map.spot(Ink.RED)
         if (here == null || stop == null) null else map.lineStyle(PointF(here), PointF(stop))
