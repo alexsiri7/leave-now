@@ -22,9 +22,9 @@ import net.interstellarai.leavenow.R
 /** The design's dark blue: text in the light theme, the background in the dark one. */
 internal val ink = Color(0xFF10162F)
 
-private val lightGrey = Color(0xFFF4F6FA)
+internal val lightGrey = Color(0xFFF4F6FA)
 private val midGrey = Color(0xFFE8ECF3)
-private val mutedInk = Color(0xFF566078)
+internal val mutedInk = Color(0xFF566078)
 private val darkGreen = Color(0xFF08734A)
 
 /** Time to leave and buttons are in `primary`, a disruption in `tertiary`. */
@@ -63,8 +63,8 @@ private val lightColors = lightColorScheme(
 )
 
 private val raisedInk = Color(0xFF1E2748)
-private val brightInk = Color(0xFF2C3559)
-private val mutedWhite = Color(0xFFC4CCE2)
+internal val brightInk = Color(0xFF2C3559)
+internal val mutedWhite = Color(0xFFC4CCE2)
 private val lightGreen = Color(0xFF4FE3A3)
 
 private val darkColors = darkColorScheme(

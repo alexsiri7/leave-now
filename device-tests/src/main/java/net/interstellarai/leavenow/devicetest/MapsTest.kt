@@ -47,7 +47,9 @@ class MapsTest {
         phone.loseNetwork()
         phone.restartApp()
 
-        phone.expectOnMap("streets", stopName) { map -> map.takeIf { it.isStreetMap() } }
+        phone.expectOnMap("streets around the stop", stopName) { map ->
+            map.takeIf { it.isStreetMap() && it.blob(Ink.RED) != null }
+        }
     }
 
     @Test

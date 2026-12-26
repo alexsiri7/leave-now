@@ -49,7 +49,7 @@ The app draws its map of London from `app/src/main/assets/map`, and never asks a
 scripts/make-map.sh <build, as YYYYMMDD>
 ```
 
-Each new version adds about 39 MB to the repository for good, so do this rarely.
+Then put the build and the date in the comment at the top of the script. Each new version adds about 39 MB to the repository for good, so do this rarely.
 
 The street names are in the app's own typeface, as glyphs made from `figtree.ttf` with [fonttools](https://github.com/fonttools/fonttools) and `build_pbf_glyphs` from [sdf_font_tools](https://github.com/stadiamaps/sdf_font_tools) (`cli-v1.5.1`). Only the ranges for Latin letters and punctuation are included:
 

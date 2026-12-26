@@ -29,7 +29,7 @@ class MapContentTest {
                     "properties": {"colour": "#C81E1A"},
                     "geometry": {"type": "Point", "coordinates": [-0.1058, 51.5322]}}]}""",
             ),
-            markersGeoJson(listOf(MapMarker(angel, Color(0xFFC81E1A)))),
+            Json.parseToJsonElement(markersGeoJson(listOf(MapMarker(angel, Color(0xFFC81E1A)))).toJson()),
         )
         assertEquals(
             Json.parseToJsonElement(
@@ -37,7 +37,9 @@ class MapContentTest {
                     "properties": {"colour": "#000000", "dashed": true},
                     "geometry": {"type": "LineString", "coordinates": [[-0.1058, 51.5322], [-0.0209, 51.5051]]}}]}""",
             ),
-            linesGeoJson(listOf(MapLine(listOf(angel, canaryWharf), Color.Black, dashed = true))),
+            Json.parseToJsonElement(
+                linesGeoJson(listOf(MapLine(listOf(angel, canaryWharf), Color.Black, dashed = true))).toJson(),
+            ),
         )
     }
 

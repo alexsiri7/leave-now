@@ -2,17 +2,11 @@ package net.interstellarai.leavenow.map
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import kotlinx.serialization.json.JsonArrayBuilder
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.addJsonArray
-import kotlinx.serialization.json.addJsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import net.interstellarai.leavenow.location.Coordinates
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
 
 /** The area that a map opens on. It shows at least this much, whatever its shape. */
 data class MapCamera(val southWest: Coordinates, val northEast: Coordinates)
@@ -20,9 +14,6 @@ data class MapCamera(val southWest: Coordinates, val northEast: Coordinates)
 data class MapMarker(val at: Coordinates, val colour: Color)
 
 data class MapLine(val path: List<Coordinates>, val colour: Color, val dashed: Boolean = false)
-
-/** What the map data covers, as cut by `scripts/make-map.sh`. */
-internal val mappedArea = MapCamera(Coordinates(51.22, -1.00), Coordinates(51.74, 0.36))
 
 private val centralLondon = Coordinates(51.5074, -0.1278)
 
@@ -47,34 +38,19 @@ fun cameraAround(places: List<Coordinates>): MapCamera {
 
 internal fun Color.toCss() = "#%06X".format(toArgb() and 0xFFFFFF)
 
-internal fun markersGeoJson(markers: List<MapMarker>) = geoJson(markers) { marker ->
-    putJsonObject("properties") { put("colour", marker.colour.toCss()) }
-    putJsonObject("geometry") {
-        put("type", "Point")
-        putJsonArray("coordinates") { addPosition(marker.at) }
-    }
-}
+internal fun markersGeoJson(markers: List<MapMarker>): FeatureCollection = FeatureCollection.fromFeatures(
+    markers.map { marker ->
+        Feature.fromGeometry(marker.at.toPoint()).apply { addStringProperty(COLOUR, marker.colour.toCss()) }
+    },
+)
 
-internal fun linesGeoJson(lines: List<MapLine>) = geoJson(lines) { line ->
-    putJsonObject("properties") {
-        put("colour", line.colour.toCss())
-        put("dashed", line.dashed)
-    }
-    putJsonObject("geometry") {
-        put("type", "LineString")
-        putJsonArray("coordinates") { line.path.forEach { addJsonArray { addPosition(it) } } }
-    }
-}
+internal fun linesGeoJson(lines: List<MapLine>): FeatureCollection = FeatureCollection.fromFeatures(
+    lines.map { line ->
+        Feature.fromGeometry(LineString.fromLngLats(line.path.map { it.toPoint() })).apply {
+            addStringProperty(COLOUR, line.colour.toCss())
+            addBooleanProperty(DASHED, line.dashed)
+        }
+    },
+)
 
-private fun <T> geoJson(items: List<T>, feature: JsonObjectBuilder.(T) -> Unit): JsonObject = buildJsonObject {
-    put("type", "FeatureCollection")
-    putJsonArray("features") {
-        items.forEach { addJsonObject { put("type", "Feature"); feature(it) } }
-    }
-}
-
-/** GeoJSON puts the longitude first. */
-private fun JsonArrayBuilder.addPosition(at: Coordinates) {
-    add(at.longitude)
-    add(at.latitude)
-}
+private fun Coordinates.toPoint() = Point.fromLngLat(longitude, latitude)

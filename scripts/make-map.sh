@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 
 build=${1:?usage: $0 <build, as YYYYMMDD>}
 map=app/src/main/assets/map/london.pmtiles
-# Everywhere that TfL's lines and buses go, from Reading to Shenfield. The app's code has the same area in MapContent.kt.
+# Everywhere that TfL's lines and buses go, from Reading to Shenfield.
 area=-1.00,51.22,0.36,51.74
 
 dir=$(mktemp -d)

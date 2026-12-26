@@ -32,12 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmSession
@@ -51,6 +49,7 @@ import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.ui.MapPanel
 import net.interstellarai.leavenow.ui.lineColours
+import net.interstellarai.leavenow.ui.mapBehindPanel
 
 @Composable
 fun StopsScreen(
@@ -94,27 +93,15 @@ private fun SavedStops(
     walkRecording: WalkRecordingViewModel,
     onOpenSettings: () -> Unit,
     onPlanJourney: () -> Unit,
-) = Layout(
-    {
-        SavedStopsMap(state.savedStops.orEmpty())
-        MapPanel { SavedStopsList(state, viewModel, walkRecording, onOpenSettings, onPlanJourney) }
-    },
-    Modifier.fillMaxSize(),
-) { (map, panel), constraints ->
-    val width = constraints.maxWidth
-    val height = constraints.maxHeight
-    val panelTop = height * 2 / 5
-    // The map goes on behind the panel's round corners.
-    val mapPlaced = map.measure(Constraints.fixed(width, minOf(panelTop + 28.dp.roundToPx(), height)))
-    val panelPlaced = panel.measure(Constraints.fixed(width, height - panelTop))
-    layout(width, height) {
-        mapPlaced.place(0, 0)
-        panelPlaced.place(0, panelTop)
+) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(-mapBehindPanel)) {
+    SavedStopsMap(state.savedStops.orEmpty(), Modifier.weight(2f))
+    MapPanel(Modifier.weight(3f)) {
+        SavedStopsList(state, viewModel, walkRecording, onOpenSettings, onPlanJourney)
     }
 }
 
 @Composable
-private fun SavedStopsMap(stops: List<SavedStop>) {
+private fun SavedStopsMap(stops: List<SavedStop>, modifier: Modifier) {
     val markers = remember(stops) {
         stops.map { MapMarker(Coordinates(it.latitude, it.longitude), lineColours(it.mode, line = "").background) }
     }
@@ -123,6 +110,8 @@ private fun SavedStopsMap(stops: List<SavedStop>) {
         markers = markers,
         lines = emptyList(),
         description = stringResource(R.string.saved_map),
+        coveredBelow = mapBehindPanel,
+        modifier = modifier,
     )
 }
 

@@ -1,9 +1,18 @@
 package net.interstellarai.leavenow.map
 
 import androidx.compose.ui.graphics.Color
+import net.interstellarai.leavenow.ui.brightInk
+import net.interstellarai.leavenow.ui.ink
+import net.interstellarai.leavenow.ui.lightGrey
+import net.interstellarai.leavenow.ui.mutedInk
+import net.interstellarai.leavenow.ui.mutedWhite
 
 internal const val MARKERS = "markers"
 internal const val LINES = "lines"
+
+/** Properties of what is in [MARKERS] and [LINES]. */
+internal const val COLOUR = "colour"
+internal const val DASHED = "dashed"
 
 internal class MapColours(
     val ground: Color,
@@ -21,18 +30,18 @@ internal val lightMap = MapColours(
     water = Color(0xFFB5D6EE),
     road = Color.White,
     roadEdge = Color(0xFFD5DCE7),
-    label = Color(0xFF566078),
-    labelEdge = Color(0xFFF4F6FA),
+    label = mutedInk,
+    labelEdge = lightGrey,
 )
 
 internal val darkMap = MapColours(
     ground = Color(0xFF171E3B),
     park = Color(0xFF1C3A3D),
     water = Color(0xFF1D3F66),
-    road = Color(0xFF2C3559),
-    roadEdge = Color(0xFF10162F),
-    label = Color(0xFFC4CCE2),
-    labelEdge = Color(0xFF10162F),
+    road = brightInk,
+    roadEdge = ink,
+    label = mutedWhite,
+    labelEdge = ink,
 )
 
 /** A MapLibre style that takes everything from the app's assets. The layers are those `scripts/make-map.sh` keeps. */
@@ -58,14 +67,14 @@ internal fun mapStyle(colours: MapColours): String {
     fun added(id: String, filter: String, dashes: String) = """
         {"id": "$id", "type": "line", "source": "$LINES", "filter": $filter,
          "layout": {"line-cap": "round", "line-join": "round"},
-         "paint": {"line-color": ["get", "colour"], "line-width": 5$dashes}}"""
+         "paint": {"line-color": ["get", "$COLOUR"], "line-width": 5$dashes}}"""
     return """
         {"version": 8,
          "glyphs": "asset://map/glyphs/{fontstack}/{range}.pbf",
          "sources": {
            "london": {"type": "vector", "url": "pmtiles://asset://map/london.pmtiles"},
-           "$LINES": {"type": "geojson", "data": ${linesGeoJson(emptyList())}},
-           "$MARKERS": {"type": "geojson", "data": ${markersGeoJson(emptyList())}}
+           "$LINES": {"type": "geojson", "data": ${linesGeoJson(emptyList()).toJson()}},
+           "$MARKERS": {"type": "geojson", "data": ${markersGeoJson(emptyList()).toJson()}}
          },
          "layers": [
            {"id": "ground", "type": "background", "paint": {"background-color": "${colours.ground.toCss()}"}},
@@ -79,10 +88,10 @@ internal fun mapStyle(colours: MapColours): String {
            ${names("minor-name", "roads", minor, alongStreet, """"minzoom": 14""")},
            ${names("major-name", "roads", major, alongStreet, """"minzoom": 13""")},
            ${names("place-name", "places", """["has", "name"]""", """"text-size": 14""", """"maxzoom": 14""")},
-           ${added("solid-line", """["!", ["get", "dashed"]]""", "")},
-           ${added("dashed-line", """["get", "dashed"]""", """, "line-dasharray": [0.1, 2]""")},
+           ${added("solid-line", """["!", ["get", "$DASHED"]]""", "")},
+           ${added("dashed-line", """["get", "$DASHED"]""", """, "line-dasharray": [0.1, 2]""")},
            {"id": "marker", "type": "circle", "source": "$MARKERS",
-            "paint": {"circle-color": ["get", "colour"], "circle-radius": 6, "circle-stroke-width": 3,
+            "paint": {"circle-color": ["get", "$COLOUR"], "circle-radius": 6, "circle-stroke-width": 3,
                       "circle-stroke-color": "#FFFFFF"}}
          ]}"""
 }
