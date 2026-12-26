@@ -33,6 +33,15 @@ class JourneyMapTest {
     }
 
     @Test
+    fun `only a ride in its line's colour has an edge`() {
+        fun edges(journey: Journey) = journey.option().mapLines(walkColour).map { it.edge }
+        val withoutLines = journey.copy(legs = journey.legs.map { if (it is Ride) it.copy(line = null) else it })
+
+        assertEquals(listOf(null, Color.White, Color.White, null), edges(journey))
+        assertEquals(listOf(null, null, null, null), edges(withoutLines))
+    }
+
+    @Test
     fun `a leg without TfL's path is dashed, and one whose place is unknown is left out`() {
         fun withNorthern(change: Ride.() -> Ride) = journey.copy(
             legs = journey.legs.map { if (it is Ride && it.line?.name == "Northern") it.change() else it },
@@ -49,11 +58,23 @@ class JourneyMapTest {
         )
     }
 
+    private val place = Place.Named("Somewhere", "Somewhere")
+
+    private fun markers(from: Place, to: Place) =
+        Screen.Results(Screen.Endpoints(from, to), listOf(journey)).marks(journey.option(), walkColour)
+
+    @Test
+    fun `each station is named once, and an address is not`() {
+        val markers = markers(place, place)
+
+        // Bank's two are the platforms of the Northern line and the DLR.
+        assertEquals(6, markers.size)
+        assertEquals(listOf(null, "Angel", "Bank", null, "Canary Wharf", null), markers.map { it.name })
+    }
+
     @Test
     fun `an end is marked unless it is where the user is`() {
-        val place = Place.Named("Somewhere", "Somewhere")
-        fun marks(from: Place, to: Place) =
-            Screen.Results(Screen.Endpoints(from, to), listOf(journey)).marks(journey.option())
+        fun marks(from: Place, to: Place) = markers(from, to).map { it.at }
         val start = journey.legs.first().path!!.points.first()
         val end = journey.legs.last().path!!.points.last()
 

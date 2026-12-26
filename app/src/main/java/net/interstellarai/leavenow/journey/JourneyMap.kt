@@ -1,8 +1,8 @@
 package net.interstellarai.leavenow.journey
 
 import androidx.compose.ui.graphics.Color
-import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.map.MapLine
+import net.interstellarai.leavenow.map.MapMarker
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.ui.lineColours
 
@@ -26,15 +26,23 @@ internal fun JourneyOption.mapLines(walkColour: Color): List<MapLine> = wholeWay
     )
 }
 
-/** Where the user changes, starts and ends, except at their position, which the map shows already. */
-internal fun Screen.Results.marks(option: JourneyOption): List<Coordinates> {
+/**
+ * Where the user changes, starts and ends, except at their position, which the map shows already. A station's name is
+ * on one marker only, because its platforms can be apart.
+ */
+internal fun Screen.Results.marks(option: JourneyOption, colour: Color): List<MapMarker> {
     val start = option.wholeWay.firstOrNull()?.path?.points?.first()
     val end = option.wholeWay.lastOrNull()?.path?.points?.last()
     val ofRides = option.legs.filterIsInstance<JourneyLeg.Ride>()
-        .flatMap { ride -> ride.path?.points?.let { listOf(it.first(), it.last()) }.orEmpty() }
+        .flatMap { ride ->
+            ride.path?.points?.let { listOf(it.first() to ride.from.name, it.last() to ride.to.name) }.orEmpty()
+        }
+        .toMap()
     val atPosition = listOfNotNull(
         start.takeIf { parent.from == Place.CurrentLocation },
         end.takeIf { parent.to == Place.CurrentLocation },
     )
-    return (listOfNotNull(start) + ofRides + listOfNotNull(end)).distinct() - atPosition.toSet()
+    val places = (listOfNotNull(start) + ofRides.keys + listOfNotNull(end)).distinct() - atPosition.toSet()
+    val named = mutableSetOf<String>()
+    return places.map { MapMarker(it, colour, label = null, name = ofRides[it]?.takeIf(named::add)) }
 }

@@ -55,7 +55,6 @@ import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.toQuery
 import net.interstellarai.leavenow.map.LondonMap
-import net.interstellarai.leavenow.map.MapMarker
 import net.interstellarai.leavenow.map.cameraAround
 import net.interstellarai.leavenow.stops.Failure
 import net.interstellarai.leavenow.stops.Freshness
@@ -299,7 +298,7 @@ private fun JourneyMap(
     var controlsHeight by remember { mutableIntStateOf(0) }
     LondonMap(
         camera = cameraAround(lines.flatMap { it.path } + listOfNotNull(screen.position)),
-        markers = option?.let(screen::marks).orEmpty().map { MapMarker(it, colour, label = null) },
+        markers = option?.let { screen.marks(it, colour) }.orEmpty(),
         lines = lines,
         position = screen.position,
         description = stringResource(R.string.journey_map, destination),

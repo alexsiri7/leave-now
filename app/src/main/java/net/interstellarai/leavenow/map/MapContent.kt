@@ -12,8 +12,16 @@ import org.maplibre.geojson.Point
 /** The area that a map opens on. It shows at least this much, whatever its shape. */
 data class MapCamera(val southWest: Coordinates, val northEast: Coordinates)
 
-/** [label] is drawn above the marker, where there is room for it. */
-internal data class MapMarker(val at: Coordinates, val colour: Color, val label: MarkerLabel?)
+/**
+ * [label] is drawn above the marker, where there is room for it. [name] is what the place is called, drawn beside the
+ * marker where it covers no line.
+ */
+internal data class MapMarker(
+    val at: Coordinates,
+    val colour: Color,
+    val label: MarkerLabel?,
+    val name: String? = null,
+)
 
 /** A line's badge, and beside it what else there is to say. */
 internal data class MarkerLabel(val badge: String, val badgeColours: LineColours, val note: String?) {
@@ -82,12 +90,37 @@ internal fun positionGeoJson(position: Coordinates?): FeatureCollection =
 
 internal fun linesGeoJson(lines: List<MapLine>): FeatureCollection = FeatureCollection.fromFeatures(
     lines.map { line ->
-        Feature.fromGeometry(LineString.fromLngLats(line.path.map { it.toPoint() })).apply {
+        Feature.fromGeometry(line.toLineString()).apply {
             addStringProperty(COLOUR, line.colour.toCss())
             addStringProperty(LOOK, line.look.name)
             line.edge?.let { addStringProperty(EDGE, it.toCss()) }
         }
     },
 )
+
+/** The names of [markers], and everything that they must keep clear of. Empty when no marker has a name. */
+internal fun namesGeoJson(
+    markers: List<MapMarker>,
+    lines: List<MapLine>,
+    position: Coordinates?,
+): FeatureCollection {
+    if (markers.none { it.name != null }) return FeatureCollection.fromFeatures(emptyList())
+    val middle = (markers.minOf { it.at.longitude } + markers.maxOf { it.at.longitude }) / 2
+    val places = markers.map { marker ->
+        Feature.fromGeometry(marker.at.toPoint()).apply {
+            if (marker.name != null) {
+                addStringProperty(NAME, marker.name)
+                addStringProperty(COLOUR, marker.colour.toCss())
+                addStringProperty(SIDE, if (marker.at.longitude <= middle) WEST else EAST)
+            }
+        }
+    }
+    val ways = lines.map { Feature.fromGeometry(it.toLineString()) }
+    return FeatureCollection.fromFeatures(
+        places + ways + listOfNotNull(position?.let { Feature.fromGeometry(it.toPoint()) }),
+    )
+}
+
+private fun MapLine.toLineString() = LineString.fromLngLats(path.map { it.toPoint() })
 
 private fun Coordinates.toPoint() = Point.fromLngLat(longitude, latitude)
