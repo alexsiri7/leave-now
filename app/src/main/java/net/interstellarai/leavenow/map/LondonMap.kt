@@ -108,7 +108,8 @@ internal fun LondonMap(
     LaunchedEffect(map, camera, closerCamera, coveredAbove, coveredBelow) {
         // Posted, so that the view has its size, which decides the zoom.
         view.post {
-            if (movedByUser) return@post
+            val openMap = map
+            if (openMap == null || movedByUser) return@post
             with(density) {
                 val beside = maxOf(labelRoomBeside.toDp(), informationMargin + mapButtonSize + markerRoom)
                 val (left, right) = fitted(beside.toPx(), beside.toPx(), view.width)
@@ -117,10 +118,12 @@ internal fun LondonMap(
                     (coveredBelow + markerRoom).toPx(),
                     view.height,
                 )
-                val fits =
-                    camera.fitsIn((view.width - left - right).toDp().value, (view.height - top - bottom).toDp().value)
-                val bounds = (if (fits) camera else closerCamera).toBounds()
-                map?.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, left, top, right, bottom))
+                fun around(area: MapCamera) =
+                    CameraUpdateFactory.newLatLngBounds(area.toBounds(), left, top, right, bottom)
+                val whole = around(camera)
+                // MapLibre stops at the lowest zoom, also for what would need a lower one.
+                val zoom = whole.getCameraPosition(openMap)?.zoom ?: return@post
+                openMap.moveCamera(if (zoom > LOWEST_ZOOM) whole else around(closerCamera))
             }
         }
     }
@@ -129,6 +132,9 @@ internal fun LondonMap(
         MapInformation(Modifier.align(Alignment.BottomEnd).padding(bottom = coveredBelow).padding(informationMargin))
     }
 }
+
+/** The map data in the app has nothing for lower zooms. */
+private const val LOWEST_ZOOM = 7.0
 
 /** More than a marker reaches from its place. */
 private val markerRoom = 12.dp

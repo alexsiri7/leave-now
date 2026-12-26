@@ -34,18 +34,6 @@ class MapContentTest {
     }
 
     @Test
-    fun `a walk from another city does not fit on the map, and one across London does`() {
-        // The room on a phone between what covers the map.
-        fun fits(from: Coordinates) = cameraAround(listOf(from, angel)).fitsIn(widthDp = 216f, heightDp = 200f)
-        val heathrow = Coordinates(51.4700, -0.4543)
-        val manchester = Coordinates(53.4808, -2.2426)
-        // As far north as the stop, so only the width is too much.
-        val bristolChannel = Coordinates(51.5322, -3.0)
-
-        assertEquals(listOf(true, false, false), listOf(heathrow, manchester, bristolChannel).map(::fits))
-    }
-
-    @Test
     fun `a marker and a line become GeoJSON with the longitude first`() {
         val red = Color(0xFFC81E1A)
         val label = MarkerLabel("73", LineColours(red, Color.White), note = "Leave in 2")

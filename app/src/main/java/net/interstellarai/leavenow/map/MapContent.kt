@@ -8,10 +8,6 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
-import kotlin.math.PI
-import kotlin.math.asinh
-import kotlin.math.pow
-import kotlin.math.tan
 
 /** The area that a map opens on. It shows at least this much, whatever its shape. */
 data class MapCamera(val southWest: Coordinates, val northEast: Coordinates)
@@ -58,23 +54,6 @@ fun cameraAround(places: List<Coordinates>): MapCamera {
         ),
     )
 }
-
-/** The map data in the app has nothing for lower zooms. */
-internal const val LOWEST_ZOOM = 7.0
-
-/** The width and height of the whole world at zoom 0 in MapLibre. */
-private const val WORLD_DP = 512
-
-/** Whether a map of [widthDp] by [heightDp] can show all of it. */
-internal fun MapCamera.fitsIn(widthDp: Float, heightDp: Float): Boolean {
-    val world = WORLD_DP * 2.0.pow(LOWEST_ZOOM)
-    val width = (northEast.longitude - southWest.longitude) / 360 * world
-    val height = (mercatorY(northEast.latitude) - mercatorY(southWest.latitude)) / (2 * PI) * world
-    return width <= widthDp && height <= heightDp
-}
-
-/** The height of [latitude] on a map with the Web Mercator projection, on which the world is 2π wide. */
-private fun mercatorY(latitude: Double) = asinh(tan(Math.toRadians(latitude)))
 
 /** Further away than this, the user's position would leave the places around it too small to tell apart. */
 private const val NEAR_METRES = 2_000
