@@ -184,8 +184,19 @@ class TflClientTest {
             lines.associate { it.id to it.name },
         )
         assertEquals(1, requests.size)
-        assertEquals(listOf("dlr"), tfl.lines("940GZZDLCAN", TransportMode.DLR).map { it.id })
-        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun `the DLR is the line that its departures name, without a request`() = runBlocking {
+        val tfl = TflClient(respondingWith("arrivals-dlr"))
+        val departures = tfl.departures("940GZZDLCAN", TransportMode.DLR)
+        requests.clear()
+
+        assertEquals(
+            departures.flatMap { it.linesOf(TransportMode.DLR) }.distinct(),
+            tfl.lines("940GZZDLCAN", TransportMode.DLR),
+        )
+        assertEquals(emptyList<Any>(), requests)
     }
 
     @Test
