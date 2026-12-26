@@ -153,6 +153,17 @@ class LargeTextTest {
     }
 
     @Test
+    fun `a departure under two lines has a badge for each on the line of time`() {
+        val names = listOf("Metropolitan", "Hammersmith & City")
+        val departure = Departure(names, "Barking", emptyList(), Clock.System.now() + 7.minutes)
+        val texts = shown {
+            TimeLine(listOf(BoardState.Row(departure, 420, catchable = true)), TransportMode.TUBE, walkSeconds = 300)
+        }
+
+        assertTrue("${texts.keys}", texts.keys.containsAll(names))
+    }
+
+    @Test
     fun `a line of time can be shown however far away the stop is`() {
         val texts = shown { TimeLine(listOf(bus("73", 420, catchable = false)), TransportMode.BUS, walkSeconds = 5_000_000) }
 

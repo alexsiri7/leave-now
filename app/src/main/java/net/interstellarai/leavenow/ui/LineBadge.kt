@@ -108,12 +108,13 @@ internal fun LineBadge(line: String, mode: TransportMode, modifier: Modifier = M
     }
 }
 
-/** A badge for each of [lines], then what else there is to say, on as many rows as that needs. */
+/** A badge for each of [lines], as in [LineBadge], then what else there is to say, on as many rows as that needs. */
 @Composable
 internal fun LineBadges(
     lines: List<String>,
     mode: TransportMode,
     modifier: Modifier = Modifier,
+    hollow: Boolean = false,
     rest: @Composable FlowRowScope.() -> Unit = {},
 ) = FlowRow(
     modifier,
@@ -121,6 +122,6 @@ internal fun LineBadges(
     verticalArrangement = Arrangement.spacedBy(4.dp),
     itemVerticalAlignment = Alignment.CenterVertically,
 ) {
-    lines.forEach { LineBadge(it, mode) }
+    lines.forEach { LineBadge(it, mode, hollow = hollow) }
     rest()
 }
