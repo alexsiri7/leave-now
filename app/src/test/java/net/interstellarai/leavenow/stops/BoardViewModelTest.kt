@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.stops
 import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,7 +63,7 @@ class BoardViewModelTest {
     private val work = SavedStop("940GZZLUCYF", "Work", 51.5035, -0.0187, TransportMode.TUBE, null, 90)
     private val bus = departure(20)
 
-    private var answer: () -> List<Departure> = { listOf(bus) }
+    private var answer: suspend () -> List<Departure> = { listOf(bus) }
     private var location: LocationResult = LocationResult.Refused
     private var served: () -> List<Line> = { listOf(Line(TransportMode.BUS, "87", "87")) }
     private var locationReadings = 0
@@ -290,6 +291,25 @@ class BoardViewModelTest {
             assertEquals(BoardState.Walk.Known(stop.exactWalkSeconds!!), state.walk)
             showing.cancelAndJoin()
         }
+    }
+
+    @Test
+    fun `shown again after a failure, a stop keeps the failure until TfL answers`() = runTest {
+        val board = board()
+        val showing = show(board)
+        failWith(TflFailure.Unreachable)
+        wait(30)
+        showing.cancelAndJoin()
+
+        val reply = CompletableDeferred<List<Departure>>()
+        answer = { reply.await() }
+        show(board)
+        assertEquals(BoardState.Loaded(listOf(bus), start), board.state.value!!.loaded)
+        assertEquals(TflFailure.Unreachable, board.state.value!!.failure)
+
+        reply.complete(listOf(bus))
+        runCurrent()
+        assertNull(board.state.value!!.failure)
     }
 
     @Test
