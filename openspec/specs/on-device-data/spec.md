@@ -73,12 +73,18 @@ The database that holds saved stops SHALL be encrypted, with a key protected by 
 
 ### Requirement: Saved places are stored encrypted
 
-Saved places SHALL be stored encrypted in the same way as saved stops and excluded from backup. Adding them to the app MUST NOT change or lose any saved stop.
+Saved places SHALL be stored encrypted in the same database as saved stops and excluded from backup. The exception for a plain database does not cover them: while the phone cannot encrypt that database, the app MUST NOT save a place and SHALL say why. Adding them to the app MUST NOT change or lose any saved stop.
 
 #### Scenario: Updating from a version without saved places
 - GIVEN stops saved by a version of the app that had no saved places
 - WHEN the app is updated and a place is saved
 - THEN every saved stop is unchanged
+
+#### Scenario: Database is still plain
+- GIVEN a plain database of saved stops that the phone cannot convert
+- WHEN the user tries to save a place
+- THEN the app says that it cannot be stored safely and does not save it
+- AND the saved stops still work
 
 #### Scenario: Places cannot be unlocked
 - GIVEN saved places that the phone temporarily cannot unlock

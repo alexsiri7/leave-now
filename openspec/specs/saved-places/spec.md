@@ -8,7 +8,7 @@ Most trips start or end at the same few addresses. The user keeps them once, und
 
 ### Requirement: Keep addresses under a name
 
-The user SHALL be able to save any address, stop or place found by a search under a name of their own, change its name or its address, and remove it. Home and Work SHALL be offered by name before they are set. Names SHALL be unique among saved places, ignoring case. Saved places SHALL be separate from saved stops: they have no departures and MUST NOT appear as stops.
+The user SHALL be able to save any address, stop or place found by a search under a name of their own, change its name or its address, and remove it. Home and Work are fixed places: they SHALL be offered before they are set, MUST NOT be renamed, and are offered as not set again once removed. Names SHALL be unique among saved places, ignoring case, and no other place can be named Home or Work, set or not. Saved places SHALL be separate from saved stops: they have no departures and MUST NOT appear as stops.
 
 #### Scenario: Setting home
 - GIVEN Home has not been set
@@ -19,6 +19,11 @@ The user SHALL be able to save any address, stop or place found by a search unde
 - GIVEN Home and Work are set
 - WHEN the user saves an address as "Gym"
 - THEN Gym is listed with Home and Work
+
+#### Scenario: A name that is taken
+- GIVEN Work has not been set
+- WHEN the user tries to save another place as "work"
+- THEN the app says that the name is taken and saves nothing
 
 #### Scenario: Moving house
 - GIVEN Home is set

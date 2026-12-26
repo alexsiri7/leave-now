@@ -68,12 +68,17 @@ The user SHALL be able to plan a journey that leaves now, leaves at a chosen dat
 
 ### Requirement: Options are judged against the chosen time
 
-For a journey with a chosen time, each option SHALL show the clock time to leave, worked out with the user's own walk time and buffer, and the day when it is not today. With a leave time, an option that the user can only catch by leaving before it SHALL be marked as one they cannot catch. With an arrival time, an option that arrives after it SHALL be marked as late, and a journey that is only a walk SHALL be timed to arrive by it at the user's own pace.
+For a journey with a chosen time, each option SHALL show the clock time to leave, worked out with the user's own walk time and buffer, and the day when it is not today. A journey that is only a walk takes no buffer, because there is nothing to miss. An option whose time to leave has passed SHALL be marked as one the user cannot make, also while the results stay open. With a leave time, an option that the user can only catch by leaving before it SHALL be marked as one they cannot catch. With an arrival time, an option that arrives after it SHALL be marked as late, and a journey that is only a walk SHALL be timed to arrive by it at the user's own pace.
 
 #### Scenario: Too early to catch
 - GIVEN a leave time of 18:30 and an option whose first bus leaves at 18:36
 - WHEN the user's walk time and buffer come to 8 minutes
 - THEN the option is marked as one the user cannot catch
+
+#### Scenario: Time to leave has passed
+- GIVEN an arrival time of 09:00 today and an option whose first bus leaves at 08:32 and that arrives at 08:55
+- WHEN the user's walk time and buffer come to 6 minutes and it is 08:28
+- THEN the option is marked as one the user cannot make
 
 #### Scenario: Time to leave tomorrow
 - GIVEN an arrival time of 09:00 tomorrow and an option whose first bus leaves at 08:20
