@@ -30,13 +30,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.interstellarai.leavenow.R
 
+internal val mapButtonSize = 48.dp
+
 /** [description] is what a screen reader says for [icon]. */
 @Composable
 internal fun RoundMapButton(icon: Painter, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick,
-        modifier.size(48.dp),
+        modifier.size(mapButtonSize),
         shape = CircleShape,
         color = if (isSystemInDarkTheme()) colors.surfaceVariant else colors.surface,
         contentColor = colors.onSurface,
@@ -46,11 +48,14 @@ internal fun RoundMapButton(icon: Painter, description: String, onClick: () -> U
     }
 }
 
+/** How far a map goes on behind [MapPanel], so that it shows beside the round corners. */
+internal val mapBehindPanel = 28.dp
+
 /** Lies over the lower part of the map. */
 @Composable
 internal fun MapPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Surface(
     modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    shape = RoundedCornerShape(topStart = mapBehindPanel, topEnd = mapBehindPanel),
     shadowElevation = 12.dp,
 ) {
     Column(Modifier.padding(start = 20.dp, top = 10.dp, end = 20.dp, bottom = 20.dp)) {

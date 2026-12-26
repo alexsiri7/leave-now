@@ -36,7 +36,6 @@ class OnDeviceDataTest {
     fun stop() = phone.startAfresh()
 
     @Test
-    @ExpectedToFail("#63")
     fun homeScreen() {
         phone.openApp()
         // An exact walk time would leave the app no reason to ask for the walk.

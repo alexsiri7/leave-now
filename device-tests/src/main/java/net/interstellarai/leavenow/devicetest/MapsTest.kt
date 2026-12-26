@@ -40,7 +40,6 @@ class MapsTest {
     }
 
     @Test
-    @ExpectedToFail("#63")
     fun noNetwork() {
         // Before the app first opens, so that it cannot have stored a map from elsewhere.
         phone.useAirplaneMode()
@@ -48,11 +47,12 @@ class MapsTest {
         phone.loseNetwork()
         phone.restartApp()
 
-        phone.expectOnMap("streets", stopName) { map -> map.takeIf { it.isStreetMap() } }
+        phone.expectOnMap("streets around the stop", stopName) { map ->
+            map.takeIf { it.isStreetMap() && it.blob(Ink.RED) != null }
+        }
     }
 
     @Test
-    @ExpectedToFail("#63")
     fun aDaysUse() {
         phone.allowLocation()
         phone.setPosition(nearTestStop)
@@ -73,7 +73,6 @@ class MapsTest {
     private fun requestedHosts() = phone.requests().map { it.host }.toSet()
 
     @Test
-    @ExpectedToFail("#63")
     fun findingTheCredit() {
         openAppWithSavedStop()
         phone.expect(By.pkg(APP).desc(Redesign.map))
