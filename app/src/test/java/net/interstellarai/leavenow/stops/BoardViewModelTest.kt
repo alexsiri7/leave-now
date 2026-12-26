@@ -26,6 +26,7 @@ import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.settings.SettingsStore
 import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.StreetWalk
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
@@ -59,7 +60,14 @@ class BoardViewModelTest {
     private val bus = departure(20)
 
     private var answer: () -> List<Departure> = { listOf(bus) }
+    private var location: LocationResult = LocationResult.Refused
     private var locationReadings = 0
+
+    private val here = Coordinates(51.501, -0.1)
+    private var walkAnswer: () -> StreetWalk? = { StreetWalk(here, 290.0, emptyList()) }
+
+    /** Seconds since the start of the test. */
+    private val walkRequests = mutableListOf<Long>()
 
     /** Seconds since the start of the test. */
     private val requests = mutableListOf<Long>()
@@ -78,7 +86,11 @@ class BoardViewModelTest {
         },
         readLocation = {
             locationReadings++
-            LocationResult.Refused
+            location
+        },
+        StreetWalks { _, _ ->
+            walkRequests += currentTime / 1000
+            walkAnswer()
         },
         settings,
         now = { start + (currentTime / 1000).seconds },
@@ -158,18 +170,56 @@ class BoardViewModelTest {
     }
 
     @Test
-    fun `location is read once per showing, and never for an exact walk time`() = runTest {
+    fun `location is read once per showing, also for an exact walk time`() = runTest {
         val board = board()
         show(board, home).cancelAndJoin()
-        assertEquals(0, locationReadings)
+        assertEquals(1, locationReadings)
 
         val showing = show(board, work)
         wait(100)
-        assertEquals(1, locationReadings)
+        assertEquals(2, locationReadings)
 
         showing.cancelAndJoin()
         show(board, work)
-        assertEquals(2, locationReadings)
+        assertEquals(3, locationReadings)
+        assertEquals("the walk was asked for without a position", emptyList<Long>(), walkRequests)
+    }
+
+    private val measured = home.copy(exactWalkSeconds = null)
+
+    @Test
+    fun `until TfL gives the walk, the board has its departures and an estimate`() = runTest {
+        location = LocationResult.Found(here)
+        walkAnswer = { throw TflException(TflFailure.Unreachable) }
+        val board = board()
+        show(board, measured)
+
+        val state = board.state.value!!
+        assertEquals(listOf(bus), state.loaded!!.departures)
+        assertNull(state.failure)
+        // 111.19 m in a straight line, 139 m by street.
+        assertEquals(BoardState.Walk.Known(96), state.walk)
+
+        wait(5)
+        walkAnswer = { StreetWalk(here, 290.0, emptyList()) }
+        wait(100)
+        assertEquals(listOf(0L, 5L, 15L), walkRequests)
+        assertEquals(BoardState.Walk.Known(200), board.state.value!!.walk)
+    }
+
+    @Test
+    fun `when TfL has no walk, it is not asked again until the stop is shown again`() = runTest {
+        location = LocationResult.Found(here)
+        walkAnswer = { null }
+        val board = board()
+        val showing = show(board, measured)
+        wait(1000)
+        assertEquals(listOf(0L), walkRequests)
+        assertEquals(BoardState.Walk.Known(96), board.state.value!!.walk)
+
+        showing.cancelAndJoin()
+        show(board, measured)
+        assertEquals(2, walkRequests.size)
     }
 
     @Test
@@ -245,7 +295,7 @@ class BoardViewModelTest {
         run { stops, store ->
             // 111.19 m in a straight line, 139 m by street: 80 s at 1.75 m/s and 96 s at 1.45 m/s.
             val location = LocationResult.Found(Coordinates(stop.latitude + 0.001, stop.longitude))
-            val board = BoardViewModel({ _, _ -> emptyList() }, { location }, store.settings)
+            val board = BoardViewModel({ _, _ -> emptyList() }, { location }, StreetWalks { _, _ -> null }, store.settings)
             val showing = launch { board.show(stops.observeAll().first().single()) }
 
             val state = withTimeout(10_000) {

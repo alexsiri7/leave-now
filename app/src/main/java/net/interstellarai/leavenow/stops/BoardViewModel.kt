@@ -21,6 +21,7 @@ import kotlin.time.Instant
 class BoardViewModel(
     private val loadDepartures: suspend (naptanId: String, mode: TransportMode) -> List<Departure>,
     private val readLocation: suspend () -> LocationResult,
+    private val streetWalks: StreetWalks,
     private val settings: Flow<Settings>,
     private val now: () -> Instant = Clock.System::now,
 ) : ViewModel() {
@@ -36,11 +37,14 @@ class BoardViewModel(
             shown?.showing(stop)?.copy(failure = null, location = null) ?: BoardState(stop)
         }
         launch { settings.collect { latest -> updateBoard { it.copy(settings = latest) } } }
-        if (stop.exactWalkSeconds == null) {
-            launch {
-                val location = readLocation()
-                updateBoard { it.copy(location = location) }
-            }
+        launch {
+            streetWalks.state.collect { walks -> updateBoard { it.copy(streetWalk = walks[stop.naptanId]) } }
+        }
+        launch {
+            // Also for a stop with an exact walk time, because the map shows the walk.
+            val location = readLocation()
+            updateBoard { it.copy(location = location) }
+            if (location is LocationResult.Found) streetWalks.read(stop, location.coordinates)
         }
         keepRefreshing { load(stop) }
     }

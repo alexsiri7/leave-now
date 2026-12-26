@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
                     app.tfl::departures,
                     app.tfl::requestsInLastMinute,
                     app::readLocation,
+                    app.streetWalks.state,
                     app.settings.settings,
                 )
             }
@@ -67,7 +68,9 @@ class MainActivity : ComponentActivity() {
 
     private val board: BoardViewModel by viewModels {
         viewModelFactory {
-            initializer { BoardViewModel(app.tfl::departures, app::readLocation, app.settings.settings) }
+            initializer {
+                BoardViewModel(app.tfl::departures, app::readLocation, app.streetWalks, app.settings.settings)
+            }
         }
     }
 

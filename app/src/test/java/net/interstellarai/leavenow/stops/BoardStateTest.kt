@@ -7,9 +7,11 @@ import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.BoardState.ToLeave
 import net.interstellarai.leavenow.stops.BoardState.Walk
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.StreetWalk
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -175,5 +177,54 @@ class BoardStateTest {
         )) {
             assertEquals(BoardState(other), board.showing(other))
         }
+    }
+
+    private val corner = Coordinates(51.501, -0.0995)
+    private val streetWalk = StreetWalk(nearby.coordinates, metres = 290.0, listOf(corner, Coordinates(51.5001, -0.0995)))
+
+    @Test
+    fun `a street distance is used as it is, but not in place of an exact walk time`() {
+        val board = board(stop = measured).copy(location = nearby, streetWalk = streetWalk)
+
+        assertEquals(Walk.Known(200 + 30), board.walk)
+        assertEquals(Walk.Known(200), board.copy(stop = exact).walk)
+    }
+
+    @Test
+    fun `a street walk counts only within 50 metres of where it starts`() {
+        fun boardAt(latitude: Double) = board(stop = measured)
+            .copy(location = LocationResult.Found(Coordinates(latitude, -0.1)), streetWalk = streetWalk)
+
+        // 44 m and 56 m further north.
+        assertEquals(Walk.Known(200 + 30), boardAt(51.5014).walk)
+        assertEquals(Walk.Known(144 + 30), boardAt(51.5015).walk)
+        assertEquals(false, boardAt(51.5015).drawnWalk?.followsStreets)
+    }
+
+    @Test
+    fun `the walk drawn joins the user to the stop, straight unless TfL gives its path`() {
+        val board = board().copy(location = nearby)
+        val stop = Coordinates(51.5, -0.1)
+        val straight = BoardState.DrawnWalk(listOf(nearby.coordinates, stop), followsStreets = false)
+
+        assertEquals(straight, board.drawnWalk)
+        assertEquals(straight, board.copy(streetWalk = streetWalk.copy(path = emptyList())).drawnWalk)
+        assertEquals(
+            BoardState.DrawnWalk(listOf(nearby.coordinates) + streetWalk.path + stop, followsStreets = true),
+            board.copy(streetWalk = streetWalk).drawnWalk,
+        )
+        assertNull(board.copy(location = LocationResult.Refused, streetWalk = streetWalk).drawnWalk)
+    }
+
+    @Test
+    fun `only a departure that can be caught has minutes to leave`() {
+        val board = board(
+            departure(259.seconds),
+            departure(260.seconds),
+            departure(10.minutes),
+            departure(10.minutes, Departure.Status.Cancelled),
+        )
+
+        assertEquals(listOf(null, 0L, 5L, null), board.rows(now).map { it.minutesToLeave })
     }
 }

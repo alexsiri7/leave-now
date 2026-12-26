@@ -51,3 +51,6 @@ fun savedStopWalkSeconds(
 /** Whether the user can still walk to a departure that is [timeLeft] away. */
 fun isCatchable(timeLeft: Duration, walkSeconds: Int, bufferSeconds: Int): Boolean =
     timeLeft >= walkSeconds.seconds + bufferSeconds.seconds
+
+/** Rounded up, like the walk time itself. */
+internal fun wholeMinutes(walkSeconds: Int): Int = (walkSeconds + 59) / 60

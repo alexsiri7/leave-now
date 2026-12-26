@@ -21,7 +21,18 @@ internal data class MarkerLabel(val badge: String, val badgeColours: LineColours
     val imageId get() = toString()
 }
 
-data class MapLine(val path: List<Coordinates>, val colour: Color, val dashed: Boolean = false)
+data class MapLine(val path: List<Coordinates>, val colour: Color, val look: Look) {
+    enum class Look {
+        /** A ride along its path. */
+        Solid,
+
+        /** A walk along the streets. */
+        Dots,
+
+        /** A straight line in place of a path that is not known. */
+        Dashes,
+    }
+}
 
 private val centralLondon = Coordinates(51.5074, -0.1278)
 
@@ -72,7 +83,7 @@ internal fun linesGeoJson(lines: List<MapLine>): FeatureCollection = FeatureColl
     lines.map { line ->
         Feature.fromGeometry(LineString.fromLngLats(line.path.map { it.toPoint() })).apply {
             addStringProperty(COLOUR, line.colour.toCss())
-            addBooleanProperty(DASHED, line.dashed)
+            addStringProperty(LOOK, line.look.name)
         }
     },
 )

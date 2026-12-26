@@ -48,11 +48,11 @@ class MapContentTest {
         assertEquals(
             Json.parseToJsonElement(
                 """{"type": "FeatureCollection", "features": [{"type": "Feature",
-                    "properties": {"colour": "#000000", "dashed": true},
+                    "properties": {"colour": "#000000", "look": "Dashes"},
                     "geometry": {"type": "LineString", "coordinates": [[-0.1058, 51.5322], [-0.0209, 51.5051]]}}]}""",
             ),
             Json.parseToJsonElement(
-                linesGeoJson(listOf(MapLine(listOf(angel, canaryWharf), Color.Black, dashed = true))).toJson(),
+                linesGeoJson(listOf(MapLine(listOf(angel, canaryWharf), Color.Black, MapLine.Look.Dashes))).toJson(),
             ),
         )
     }
