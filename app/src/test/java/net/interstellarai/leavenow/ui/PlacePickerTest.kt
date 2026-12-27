@@ -1,6 +1,8 @@
 package net.interstellarai.leavenow.ui
 
 import android.app.Application
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -18,6 +20,7 @@ import net.interstellarai.leavenow.journey.Place
 import net.interstellarai.leavenow.journey.PlaceSearch
 import net.interstellarai.leavenow.journey.PlanningStatus
 import net.interstellarai.leavenow.journey.Screen
+import net.interstellarai.leavenow.journey.TimeForm
 import net.interstellarai.leavenow.journey.Trip
 import net.interstellarai.leavenow.journey.briskSettings
 import net.interstellarai.leavenow.location.Coordinates
@@ -28,6 +31,7 @@ import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedPlaces
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.AddressResult
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.StopService
@@ -182,6 +186,35 @@ class PlacePickerTest {
             string(R.string.settings_title),
         )
         assertTrue("$texts", texts.containsAll(expected))
+    }
+
+    @Test
+    fun `back leaves the app from the opening screen, but clears a search first`() {
+        fun takesBack(screen: Screen): Boolean {
+            lateinit var dispatcher: OnBackPressedDispatcher
+            shown {
+                dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+                Journey(JourneyState(screen = screen))
+            }
+            return dispatcher.hasEnabledCallbacks()
+        }
+
+        assertFalse(takesBack(Screen.GetTo()))
+        assertTrue(takesBack(Screen.GetTo(query = "High Street")))
+        assertTrue(takesBack(Screen.GetTo(search = PlaceSearch(Lookup.Found(listOf(stop)), failed))))
+        assertTrue(takesBack(picking))
+    }
+
+    @Test
+    fun `when the time has to be changed first, it can be changed where the app says so`() {
+        val time = TimeForm(ChosenTime.Kind.LeaveAt, "22/12/2026", "07:30")
+        val asking = picking.copy(trip = picking.trip.copy(time = time))
+        fun canChangeTime(screen: Screen) =
+            string(R.string.journey_time) in
+                shown { Journey(JourneyState(screen = screen, status = PlanningStatus.TimePassed)) }
+
+        assertFalse(canChangeTime(asking))
+        assertTrue(canChangeTime(asking.copy(asksForTime = true)))
     }
 
     @Test

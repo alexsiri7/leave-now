@@ -880,6 +880,46 @@ class JourneyViewModelTest {
         assertEquals(Screen.GetTo(TimeForm(ChosenTime.Kind.LeaveAt, "22/12/2026", "10:00")), journey.screen)
     }
 
+    @Test
+    fun `typing or starting another search while TfL is asked drops the answer, and keeps the time`() = runTest(main) {
+        fun JourneyViewModel.typeMuseum() = changeQuery("Museum")
+        for ((typedBefore, next) in listOf<Pair<Boolean, JourneyViewModel.() -> Unit>>(
+            false to { typeMuseum() },
+            true to { search() },
+        )) {
+            val journey = viewModel()
+            journey.chooseTimeKind(ChosenTime.Kind.LeaveAt)
+            journey.changeTime("09:00")
+            if (typedBefore) journey.typeMuseum()
+            journey.choosePlace(tower)
+            journey.next()
+            runCurrent()
+
+            assertNull(journey.status)
+            val opening = journey.screen as Screen.GetTo
+            assertEquals("Museum" to "09:00", opening.query to opening.time.time)
+        }
+    }
+
+    @Test
+    fun `choosing another place while TfL is asked plans only to that one`() = runTest(main) {
+        val found = answer
+        // The answer for the first place would come last.
+        answer = { url ->
+            if (url.segments.last().startsWith("51.507800")) delay(10.seconds)
+            found(url)
+        }
+        val journey = viewModel()
+        journey.choosePlace(tower)
+        runCurrent()
+        journey.choosePlace(museum)
+        advanceTimeBy(11.seconds)
+        runCurrent()
+
+        assertEquals(2, requests.size)
+        assertEquals(museum, journey.results.trip.to)
+    }
+
     private val mockLane = Coordinates(51.4613, -0.1157)
     private val home = SavedPlace("home", "Home", "12 EXAMPLE ROAD", 51.5402, -0.1431)
     private val gym = SavedPlace("1", "Gym", "34 SAMPLE STREET", 51.5457, -0.0553)

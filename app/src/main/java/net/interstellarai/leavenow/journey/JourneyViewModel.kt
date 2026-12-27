@@ -87,7 +87,11 @@ class JourneyViewModel(
         show(PickPlace(results, results.trip, end))
     }
 
-    fun changeQuery(query: String) = updateScreen<Searching> { it.with(query = query) }
+    fun changeQuery(query: String) {
+        // The journey under way would take the place of the search that is being typed.
+        dropPlanning()
+        updateScreen<Searching> { it.with(query = query) }
+    }
 
     fun search() {
         val query = (state.value.screen as? Searching)?.query?.trim()
