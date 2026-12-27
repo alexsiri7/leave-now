@@ -68,6 +68,7 @@ import net.interstellarai.leavenow.stops.TitleWithBack
 import net.interstellarai.leavenow.stops.clockTime
 import net.interstellarai.leavenow.stops.details
 import net.interstellarai.leavenow.stops.label
+import net.interstellarai.leavenow.stops.whyNoTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.LineStatus
@@ -388,11 +389,8 @@ private fun WhenToLeave(option: JourneyOption, now: Instant) {
 
 /** Why there is no time to leave for the departure that TfL chose. */
 @StringRes
-private fun JourneyOption.Transit.problem(now: Instant): Int? = when (tflChoice?.status) {
-    Departure.Status.Cancelled -> R.string.board_cancelled
-    Departure.Status.NoEstimate -> R.string.board_no_estimate
-    Departure.Status.Expected, null -> R.string.journey_too_late.takeUnless { isTflChoiceCatchable(now) }
-}
+private fun JourneyOption.Transit.problem(now: Instant): Int? =
+    tflChoice?.status?.whyNoTime ?: R.string.journey_too_late.takeUnless { isTflChoiceCatchable(now) }
 
 @Composable
 private fun Times(option: JourneyOption) {

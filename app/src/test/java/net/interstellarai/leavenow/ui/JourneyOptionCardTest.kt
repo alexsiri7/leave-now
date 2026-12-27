@@ -86,6 +86,9 @@ class JourneyOptionCardTest {
         assertEquals(emptyList<AlarmSession>(), alarms)
     }
 
+    /** A time on its own, such as `1:11 PM`. */
+    private val clockTime = Regex("""\d{1,2}:\d{2}\D*""")
+
     /** TfL chose the Mildmay train in 12 minutes, which is now [tfls] away. */
     private fun shownWithTrains(tfls: Duration, status: Departure.Status, other: Duration? = null): List<String> {
         val now = Clock.System.now() - 30.seconds
@@ -113,7 +116,19 @@ class JourneyOptionCardTest {
 
         assertTrue("$texts", texts.containsAll(listOf("Leave in 11 min", "3 min earlier than TfL")))
         assertTrue("$texts", texts.any { it.startsWith("Planned arrival") })
+        assertTrue("$texts", texts.any(clockTime::matches))
         assertTrue("$texts", texts.none { " – " in it })
+    }
+
+    @Test
+    fun `only with TfL's train on time does an option say when the journey starts and ends`() {
+        val onTime = shownWithTrains(tfls = 12.minutes, Departure.Status.Expected)
+        assertTrue("$onTime", onTime.any { " – " in it })
+        assertTrue("$onTime", onTime.none { it.startsWith("Planned arrival") })
+
+        val early = shownWithTrains(tfls = 10.minutes, Departure.Status.Expected)
+        assertTrue("$early", early.none { " – " in it })
+        assertTrue("$early", early.any { it.startsWith("Planned arrival") })
     }
 
     @Test
@@ -127,7 +142,7 @@ class JourneyOptionCardTest {
 
             assertTrue("$texts", text in texts)
             assertTrue("$texts", texts.any { it.startsWith("Planned arrival") })
-            assertTrue("$texts", texts.none { it.startsWith("Leave") || " – " in it })
+            assertTrue("$texts", texts.none { it.startsWith("Leave") || " – " in it || clockTime.matches(it) })
         }
     }
 }
