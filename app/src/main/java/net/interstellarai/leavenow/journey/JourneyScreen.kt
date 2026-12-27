@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,14 +65,17 @@ import net.interstellarai.leavenow.map.LondonMap
 import net.interstellarai.leavenow.map.cameraAround
 import net.interstellarai.leavenow.stops.Failure
 import net.interstellarai.leavenow.stops.Field
+import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.Freshness
 import net.interstellarai.leavenow.stops.LeaveInButton
-import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.stops.RemoveButton
+import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SearchField
 import net.interstellarai.leavenow.stops.StopRow
 import net.interstellarai.leavenow.stops.Title
 import net.interstellarai.leavenow.stops.TitleWithBack
 import net.interstellarai.leavenow.stops.clockTime
+import net.interstellarai.leavenow.stops.fixed
 import net.interstellarai.leavenow.stops.label
 import net.interstellarai.leavenow.stops.weekdayAndDate
 import net.interstellarai.leavenow.stops.whyNoTime
@@ -114,7 +119,9 @@ fun JourneyScreen(
     Column(modifier.fillMaxSize().then(margins), Arrangement.spacedBy(12.dp)) {
         when (val screen = state.screen) {
             is Screen.Endpoints -> Endpoints(screen, viewModel, onOpenSettings)
-            is Screen.PickPlace -> PickPlace(screen, state.savedStops, viewModel)
+            is Screen.PickPlace -> PickPlace(screen, state, viewModel)
+            is Screen.FindAddress -> FindAddress(screen, viewModel)
+            is Screen.EditPlace -> EditPlace(screen, viewModel)
             is Screen.Results -> Results(screen, state.options(screen), viewModel, onOpenSettings, onStartAlarm)
             null -> Unit
         }
@@ -215,13 +222,123 @@ private fun label(place: Place?) = when (place) {
 }
 
 @Composable
-private fun ColumnScope.PickPlace(screen: Screen.PickPlace, savedStops: List<SavedStop>, viewModel: JourneyViewModel) {
+private fun ColumnScope.PickPlace(screen: Screen.PickPlace, state: JourneyState, viewModel: JourneyViewModel) {
     val title = when (screen.end) {
         End.From -> R.string.journey_from
         End.To -> R.string.journey_to
     }
-    val keyboard = LocalSoftwareKeyboardController.current
     TitleWithBack(stringResource(title), viewModel::back)
+    Search(
+        screen,
+        viewModel,
+        onChoose = { name, _, coordinates -> viewModel.choosePlace(Place.Named(name, coordinates)) },
+        beforeSearch = {
+            item {
+                StopRow(stringResource(R.string.journey_current_location), emptyList()) {
+                    viewModel.choosePlace(Place.CurrentLocation)
+                }
+            }
+            savedPlaces(state, viewModel)
+            items(state.savedStops) { stop ->
+                StopRow(stop.name, listOf(stringResource(stop.mode.label))) {
+                    viewModel.choosePlace(Place.Named(stop.name, Coordinates(stop.latitude, stop.longitude)))
+                }
+            }
+        },
+    )
+}
+
+/** Not even Home and Work until they are read, because they could be taken for not set. */
+private fun LazyListScope.savedPlaces(state: JourneyState, viewModel: JourneyViewModel) {
+    if (state.savedPlacesLocked) {
+        item { Text(stringResource(R.string.places_locked), Modifier.padding(vertical = 12.dp)) }
+        return
+    }
+    val places = state.savedPlaces ?: return
+    items(FixedPlace.entries) { fixed ->
+        val place = places.find { it.fixed == fixed }
+        if (place != null) {
+            SavedPlaceRow(place, viewModel)
+        } else {
+            StopRow(fixed.title, listOf(stringResource(R.string.place_not_set))) { viewModel.chooseFixed(fixed) }
+        }
+    }
+    items(places.filter { it.fixed == null }) { SavedPlaceRow(it, viewModel) }
+    item { StopRow(stringResource(R.string.place_add), emptyList(), onClick = viewModel::addPlace) }
+}
+
+@Composable
+private fun SavedPlaceRow(place: SavedPlace, viewModel: JourneyViewModel) = StopRow(
+    place.name,
+    listOf(place.address),
+    action = {
+        IconButton({ viewModel.editPlace(place) }) {
+            Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.place_edit, place.name))
+        }
+    },
+) { viewModel.choosePlace(place.toPlace()) }
+
+@Composable
+private fun ColumnScope.FindAddress(screen: Screen.FindAddress, viewModel: JourneyViewModel) {
+    val name = screen.fixed?.title ?: (screen.parent as? Screen.EditPlace)?.takeIf { it.isSaved }?.place?.name
+    val title = name?.let { stringResource(R.string.place_address_of, it) }
+    TitleWithBack(title ?: stringResource(R.string.place_address_of_new), viewModel::back)
+    Search(screen, viewModel, onChoose = { _, address, coordinates -> viewModel.chooseAddress(address, coordinates) })
+    if (screen.isRefused) NotEncrypted()
+}
+
+@Composable
+private fun NotEncrypted() =
+    Text(stringResource(R.string.place_not_encrypted), color = MaterialTheme.colorScheme.error)
+
+@Composable
+private fun EditPlace(screen: Screen.EditPlace, viewModel: JourneyViewModel) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+        val title = if (screen.isSaved) {
+            stringResource(R.string.place_edit, screen.place.name)
+        } else {
+            stringResource(R.string.place_add)
+        }
+        TitleWithBack(title, viewModel::back)
+        if (screen.place.fixed == null) {
+            Field(
+                value = screen.name,
+                onValueChange = viewModel::changeName,
+                label = stringResource(R.string.name_label),
+                error = when (screen.problem) {
+                    Screen.EditPlace.Problem.NameMissing -> stringResource(R.string.name_error)
+                    Screen.EditPlace.Problem.NameTaken -> stringResource(R.string.place_name_taken)
+                    Screen.EditPlace.Problem.NotEncrypted, null -> null
+                },
+            )
+        }
+        Text(screen.place.address)
+        TextButton(viewModel::changeAddress) { Text(stringResource(R.string.place_change_address)) }
+        if (screen.problem == Screen.EditPlace.Problem.NotEncrypted) NotEncrypted()
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button({
+                // It could cover why the place was not saved.
+                keyboard?.hide()
+                viewModel.savePlace()
+            }) { Text(stringResource(R.string.save)) }
+            if (screen.isSaved) RemoveButton(stringResource(R.string.place_remove_question), viewModel::removePlace)
+        }
+    }
+}
+
+/**
+ * The field and what was found. [onChoose] gets the name of the place alone, then with its locality, which tells it from
+ * others of that name.
+ */
+@Composable
+private fun ColumnScope.Search(
+    screen: Screen.Searching,
+    viewModel: JourneyViewModel,
+    onChoose: (name: String, address: String, coordinates: Coordinates) -> Unit,
+    beforeSearch: LazyListScope.() -> Unit = {},
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
     SearchField(
         screen.query,
         viewModel::changeQuery,
@@ -235,28 +352,20 @@ private fun ColumnScope.PickPlace(screen: Screen.PickPlace, savedStops: List<Sav
     val search = screen.search
     LazyColumn(Modifier.weight(1f, fill = false)) {
         if (search == null) {
-            item {
-                StopRow(stringResource(R.string.journey_current_location), emptyList()) {
-                    viewModel.choosePlace(Place.CurrentLocation)
-                }
-            }
-            items(savedStops) { stop ->
-                StopRow(stop.name, listOf(stringResource(stop.mode.label))) {
-                    viewModel.choosePlace(Place.Named(stop.name, Coordinates(stop.latitude, stop.longitude)))
-                }
-            }
+            beforeSearch()
         } else if (search.stops != null) {
             // Not before the stops, which would push them down.
             items(search.stops.found()) { stop ->
                 val whereabouts = stop.coordinates?.takeIf { search.readsLikeAnother(stop) }?.let { whereabouts(it) }
                 val towards = stop.towards?.let { stringResource(R.string.towards, it) }
                 StopRow(stop.name, listOfNotNull(stop.service.label(), towards, whereabouts)) {
-                    stop.coordinates?.let { viewModel.choosePlace(Place.Named(stop.name, it)) }
+                    stop.coordinates?.let { onChoose(stop.name, stop.name, it) }
                 }
             }
             items(search.addresses.found()) { address ->
                 StopRow(address.name, address.details()) {
-                    viewModel.choosePlace(Place.Named(address.name, address.coordinates))
+                    val nameAndLocality = listOfNotNull(address.name, address.locality).joinToString()
+                    onChoose(address.name, nameAndLocality, address.coordinates)
                 }
             }
         }
@@ -322,7 +431,7 @@ private fun SearchStatus(search: PlaceSearch) {
         Failure(addresses.failure)
     }
     if (stops?.isEmpty == true && addresses?.isEmpty == true) Text(stringResource(R.string.search_nothing_found))
-    if (stops == null || addresses == null) CircularProgressIndicator()
+    if (!search.isFinished) CircularProgressIndicator()
 }
 
 @Composable

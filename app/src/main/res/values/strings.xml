@@ -158,6 +158,17 @@
     <string name="journey_under_a_minute_earlier">Less than 1 min earlier than TfL</string>
     <string name="journey_no_earlier">No earlier departure that you can catch.</string>
 
+    <string name="place_not_set">Not set</string>
+    <string name="place_add">Add place</string>
+    <string name="place_edit">Edit %s</string>
+    <string name="place_address_of">Address of %s</string>
+    <string name="place_address_of_new">Address of the new place</string>
+    <string name="place_change_address">Change address</string>
+    <string name="place_remove_question">Remove this place?</string>
+    <string name="place_name_taken">That name is taken. Choose another.</string>
+    <string name="place_not_encrypted">This phone cannot store places safely, because it could not encrypt the app\'s data. This place was not saved. Close the app and open it again to retry.</string>
+    <string name="places_locked">This phone could not read your saved places. Nothing was deleted. Close the app and open it again to retry.</string>
+
     <string name="search_label">Stop or station name</string>
     <string name="search">Search</string>
     <string name="search_no_matches">No stops found.</string>

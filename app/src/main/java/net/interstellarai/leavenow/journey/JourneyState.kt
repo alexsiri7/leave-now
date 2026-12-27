@@ -2,6 +2,8 @@ package net.interstellarai.leavenow.journey
 
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
+import net.interstellarai.leavenow.stops.FixedPlace
+import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
@@ -18,6 +20,10 @@ import java.util.Locale
 data class JourneyState(
     val savedStops: List<SavedStop> = emptyList(),
     /** Null until read. */
+    val savedPlaces: List<SavedPlace>? = null,
+    /** Whether the database that holds them could not be unlocked. */
+    val savedPlacesLocked: Boolean = false,
+    /** Null until read. */
     val settings: Settings? = null,
     /** Null while journey planning is closed. */
     val screen: Screen? = null,
@@ -33,7 +39,12 @@ enum class End { From, To }
 sealed interface Place {
     data object CurrentLocation : Place
 
-    data class Named(val name: String, val coordinates: Coordinates) : Place
+    data class Named(
+        val name: String,
+        val coordinates: Coordinates,
+        /** The ID of the [SavedPlace] that it is, if any. */
+        val savedId: String? = null,
+    ) : Place
 }
 
 /** When to travel, as the user enters it. [date] and [time] are London's, and count only with a [kind]. */
@@ -57,6 +68,8 @@ data class TimeForm(
 internal val enteredDate = DateTimeFormatter.ofPattern("d/M/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 private val enteredTime = DateTimeFormatter.ofPattern("H:mm", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 
+internal fun SavedPlace.toPlace() = Place.Named(name, Coordinates(latitude, longitude), savedId = id)
+
 /** One search, of stops and of addresses. Each is null until TfL answers. */
 data class PlaceSearch(
     private val stopsFound: Lookup<StopSearchResult>? = null,
@@ -79,6 +92,9 @@ data class PlaceSearch(
     } else {
         addressesFound
     }
+
+    /** Whether TfL answered both, or failed to. */
+    val isFinished get() = stops != null && addresses != null
 
     /** Whether only its position tells [stop] from another of the [stops]. */
     fun readsLikeAnother(stop: StopSearchResult) =
@@ -116,6 +132,12 @@ sealed interface Screen {
             End.To -> copy(to = place, status = Status.Idle)
         }
 
+        /** After the saved place with this [id] became [place], or null once it is removed. */
+        fun withSaved(id: String, place: Place?): Endpoints {
+            fun Place?.updated() = if (this is Place.Named && savedId == id) place else this
+            return copy(from = from.updated(), to = to.updated())
+        }
+
         sealed interface Status {
             data object Idle : Status
             data object Planning : Status
@@ -128,13 +150,53 @@ sealed interface Screen {
         }
     }
 
+    /** One where the user can search for a stop or an address. */
+    sealed interface Searching : Screen {
+        val query: String
+
+        /** Null until the user searches. */
+        val search: PlaceSearch?
+
+        fun with(query: String = this.query, search: PlaceSearch? = this.search): Searching
+    }
+
     data class PickPlace(
         override val parent: Endpoints,
         val end: End,
-        val query: String = "",
-        /** Null until the user searches. */
-        val search: PlaceSearch? = null,
-    ) : Screen
+        override val query: String = "",
+        override val search: PlaceSearch? = null,
+    ) : Searching {
+        override fun with(query: String, search: PlaceSearch?) = copy(query = query, search = search)
+    }
+
+    /** For the address of a saved place. */
+    data class FindAddress(
+        override val parent: Screen,
+        /** Where the user goes on once the place is saved. */
+        val picking: PickPlace,
+        /** The place to save with the address as soon as it is chosen, for the end being picked. */
+        val fixed: FixedPlace? = null,
+        override val query: String = "",
+        override val search: PlaceSearch? = null,
+        /** Whether [fixed] could not be saved, because the database is not encrypted. */
+        val isRefused: Boolean = false,
+    ) : Searching {
+        override fun with(query: String, search: PlaceSearch?) = copy(query = query, search = search)
+    }
+
+    data class EditPlace(
+        override val parent: Screen,
+        /** Where the user goes on once the place is saved or removed. */
+        val picking: PickPlace,
+        /** With the address on the screen, but its name from before it was edited. */
+        val place: SavedPlace,
+        /** Whether it is in the database, in whatever form. */
+        val isSaved: Boolean,
+        val name: String = place.name,
+        val problem: Problem? = null,
+    ) : Screen {
+        enum class Problem { NameMissing, NameTaken, NotEncrypted }
+    }
 
     data class Results(
         override val parent: Endpoints,

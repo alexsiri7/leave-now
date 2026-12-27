@@ -22,6 +22,8 @@ import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.stops.Board
 import net.interstellarai.leavenow.stops.BoardViewModel
 import net.interstellarai.leavenow.stops.BootClockTime
+import net.interstellarai.leavenow.stops.PlacesInMemory
+import net.interstellarai.leavenow.stops.SavedPlaces
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.stops.SavedStopDao
 import net.interstellarai.leavenow.stops.StreetWalks
@@ -114,7 +116,12 @@ class LineStatusOnScreensTest {
             },
         )
         val journey = JourneyViewModel(
-            TflClient(engine), { LocationResult.Refused }, flowOf(briskSettings), flowOf(emptyList()), statuses,
+            TflClient(engine),
+            { LocationResult.Refused },
+            flowOf(briskSettings),
+            flowOf(emptyList()),
+            SavedPlaces(PlacesInMemory()) { true },
+            statuses,
         )
         journey.open()
         for (end in End.entries) {

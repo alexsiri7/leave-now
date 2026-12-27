@@ -100,7 +100,14 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val savedStops = stops.state.map { it.savedStops.orEmpty() }
-                JourneyViewModel(app.tfl, app::readLocation, app.settings.settings, savedStops, app.lineStatuses)
+                JourneyViewModel(
+                    app.tfl,
+                    app::readLocation,
+                    app.settings.settings,
+                    savedStops,
+                    app.savedPlaces,
+                    app.lineStatuses,
+                )
             }
         }
     }

@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -179,7 +180,7 @@ private fun Edit(screen: Screen.Edit, viewModel: StopsViewModel) {
         EditFields(screen, viewModel)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(viewModel::save) { Text(stringResource(R.string.save)) }
-            if (isSaved) RemoveButton(viewModel::remove)
+            if (isSaved) RemoveButton(stringResource(R.string.remove_question), viewModel::remove)
         }
     }
 }
@@ -217,13 +218,13 @@ private fun EditFields(screen: Screen.Edit, viewModel: StopsViewModel) {
 }
 
 @Composable
-private fun RemoveButton(onRemove: () -> Unit) {
+internal fun RemoveButton(question: String, onRemove: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     TextButton({ confirming = true }) { Text(stringResource(R.string.remove)) }
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.remove_question)) },
+            title = { Text(question) },
             confirmButton = { TextButton(onRemove) { Text(stringResource(R.string.remove)) } },
             dismissButton = {
                 TextButton({ confirming = false }) { Text(stringResource(R.string.cancel)) }
@@ -253,10 +254,18 @@ internal fun Field(
 }
 
 @Composable
-internal fun StopRow(name: String, details: List<String>, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp)) {
-        Text(name, style = MaterialTheme.typography.titleMedium)
-        if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+internal fun StopRow(
+    name: String,
+    details: List<String>,
+    action: @Composable () -> Unit = {},
+    onClick: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).clickable(onClick = onClick).padding(vertical = 12.dp)) {
+            Text(name, style = MaterialTheme.typography.titleMedium)
+            if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+        }
+        action()
     }
     HorizontalDivider()
 }
