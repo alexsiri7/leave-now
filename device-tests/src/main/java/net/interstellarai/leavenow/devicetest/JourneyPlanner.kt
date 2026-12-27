@@ -21,6 +21,8 @@ object PlannerWords {
     const val ADD_PLACE = "Add place"
     const val CHANGE_ADDRESS = "Change address"
 
+    val plannedFor: Pattern = Pattern.compile("(Leaving|Arriving) .*")
+
     fun editPlace(name: String) = "Edit $name"
 
     /** About addresses too, so not only that there are no stops. */
@@ -187,6 +189,8 @@ class JourneyPlanner(private val phone: Phone) {
 
     /** [choice] is [PlannerWords.LEAVE_AT] or [PlannerWords.ARRIVE_BY]. [time] is what the user enters. */
     fun chooseTime(choice: String, time: LocalDateTime) {
+        // Results only say what they were planned for until that is tapped.
+        if (!phone.shows(choice)) phone.expect(By.text(PlannerWords.plannedFor)).click()
         phone.expect(By.text(choice)).click()
         val (dateField, timeField) = phone.expect("a field for the date and one for the time") {
             phone.findAll(field).takeIf { it.size == 2 }

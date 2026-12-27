@@ -25,6 +25,8 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.TRAFALGAR_SQUARE
 import net.interstellarai.leavenow.location.toQuery
 import java.io.IOException
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
@@ -168,9 +170,12 @@ class TflClient(
         TransportMode.BUS, TransportMode.TUBE, TransportMode.OVERGROUND -> lineNames(id, mode)
     }.map { (lineId, name) -> Line(mode, name, lineId) }
 
-    /** Empty when TfL finds none, or cannot place an end. */
-    suspend fun journeys(from: Coordinates, to: Coordinates): List<Journey> = send(
-        request = { journeyUrl(from.toQuery(), to.toQuery(), JOURNEY_MODES) },
+    /** For now when [time] is null. Empty when TfL finds none, or cannot place an end. */
+    suspend fun journeys(from: Coordinates, to: Coordinates, time: ChosenTime? = null): List<Journey> = send(
+        request = {
+            journeyUrl(from.toQuery(), to.toQuery(), JOURNEY_MODES)
+            time?.let { travelTime(it) }
+        },
         alsoAccepted = setOf(HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound),
     ) { response ->
         when (response.status) {
@@ -194,6 +199,18 @@ class TflClient(
     private fun HttpRequestBuilder.journeyUrl(from: String, to: String, modes: List<String>) {
         url { appendPathSegments("Journey", "JourneyResults", from, "to", to, encodeSlash = true) }
         parameter("mode", modes.joinToString(","))
+    }
+
+    private fun HttpRequestBuilder.travelTime(time: ChosenTime) {
+        parameter("date", time.at.format(DateTimeFormatter.BASIC_ISO_DATE))
+        parameter("time", time.at.format(HOUR_AND_MINUTE))
+        parameter(
+            "timeIs",
+            when (time.kind) {
+                ChosenTime.Kind.LeaveAt -> "Departing"
+                ChosenTime.Kind.ArriveBy -> "Arriving"
+            },
+        )
     }
 
     /** The usual routes of a line, in both directions. Empty when TfL has none for it. */
@@ -323,6 +340,8 @@ private val LINE_ID = Regex("[A-Za-z0-9-]+")
 private val refusedInPath = Regex("[:<>*%+\\\\/?#]")
 
 private fun String.asPlace() = replace(refusedInPath, " ").trim()
+
+private val HOUR_AND_MINUTE = DateTimeFormatter.ofPattern("HHmm", Locale.ROOT)
 
 private val JOURNEY_MODES = TransportMode.entries.map { it.tflId } + WALKING
 

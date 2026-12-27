@@ -18,10 +18,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -60,6 +62,7 @@ import net.interstellarai.leavenow.location.TRAFALGAR_SQUARE
 import net.interstellarai.leavenow.map.LondonMap
 import net.interstellarai.leavenow.map.cameraAround
 import net.interstellarai.leavenow.stops.Failure
+import net.interstellarai.leavenow.stops.Field
 import net.interstellarai.leavenow.stops.Freshness
 import net.interstellarai.leavenow.stops.LeaveInButton
 import net.interstellarai.leavenow.stops.SavedStop
@@ -69,14 +72,17 @@ import net.interstellarai.leavenow.stops.Title
 import net.interstellarai.leavenow.stops.TitleWithBack
 import net.interstellarai.leavenow.stops.clockTime
 import net.interstellarai.leavenow.stops.label
+import net.interstellarai.leavenow.stops.weekdayAndDate
 import net.interstellarai.leavenow.stops.whyNoTime
 import net.interstellarai.leavenow.tfl.AddressResult
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.StopService
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.ui.LegBar
 import net.interstellarai.leavenow.ui.LineBadges
 import net.interstellarai.leavenow.ui.LineStatusNotices
@@ -85,12 +91,14 @@ import net.interstellarai.leavenow.ui.MapPill
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.SideBySide
 import net.interstellarai.leavenow.ui.mapBehindPanel
+import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.toJavaInstant
 
 @Composable
 fun JourneyScreen(
@@ -119,12 +127,15 @@ private fun Endpoints(screen: Screen.Endpoints, viewModel: JourneyViewModel, onO
         TitleWithBack(stringResource(R.string.journey_plan_title), viewModel::back)
         EndCard(stringResource(R.string.journey_from), label(screen.from)) { viewModel.pickPlace(End.From) }
         EndCard(stringResource(R.string.journey_to), label(screen.to)) { viewModel.pickPlace(End.To) }
-        Button(viewModel::plan, enabled = screen.from != null && screen.to != null) {
+        TimeChooser(screen.time, viewModel)
+        Button(planHidingKeyboard(viewModel), enabled = screen.from != null && screen.to != null) {
             Text(stringResource(R.string.journey_plan))
         }
         when (val status = screen.status) {
             Screen.Endpoints.Status.Idle -> Unit
             Screen.Endpoints.Status.Planning -> CircularProgressIndicator()
+            Screen.Endpoints.Status.TimeUnreadable -> Text(stringResource(R.string.journey_time_unreadable))
+            Screen.Endpoints.Status.TimePassed -> Text(stringResource(R.string.journey_time_passed))
             Screen.Endpoints.Status.LocationRefused -> {
                 Text(stringResource(R.string.journey_location_refused))
                 SettingsButton(onOpenSettings)
@@ -135,6 +146,46 @@ private fun Endpoints(screen: Screen.Endpoints, viewModel: JourneyViewModel, onO
                 Failure(status.failure)
                 if (status.failure == TflFailure.InvalidKey) SettingsButton(onOpenSettings)
             }
+        }
+    }
+}
+
+/** The keyboard could cover what planning says. */
+@Composable
+private fun planHidingKeyboard(viewModel: JourneyViewModel): () -> Unit {
+    val keyboard = LocalSoftwareKeyboardController.current
+    return {
+        keyboard?.hide()
+        viewModel.plan()
+    }
+}
+
+@Composable
+private fun TimeChooser(form: TimeForm, viewModel: JourneyViewModel) = Column {
+    FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
+        for ((kind, label) in listOf(
+            null to R.string.journey_leave_now,
+            ChosenTime.Kind.LeaveAt to R.string.journey_leave_at,
+            ChosenTime.Kind.ArriveBy to R.string.journey_arrive_by,
+        )) {
+            FilterChip(
+                form.kind == kind,
+                { viewModel.chooseTimeKind(kind) },
+                { Text(stringResource(label)) },
+                Modifier.semantics { role = Role.RadioButton },
+            )
+        }
+    }
+    if (form.kind == null) return@Column
+    val date = @Composable { Field(form.date, viewModel::changeDate, stringResource(R.string.journey_date), null) }
+    val time = @Composable { Field(form.time, viewModel::changeTime, stringResource(R.string.journey_time), null) }
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        date()
+        time()
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) { date() }
+            Box(Modifier.weight(1f)) { time() }
         }
     }
 }
@@ -297,18 +348,25 @@ private fun Results(
     }
     val statuses by viewModel.statuses.collectAsState()
     val destination = label(screen.parent.to)
+    var choosingTime by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(-mapBehindPanel)) {
         JourneyMap(screen, options.getOrNull(screen.selected), destination, viewModel::back, Modifier.weight(3f))
         MapPanel(Modifier.weight(4f)) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
-                    FlowRow(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Title(destination)
-                        FilledTonalButton(viewModel::plan) { Text(stringResource(R.string.journey_plan_again)) }
+                    Column {
+                        FlowRow(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Title(destination)
+                            FilledTonalButton(planHidingKeyboard(viewModel)) {
+                                Text(stringResource(R.string.journey_plan_again))
+                            }
+                        }
+                        TextButton({ choosingTime = !choosingTime }) { Text(plannedFor(screen.plannedFor, now)) }
+                        if (choosingTime) TimeChooser(screen.parent.time, viewModel)
                     }
                 }
                 itemsIndexed(options) { index, option ->
@@ -321,6 +379,7 @@ private fun Results(
                         onSelect = { viewModel.select(index) },
                         onOpenSettings,
                         onStartAlarm,
+                        screen.plannedFor,
                     )
                 }
             }
@@ -328,9 +387,32 @@ private fun Results(
     }
 }
 
-/** Null when the app cannot look up live departures for the first ride. */
+@Composable
+private fun plannedFor(time: ChosenTime?, now: Instant): String {
+    if (time == null) return stringResource(R.string.journey_leaving_now)
+    val text = when (time.kind) {
+        ChosenTime.Kind.LeaveAt -> R.string.journey_leaving_at
+        ChosenTime.Kind.ArriveBy -> R.string.journey_arriving_by
+    }
+    val day = dayUnlessToday(time.instant, now) ?: stringResource(R.string.journey_today)
+    return stringResource(text, clockTime(time.instant, london), day)
+}
+
+/** In London. Null for today. */
+@Composable
+private fun dayUnlessToday(time: Instant, now: Instant): String? {
+    val today = now.toJavaInstant().atZone(london).toLocalDate()
+    return when (time.toJavaInstant().atZone(london).toLocalDate()) {
+        today -> null
+        today.plusDays(1) -> stringResource(R.string.journey_tomorrow)
+        else -> weekdayAndDate(time, london)
+    }
+}
+
+/** Null when the app does not look up live departures for the first ride. */
 private fun Screen.Results.liveFor(option: JourneyOption): Screen.Results.Live? =
-    (option as? JourneyOption.Transit)?.ride?.boardingStop?.let { live[it] ?: Screen.Results.Live() }
+    (option as? JourneyOption.Transit)?.ride?.boardingStop?.takeIf { it in boardingStops }
+        ?.let { live[it] ?: Screen.Results.Live() }
 
 /** The way that [option] takes, under the buttons of the screen. */
 @Composable
@@ -381,7 +463,10 @@ private fun JourneyMap(
     }
 }
 
-/** [live] is null when the app cannot look up live departures for the first ride. */
+/**
+ * [live] is null when the app does not look up live departures for the first ride. [chosen] is the time that the
+ * journey was planned for, and null for now.
+ */
 @Composable
 internal fun OptionCard(
     option: JourneyOption,
@@ -392,8 +477,11 @@ internal fun OptionCard(
     onSelect: () -> Unit,
     onOpenSettings: () -> Unit,
     onStartAlarm: (AlarmSession) -> Unit,
+    chosen: ChosenTime? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    // The phone's own for a journey that leaves now.
+    val zone = chosen?.let { london }
     Surface(
         isSelected,
         onSelect,
@@ -403,11 +491,20 @@ internal fun OptionCard(
         border = BorderStroke(2.dp, if (isSelected) colors.onSurface else colors.surfaceContainer),
     ) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
-            SideBySide(start = { WhenToLeave(option, now) }, end = { Times(option) })
+            if (chosen == null) {
+                SideBySide(start = { WhenToLeave(option, now) }, end = { Times(option, zone) })
+            } else {
+                // Not side by side, where a day and a time would not fit.
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TimeToLeave(option.leaveAt, now)
+                    Marks(option.marks(chosen, now), chosen)
+                    Times(option, zone)
+                }
+            }
             LegBar(option.walkSeconds.seconds.takeIf { option.walks.isNotEmpty() }, option.legs)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FirstWalk(option)
-                if (isSelected) option.legs.forEach { Leg(it) }
+                if (isSelected) option.legs.forEach { Leg(it, zone) }
             }
             LineStatusNotices(option.lines(now), statuses)
             if (option is JourneyOption.Transit && live != null) {
@@ -433,16 +530,45 @@ private fun WhenToLeave(option: JourneyOption, now: Instant) {
     )
 }
 
+/** By the clock in London, with the day unless it is today. */
+@Composable
+private fun TimeToLeave(leaveAt: Instant, now: Instant) {
+    val time = clockTime(leaveAt, london)
+    val day = dayUnlessToday(leaveAt, now)
+    Text(
+        if (day == null) {
+            stringResource(R.string.alarm_leave_at, time)
+        } else {
+            stringResource(R.string.journey_leave_on_day, day, time)
+        },
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleLarge,
+    )
+}
+
+@Composable
+private fun Marks(marks: List<Mark>, chosen: ChosenTime) = marks.forEach { mark ->
+    Text(
+        when (mark) {
+            Mark.CannotMake -> stringResource(R.string.journey_cannot_make)
+            Mark.CannotCatch -> stringResource(R.string.journey_cannot_catch, clockTime(chosen.instant, london))
+            Mark.Late -> stringResource(R.string.journey_late)
+        },
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.titleMedium,
+    )
+}
+
 /** Why there is no time to leave for the departure that TfL chose. */
 @StringRes
 private fun JourneyOption.Transit.problem(now: Instant): Int? =
     tflChoice?.status?.whyNoTime ?: R.string.journey_too_late.takeUnless { isTflChoiceCatchable(now) }
 
 @Composable
-private fun Times(option: JourneyOption) {
+private fun Times(option: JourneyOption, zone: ZoneId?) {
     if (option is JourneyOption.Transit && !option.isAsPlanned) return ChangedTimes(option)
-    val leave = clockTime(option.leaveAt)
-    val arrive = clockTime(option.arrivesAt)
+    val leave = clockTime(option.leaveAt, zone)
+    val arrive = clockTime(option.arrivesAt, zone)
     val description = stringResource(R.string.journey_times, leave, arrive)
     Text(
         stringResource(R.string.journey_time_range, leave, arrive),
@@ -480,11 +606,11 @@ private fun FirstWalk(option: JourneyOption) = Text(
 )
 
 @Composable
-private fun Leg(leg: JourneyLeg) = when (leg) {
+private fun Leg(leg: JourneyLeg, zone: ZoneId?) = when (leg) {
     is JourneyLeg.Walk -> Text(leg.summary)
     is JourneyLeg.Ride -> {
-        val ride =
-            stringResource(R.string.journey_ride, clockTime(leg.departsAt), clockTime(leg.arrivesAt), leg.summary)
+        val departs = clockTime(leg.departsAt, zone)
+        val ride = stringResource(R.string.journey_ride, departs, clockTime(leg.arrivesAt, zone), leg.summary)
         when (val line = leg.line) {
             null -> Text(ride)
             else -> LineBadges(listOf(line.name), line.mode) { Text(ride) }

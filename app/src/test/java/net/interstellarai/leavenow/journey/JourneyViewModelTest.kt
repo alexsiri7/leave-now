@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.setMain
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.tfl.AddressResult
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflFailure
@@ -42,6 +43,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalDateTime
+import java.util.TimeZone
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -605,5 +608,120 @@ class JourneyViewModelTest {
 
         assertEquals("51.512044,-0.120760", requests.single().segments.last())
         assertTrue(journey.screen is Screen.Results)
+    }
+
+    /** At 07:25, for [time] today. */
+    private fun TestScope.plannedFor(kind: ChosenTime.Kind, time: String) = viewModel().also {
+        it.choose(tower, tower)
+        it.chooseTimeKind(kind)
+        it.changeTime(time)
+        it.plan()
+        runCurrent()
+    }
+
+    private fun Url.timeAskedFor() = listOf("date", "time", "timeIs").map { parameters[it] }
+
+    @Test
+    fun `a chosen time is London's on a phone in another time zone, and starts from London's date`() = runTest(main) {
+        val before = TimeZone.getDefault()
+        // Still the 21st there.
+        TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Pago_Pago"))
+        try {
+            val journey = plannedFor(ChosenTime.Kind.ArriveBy, "9:00")
+
+            assertEquals(listOf("20261222", "0900", "Arriving"), requests.single().timeAskedFor())
+            val planned = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T09:00"))
+            assertEquals(planned, (journey.screen as Screen.Results).plannedFor)
+        } finally {
+            TimeZone.setDefault(before)
+        }
+    }
+
+    @Test
+    fun `old results are planned again until the minute of their time is over, and then the user can choose another`() =
+        runTest(main) {
+            val journey = plannedFor(ChosenTime.Kind.LeaveAt, "07:30")
+            advanceTimeBy(5.minutes + 59.seconds)
+            journey.plan()
+            runCurrent()
+            assertEquals(2, requests.size)
+
+            advanceTimeBy(1.seconds)
+            runCurrent()
+            journey.plan()
+            runCurrent()
+
+            assertEquals(2, requests.size)
+            val refused = journey.screen as Screen.Endpoints
+            assertEquals(Screen.Endpoints.Status.TimePassed, refused.status)
+            assertEquals(listOf(tower, tower), listOf(refused.from, refused.to))
+            assertEquals(TimeForm(ChosenTime.Kind.LeaveAt, "22/12/2026", "07:30"), refused.time)
+        }
+
+    @Test
+    fun `a time that cannot be read is refused, and nothing is asked of TfL`() = runTest(main) {
+        for (time in listOf("", "9", "24:00")) {
+            assertEquals(Screen.Endpoints.Status.TimeUnreadable, plannedFor(ChosenTime.Kind.LeaveAt, time).status)
+        }
+        val journey = plannedFor(ChosenTime.Kind.LeaveAt, "")
+        journey.changeTime("09:00")
+        journey.changeDate("29/02/2027")
+        journey.plan()
+        assertEquals(Screen.Endpoints.Status.TimeUnreadable, journey.status)
+        assertEquals(emptyList<Url>(), requests)
+    }
+
+    @Test
+    fun `no live departures are asked for with a chosen time`() = runTest(main) {
+        val journey = plannedFor(ChosenTime.Kind.ArriveBy, "09:00")
+        requests.clear()
+        backgroundScope.launch { journey.showResults() }
+        advanceTimeBy(65.seconds)
+
+        assertEquals(emptyList<Url>(), requests)
+    }
+
+    @Test
+    fun `changing the time on the results counts only once they are planned again, with the same ends`() =
+        runTest(main) {
+            val journey = plannedFor(ChosenTime.Kind.ArriveBy, "09:00")
+            val before = journey.screen as Screen.Results
+            journey.chooseTimeKind(ChosenTime.Kind.LeaveAt)
+            journey.changeDate("23/12/2026")
+            journey.changeTime("18:30")
+            val editing = journey.screen as Screen.Results
+            assertEquals(before.plannedFor, editing.plannedFor)
+            assertEquals(before.journeys, editing.journeys)
+
+            journey.plan()
+            runCurrent()
+
+            assertEquals(listOf("20261223", "1830", "Departing"), requests.last().timeAskedFor())
+            assertEquals(requests.first().encodedPath, requests.last().encodedPath)
+
+            journey.chooseTimeKind(null)
+            journey.plan()
+            runCurrent()
+
+            assertEquals(listOf(null, null, null), requests.last().timeAskedFor())
+            assertNull((journey.screen as Screen.Results).plannedFor)
+        }
+
+    @Test
+    fun `changing the time while TfL is asked drops the answer, and changing an end keeps the time`() = runTest(main) {
+        val journey = viewModel()
+        journey.choose(tower, tower)
+        journey.chooseTimeKind(ChosenTime.Kind.LeaveAt)
+        journey.changeTime("09:00")
+        journey.plan()
+        journey.changeTime("10:00")
+        runCurrent()
+        assertEquals(Screen.Endpoints.Status.Idle, journey.status)
+
+        journey.pickPlace(End.To)
+        journey.choosePlace(Place.CurrentLocation)
+
+        val time = TimeForm(ChosenTime.Kind.LeaveAt, "22/12/2026", "10:00")
+        assertEquals(Screen.Endpoints(tower, Place.CurrentLocation, time), journey.screen)
     }
 }

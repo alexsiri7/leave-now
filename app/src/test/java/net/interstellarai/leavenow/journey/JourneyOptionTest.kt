@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.settings.PaceProfile
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ArrivalDeparture
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg
@@ -23,6 +24,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.LocalDateTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -521,5 +523,60 @@ class JourneyOptionTest {
             listOf(true, false, false, true),
             listOf("06:45:00", "12:00:00", "22:36:00", "22:40:00").map(::counts),
         )
+    }
+
+    /** In winter, when London's clock is at UTC. */
+    private fun leaveAt(time: String) = ChosenTime(ChosenTime.Kind.LeaveAt, LocalDateTime.parse("2026-12-22T$time"))
+    private fun arriveBy(time: String) = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T$time"))
+    private fun at(time: String) = Instant.parse("2026-12-22T$time:00Z")
+
+    /** 6 minutes away with the buffer. */
+    private fun optionFor(chosen: ChosenTime, departs: String, arrives: String): JourneyOption {
+        val bus = ride.copy(departsAt = at(departs), scheduledDeparture = null, arrivesAt = at(arrives))
+        return Journey(at(departs), at(arrives), listOf(walk("Walk", 525.0), bus))
+            .judgedWith(briskSettings, emptyList(), live = null, chosen)
+    }
+
+    @Test
+    fun `an option that must be left for before the chosen time to leave is marked`() {
+        val chosen = leaveAt("18:30")
+        fun marks(departs: String) = optionFor(chosen, departs, "19:00").marks(chosen, at("12:00"))
+
+        assertEquals(listOf(Mark.CannotCatch), marks("18:35"))
+        assertEquals(emptyList<Mark>(), marks("18:36"))
+    }
+
+    @Test
+    fun `an option for an arrival time is marked once its time to leave has passed`() {
+        val chosen = arriveBy("09:00")
+        val option = optionFor(chosen, departs = "08:32", arrives = "08:55")
+
+        assertEquals(emptyList<Mark>(), option.marks(chosen, at("08:26")))
+        assertEquals(listOf(Mark.CannotMake), option.marks(chosen, at("08:28")))
+    }
+
+    @Test
+    fun `an option that arrives after the chosen time is marked as late, whatever else is wrong with it`() {
+        val chosen = arriveBy("09:00")
+        fun marks(arrives: String, now: String) =
+            optionFor(chosen, departs = "08:32", arrives).marks(chosen, at(now))
+
+        assertEquals(emptyList<Mark>(), marks("09:00", now = "08:00"))
+        assertEquals(listOf(Mark.Late), marks("09:01", now = "08:00"))
+        assertEquals(listOf(Mark.CannotMake, Mark.Late), marks("09:01", now = "08:30"))
+    }
+
+    @Test
+    fun `a journey that is only a walk is timed back from the arrival time at the user's pace, without buffer`() {
+        val chosen = arriveBy("09:00")
+        val settings = briskSettings.copy(
+            metresPerSecond = briskSettings.metresPerSecond + (PaceProfile.Brisk to 1.45),
+        )
+        val walk = Journey(at("08:44"), at("08:59"), listOf(walk("Walk", 870.0)))
+        val option = walk.judgedWith(settings, emptyList(), live = null, chosen)
+
+        assertEquals(at("08:50"), option.leaveAt)
+        assertEquals(emptyList<Mark>(), option.marks(chosen, at("08:50")))
+        assertEquals(at("08:44"), walk.judgedWith(settings, emptyList(), live = null, leaveAt("08:44")).leaveAt)
     }
 }

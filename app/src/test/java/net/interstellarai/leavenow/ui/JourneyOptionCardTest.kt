@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.ui
 
 import android.app.Application
+import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -10,6 +11,7 @@ import net.interstellarai.leavenow.journey.OptionCard
 import net.interstellarai.leavenow.journey.Screen
 import net.interstellarai.leavenow.journey.briskSettings
 import net.interstellarai.leavenow.journey.judgedWith
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg
@@ -23,12 +25,16 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDateTime
+import java.util.TimeZone
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w360dp-h800dp-xhdpi")
@@ -144,5 +150,63 @@ class JourneyOptionCardTest {
             assertTrue("$texts", texts.any { it.startsWith("Planned arrival") })
             assertTrue("$texts", texts.none { it.startsWith("Leave") || " – " in it || clockTime.matches(it) })
         }
+    }
+
+    /** The texts for a bus at 08:20 and an arrival at 08:55 on 5 January, on a phone in Paris. */
+    private fun shownFor(chosen: ChosenTime, now: String): List<String> {
+        val before = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Paris"))
+        Settings.System.putString(
+            RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24",
+        )
+        try {
+            val stops = listOf(Stop(listOf("490000129D"), "King's Cross"), Stop(listOf("490000248Z"), "Victoria"))
+            val ride = JourneyLeg.Ride(
+                "73 bus to Victoria", Instant.parse("2027-01-05T08:20:00Z"), null,
+                Instant.parse("2027-01-05T08:55:00Z"), stops[0], stops[1],
+                Line(TransportMode.BUS, "73", "73"), JourneyLeg.Service(TransportMode.BUS, "73", "Outbound"),
+            )
+            val walk = JourneyLeg.Walk("Walk to King's Cross", 525.0, 15.minutes)
+            val option = Journey(ride.departsAt, ride.arrivesAt, listOf(walk, ride))
+                .judgedWith(briskSettings, emptyList(), live = null, chosen)
+            return shown {
+                OptionCard(
+                    option, isSelected = true, live = null, statuses = emptyMap(), Instant.parse(now),
+                    onSelect = {}, onOpenSettings = {}, onStartAlarm = {}, chosen,
+                )
+            }.keys.toList()
+        } finally {
+            TimeZone.setDefault(before)
+        }
+    }
+
+    private fun onTheFifth(kind: ChosenTime.Kind, time: String) =
+        ChosenTime(kind, LocalDateTime.parse("2027-01-05T$time"))
+
+    @Test
+    fun `an option for a chosen time has the clock time to leave in London, with the day unless it is today`() {
+        val chosen = onTheFifth(ChosenTime.Kind.ArriveBy, "09:00")
+        val tomorrow = shownFor(chosen, now = "2027-01-04T12:00:00Z")
+
+        val expected = listOf("Leave tomorrow at 08:14", "08:14 – 08:55", "08:20 to 08:55: 73 bus to Victoria")
+        assertTrue("$tomorrow", tomorrow.containsAll(expected))
+        assertTrue("$tomorrow", tomorrow.none { "earlier" in it || "cannot" in it || "late" in it })
+
+        val today = shownFor(chosen, now = "2027-01-05T00:30:00Z")
+        assertTrue("$today", "Leave at 08:14" in today)
+        val later = shownFor(chosen, now = "2027-01-02T12:00:00Z")
+        // With the year between them when that is not the current one.
+        assertTrue("$later", later.any { it.startsWith("Leave Tue, Jan 5") && it.endsWith(" at 08:14") })
+    }
+
+    @Test
+    fun `an option for a chosen time says all that is wrong with it beside the time to leave`() {
+        val late = shownFor(onTheFifth(ChosenTime.Kind.ArriveBy, "08:50"), now = "2027-01-05T08:15:00Z")
+        val expected =
+            listOf("Leave at 08:14", "The time to leave has passed, so you cannot make this.", "Arrives late.")
+        assertTrue("$late", late.containsAll(expected))
+
+        val early = shownFor(onTheFifth(ChosenTime.Kind.LeaveAt, "08:15"), now = "2027-01-05T07:00:00Z")
+        assertTrue("$early", "You cannot catch this if you leave at 08:15." in early)
     }
 }

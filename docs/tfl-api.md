@@ -128,6 +128,11 @@ Search returns `200` with an empty `matches` when nothing is found. `?modes=` li
 - **No journey is `404`** with a JSON body, also when both ends are the same place (2026-12-24).
 - **`:`, `<`, `>`, `*` or `%` in a place gives `500`**, even when encoded. An encoded `/` gives `404`, and so does `+`, as in `Bar+Block` (2026-12-24).
 - **Times have no zone** (`2026-12-22T07:21:00`), unlike Arrivals, which uses UTC with `Z`. They are London local time: the first Victoria line train from King's Cross is at 05:29 for a date in July and one in January alike (2026-12-24). UTC would give 04:29 in July. When the clocks go back, 01:00 to 02:00 comes twice and nothing says which is meant; the app reads it as the first.
+- **`date`, `time` and `timeIs` plan for another time than now**: `yyyyMMdd` and `HHmm`, in London time, with `Departing` or `Arriving` in any case. All of this was tried on 2026-12-27, about 09:40 UTC:
+  - With `Arriving`, every journey arrived at or before the time. A walk alone was timed back from it at TfL's own pace.
+  - Arriving by 00:10 gave journeys that start at 23:35 the day before, with the right date on every leg.
+  - It plans about a year ahead. 2027-12-18 was answered, but 2027-12-26 and later gave `500` with `An internal server error occurred.`
+  - **It also plans for the past**: yesterday and a week ago gave `200`. A month ago gave `400`, `Date cannot be more than 7 days in the past.`
 - **`duration` is minutes; `distance` is metres** on walking legs. On transit legs `distance` was a small number that is not the ride length.
 - **With `mode=walking` the answer is the walk alone**, one journey of one leg, with `distance` along the streets. It was 4 to 18 kB and took about 0.4 s (2026-12-26). Beyond about 2 to 3 km it is `404`, also with `maxWalkingMinutes=120`.
 - **`path.lineString` of a leg is a string that holds JSON**: `"[[51.53247, -0.11993],[51.53246, -0.11993],…]"`, latitude first. It starts at the nearest street, which was up to 97 m from the position asked for.
@@ -278,6 +283,7 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `journey-stop-to-stop`, `journey-coordinates`, `journey-bus` | journeys (map paths, walking steps, obstacles and the `lines` list removed) |
 | `journey-walk` (2026-12-26, 13:52 UTC) | a walk between coordinates, with its map path (walking steps, obstacles, `lines`, `searchCriteria` and `journeyVector` removed) |
 | `journey-paths` (2026-12-26, about 19:20 UTC) | a journey by two lines, with the map path of every leg (walking steps, obstacles, `path.stopPoints`, `lines`, `stopMessages`, `searchCriteria` and `journeyVector` removed) |
+| `journey-arriving-after-midnight` (2026-12-27, about 09:37 UTC) | journeys that arrive by 00:10 on the 29th and start on the 28th (map paths, walking steps, obstacles, `lines`, `stopMessages` and `journeyVector` removed) |
 | `journey-none` (2026-12-24, 08:19 UTC) | the `404` answer when there is no journey |
 | `address-postcode`, `address-house`, `address-elsewhere-postcode`, `address-elsewhere` (2026-12-27, about 04:30 UTC, like all `address-*`) | understood text: `SW1A 2AS` and `70 Whitehall` with it; `E16 2QU` and `1000 Dockside Road` with it, which TfL takes for a station in Dorking (only the first leg of one journey) |
 | `address-other-postcode` (about 04:42 UTC), `address-stop`, `address-flat-number` (about 04:49 UTC) | understood text: `NW1 9ZZ`, taken for `TW1 9ZZ`; `Canary Wharf Underground Station`, a bus stop without a `naptanId`; `Flat 1, 35 Wellington Street`, taken for another house, as is `Flat 1 Trinity House, 35 Wellington Street` (only the first leg of one journey) |

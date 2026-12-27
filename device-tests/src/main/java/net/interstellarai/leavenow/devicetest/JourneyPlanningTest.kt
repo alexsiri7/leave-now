@@ -113,7 +113,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#100")
     fun arrivingByATime() {
         // The option arrives at 08:30, so that only what the results were planned for is at 09:00.
         phone.letFirstWalkBe(metres = 435, firstBus = nineTomorrow.withHour(8).withMinute(20))
@@ -124,14 +123,12 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#100")
     fun leavingLater() {
         chooseEnds()
         planner.planFor(PlannerWords.LEAVE_AT, inAnHour)
     }
 
     @Test
-    @ExpectedToFail("#100")
     fun theTimeHasPassed() {
         chooseEnds()
         val soon = thisMinute().plusMinutes(3)
@@ -147,14 +144,12 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#100")
     fun phoneInAnotherTimeZone() = phone.inTimeZone("Europe/Paris") {
         chooseEnds()
         planner.planFor(PlannerWords.ARRIVE_BY, nineTomorrow)
     }
 
     @Test
-    @ExpectedToFail("#100")
     fun tooEarlyToCatch() {
         // A walk of 7 minutes.
         phone.letFirstWalkBe(metres = 609, firstBus = inAnHour.plusMinutes(6))
@@ -165,7 +160,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#100")
     fun timeToLeaveHasPassed() {
         chooseEnds()
         // A walk of 5 minutes. Only now, because getting here can take a slow emulator minutes.
@@ -177,7 +171,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#100")
     fun timeToLeaveTomorrow() {
         // A walk of 5 minutes.
         phone.letFirstWalkBe(metres = 435, firstBus = nineTomorrow.withHour(8).withMinute(20))
@@ -188,7 +181,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#100")
     fun onlyAWalk() {
         phone.letFirstWalkBe(metres = 870)
         chooseEnds()
@@ -198,7 +190,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#100")
     fun plannedForLater() {
         // A walk of 2 minutes.
         phone.letFirstWalkBe(metres = 174, firstBus = inAnHour)
