@@ -125,16 +125,15 @@ internal class FakeTfl(private val settings: ContentResolver) {
         }
     """
 
-    /** Between two coordinates a journey, and for text at either end the places that it can mean. */
+    /** Between two coordinates a journey, and for a text as the start the places that it can mean. */
     private fun journeyAnswer(url: Url): Pair<HttpStatusCode, String> {
-        val (from, to) = url.segments.let { listOf(it[2], it[4]) }
+        val from = url.segments[2]
         val start = from.toCoordinates()
         return when {
-            start != null && to.toCoordinates() != null -> HttpStatusCode.OK to journey(Place("", "Here", start), url)
+            start != null -> HttpStatusCode.OK to journey(Place("", "Here", start), url)
             setting("answer_addresses") == "error" -> HttpStatusCode.InternalServerError to ""
-            else -> HttpStatusCode.MultipleChoices to """
-                {"fromLocationDisambiguation": ${meaningOf(from)}, "toLocationDisambiguation": ${meaningOf(to)}}
-            """
+            else -> HttpStatusCode.MultipleChoices to
+                """{"fromLocationDisambiguation": {"disambiguationOptions": ${optionsFor(from)}}}"""
         }
     }
 
@@ -143,21 +142,13 @@ internal class FakeTfl(private val settings: ContentResolver) {
         return if (numbers.size == 2) Coordinates(numbers[0], numbers[1]) else null
     }
 
-    private fun meaningOf(end: String): String {
-        if (end.toCoordinates() != null) return """{"matchStatus": "identified"}"""
-        val options = addresses.filter { it.text.equals(end, ignoreCase = true) }.map {
-            """
-                {
-                    "parameterValue": "${it.at.latitude},${it.at.longitude}", "matchQuality": 1000,
-                    "place": {"commonName": "${it.name}", "lat": ${it.at.latitude}, "lon": ${it.at.longitude}}
-                }
-            """
-        }
-        return if (options.isEmpty()) {
-            """{"matchStatus": "empty"}"""
-        } else {
-            """{"matchStatus": "list", "disambiguationOptions": $options}"""
-        }
+    private fun optionsFor(text: String) = addresses.filter { it.text.equals(text, ignoreCase = true) }.map {
+        """
+            {
+                "matchQuality": 1000,
+                "place": {"commonName": "${it.name}", "lat": ${it.at.latitude}, "lon": ${it.at.longitude}}
+            }
+        """
     }
 
     /**
