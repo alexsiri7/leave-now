@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.journey
 
 import androidx.compose.ui.graphics.Color
+import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.map.MapLine
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
@@ -58,7 +59,7 @@ class JourneyMapTest {
         )
     }
 
-    private val place = Place.Named("Somewhere", "Somewhere")
+    private val place = Place.Named("Somewhere", Coordinates(51.5, -0.1))
 
     private fun markers(from: Place, to: Place) =
         Screen.Results(Screen.Endpoints(from, to), listOf(journey)).marks(journey.option(), walkColour)

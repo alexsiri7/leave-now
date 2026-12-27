@@ -67,7 +67,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#98")
     fun searchingForAnAddress() {
         phone.openApp()
         planner.open()
@@ -81,7 +80,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#98")
     fun oneNameAStationAndStreets() {
         searchForEnd("Example Hill")
 
@@ -96,7 +94,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#98")
     fun nothingFound() {
         searchForEnd("Zzyzx")
 
@@ -106,7 +103,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#98")
     fun addressesCouldNotBeLookedUp() {
         phone.failAddressSearches()
         // One word, so that the name of the stop is only in the result.

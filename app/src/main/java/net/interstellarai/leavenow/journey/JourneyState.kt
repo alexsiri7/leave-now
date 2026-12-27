@@ -3,8 +3,8 @@ package net.interstellarai.leavenow.journey
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.Journey
-import net.interstellarai.leavenow.tfl.PlaceMatch
 import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.TflFailure
 
@@ -26,8 +26,49 @@ enum class End { From, To }
 sealed interface Place {
     data object CurrentLocation : Place
 
-    /** [query] is what TfL's planner is asked for: coordinates, or the text to look up as an address or a place. */
-    data class Named(val name: String, val query: String) : Place
+    data class Named(val name: String, val coordinates: Coordinates) : Place
+}
+
+/** One search, of stops and of addresses. Each is null until TfL answers. */
+data class PlaceSearch(
+    private val stopsFound: Lookup<StopSearchResult>? = null,
+    private val addressesFound: Lookup<AddressResult>? = null,
+) {
+    /** One of those that read the same and are beside each other, such as the bus stops of a station. */
+    val stops: Lookup<StopSearchResult>? = if (stopsFound is Lookup.Found) {
+        Lookup.Found(
+            stopsFound.results.fold(emptyList()) { kept, stop ->
+                if (kept.any { it.readsLike(stop) && it.isBeside(stop) }) kept else kept + stop
+            },
+        )
+    } else {
+        stopsFound
+    }
+
+    /** Without those that are the same place as a stop that TfL found. */
+    val addresses: Lookup<AddressResult>? = if (stopsFound is Lookup.Found && addressesFound is Lookup.Found) {
+        Lookup.Found(addressesFound.results.filterNot { address -> stopsFound.results.any(address::isSamePlaceAs) })
+    } else {
+        addressesFound
+    }
+
+    /** Whether only its position tells [stop] from another of the [stops]. */
+    fun readsLikeAnother(stop: StopSearchResult) =
+        stops is Lookup.Found && stops.results.count { it.readsLike(stop) } > 1
+}
+
+private fun StopSearchResult.readsLike(other: StopSearchResult) =
+    name == other.name && service == other.service && towards == other.towards
+
+private fun StopSearchResult.isBeside(other: StopSearchResult) = coordinates != null && other.coordinates != null &&
+    coordinates.straightLineMetresTo(other.coordinates) <= BESIDE_METRES
+
+/** Stops of one name at one station were up to 149 m apart, and those of different places 417 m or more. */
+private const val BESIDE_METRES = 200.0
+
+sealed interface Lookup<out T> {
+    data class Found<T>(val results: List<T>) : Lookup<T>
+    data class Failed(val failure: TflFailure) : Lookup<Nothing>
 }
 
 sealed interface Screen {
@@ -52,9 +93,6 @@ sealed interface Screen {
             data object LocationRefused : Status
             data object LocationUnavailable : Status
             data object NoJourney : Status
-
-            /** TfL knows nothing like the place at this end. */
-            data class UnknownPlace(val end: End) : Status
             data class Failed(val failure: TflFailure) : Status
         }
     }
@@ -63,20 +101,9 @@ sealed interface Screen {
         override val parent: Endpoints,
         val end: End,
         val query: String = "",
-        val status: Status = Status.Idle,
-    ) : Screen {
-        sealed interface Status {
-            data object Idle : Status
-            data object Loading : Status
-            data class Failed(val failure: TflFailure) : Status
-
-            /** What each result stands for as a [Place]. Empty when nothing matched. */
-            data class Results(val places: List<Pair<StopSearchResult, Place>>) : Status
-        }
-    }
-
-    /** TfL found several places for what is at [end]. */
-    data class PickMatch(override val parent: Endpoints, val end: End, val matches: List<PlaceMatch>) : Screen
+        /** Null until the user searches. */
+        val search: PlaceSearch? = null,
+    ) : Screen
 
     data class Results(
         override val parent: Endpoints,

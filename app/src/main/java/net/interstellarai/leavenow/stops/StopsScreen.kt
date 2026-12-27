@@ -136,8 +136,8 @@ internal val TransportMode.label
     }
 
 @Composable
-internal fun StopSearchResult.details(): List<String> {
-    val modeLabels = modes.map { stringResource(it.label) }.joinToString()
+private fun StopSearchResult.details(): List<String> {
+    val modeLabels = service.modes.map { stringResource(it.label) }.joinToString()
     return listOfNotNull(modeLabels, towards?.let { stringResource(R.string.towards, it) })
 }
 

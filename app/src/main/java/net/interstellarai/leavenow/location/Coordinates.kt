@@ -20,7 +20,17 @@ data class Coordinates(val latitude: Double, val longitude: Double) {
             cos(fromLatitude) * cos(toLatitude) * sin(halfLongitudeChange).pow(2)
         return 2 * EARTH_RADIUS_METRES * asin(sqrt(haversine))
     }
+
+    /** Negative when [other] is further south. */
+    fun metresNorthTo(other: Coordinates) = Math.toRadians(other.latitude - latitude) * EARTH_RADIUS_METRES
+
+    /** Negative when [other] is further west. For a distance as short as across London. */
+    fun metresEastTo(other: Coordinates) =
+        Math.toRadians(other.longitude - longitude) * cos(Math.toRadians(latitude)) * EARTH_RADIUS_METRES
 }
+
+/** The middle of London. */
+internal val TRAFALGAR_SQUARE = Coordinates(51.508, -0.1281)
 
 /** As TfL's journey planner takes a place. */
 internal fun Coordinates.toQuery() = String.format(Locale.ROOT, "%.6f,%.6f", latitude, longitude)

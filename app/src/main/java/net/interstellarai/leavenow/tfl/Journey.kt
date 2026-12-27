@@ -79,18 +79,6 @@ data class Stop(
 /** The stops that some trains of a line call at, in order. */
 data class LineRoute(val name: String, val stops: List<Stop>)
 
-/** A place that TfL's planner accepts, when given [query]. */
-data class PlaceMatch(val name: String, val query: String)
-
-sealed interface JourneyAnswer {
-    data class Planned(val journeys: List<Journey>) : JourneyAnswer
-
-    /** Null for an end that TfL understood. Empty when it knows no such place. */
-    data class Ambiguous(val from: List<PlaceMatch>?, val to: List<PlaceMatch>?) : JourneyAnswer
-
-    data object None : JourneyAnswer
-}
-
 @Serializable
 internal data class ItineraryResult(val journeys: List<PlannedJourney>)
 
@@ -158,11 +146,12 @@ internal data class PlannedLeg(
         val individualStopId: String? = null,
         val lat: Double? = null,
         val lon: Double? = null,
+        val icsCode: String? = null,
+        val placeType: String? = null,
+        /** TfL's own mode IDs, as in [MatchedStop]. */
+        val modes: List<String> = emptyList(),
     ) {
         val coordinates get() = if (lat != null && lon != null) Coordinates(lat, lon) else null
-
-        /** The station or group of stops, or else the single stop. Null when it is neither. */
-        val stopId get() = naptanId ?: individualStopId?.let { stationOfPlatform(it) ?: it }
 
         fun toStop(mode: TransportMode?) = Stop(
             // For a bus, naptanId can be the group of stops. For a train, individualStopId is a platform.
@@ -228,29 +217,16 @@ private fun stationOfPlatform(id: String) =
     platformId.matchEntire(id)?.destructured?.let { (area, station) -> "${area}G$station" }
 
 @Serializable
-internal data class DisambiguationResult(
-    val fromLocationDisambiguation: Disambiguation? = null,
-    val toLocationDisambiguation: Disambiguation? = null,
-) {
+internal data class DisambiguationResult(val fromLocationDisambiguation: Disambiguation? = null) {
     @Serializable
-    data class Disambiguation(val matchStatus: String, val disambiguationOptions: List<Option> = emptyList()) {
-        fun matches() = if (matchStatus == "identified") {
-            null
-        } else {
-            disambiguationOptions.map { PlaceMatch(it.place.commonName, it.parameterValue) }
-        }
-    }
+    data class Disambiguation(val disambiguationOptions: List<Option> = emptyList())
 
     @Serializable
     data class Option(
-        val parameterValue: String,
         val place: PlannedLeg.LegPoint,
         /** Up to 1000. */
         val matchQuality: Int = 0,
     )
-
-    fun toAnswer() =
-        JourneyAnswer.Ambiguous(fromLocationDisambiguation?.matches(), toLocationDisambiguation?.matches())
 }
 
 @Serializable

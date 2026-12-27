@@ -85,7 +85,7 @@ class TflClientTest {
 
     @Test
     fun `search results carry only covered modes, in the app's order`() {
-        fun modesOf(match: String) = tflJson.decodeFromString<MatchedStop>(match).toSearchResult().modes
+        fun modesOf(match: String) = tflJson.decodeFromString<MatchedStop>(match).toSearchResult().service.modes
 
         assertEquals(
             listOf(TransportMode.BUS, TransportMode.TUBE, TransportMode.DLR),
@@ -270,12 +270,12 @@ class TflClientTest {
 
     @Test
     fun `plans a journey by the five modes and on foot`() = runBlocking {
-        val answer = TflClient(respondingWith("journey-bus")).journeys("51.507800,-0.127200", "10 Downing Street")
+        val answer = TflClient(respondingWith("journey-bus")).journeys(Coordinates(51.5078, -0.1272), Coordinates(51.5034, -0.1276))
 
         val url = requests.single()
-        assertEquals("/Journey/JourneyResults/51.507800,-0.127200/to/10%20Downing%20Street", url.encodedPath)
+        assertEquals("/Journey/JourneyResults/51.507800,-0.127200/to/51.503400,-0.127600", url.encodedPath)
         assertEquals("bus,tube,overground,elizabeth-line,dlr,walking", url.parameters["mode"])
-        val ride = (answer as JourneyAnswer.Planned).journeys.first().legs[1] as JourneyLeg.Ride
+        val ride = answer.first().legs[1] as JourneyLeg.Ride
         assertEquals(Line(TransportMode.BUS, "29", "29"), ride.line)
         assertEquals(JourneyLeg.Service(TransportMode.BUS, "29", "Inbound"), ride.service)
         // Not the group that naptanId names, which has no departures.
@@ -285,42 +285,32 @@ class TflClientTest {
     @Test
     fun `a ride from a stop without a usable ID still names its line`() = runBlocking {
         val withoutStop = fixture("journey-bus").replace(Regex(""""individualStopId": *"490013767C","""), "")
-        val answer = TflClient(MockEngine { respondJson(withoutStop) }).journeys("A", "B") as JourneyAnswer.Planned
+        val answer = TflClient(MockEngine { respondJson(withoutStop) }).journeys(here, stop)
 
-        val ride = answer.journeys.first().legs[1] as JourneyLeg.Ride
+        val ride = answer.first().legs[1] as JourneyLeg.Ride
         assertEquals(Line(TransportMode.BUS, "29", "29"), ride.line)
         assertNull(ride.service)
     }
 
     @Test
-    fun `a place that TfL cannot tell from others comes back with its matches`() = runBlocking {
-        val answer = answering(HttpStatusCode.MultipleChoices, "journey-disambiguation").journeys("Trafalgar", "Tower")
-
-        answer as JourneyAnswer.Ambiguous
-        assertEquals(listOf("1013767"), answer.from?.take(1)?.map { it.query })
-        assertEquals(
-            PlaceMatch("London Borough of Tower Hamlets, Tower of London", "51.507824960105,-0.077962229757"),
-            answer.to?.first(),
-        )
-    }
-
-    @Test
-    fun `no journey is an answer, not a failure`() = runBlocking {
-        assertEquals(JourneyAnswer.None, answering(HttpStatusCode.NotFound, "journey-none").journeys("A", "B"))
+    fun `no journey is an answer, not a failure, also when TfL cannot place an end`() = runBlocking {
+        for ((status, fixture) in listOf(
+            HttpStatusCode.NotFound to "journey-none",
+            HttpStatusCode.MultipleChoices to "address-unknown",
+        )) {
+            assertEquals(emptyList<Journey>(), answering(status, fixture).journeys(here, stop))
+        }
     }
 
     @Test
     fun `a typed place cannot reach another endpoint, nor hold what TfL refuses in a path`() = runBlocking {
-        val tfl = answering(HttpStatusCode.NotFound, "journey-none")
+        answering(HttpStatusCode.NotFound, "journey-none").searchAddresses("../../Line/victoria?a#b: 50% <Bank>*\\+2")
 
-        assertEquals(JourneyAnswer.Ambiguous(emptyList(), null), tfl.journeys("..", "Bank"))
-        assertEquals(JourneyAnswer.Ambiguous(null, emptyList()), tfl.journeys("Bank", " ./.. "))
-        assertEquals(emptyList<Url>(), requests)
-
-        tfl.journeys("../../Line/victoria?a#b", "Flat 1: 50% <Bank>*\\+2")
-        val segments = requests.single().segments
-        assertEquals(listOf("Journey", "JourneyResults", ".. .. Line victoria a b", "to"), segments.dropLast(1))
-        assertEquals("Flat 1  50   Bank    2", segments.last())
+        assertEquals(
+            setOf(listOf("Journey", "JourneyResults", "to", "51.508000,-0.128100")),
+            requests.map { it.segments.filterIndexed { index, _ -> index != 2 } }.toSet(),
+        )
+        assertEquals(".. .. Line victoria a b  50   Bank    2", requests.first().segments[2])
     }
 
     /** Answers each start of a journey with its fixture, and fails on any other. */
@@ -338,9 +328,12 @@ class TflClientTest {
         },
     )
 
-    private val dockside = AddressResult("E16 2QU", Coordinates(51.507702214761, 0.047260053679), null)
-    private val whitehall =
-        AddressResult("70 WHITEHALL, Westminster (London)", Coordinates(51.503648705683, -0.126638916691), null)
+    private val dockside = AddressResult(
+        "E16 2QU", null, AddressResult.Kind.Postcode, Coordinates(51.507702214761, 0.047260053679),
+    )
+    private val whitehall = AddressResult(
+        "70 WHITEHALL", "Westminster (London)", AddressResult.Kind.Address, Coordinates(51.503648705683, -0.126638916691),
+    )
 
     @Test
     fun `a postcode is looked up as the start of a journey to a fixed place`() = runBlocking {
@@ -378,41 +371,29 @@ class TflClientTest {
     }
 
     @Test
-    fun `a street in two boroughs gives both, and a named place its stop too`() = runBlocking {
-        assertEquals(
-            listOf(
-                AddressResult("Greenwich (London), WELLINGTON STREET", Coordinates(51.489273096745, 0.065376712034), null),
-                AddressResult("Westminster (London), WELLINGTON STREET", Coordinates(51.512043612714, -0.120760455206), null),
+    fun `each place says what it is and where, however TfL words it`() = runBlocking {
+        fun stop(icsCode: String, vararg modes: TransportMode) =
+            AddressResult.Kind.Stop(icsCode, StopService(modes.toList()))
+        val answers = mapOf(
+            "address-streets" to listOf(
+                Triple("WELLINGTON STREET", "Greenwich (London)", AddressResult.Kind.Street),
+                Triple("WELLINGTON STREET", "Westminster (London)", AddressResult.Kind.Street),
             ),
-            lookingUp("35 Wellington Street" to "address-streets").searchAddresses("35 Wellington Street"),
-        )
-        assertEquals(
-            listOf(
-                "Holborn, British Museum" to "490G00003794",
-                "London Borough of Camden, British Museum" to null,
-                "London Borough of Camden, British Museum Cafe" to null,
+            "address-named-place" to listOf(
+                Triple("British Museum", "Holborn", stop("1003794", TransportMode.BUS)),
+                Triple("British Museum", "London Borough of Camden", AddressResult.Kind.Place),
+                Triple("British Museum Cafe", "London Borough of Camden", AddressResult.Kind.Place),
             ),
-            lookingUp("British Museum" to "address-named-place").searchAddresses("British Museum")
-                .map { it.name to it.stopId },
+            "address-flat-number" to listOf(
+                Triple("Wellington House (Greenberry Street 1)", "Westminster (London)", AddressResult.Kind.Place),
+            ),
+            // TfL does not say its modes.
+            "address-stop" to listOf(Triple("Canary Wharf Station", null, stop("1000038"))),
         )
-    }
-
-    @Test
-    fun `a stop that TfL understands has its own ID when TfL gives no group`() = runBlocking {
-        val text = "Canary Wharf Underground Station"
-
-        assertEquals("490000038G", lookingUp(text to "address-stop").searchAddresses(text).single().stopId)
-    }
-
-    @Test
-    fun `a stop that TfL understands has the ID of its group or station, not of one stop or platform`() = runBlocking {
-        // It has both a naptanId and an individualStopId.
-        val station = "Dorking Railway Station"
-        assertEquals("400G4408240B", lookingUp(station to "address-elsewhere").searchAddresses(station).single().stopId)
-
-        val platform = fixture("address-stop").replace("490000038G", "9100LIVSTLL0")
-        val results = TflClient(MockEngine { respondJson(platform) }).searchAddresses("Liverpool Street")
-        assertEquals("910GLIVSTLL", results.single().stopId)
+        for ((fixture, expected) in answers) {
+            val results = lookingUp("somewhere" to fixture).searchAddresses("somewhere")
+            assertEquals(fixture, expected, results.map { Triple(it.name, it.locality, it.kind) })
+        }
     }
 
     @Test
@@ -445,7 +426,7 @@ class TflClientTest {
         for (text in texts) {
             val tfl = lookingUp(text to "address-flat-number", "Wellington Street" to "address-streets")
 
-            assertEquals(text, "Greenwich (London), WELLINGTON STREET", tfl.searchAddresses(text).first().name)
+            assertEquals(text, "WELLINGTON STREET", tfl.searchAddresses(text).first().name)
         }
     }
 
@@ -471,7 +452,7 @@ class TflClientTest {
         )
 
         for ((text, tfl) in searches) {
-            assertEquals(text, "Hackney (London), MARE STREET", tfl.searchAddresses(text).first().name)
+            assertEquals(text, "MARE STREET", tfl.searchAddresses(text).first().name)
         }
     }
 
@@ -496,16 +477,16 @@ class TflClientTest {
 
     @Test
     fun `a rail leg without a station ID gets it from its platform`() = runBlocking {
-        val answer = TflClient(respondingWith("journey-no-naptan-id")).journeys("A", "B") as JourneyAnswer.Planned
+        val answer = TflClient(respondingWith("journey-no-naptan-id")).journeys(here, stop)
 
-        assertEquals(listOf("910GLIVSTLL"), (answer.journeys.single().legs.single() as JourneyLeg.Ride).from.ids)
+        assertEquals(listOf("910GLIVSTLL"), (answer.single().legs.single() as JourneyLeg.Ride).from.ids)
     }
 
     @Test
     fun `a rail leg has the time it is timetabled to leave, which can differ from the planned one`() = runBlocking {
-        val answer = TflClient(respondingWith("journey-coordinates")).journeys("A", "B") as JourneyAnswer.Planned
+        val answer = TflClient(respondingWith("journey-coordinates")).journeys(here, stop)
 
-        val ride = answer.journeys.last().legs[1] as JourneyLeg.Ride
+        val ride = answer.last().legs[1] as JourneyLeg.Ride
         assertEquals(Instant.parse("2026-12-22T07:51:00Z"), ride.departsAt)
         assertEquals(Instant.parse("2026-12-22T07:49:00Z"), ride.scheduledDeparture)
     }
@@ -513,9 +494,9 @@ class TflClientTest {
     @Test
     fun `journey times are London time, also in summer`() = runBlocking {
         val summer = fixture("journey-no-naptan-id").replace("2026-12-24T", "2026-07-24T")
-        val answer = TflClient(MockEngine { respondJson(summer) }).journeys("A", "B") as JourneyAnswer.Planned
+        val answer = TflClient(MockEngine { respondJson(summer) }).journeys(here, stop)
 
-        assertEquals(Instant.parse("2026-07-24T07:36:00Z"), answer.journeys.single().arrivesAt)
+        assertEquals(Instant.parse("2026-07-24T07:36:00Z"), answer.single().arrivesAt)
     }
 
     @Test
@@ -636,8 +617,8 @@ class TflClientTest {
     }
 
     private fun legPaths(answer: String): List<LegPath?> = runBlocking {
-        val journeys = TflClient(MockEngine { respondJson(answer) }).journeys("A", "B") as JourneyAnswer.Planned
-        journeys.journeys.single().legs.map { it.path }
+        val journeys = TflClient(MockEngine { respondJson(answer) }).journeys(here, stop)
+        journeys.single().legs.map { it.path }
     }
 
     @Test
@@ -659,9 +640,9 @@ class TflClientTest {
 
     @Test
     fun `every leg of a journey lasts as long as TfL says`() = runBlocking {
-        val answer = TflClient(respondingWith("journey-paths")).journeys("A", "B") as JourneyAnswer.Planned
+        val answer = TflClient(respondingWith("journey-paths")).journeys(here, stop)
 
-        assertEquals(listOf(10, 6, 11, 3).map { it.minutes }, answer.journeys.single().legs.map { it.duration })
+        assertEquals(listOf(10, 6, 11, 3).map { it.minutes }, answer.single().legs.map { it.duration })
     }
 
     private val here = Coordinates(51.5325, -0.12)

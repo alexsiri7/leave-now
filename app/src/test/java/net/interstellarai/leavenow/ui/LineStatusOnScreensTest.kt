@@ -17,6 +17,7 @@ import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
 import net.interstellarai.leavenow.journey.Place
 import net.interstellarai.leavenow.journey.briskSettings
+import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.stops.Board
 import net.interstellarai.leavenow.stops.BoardViewModel
@@ -118,7 +119,7 @@ class LineStatusOnScreensTest {
         journey.open()
         for (end in End.entries) {
             journey.pickPlace(end)
-            journey.choosePlace(Place.Named("Tower", "Tower of London"))
+            journey.choosePlace(Place.Named("Tower", Coordinates(51.5078, -0.078)))
         }
         journey.plan()
         shadowOf(Looper.getMainLooper()).idle()

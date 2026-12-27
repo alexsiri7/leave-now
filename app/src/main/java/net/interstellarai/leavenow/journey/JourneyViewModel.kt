@@ -12,19 +12,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.journey.Screen.Endpoints
-import net.interstellarai.leavenow.journey.Screen.PickMatch
 import net.interstellarai.leavenow.journey.Screen.PickPlace
 import net.interstellarai.leavenow.journey.Screen.Results
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
-import net.interstellarai.leavenow.location.toQuery
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.Departure
-import net.interstellarai.leavenow.tfl.JourneyAnswer
 import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.LineStatuses
-import net.interstellarai.leavenow.tfl.PlaceMatch
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
@@ -70,37 +66,40 @@ class JourneyViewModel(
         val query = (state.value.screen as? PickPlace)?.query?.trim()
         if (query.isNullOrEmpty()) return
         request?.cancel()
-        updateScreen<PickPlace> { it.copy(status = PickPlace.Status.Loading) }
+        updateScreen<PickPlace> { it.copy(search = PlaceSearch()) }
         request = viewModelScope.launch {
-            val status = try {
-                PickPlace.Status.Results(
-                    tfl.searchStops(query).mapNotNull { result ->
-                        result.coordinates?.let { result to Place.Named(result.name, it.toQuery()) }
-                    },
-                )
-            } catch (e: TflException) {
-                PickPlace.Status.Failed(e.failure)
+            // Apart, because addresses can take much longer than stops.
+            launch {
+                // One without coordinates cannot be chosen, so it must not hide an address.
+                val stops = lookup { tfl.searchStops(query).filter { it.coordinates != null } }
+                updateSearch { it.copy(stopsFound = stops) }
             }
-            updateScreen<PickPlace> { it.copy(status = status) }
+            launch {
+                val addresses = lookup { tfl.searchAddresses(query) }
+                updateSearch { it.copy(addressesFound = addresses) }
+            }
         }
     }
+
+    private suspend fun <T> lookup(find: suspend () -> List<T>): Lookup<T> = try {
+        Lookup.Found(find())
+    } catch (e: TflException) {
+        Lookup.Failed(e.failure)
+    }
+
+    private fun updateSearch(change: (PlaceSearch) -> PlaceSearch) =
+        updateScreen<PickPlace> { it.copy(search = it.search?.let(change)) }
 
     fun choosePlace(place: Place) {
         val picking = state.value.screen as? PickPlace ?: return
         show(picking.parent.with(picking.end, place))
     }
 
-    /** Plans at once, because that is what the user was doing when TfL asked which place was meant. */
-    fun chooseMatch(match: PlaceMatch) {
-        val picking = state.value.screen as? PickMatch ?: return
-        plan(picking.parent.with(picking.end, Place.Named(match.name, match.query)))
-    }
-
     /** Also plans again from the results. */
     fun plan() = when (val screen = state.value.screen) {
         is Endpoints -> plan(screen)
         is Results -> plan(screen.parent)
-        is PickPlace, is PickMatch, null -> Unit
+        is PickPlace, null -> Unit
     }
 
     fun select(index: Int) = updateScreen<Results> { it.copy(selected = index) }
@@ -126,26 +125,13 @@ class JourneyViewModel(
                 LocationResult.Unavailable -> return failed(Endpoints.Status.LocationUnavailable)
             }
         }
-        val answer = try {
-            tfl.journeys(from.query(here), to.query(here))
+        val journeys = try {
+            tfl.journeys(from.coordinates(here), to.coordinates(here))
         } catch (e: TflException) {
             return failed(Endpoints.Status.Failed(e.failure))
         }
-        val idle = endpoints.copy(status = Endpoints.Status.Idle)
-        return when (answer) {
-            is JourneyAnswer.Planned ->
-                if (answer.journeys.isEmpty()) {
-                    failed(Endpoints.Status.NoJourney)
-                } else {
-                    Results(idle, answer.journeys, position = here)
-                }
-            JourneyAnswer.None -> failed(Endpoints.Status.NoJourney)
-            is JourneyAnswer.Ambiguous -> {
-                // One end at a time: if the other is unclear too, TfL says so again once this one is chosen.
-                val (end, matches) = answer.from?.let { End.From to it } ?: (End.To to answer.to.orEmpty())
-                if (matches.isEmpty()) failed(Endpoints.Status.UnknownPlace(end)) else PickMatch(idle, end, matches)
-            }
-        }
+        if (journeys.isEmpty()) return failed(Endpoints.Status.NoJourney)
+        return Results(endpoints.copy(status = Endpoints.Status.Idle), journeys, position = here)
     }
 
     /**
@@ -225,7 +211,7 @@ class JourneyViewModel(
 }
 
 /** Coordinates rather than an ID: TfL does not accept an interchange's, and leaves out the walk from a stop's. */
-private fun Place.query(here: Coordinates?) = when (this) {
-    Place.CurrentLocation -> checkNotNull(here) { "Location not read" }.toQuery()
-    is Place.Named -> query
+private fun Place.coordinates(here: Coordinates?): Coordinates = when (this) {
+    Place.CurrentLocation -> checkNotNull(here) { "Location not read" }
+    is Place.Named -> coordinates
 }

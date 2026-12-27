@@ -36,11 +36,11 @@ private val searched = stops.map { it to "bus" } + listOf(canaryWharf to "dlr", 
 private class Address(val text: String, val name: String, val at: Coordinates)
 
 private val addresses = listOf(
-    Address("12 Example Rd", "Camden, 12 Example Road", Coordinates(51.5402, -0.1431)),
-    Address("34 Sample St", "Hackney, 34 Sample Street", Coordinates(51.5457, -0.0553)),
-    Address("56 Mock Ln", "Lambeth, 56 Mock Lane", Coordinates(51.4613, -0.1157)),
-    Address("Example Hill", "Camden, Example Hill", Coordinates(51.5511, -0.1325)),
-    Address("Example Hill", "Croydon, Example Hill", Coordinates(51.3727, -0.0994)),
+    Address("12 Example Rd", "Camden, 12 EXAMPLE ROAD", Coordinates(51.5402, -0.1431)),
+    Address("34 Sample St", "Hackney, 34 SAMPLE STREET", Coordinates(51.5457, -0.0553)),
+    Address("56 Mock Ln", "Lambeth, 56 MOCK LANE", Coordinates(51.4613, -0.1157)),
+    Address("Example Hill", "Camden, EXAMPLE HILL", Coordinates(51.5511, -0.1325)),
+    Address("Example Hill", "Croydon, EXAMPLE HILL", Coordinates(51.3727, -0.0994)),
 )
 
 /** The DLR's path goes by way of here, so that it differs from a straight line. */
@@ -125,16 +125,15 @@ internal class FakeTfl(private val settings: ContentResolver) {
         }
     """
 
-    /** Between two coordinates a journey, and for text at either end the places that it can mean. */
+    /** Between two coordinates a journey, and for a text as the start the places that it can mean. */
     private fun journeyAnswer(url: Url): Pair<HttpStatusCode, String> {
-        val (from, to) = url.segments.let { listOf(it[2], it[4]) }
+        val from = url.segments[2]
         val start = from.toCoordinates()
         return when {
-            start != null && to.toCoordinates() != null -> HttpStatusCode.OK to journey(Place("", "Here", start), url)
+            start != null -> HttpStatusCode.OK to journey(Place("", "Here", start), url)
             setting("answer_addresses") == "error" -> HttpStatusCode.InternalServerError to ""
-            else -> HttpStatusCode.MultipleChoices to """
-                {"fromLocationDisambiguation": ${meaningOf(from)}, "toLocationDisambiguation": ${meaningOf(to)}}
-            """
+            else -> HttpStatusCode.MultipleChoices to
+                """{"fromLocationDisambiguation": {"disambiguationOptions": ${optionsFor(from)}}}"""
         }
     }
 
@@ -143,21 +142,13 @@ internal class FakeTfl(private val settings: ContentResolver) {
         return if (numbers.size == 2) Coordinates(numbers[0], numbers[1]) else null
     }
 
-    private fun meaningOf(end: String): String {
-        if (end.toCoordinates() != null) return """{"matchStatus": "identified"}"""
-        val options = addresses.filter { it.text.equals(end, ignoreCase = true) }.map {
-            """
-                {
-                    "parameterValue": "${it.at.latitude},${it.at.longitude}", "matchQuality": 1000,
-                    "place": {"commonName": "${it.name}", "lat": ${it.at.latitude}, "lon": ${it.at.longitude}}
-                }
-            """
-        }
-        return if (options.isEmpty()) {
-            """{"matchStatus": "empty"}"""
-        } else {
-            """{"matchStatus": "list", "disambiguationOptions": $options}"""
-        }
+    private fun optionsFor(text: String) = addresses.filter { it.text.equals(text, ignoreCase = true) }.map {
+        """
+            {
+                "matchQuality": 1000,
+                "place": {"commonName": "${it.name}", "lat": ${it.at.latitude}, "lon": ${it.at.longitude}}
+            }
+        """
     }
 
     /**

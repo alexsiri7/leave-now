@@ -22,6 +22,7 @@ import kotlinx.io.readString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.TRAFALGAR_SQUARE
 import net.interstellarai.leavenow.location.toQuery
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -32,11 +33,22 @@ import kotlin.time.TimeSource
 data class StopSearchResult(
     val id: String,
     val name: String,
-    /** In [TransportMode] order; empty when the app covers none of the stop's modes. */
-    val modes: List<TransportMode>,
+    val service: StopService,
     val towards: String?,
     val coordinates: Coordinates? = null,
+    /** TfL's planner gives all the stops of an interchange the same one. Null when TfL gives none. */
+    val icsCode: String? = null,
 )
+
+/** What calls at a stop. */
+data class StopService(
+    /** In [TransportMode] order; empty when the app covers none of the stop's modes. */
+    val modes: List<TransportMode>,
+    val hasNationalRail: Boolean = false,
+) {
+    /** False for a bus stop. */
+    val isStation get() = hasNationalRail || modes.any { it != TransportMode.BUS }
+}
 
 /**
  * The only way the app reaches the network. Every failure is a [TflException].
@@ -123,6 +135,7 @@ class TflClient(
 
     /** What TfL takes [place] for, as the start of a journey: it has no search for addresses. */
     private suspend fun addresses(place: String): List<AddressResult> = send(
+        // TfL needs another end. It must never be where the user is.
         request = { journeyUrl(place, TRAFALGAR_SQUARE.toQuery(), JOURNEY_MODES) },
         alsoAccepted = setOf(HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound),
     ) { response ->
@@ -155,28 +168,14 @@ class TflClient(
         TransportMode.BUS, TransportMode.TUBE, TransportMode.OVERGROUND -> lineNames(id, mode)
     }.map { (lineId, name) -> Line(mode, name, lineId) }
 
-    /** Each end is `lat,lon`, the query of a [PlaceMatch], or the name of a place. */
-    suspend fun journeys(from: String, to: String): JourneyAnswer {
-        val places = listOf(from, to).map { it.asPlace() }
-        val (fromUnknown, toUnknown) = places.map { place -> place.none(Char::isLetterOrDigit) }
-        if (fromUnknown || toUnknown) {
-            return JourneyAnswer.Ambiguous(
-                from = if (fromUnknown) emptyList() else null,
-                to = if (toUnknown) emptyList() else null,
-            )
-        }
-        return send(
-            request = { journeyUrl(places[0], places[1], JOURNEY_MODES) },
-            alsoAccepted = setOf(HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound),
-        ) { response ->
-            when (response.status) {
-                HttpStatusCode.NotFound -> JourneyAnswer.None
-                HttpStatusCode.MultipleChoices ->
-                    tflJson.decodeFromString<DisambiguationResult>(response.text()).toAnswer()
-                else -> JourneyAnswer.Planned(
-                    tflJson.decodeFromString<ItineraryResult>(response.text()).journeys.map { it.toJourney() },
-                )
-            }
+    /** Empty when TfL finds none, or cannot place an end. */
+    suspend fun journeys(from: Coordinates, to: Coordinates): List<Journey> = send(
+        request = { journeyUrl(from.toQuery(), to.toQuery(), JOURNEY_MODES) },
+        alsoAccepted = setOf(HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound),
+    ) { response ->
+        when (response.status) {
+            HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound -> emptyList()
+            else -> tflJson.decodeFromString<ItineraryResult>(response.text()).journeys.map { it.toJourney() }
         }
     }
 
@@ -327,9 +326,6 @@ private fun String.asPlace() = replace(refusedInPath, " ").trim()
 
 private val JOURNEY_MODES = TransportMode.entries.map { it.tflId } + WALKING
 
-/** The other end that TfL needs to look up an address. It must never be where the user is. */
-private val TRAFALGAR_SQUARE = Coordinates(51.508, -0.1281)
-
 /** The right houses were up to 83 m from their postcode, and the nearest wrong match 189 m. */
 private const val NEAR_POSTCODE_METRES = 150.0
 
@@ -356,12 +352,21 @@ internal data class MatchedStop(
     val towards: String? = null,
     val lat: Double? = null,
     val lon: Double? = null,
+    val icsId: String? = null,
 )
 
 internal fun MatchedStop.toSearchResult() = StopSearchResult(
     id,
     name,
-    TransportMode.entries.filter { it.tflId in modes },
+    modes.toStopService(),
     towards,
     if (lat != null && lon != null) Coordinates(lat, lon) else null,
+    icsId,
 )
+
+/** TfL's ID for a mode that the app does not cover, but that makes a stop a station. */
+private const val NATIONAL_RAIL = "national-rail"
+
+/** From TfL's own mode IDs. */
+internal fun List<String>.toStopService() =
+    StopService(TransportMode.entries.filter { it.tflId in this }, NATIONAL_RAIL in this)
