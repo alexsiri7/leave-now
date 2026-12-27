@@ -95,13 +95,9 @@ fi
 
 echo "A journey must still be followed after a restart"
 run 10m BeforeReboot#followJourney
-if grep -q '^Expected to fail until ' "$output"; then
-  echo "No restart, because the app is not expected to follow a journey yet"
-else
-  restart
-  wake_up
-  run 30m AfterReboot
-fi
+restart
+wake_up
+run 30m AfterReboot
 
 echo "An alarm must sound after a restart, before the phone is unlocked"
 run 10m BeforeReboot#startAlarm

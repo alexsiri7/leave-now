@@ -11,8 +11,10 @@ import androidx.compose.ui.unit.toSize
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmScreen
 import net.interstellarai.leavenow.alarm.AlarmSession
+import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
 import net.interstellarai.leavenow.alarm.alarmDueIn
 import net.interstellarai.leavenow.alarm.droppedAlarmDueIn
+import net.interstellarai.leavenow.alarm.journeyLeavingIn
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.stops.BoardState
@@ -100,13 +102,46 @@ class LargeTextTest {
                 val texts = shownAlarm(session.tick(session.startedAt), fontScale, mayBeLate = leaveIn > Duration.ZERO)
 
                 val title = texts.entries.single { it.key.startsWith(titleStart) }.value
-                val button = texts.getValue(string(endsAlarm))
-                assertTrue("at $fontScale, $titleStart is at ${title.boundsInRoot}", title.isWholeInWindow)
-                assertTrue("at $fontScale, its button is at ${button.boundsInRoot}", button.isWholeInWindow)
-                assertTrue("at $fontScale, the button is over $titleStart", button.boundsInRoot.top >= title.bottom())
+                assertTitleAboveButton("at $fontScale, $titleStart", title, texts.getValue(string(endsAlarm)))
             }
         }
     }
+
+    private fun assertShowsJourneyTitleAboveButton() {
+        val now = Clock.System.now()
+        val caption = string(R.string.journey_leave_at)
+        for (fontScale in listOf(1f, 2f)) {
+            for ((leaveIn, titleStart, button) in listOf(
+                Triple(129.minutes, "Leave ", R.string.alarm_stop_following),
+                Triple(40.minutes, "Leave in ", R.string.alarm_stop_following),
+                Triple(0.minutes, "Leave now", R.string.alarm_stop_alarm),
+            )) {
+                val journey = journeyLeavingIn(leaveIn, now).start(now)!!
+                val texts = shown(fontScale) {
+                    FollowedJourneyScreen(journey, mayBeLate = leaveIn > Duration.ZERO, {}, {}, {})
+                }
+                // Not the caption, which the title replaces for a screen reader.
+                val title = texts.entries.single { it.key.startsWith(titleStart) && it.key != caption }.value
+                assertTitleAboveButton("at $fontScale, $titleStart", title, texts.getValue(string(button)))
+            }
+        }
+    }
+
+    private fun assertTitleAboveButton(description: String, title: SemanticsNode, button: SemanticsNode) {
+        assertTrue("$description is at ${title.boundsInRoot}", title.isWholeInWindow)
+        assertTrue("$description: its button is at ${button.boundsInRoot}", button.isWholeInWindow)
+        assertTrue("$description: the button is over it", button.boundsInRoot.top >= title.bottom())
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun `a small phone shows when to leave for a journey above the button, also with large text`() =
+        assertShowsJourneyTitleAboveButton()
+
+    @Test
+    @Config(qualifiers = "w320dp-h240dp-xhdpi")
+    fun `a tiny window shows when to leave for a journey above the button, also with large text`() =
+        assertShowsJourneyTitleAboveButton()
 
     @Test
     @Config(qualifiers = "w320dp-h640dp-xhdpi")

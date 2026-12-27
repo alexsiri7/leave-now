@@ -41,3 +41,22 @@ fun AlarmSession.nextBus() =
 /** Works on the caller's thread, so that a test in virtual time does not run ahead of it. */
 fun alarmStore(directory: File, cipher: StorageCipher = testCipher()) =
     EncryptedFile("alarm", AlarmSession.serializer(), { directory }, cipher, Dispatchers.Unconfined)
+
+/** As [alarmStore]. */
+fun journeyStore(directory: File, cipher: StorageCipher = testCipher()) =
+    EncryptedFile("followed_journey", FollowedJourney.serializer(), { directory }, cipher, Dispatchers.Unconfined)
+
+/** By the 73 to Work, arriving 30 minutes after it must be left for. */
+fun journeyLeavingIn(leaveIn: Duration, startedAt: Instant = alarmStart, timeToGetOut: Duration = 3.minutes) =
+    FollowedJourney(
+        startedAt,
+        "Work",
+        leaveAt = startedAt + leaveIn,
+        arrivesAt = startedAt + leaveIn + 30.minutes,
+        timeToGetOutSeconds = timeToGetOut.inWholeSeconds.toInt(),
+        walkSeconds = 240,
+        rides = listOf(FollowedJourney.Ride("73", TransportMode.BUS)),
+    )
+
+/** What the tests of an alarm for a departure are about. */
+val Alarms.session get() = current.value as AlarmSession?

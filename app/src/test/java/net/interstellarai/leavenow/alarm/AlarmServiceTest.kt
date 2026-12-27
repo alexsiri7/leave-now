@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.alarm
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
@@ -16,6 +17,8 @@ import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.storage.testCipher
+import net.interstellarai.leavenow.tfl.london
+import net.interstellarai.leavenow.ui.clockTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -194,7 +197,7 @@ class AlarmServiceTest {
 
         tap(service, alert.actions.single { it.title == app.getString(R.string.alarm_follow_next) })
         waitUntil { dropAlert == null }
-        assertEquals(session.nextBus(), app.alarms.session.value?.followed?.departure)
+        assertEquals(session.nextBus(), app.alarms.session?.followed?.departure)
         service.destroy()
     }
 
@@ -244,12 +247,12 @@ class AlarmServiceTest {
         tap(service, dropAlert!!.actions.first())
         waitUntil { dropAlert == null }
 
-        val moved = app.alarms.session.value!!
+        val moved = app.alarms.session!!
         val third = moved.arrivingLater(5.minutes).copy(vehicleId = "LTZ1999")
         change { repeat(2) { refreshed(moved.startedAt, listOf(third)) } }
         waitUntil { dropAlert != null }
         tap(service, dropAlert!!.actions.first())
-        waitUntil { app.alarms.session.value?.followed?.departure == third }
+        waitUntil { app.alarms.session?.followed?.departure == third }
         service.destroy()
     }
 
@@ -277,7 +280,7 @@ class AlarmServiceTest {
 
         tap(service, dropAlert!!.actions.first())
         waitUntil { !vibrates && dropAlert == null }
-        assertTrue(app.alarms.session.value!!.isActive)
+        assertTrue(app.alarms.session!!.isActive)
         service.destroy()
     }
 
@@ -285,17 +288,126 @@ class AlarmServiceTest {
     @Config(application = ReadableAlarmApplication::class)
     fun `following the next bus works from a process that has yet to read the alarm`() {
         val session = droppedAlarmDueIn(6.minutes, startedAt = Clock.System.now())
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
         val earlierProcess = Alarms(
-            alarmStore(
-                app.createDeviceProtectedStorageContext().noBackupFilesDir,
-                (app as ReadableAlarmApplication).alarmCipher(),
-            ),
+            alarmStore(directory, (app as ReadableAlarmApplication).alarmCipher()),
+            journeyStore(directory, app.alarmCipher()),
             { true },
         )
         runBlocking { earlierProcess.start(session) }
 
         val service = service(AlarmService.followNextIntent(app))
-        waitUntil { app.alarms.session.value?.followed?.departure == session.nextBus() }
+        waitUntil { app.alarms.session?.followed?.departure == session.nextBus() }
+        service.destroy()
+    }
+
+    /** As an earlier process left it. */
+    private fun store(journey: FollowedJourney) {
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
+        directory.resolve("alarm").delete()
+        runBlocking { journeyStore(directory, (app as ReadableAlarmApplication).alarmCipher()).write(journey) }
+    }
+
+    /** One whose alarm came due as the process was gone, to leave for in just under 3 minutes. */
+    private fun dueJourney() = Clock.System.now().let { now ->
+        journeyLeavingIn(40.minutes, startedAt = now - 37.minutes - 1.seconds).copy(alarmAt = now - 1.seconds)
+    }
+
+    private val journey get() = app.alarms.current.value as FollowedJourney?
+    private fun notification(id: Int): Notification? = shadowOf(notificationManager).getNotification(id)
+    private fun Notification.button(label: Int) = actions.single { it.title == app.getString(label) }
+    private val Notification.title get() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `a journey followed by a killed process sounds when due, and stopping that leaves the countdown on`() {
+        store(dueJourney())
+        val service = service(Intent().setAction(ACTION_ALARM_DUE))
+        // Until the journey has been read, it only says to leave now.
+        waitUntil { vibrates && notification(SOUNDING_ID)?.title == "Leave in 3 min" }
+        assertTrue(app.alarmWakeLock.isHeld)
+
+        tap(service, notification(SOUNDING_ID)!!.button(R.string.alarm_stop))
+        waitUntil { !vibrates && notification(SOUNDING_ID) == null }
+        passes(seconds = 60)
+        assertFalse(vibrates)
+        assertEquals(FollowedJourney.Sound.Stopped, journey?.sound)
+        assertEquals("Leave in 3 min", notification(AlarmNotifications.COUNTDOWN_ID)!!.title)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `nobody stopping the sound of a journey, it falls silent after five minutes and the journey goes on`() {
+        store(dueJourney())
+        val service = service(Intent())
+        waitUntil { vibrates }
+        passes(seconds = 290)
+        assertTrue(vibrates)
+
+        waitUntil { !vibrates }
+        passes(seconds = 5)
+        assertEquals(FollowedJourney.Sound.Unanswered, journey?.sound)
+        assertNull(missedNotice)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `a followed journey lets the phone sleep, and its notification says all there is to know and cancels it`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val followed = journeyLeavingIn(50.minutes, startedAt = Clock.System.now())
+        runBlocking { assertTrue(app.alarms.start(followed)) }
+        val service = service(Intent())
+        waitUntil { !app.alarmWakeLock.isHeld }
+        val countdown = notification(AlarmNotifications.COUNTDOWN_ID)!!
+        assertEquals("Leave in 50 min", countdown.title)
+        val text = countdown.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        val times = listOf(followed.arrivesAt, followed.leaveAt - 3.minutes).map { app.clockTime(it, london) }
+        for (expected in times + "73" + "Work") assertTrue("$expected in $text", expected in text)
+
+        tap(service, countdown.button(R.string.cancel))
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        service.destroy()
+        assertFalse(vibrates)
+        assertFalse(app.alarms.isStored)
+        assertTrue(shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `while Android refuses to wake the phone for a journey, the app keeps it awake`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        runBlocking { app.alarms.start(journeyLeavingIn(50.minutes, startedAt = Clock.System.now())) }
+        val service = service(Intent())
+        waitUntil { notification(AlarmNotifications.COUNTDOWN_ID) != null }
+        passes(seconds = 5)
+        assertTrue(app.alarmWakeLock.isHeld)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `a journey that nobody took up in time leaves a notification for where, without sounding`() {
+        store(journeyLeavingIn(40.minutes, startedAt = Clock.System.now() - 50.minutes))
+        val service = service(Intent())
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+
+        assertEquals("Work", missedNotice?.extras?.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertFalse(vibrates)
+        assertFalse(app.alarms.isStored)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `a journey whose sound the user stopped is not reported as missed`() {
+        val over = journeyLeavingIn(40.minutes, startedAt = Clock.System.now() - 50.minutes)
+        store(over.copy(sound = FollowedJourney.Sound.Stopped))
+        val service = service(Intent())
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+
+        assertNull(missedNotice)
         service.destroy()
     }
 }

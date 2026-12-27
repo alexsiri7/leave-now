@@ -52,7 +52,7 @@ class SystemAlarmTest {
     }
 
     @Test
-    fun `a restart and an update of the app start the service only if an alarm is stored`() {
+    fun `a restart and an update of the app start the service only if an alarm or a journey is stored`() {
         val events =
             listOf(Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
         fun startedBy(event: String): Intent? {
@@ -62,7 +62,11 @@ class SystemAlarmTest {
         }
         events.forEach { assertNull(it, startedBy(it)) }
 
-        app.createDeviceProtectedStorageContext().noBackupFilesDir.resolve("alarm").writeText("an alarm")
-        events.forEach { assertEquals(it, AlarmService::class.java.name, startedBy(it)?.component?.className) }
+        for (name in listOf("alarm", "followed_journey")) {
+            val file = app.createDeviceProtectedStorageContext().noBackupFilesDir.resolve(name)
+            file.writeText("an alarm")
+            events.forEach { assertEquals(it, AlarmService::class.java.name, startedBy(it)?.component?.className) }
+            file.delete()
+        }
     }
 }

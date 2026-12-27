@@ -1,0 +1,96 @@
+package net.interstellarai.leavenow.journey
+
+import net.interstellarai.leavenow.alarm.FollowedJourney
+import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.stops.FixedPlace
+import net.interstellarai.leavenow.stops.SavedPlace
+import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.Journey
+import net.interstellarai.leavenow.tfl.JourneyLeg
+import net.interstellarai.leavenow.tfl.Line
+import net.interstellarai.leavenow.tfl.LineRoute
+import net.interstellarai.leavenow.tfl.Stop
+import net.interstellarai.leavenow.tfl.TransportMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+class FollowJourneyTest {
+    private val now = Instant.parse("2026-12-22T07:20:00Z")
+    private val home = SavedPlace(FixedPlace.HOME.id, "Home", "12 EXAMPLE ROAD", 51.5362, -0.1033)
+    private val work = SavedPlace(FixedPlace.WORK.id, "Work", "34 SAMPLE STREET", 51.5140, -0.1390)
+
+    @Test
+    fun `the time to get out is 3 minutes from the saved place Home and 10 from anywhere else`() {
+        val places = listOf(work, home)
+        assertEquals(3.minutes, timeToGetOut(home.toPlace(), places))
+
+        val sameName = Place.Named("Home", Coordinates(51.4613, -0.1157))
+        for (elsewhere in listOf(work.toPlace(), Place.CurrentLocation, sameName)) {
+            assertEquals("$elsewhere", 10.minutes, timeToGetOut(elsewhere, places))
+        }
+        assertEquals(10.minutes, timeToGetOut(home.toPlace(), savedPlaces = null))
+    }
+
+    private val walk = JourneyLeg.Walk("Walk to King's Cross", 525.0, 15.minutes)
+    private val stops = listOf(Stop(listOf("A"), "King's Cross"), Stop(listOf("B"), "Victoria"), Stop(listOf("C"), "Kent"))
+
+    /** A walk of 5 minutes with 1 of buffer, the Mildmay in 12 minutes, and a train that TfL names no line of. */
+    private fun byTrain(live: Departure.Status? = null): JourneyOption {
+        val departsAt = now + 12.minutes
+        val mildmay = JourneyLeg.Ride(
+            "Mildmay line to Victoria", departsAt, departsAt, now + 20.minutes, stops[0], stops[1],
+            Line(TransportMode.OVERGROUND, "Mildmay", "mildmay"),
+            JourneyLeg.Service(TransportMode.OVERGROUND, "mildmay", null),
+        )
+        val train = JourneyLeg.Ride(
+            "Southern to Kent", now + 25.minutes, null, now + 40.minutes, stops[1], stops[2], line = null, service = null,
+        )
+        val route = LineRoute("Mildmay", stops.take(2))
+        val departures = listOfNotNull(live).map {
+            Departure(
+                listOf("Mildmay"), "Victoria", emptyList(), departsAt, it,
+                scheduledTime = departsAt, destinationNaptanId = "B", lineIds = listOf("mildmay"),
+            )
+        }
+        return Journey(now, now + 40.minutes, listOf(walk, mildmay, train))
+            .judgedWith(briskSettings, emptyList(), LiveDepartures(departures, mapOf("mildmay" to listOf(route)), now))
+    }
+
+    private fun JourneyOption.followed(at: Instant = now) = toFollow("Work", 10.minutes, chosen = null, at)
+
+    @Test
+    fun `a way is followed with its times and its rides, one without a line by what TfL calls it`() {
+        val followed = byTrain().followed()!!
+
+        assertEquals(now + 6.minutes, followed.leaveAt)
+        assertEquals(now + 40.minutes, followed.arrivesAt)
+        assertEquals("Work" to 600, followed.destination to followed.timeToGetOutSeconds)
+        val rides = listOf(
+            FollowedJourney.Ride("Mildmay", TransportMode.OVERGROUND),
+            FollowedJourney.Ride("Southern to Kent", null),
+        )
+        assertEquals(rides, followed.rides)
+    }
+
+    @Test
+    fun `a way that cannot be left for any more, or whose first departure is cancelled, cannot be followed`() {
+        assertNull(byTrain().followed(at = now + 6.minutes + 1.seconds))
+        assertEquals(now + 6.minutes, byTrain(Departure.Status.Expected).followed()?.leaveAt)
+        assertNull(byTrain(Departure.Status.Cancelled).followed())
+    }
+
+    @Test
+    fun `a walk that leaves now can be followed at any time, and leaves then`() {
+        val walkOnly = Journey(now, now + 15.minutes, listOf(walk)).judgedWith(briskSettings, emptyList(), live = null)
+        val tap = now + 2.minutes
+        val followed = walkOnly.followed(at = tap)!!
+
+        assertEquals(tap, followed.leaveAt)
+        assertEquals(tap + walkOnly.walkSeconds.seconds, followed.arrivesAt)
+        assertEquals(emptyList<FollowedJourney.Ride>(), followed.rides)
+    }
+}

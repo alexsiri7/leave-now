@@ -78,9 +78,9 @@ Every push to `main` also publishes a signed app bundle, `leave-now.aab`, as the
 
 Play's API cannot take an app's very first upload, so do that one by hand: create the app in Play Console and upload the bundle to the internal testing track. Before that upload, choose the app signing key in Play Console. If Google generates it, the Play version cannot update an APK installed from CI, or the other way round: switching means uninstalling, which erases the app's data. To avoid that, give Play the existing key from Doppler as the app signing key.
 
-Play also asks for a declaration of the app's `specialUse` foreground service, under App content, with a description and a video. It counts down to when the user must leave for a departure they chose, follows that departure's live prediction and sounds the alarm. The subtype in `AndroidManifest.xml` says the same.
+Play also asks for a declaration of the app's `specialUse` foreground service, under App content, with a description and a video. It counts down to when the user must leave for a departure or a journey they chose, follows the departure's live prediction and sounds the alarm. The subtype in `AndroidManifest.xml` says the same.
 
-When Play has a newer version, the app offers it on opening, downloads it while the app stays in use, and then shows a Restart button. While an alarm is set, it neither asks nor shows the button. Play has updates only for a copy signed with the same key as its own version, on a phone whose Google account has the app from Play.
+When Play has a newer version, the app offers it on opening, downloads it while the app stays in use, and then shows a Restart button. While an alarm is set or a journey is followed, it neither asks nor shows the button. Play has updates only for a copy signed with the same key as its own version, on a phone whose Google account has the app from Play.
 
 To install from Play, add your Google account as an internal tester in Play Console, then open the opt-in link from there on your phone.
 

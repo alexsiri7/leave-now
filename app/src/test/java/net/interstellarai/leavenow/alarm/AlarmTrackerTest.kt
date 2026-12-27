@@ -46,7 +46,7 @@ class AlarmTrackerTest {
     private val requests = mutableListOf<Long>()
 
     private fun TestScope.tracked(): Alarms {
-        val alarms = Alarms(alarmStore(folder.root), { true }, { now })
+        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
         backgroundScope.launch {
             track(alarms, { _, _ ->
                 requests += currentTime / 1000
@@ -86,14 +86,14 @@ class AlarmTrackerTest {
         answer = { throw TflException(TflFailure.Unreachable) }
         wait(30.seconds)
 
-        val offline = alarms.session.value!!
+        val offline = alarms.session!!
         assertTrue(offline.isStale(now))
         assertEquals(45.seconds, offline.predictionAge(now))
         assertEquals(3.minutes + 15.seconds, offline.leaveIn(now))
 
         answer = { listOf(session.followed.departure) }
         wait(15.seconds)
-        assertEquals(false, alarms.session.value!!.isStale(now))
+        assertEquals(false, alarms.session!!.isStale(now))
     }
 
     @Test
@@ -118,7 +118,7 @@ class AlarmTrackerTest {
         runCurrent()
 
         assertEquals(listOf(0L, 10L), requests)
-        assertEquals(replacement.leaveAt + 1.minutes, alarms.session.value?.leaveAt)
+        assertEquals(replacement.leaveAt + 1.minutes, alarms.session?.leaveAt)
     }
 
     @Test
@@ -137,11 +137,11 @@ class AlarmTrackerTest {
     @Test
     fun `the requests of an alarm go only to TfL over HTTPS`() = runBlocking {
         val engine = MockEngine { respondJson(fixture("arrivals-bus")) }
-        val alarms = Alarms(alarmStore(folder.root), { true }, { alarmStart })
+        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { alarmStart })
         alarms.start(alarmDueIn(6.minutes))
 
         val tracking = launch { track(alarms, TflClient(engine)::departures) { alarmStart } }
-        withTimeout(10_000) { alarms.session.first { it != alarmDueIn(6.minutes) } }
+        withTimeout(10_000) { alarms.current.first { it != alarmDueIn(6.minutes) } }
         tracking.cancel()
 
         assertEquals(listOf("https" to "api.tfl.gov.uk"), engine.requestHistory.map { it.url.protocol.name to it.url.host })

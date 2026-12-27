@@ -25,14 +25,15 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private const val ACTION_END = "net.interstellarai.leavenow.END_ALARM"
+private const val ACTION_SILENCE = "net.interstellarai.leavenow.SILENCE_ALARM"
 private const val ACTION_FOLLOW_NEXT = "net.interstellarai.leavenow.FOLLOW_NEXT"
 
-/** Longer than TfL predicts ahead. */
+/** Longer than TfL predicts ahead. A journey can be further away, so the phone may sleep until its alarm is near. */
 private val AWAKE_FOR = 3.hours
 
 private val SOUNDS_FOR = 5.minutes
 
-/** Runs while there is an alarm: follows its departure, shows the countdown, and is all that ever sounds it. */
+/** Runs while there is an alarm: keeps its departure up to date, shows the countdown, and is all that ever sounds it. */
 class AlarmService : Service() {
     private val app get() = application as LeaveNowApplication
     private val alarms get() = app.alarms
@@ -55,8 +56,7 @@ class AlarmService : Service() {
         // Again, because the service that ran before this one may have just released it.
         app.alarmWakeLock.acquire(AWAKE_FOR.inWholeMilliseconds)
         try {
-            val countdown = alarms.session.value?.countdown(Clock.System.now(), alarms.mayBeLate.value)
-            startForeground(AlarmNotifications.COUNTDOWN_ID, notifications.countdown(countdown))
+            startForeground(AlarmNotifications.COUNTDOWN_ID, notifications.countdown(alarms.current.value?.notice()))
         } catch (e: ForegroundServiceStartNotAllowedException) {
             Log.w("AlarmService", "Not allowed in the foreground", e)
             if (running == null) { // Android's own alarm is still set.
@@ -65,18 +65,21 @@ class AlarmService : Service() {
             }
         }
         if (intent?.action == ACTION_END) scope.launch { alarms.end() }
-        if (intent?.action == ACTION_FOLLOW_NEXT) {
-            scope.launch {
-                // The tap may have started this process, which has then yet to read the alarm.
-                alarms.session.first { it != null }
-                alarms.followNext()
-            }
-        }
+        if (intent?.action == ACTION_SILENCE) onceRead { silence() }
+        if (intent?.action == ACTION_FOLLOW_NEXT) onceRead { followNext() }
         if (intent?.action == ACTION_ALARM_DUE) due.value = true
         latestStart.value = startId
         if (running == null) running = scope.launch { run() }
         return START_STICKY
     }
+
+    /** A tap may have started this process, which has then yet to read the alarm. */
+    private fun onceRead(change: suspend Alarms.() -> Unit) = scope.launch {
+        alarms.current.first { it != null }
+        alarms.change()
+    }
+
+    private fun Alarm.notice() = notice(this@AlarmService, Clock.System.now(), alarms.mayBeLate.value)
 
     override fun onDestroy() {
         scope.cancel()
@@ -87,15 +90,15 @@ class AlarmService : Service() {
     }
 
     private suspend fun CoroutineScope.run() {
-        restore()?.let(::showMissed)
+        restore()?.let(::showIfMissed)
         launch { track(alarms, app::departuresForAlarm) }
         launch { soundWhenTriggered() }
         launch { showDrop() }
         showCountdown()
     }
 
-    /** Returns the alarm whose departure left while no process ran, if that is what was stored. */
-    private suspend fun restore(): AlarmSession? {
+    /** Returns the alarm that was over before any process took it up, if that is what was stored. */
+    private suspend fun restore(): Alarm? {
         val soundingUnread = scope.launch {
             due.first { it }
             // Give the first try a chance, since the alarm can nearly always be read.
@@ -117,24 +120,30 @@ class AlarmService : Service() {
         }
     }
 
-    private suspend fun soundWhenTriggered() = alarms.session
-        .map { session -> session?.takeUnless { it.isActive } }
+    private suspend fun soundWhenTriggered() = alarms.current
+        .map { alarm -> alarm?.takeIf { it.isSounding } }
         .distinctUntilChanged()
-        .collectLatest { triggered ->
-            if (triggered == null) {
-                sound.stop()
-            } else {
-                soundUntilTimeout()
-                // First, because ending the alarm also ends this.
-                showMissed(triggered)
-                alarms.end()
+        .collectLatest { sounding ->
+            when (sounding) {
+                null -> sound.stop()
+                is AlarmSession -> {
+                    soundUntilTimeout()
+                    // First, because ending the alarm also ends this.
+                    showIfMissed(sounding)
+                    alarms.end()
+                }
+                is FollowedJourney -> {
+                    soundUntilTimeout()
+                    alarms.soundTimedOut()
+                }
             }
         }
 
     /** Alerts once for each drop, and leaves the alert away if the user dismisses it. */
     private suspend fun showDrop() {
         var alerted = false
-        alarms.session.collectLatest { session ->
+        alarms.current.collectLatest { alarm ->
+            val session = alarm as? AlarmSession
             var shown: DropAlert? = null
             while (true) {
                 val alert = session?.dropAlert(Clock.System.now())
@@ -159,30 +168,53 @@ class AlarmService : Service() {
         sound.stop()
     }
 
-    private fun showMissed(session: AlarmSession) =
-        notifications.showMissed(session.countdown(Clock.System.now(), mayBeLate = false).departure(resources))
+    /** Not after the user has stopped the sound. */
+    private fun showIfMissed(alarm: Alarm) = when (alarm) {
+        is AlarmSession ->
+            notifications.showMissed(alarm.countdown(Clock.System.now(), mayBeLate = false).departure(resources))
+        is FollowedJourney ->
+            if (alarm.sound != FollowedJourney.Sound.Stopped) notifications.showMissed(alarm.destination) else Unit
+    }
 
-    /** Also stops the service once there is no alarm, unless it has been started again for a new one. */
+    /**
+     * Also stops the service once there is no alarm, unless it has been started again for a new one. Each start decides
+     * anew whether the phone may sleep, because it has taken the wake lock.
+     */
     private suspend fun showCountdown() =
-        combine(alarms.session, latestStart, ::Pair).collectLatest { (session, startId) ->
-            if (session == null) {
+        combine(alarms.current, latestStart, ::Pair).collectLatest { (alarm, startId) ->
+            if (alarm == null) {
                 notifications.hideSounding()
                 stopSelfResult(startId)
                 return@collectLatest
             }
-            if (session.isActive) notifications.hideSounding()
-            var shown: Countdown? = null
+            if (!alarm.isSounding) notifications.hideSounding()
+            var shown: AlarmNotice? = null
+            var awake: Boolean? = null
             while (true) {
                 alarms.tick()
-                val countdown = session.countdown(Clock.System.now(), alarms.mayBeLate.value)
-                if (countdown != shown) {
-                    notifications.showCountdown(countdown)
-                    if (!session.isActive) notifications.showSounding(countdown)
+                if (alarm is FollowedJourney && alarm.isOver(Clock.System.now())) {
+                    // First, because ending the journey also ends this.
+                    showIfMissed(alarm)
+                    alarms.endIfOver()
                 }
-                shown = countdown
+                val notice = alarm.notice()
+                if (notice != shown) {
+                    notifications.showCountdown(notice)
+                    if (alarm.isSounding) notifications.showSounding(notice)
+                }
+                shown = notice
+                if (alarm is FollowedJourney) {
+                    // While Android refuses to wake the phone, only staying awake can sound the alarm.
+                    val needsAwake = alarm.needsAwake(Clock.System.now()) || alarms.mayBeLate.value
+                    if (needsAwake != awake) keepAwake(needsAwake)
+                    awake = needsAwake
+                }
                 delay(1.seconds)
             }
         }
+
+    private fun keepAwake(awake: Boolean) =
+        if (awake) app.alarmWakeLock.acquire(AWAKE_FOR.inWholeMilliseconds) else app.alarmWakeLock.release()
 
     companion object {
         /** Looks at the stored alarm. [due] is for when Android's own alarm went off. */
@@ -194,6 +226,9 @@ class AlarmService : Service() {
         }
 
         internal fun endIntent(context: Context) = Intent(context, AlarmService::class.java).setAction(ACTION_END)
+
+        internal fun silenceIntent(context: Context) =
+            Intent(context, AlarmService::class.java).setAction(ACTION_SILENCE)
 
         internal fun followNextIntent(context: Context) =
             Intent(context, AlarmService::class.java).setAction(ACTION_FOLLOW_NEXT)

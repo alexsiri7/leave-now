@@ -37,8 +37,10 @@ fun AlarmProblem(viewModel: AlarmViewModel) {
     }
     when (val shown = problem) {
         is Problem.NotAllowed -> NotAllowed(shown.missing, viewModel::dismissProblem)
+        is Problem.WouldReplace -> WouldReplace(shown.replacesJourney, viewModel::replace, viewModel::dismissProblem)
         Problem.NotStored -> NotSet(R.string.alarm_not_stored, viewModel::dismissProblem)
         Problem.DepartureGone -> NotSet(R.string.alarm_departure_gone, viewModel::dismissProblem)
+        Problem.TimeToLeavePassed -> NotSet(R.string.alarm_time_to_leave_passed, viewModel::dismissProblem)
         null -> Unit
     }
 }
@@ -50,6 +52,18 @@ private fun NotSet(@StringRes reason: Int, onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.alarm_not_set)) },
         text = { Text(stringResource(reason)) },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.close)) } },
+    )
+}
+
+@Composable
+private fun WouldReplace(replacesJourney: Boolean, onReplace: () -> Unit, onDismiss: () -> Unit) {
+    val isActive = if (replacesJourney) R.string.alarm_replaces_journey else R.string.alarm_replaces_alarm
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.alarm_replace_title)) },
+        text = { Text(stringResource(isActive)) },
+        confirmButton = { TextButton(onReplace) { Text(stringResource(R.string.alarm_replace)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

@@ -13,7 +13,7 @@ private const val COUNTDOWN_CHANNEL = "countdown"
 private const val ALARM_CHANNEL = "alarm"
 private const val DROPPED_CHANNEL = "dropped"
 
-private const val SOUNDING_ID = 2
+internal const val SOUNDING_ID = 2
 private const val MISSED_ID = 3
 internal const val DROPPED_ID = 4
 
@@ -41,19 +41,27 @@ class AlarmNotifications(private val context: Context) {
             enableVibration(false)
         }
 
-    /** [countdown] is null until the alarm has been read. */
-    fun countdown(countdown: Countdown?): Notification = ongoing(COUNTDOWN_CHANNEL, countdown)
-        .setContentTitle(countdown?.title(context.resources) ?: context.getString(R.string.alarm_restoring))
+    /** [notice] is null until the alarm has been read. */
+    fun countdown(notice: AlarmNotice?): Notification = ongoing(COUNTDOWN_CHANNEL, notice)
+        .setContentTitle(notice?.title ?: context.getString(R.string.alarm_restoring))
+        .addAction(endAction(if (notice?.isTimeToLeave == true) R.string.alarm_stop else R.string.cancel))
         .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         .build()
 
-    fun showCountdown(countdown: Countdown) = manager.notify(COUNTDOWN_ID, countdown(countdown))
+    fun showCountdown(notice: AlarmNotice) = manager.notify(COUNTDOWN_ID, countdown(notice))
 
-    /** Apart from the countdown, so that it appears as something new. [countdown] is null if the alarm is unreadable. */
-    fun showSounding(countdown: Countdown?) = manager.notify(
+    /** Apart from the countdown, so that it appears as something new. [notice] is null if the alarm is unreadable. */
+    fun showSounding(notice: AlarmNotice?) = manager.notify(
         SOUNDING_ID,
-        ongoing(ALARM_CHANNEL, countdown)
-            .setContentTitle(context.getString(R.string.alarm_leave_now))
+        ongoing(ALARM_CHANNEL, notice)
+            .setContentTitle(notice?.title ?: context.getString(R.string.alarm_leave_now))
+            .addAction(
+                if (notice?.soundStopsAlone == true) {
+                    action(R.string.alarm_stop, AlarmService.silenceIntent(context))
+                } else {
+                    endAction(R.string.alarm_stop)
+                },
+            )
             .setCategory(Notification.CATEGORY_ALARM)
             .build(),
     )
@@ -77,25 +85,23 @@ class AlarmNotifications(private val context: Context) {
 
     fun hideDropped() = manager.cancel(DROPPED_ID)
 
-    /** [departure] is null if the alarm is unreadable. */
-    fun showMissed(departure: String?) = manager.notify(
+    /** [forWhat] is null if the alarm is unreadable. */
+    fun showMissed(forWhat: String?) = manager.notify(
         MISSED_ID,
         builder(COUNTDOWN_CHANNEL)
             .setContentTitle(context.getString(R.string.alarm_missed))
-            .setContentText(departure)
+            .setContentText(forWhat)
             .setAutoCancel(true)
             .build(),
     )
 
-    private fun ongoing(channel: String, countdown: Countdown?): Notification.Builder {
-        val sounding = channel == ALARM_CHANNEL || countdown != null && countdown.minutesToLeave == null
-        return builder(channel)
-            .setContentText(countdown?.arrival(context.resources))
-            .setSubText(countdown?.warnings(context.resources))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .addAction(endAction(if (sounding) R.string.alarm_stop else R.string.cancel))
-    }
+    private fun ongoing(channel: String, notice: AlarmNotice?): Notification.Builder = builder(channel)
+        .setContentText(notice?.text)
+        // A journey's can take more than one line.
+        .setStyle(Notification.BigTextStyle().bigText(notice?.text))
+        .setSubText(notice?.warnings)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
 
     private fun endAction(@StringRes label: Int) = action(label, AlarmService.endIntent(context))
 

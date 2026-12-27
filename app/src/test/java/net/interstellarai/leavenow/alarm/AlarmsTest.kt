@@ -36,7 +36,7 @@ class AlarmsTest {
 
     /** Each call stands for a new process. */
     private fun alarms(cipher: StorageCipher = this.cipher) =
-        Alarms(alarmStore(folder.root, cipher), ::setSystemAlarm, { now })
+        Alarms(alarmStore(folder.root, cipher), journeyStore(folder.root, cipher), ::setSystemAlarm, { now })
 
     private fun setSystemAlarm(at: Instant?): Boolean {
         systemAlarm = at.takeIf { systemAlarmAllowed }
@@ -59,12 +59,12 @@ class AlarmsTest {
         alarms.start(session)
         now += 6.minutes
         alarms.refreshed(session.startedAt, listOf(session.arrivingLater(0.minutes)))
-        val triggered = alarms.session.value
+        val triggered = alarms.session
         assertEquals(State.Triggered(), triggered?.state)
         assertNull(systemAlarm)
 
         alarms.tick()
-        assertEquals(triggered, alarms.session.value)
+        assertEquals(triggered, alarms.session)
     }
 
     @Test
@@ -77,7 +77,7 @@ class AlarmsTest {
 
         val alarms = alarms()
         assertNull(alarms.restore())
-        assertEquals(alarmStart + 9.minutes, alarms.session.value?.leaveAt)
+        assertEquals(alarmStart + 9.minutes, alarms.session?.leaveAt)
         assertEquals(alarmStart + 9.minutes, systemAlarm)
     }
 
@@ -88,19 +88,19 @@ class AlarmsTest {
 
         val alarms = alarms()
         assertNull(alarms.restore())
-        assertEquals(State.Triggered(), alarms.session.value?.state)
+        assertEquals(State.Triggered(), alarms.session?.state)
     }
 
     @Test
     fun `an alarm still sounding is taken up again, and an ended one is not`() = runTest {
         alarms().start(alarmDueIn(0.minutes))
-        assertEquals(State.Triggered(), alarms().apply { restore() }.session.value?.state)
+        assertEquals(State.Triggered(), alarms().apply { restore() }.session?.state)
 
         alarms().run {
             restore()
             end()
         }
-        assertNull(alarms().apply { restore() }.session.value)
+        assertNull(alarms().apply { restore() }.session)
     }
 
     @Test
@@ -110,7 +110,7 @@ class AlarmsTest {
 
         val alarms = alarms()
         assertEquals(session, alarms.restore())
-        assertNull(alarms.session.value)
+        assertNull(alarms.session)
         assertNull(systemAlarm)
         assertNull(alarms().restore())
     }
@@ -123,7 +123,7 @@ class AlarmsTest {
         assertTrue(alarms.isSet.value)
 
         val later = alarms()
-        assertNull(later.session.value)
+        assertNull(later.session)
         assertTrue(later.isSet.value)
         now += 30.minutes
         later.restore()
@@ -140,7 +140,7 @@ class AlarmsTest {
         alarms.refreshed(session.startedAt, listOf(replacement.arrivingLater(3.minutes)))
         alarms.refreshFailed(session.startedAt)
 
-        assertEquals(replacement, alarms.session.value)
+        assertEquals(replacement, alarms.session)
         assertEquals(replacement.leaveAt, systemAlarm)
     }
 
@@ -160,7 +160,7 @@ class AlarmsTest {
         val alarms = alarms(StorageCipher { throw KeyStoreException() })
 
         assertTrue(runCatching { alarms.start(session) }.exceptionOrNull() is StorageException)
-        assertNull(alarms.session.value)
+        assertNull(alarms.session)
         assertNull(systemAlarm)
         assertFalse(alarms.isStored)
     }
@@ -173,9 +173,9 @@ class AlarmsTest {
         now += 12.minutes + 1.seconds
 
         assertFalse(alarms.start(session))
-        assertEquals(current, alarms.session.value)
+        assertEquals(current, alarms.session)
         assertEquals(current.leaveAt, systemAlarm)
-        assertEquals(current, alarms().apply { restore() }.session.value)
+        assertEquals(current, alarms().apply { restore() }.session)
     }
 
     @Test
@@ -187,7 +187,7 @@ class AlarmsTest {
         available = false
 
         alarms.refreshed(session.startedAt, listOf(session.arrivingLater(3.minutes)))
-        assertEquals(alarmStart + 9.minutes, alarms.session.value?.leaveAt)
+        assertEquals(alarmStart + 9.minutes, alarms.session?.leaveAt)
         assertEquals(alarmStart + 9.minutes, systemAlarm)
     }
 
@@ -220,6 +220,79 @@ class AlarmsTest {
         assertTrue(runCatching { alarms.restore() }.exceptionOrNull() is StorageException)
         available = true
         alarms.restore()
-        assertEquals(session, alarms.session.value)
+        assertEquals(session, alarms.session)
+    }
+
+    @Test
+    fun `Android's alarm for a followed journey is the time to get out before leaving, also in a later process`() = runTest {
+        alarms().start(journeyLeavingIn(40.minutes))
+        assertEquals(alarmStart + 37.minutes, systemAlarm)
+        systemAlarm = null
+
+        now += 2.minutes
+        val later = alarms()
+        assertNull(later.restore())
+        assertEquals(alarmStart + 37.minutes, systemAlarm)
+        assertEquals(alarmStart + 40.minutes, (later.current.value as FollowedJourney).leaveAt)
+    }
+
+    @Test
+    fun `a journey and an alarm for a departure replace each other, and only the new one is stored`() = runTest {
+        val journey = journeyLeavingIn(40.minutes)
+        val alarms = alarms()
+        alarms.start(session)
+        alarms.start(journey)
+        assertEquals(alarmStart + 37.minutes, systemAlarm)
+        assertEquals(listOf("followed_journey"), folder.root.list()?.toList())
+
+        alarms.start(session)
+        assertEquals(session.leaveAt, systemAlarm)
+        assertEquals(listOf("alarm"), folder.root.list()?.toList())
+    }
+
+    @Test
+    fun `when the process died while one replaced the other, the later one is taken up`() = runTest {
+        val old = journeyLeavingIn(40.minutes)
+        val new = alarmDueIn(6.minutes, startedAt = alarmStart + 1.minutes)
+        journeyStore(folder.root, cipher).write(old)
+        alarmStore(folder.root, cipher).write(new)
+
+        val alarms = alarms()
+        alarms.restore()
+        assertEquals(new, alarms.current.value)
+        assertEquals(listOf("alarm"), folder.root.list()?.toList())
+    }
+
+    @Test
+    fun `stopping the sound before the time to leave keeps the journey, without another alarm, and after it ends it`() =
+        runTest {
+            val alarms = alarms()
+            alarms.start(journeyLeavingIn(7.minutes))
+            now += 4.minutes
+            alarms.tick()
+            assertTrue(alarms.current.value!!.isSounding)
+
+            alarms.silence()
+            now += 3.minutes
+            alarms.tick()
+            assertFalse(alarms.current.value!!.isSounding)
+            assertNull(systemAlarm)
+
+            alarms.silence()
+            assertNull(alarms.current.value)
+            assertFalse(alarms.isStored)
+        }
+
+    @Test
+    fun `a journey ends by itself 5 minutes after the time to leave, and not before`() = runTest {
+        val alarms = alarms()
+        alarms.start(journeyLeavingIn(7.minutes))
+        now += 11.minutes
+        alarms.endIfOver()
+        assertTrue(alarms.isStored)
+
+        now += 1.minutes
+        alarms.endIfOver()
+        assertFalse(alarms.isStored)
     }
 }

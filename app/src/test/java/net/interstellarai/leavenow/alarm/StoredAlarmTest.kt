@@ -59,4 +59,13 @@ class StoredAlarmTest {
         assertTrue(runCatching { store.read() }.exceptionOrNull() is StorageException)
         assertArrayEquals(stored, file.readBytes())
     }
+
+    @Test
+    fun `a followed journey is read back by a later process, and its destination is not in plain text`() = runTest {
+        val journey = journeyLeavingIn(40.minutes).copy(destination = "56 MOCK LANE")
+        journeyStore(folder.root, cipher).write(journey)
+
+        assertEquals(journey, journeyStore(folder.root, cipher).read())
+        assertFalse(journey.destination in folder.root.walk().filter { it.isFile }.joinToString { it.readText() })
+    }
 }

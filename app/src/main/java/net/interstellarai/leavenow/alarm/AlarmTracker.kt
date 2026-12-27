@@ -14,17 +14,17 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** Keeps the prediction of whichever alarm is active up to date, until cancelled. */
+/** Keeps the prediction of whichever alarm for a departure is active up to date, until cancelled. */
 suspend fun track(
     alarms: Alarms,
     loadDepartures: suspend (naptanId: String, mode: TransportMode) -> List<Departure>,
     now: () -> Instant = Clock.System::now,
-) = alarms.session
-    .map { session -> session?.takeIf { it.isActive }?.startedAt }
+) = alarms.current
+    .map { alarm -> (alarm as? AlarmSession)?.takeIf { it.isActive }?.startedAt }
     .distinctUntilChanged()
     .collectLatest { startedAt ->
         while (startedAt != null) {
-            val session = alarms.session.value ?: break
+            val session = alarms.current.value as? AlarmSession ?: break
             val askedByTfl = try {
                 alarms.refreshed(startedAt, loadDepartures(session.naptanId, session.mode))
                 Duration.ZERO
@@ -35,7 +35,7 @@ suspend fun track(
                 alarms.refreshFailed(startedAt)
                 Duration.ZERO
             }
-            val interval = alarms.session.value?.refreshInterval(now()) ?: break
+            val interval = (alarms.current.value as? AlarmSession)?.refreshInterval(now()) ?: break
             delay(maxOf(interval, askedByTfl))
         }
     }

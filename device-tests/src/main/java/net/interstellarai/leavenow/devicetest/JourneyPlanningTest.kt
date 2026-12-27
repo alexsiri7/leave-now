@@ -207,7 +207,7 @@ class JourneyPlanningTest {
         }
     }
 
-    /** That the selected way is the one followed is in [JourneyFollowingTest.hoursAhead]. */
+    /** That the selected way is the one followed is in `FollowJourneyOnScreenTest` of `:app`. */
     @Test
     @ExpectedToFail("#114")
     fun choosingAnother() {

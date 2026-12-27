@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.offset
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.map
+import net.interstellarai.leavenow.alarm.Alarm
 import net.interstellarai.leavenow.alarm.AlarmBar
 import net.interstellarai.leavenow.alarm.AlarmProblem
 import net.interstellarai.leavenow.alarm.AlarmScreen
@@ -36,6 +37,8 @@ import net.interstellarai.leavenow.alarm.AlarmService
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.AlarmViewModel
 import net.interstellarai.leavenow.alarm.AlarmWalkViewModel
+import net.interstellarai.leavenow.alarm.FollowedJourney
+import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
 import net.interstellarai.leavenow.alarm.fillsScreen
 import net.interstellarai.leavenow.alarm.missingAlarmPermissions
 import net.interstellarai.leavenow.journey.JourneyScreen
@@ -163,13 +166,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LeaveNowTheme {
-                val session by alarm.session.collectAsState()
+                val current by alarm.current.collectAsState()
                 val left by alarm.left.collectAsState()
-                val shownAlarm = session
-                if (shownAlarm != null && shownAlarm.fillsScreen(left)) {
-                    AlarmScreen(shownAlarm, alarm, alarmWalk)
-                } else {
-                    RestOfApp(shownAlarm)
+                val shownAlarm = current
+                when (val filling = shownAlarm?.takeIf { it.fillsScreen(left) }) {
+                    null -> RestOfApp(shownAlarm)
+                    is AlarmSession -> AlarmScreen(filling, alarm, alarmWalk)
+                    is FollowedJourney -> FollowedJourneyScreen(filling, alarm)
                 }
                 AlarmProblem(alarm)
             }
@@ -177,14 +180,14 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun RestOfApp(session: AlarmSession?) {
+    private fun RestOfApp(shownAlarm: Alarm?) {
         val mayBeLate by alarm.mayBeLate.collectAsState()
         // Without the top, because the map of the saved stops goes on under the status bar.
         val insets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         Scaffold(contentWindowInsets = insets) { padding ->
             Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
                 Column(Modifier.belowStatusBar()) {
-                    session?.let { AlarmBar(it, mayBeLate, alarm::openScreen) }
+                    shownAlarm?.let { AlarmBar(it, mayBeLate, alarm::openScreen) }
                     UpdateReady(app.appUpdate)
                 }
                 // The insets that are left there, which are none at the top when something is above it.
