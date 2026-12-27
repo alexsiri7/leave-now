@@ -12,6 +12,7 @@ import io.ktor.http.Url
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -56,7 +57,7 @@ class JourneyViewModelTest {
     private var locationReadings = 0
     private val linesAskedFor = mutableListOf<Set<String>>()
 
-    private var answer: MockRequestHandleScope.(Url) -> HttpResponseData = { url ->
+    private var answer: suspend MockRequestHandleScope.(Url) -> HttpResponseData = { url ->
         respondJson(
             when {
                 "/Journey/" in url.encodedPath -> fixture("journey-coordinates")
@@ -466,12 +467,16 @@ class JourneyViewModelTest {
             }
         }
         return viewModel().also {
-            it.choose(tower, tower)
-            it.pickPlace(End.To)
-            it.changeQuery(text)
-            it.search()
+            it.searchFor(text)
             runCurrent()
         }
+    }
+
+    private fun JourneyViewModel.searchFor(text: String) {
+        choose(tower, tower)
+        pickPlace(End.To)
+        changeQuery(text)
+        search()
     }
 
     private val JourneyViewModel.search get() = (screen as Screen.PickPlace).search!!
@@ -491,6 +496,79 @@ class JourneyViewModelTest {
         assertEquals(listOf("490003794O"), search.stops.results().map { it.id })
         assertEquals(listOf("British Museum", "British Museum Cafe"), search.addresses.results().map { it.name })
         assertTrue(search.addresses.results().all { it.kind == AddressResult.Kind.Place })
+    }
+
+    private fun stationOption(vararg modes: String) = """{"fromLocationDisambiguation":{"disambiguationOptions":[
+        {"matchQuality":1000,"place":{"commonName":"London Bridge, London Bridge Station","icsCode":"1000139",
+        "modes":[${modes.joinToString { "\"$it\"" }}],"lat":51.5055,"lon":-0.087}}]}}"""
+
+    private fun stopsAt(vararg stops: Pair<String, List<String>>) = stops.withIndex()
+        .joinToString(prefix = """{"matches":[""", postfix = "]}") { (index, stop) ->
+            val (name, modes) = stop
+            """{"id":"$index","icsId":"1000139","name":"$name","modes":[${modes.joinToString { "\"$it\"" }}],
+                "lat":51.505,"lon":-0.087}"""
+        }
+
+    @Test
+    fun `a station is left out for itself, and not for a bus stop beside it`() = runTest(main) {
+        val busStop = "London Bridge Station" to listOf("bus")
+        val hub = "London Bridge" to listOf("bus", "tube", "national-rail")
+        val tube = "London Bridge" to listOf("tube")
+        for ((modes, listed, isShown) in listOf(
+            Triple(listOf("national-rail", "tube", "bus"), arrayOf(busStop), true),
+            Triple(listOf("national-rail", "tube", "bus", "coach", "tram"), arrayOf(busStop, hub), false),
+            Triple(listOf("national-rail", "bus"), arrayOf(busStop), true),
+            Triple(listOf("national-rail", "tube"), arrayOf(tube), true),
+            Triple(listOf("tube", "bus"), arrayOf(tube), false),
+            Triple(listOf("bus", "replacement-bus"), arrayOf(busStop), false),
+            // TfL does not say, so it can be the station.
+            Triple(emptyList(), arrayOf(busStop), true),
+            Triple(emptyList(), arrayOf(hub), false),
+        )) {
+            val search = searched("London Bridge Station", stopsAt(*listed), stationOption(*modes.toTypedArray())).search
+            assertEquals("$modes beside ${listed.toList()}", if (isShown) 1 else 0, search.addresses.results().size)
+        }
+    }
+
+    @Test
+    fun `stops are shown while the addresses are awaited`() = runTest(main) {
+        answer = { url ->
+            if ("/Search" !in url.encodedPath) delay(10.seconds)
+            respondJson(museumStop)
+        }
+        val journey = viewModel()
+        journey.searchFor("British Museum")
+        runCurrent()
+
+        assertEquals(1, journey.search.stops.results().size)
+        assertNull(journey.search.addresses)
+    }
+
+    @Test
+    fun `a late answer to an earlier search is not shown for a new one`() = runTest(main) {
+        answer = { url ->
+            val isEarlier = "British Museum" in url.segments || url.parameters["query"] == "British Museum"
+            if (isEarlier) delay(10.seconds)
+            when {
+                "/Search" in url.encodedPath -> respondJson(if (isEarlier) museumStop else """{"matches":[]}""")
+                else -> respond(
+                    fixture(if (isEarlier) "address-named-place" else "address-streets"),
+                    HttpStatusCode.MultipleChoices,
+                )
+            }
+        }
+        val journey = viewModel()
+        journey.searchFor("British Museum")
+        runCurrent()
+        assertEquals(2, requests.size)
+
+        journey.changeQuery("Wellington Street")
+        journey.search()
+        advanceTimeBy(11.seconds)
+        runCurrent()
+
+        assertEquals(0, journey.search.stops.results().size)
+        assertEquals(setOf("WELLINGTON STREET"), journey.search.addresses.results().map { it.name }.toSet())
     }
 
     @Test

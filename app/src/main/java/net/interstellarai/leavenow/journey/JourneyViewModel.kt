@@ -72,7 +72,7 @@ class JourneyViewModel(
             launch {
                 // One without coordinates cannot be chosen, so it must not hide an address.
                 val stops = lookup { tfl.searchStops(query).filter { it.coordinates != null } }
-                updateSearch { it.copy(stops = stops) }
+                updateSearch { it.copy(stopsFound = stops) }
             }
             launch {
                 val addresses = lookup { tfl.searchAddresses(query) }

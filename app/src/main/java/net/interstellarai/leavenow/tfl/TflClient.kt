@@ -22,6 +22,7 @@ import kotlinx.io.readString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.TRAFALGAR_SQUARE
 import net.interstellarai.leavenow.location.toQuery
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -38,7 +39,11 @@ data class StopSearchResult(
     val coordinates: Coordinates? = null,
     /** TfL's planner gives all the stops of an interchange the same one. Null when TfL gives none. */
     val icsCode: String? = null,
-)
+    val hasNationalRail: Boolean = false,
+) {
+    /** False for a bus stop. */
+    val isStation get() = hasNationalRail || modes.any { it != TransportMode.BUS }
+}
 
 /**
  * The only way the app reaches the network. Every failure is a [TflException].
@@ -125,6 +130,7 @@ class TflClient(
 
     /** What TfL takes [place] for, as the start of a journey: it has no search for addresses. */
     private suspend fun addresses(place: String): List<AddressResult> = send(
+        // TfL needs another end. It must never be where the user is.
         request = { journeyUrl(place, TRAFALGAR_SQUARE.toQuery(), JOURNEY_MODES) },
         alsoAccepted = setOf(HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound),
     ) { response ->
@@ -315,9 +321,6 @@ private fun String.asPlace() = replace(refusedInPath, " ").trim()
 
 private val JOURNEY_MODES = TransportMode.entries.map { it.tflId } + WALKING
 
-/** The other end that TfL needs to look up an address. It must never be where the user is. */
-private val TRAFALGAR_SQUARE = Coordinates(51.508, -0.1281)
-
 /** The right houses were up to 83 m from their postcode, and the nearest wrong match 189 m. */
 private const val NEAR_POSTCODE_METRES = 150.0
 
@@ -354,7 +357,11 @@ internal fun MatchedStop.toSearchResult() = StopSearchResult(
     towards,
     if (lat != null && lon != null) Coordinates(lat, lon) else null,
     icsId,
+    NATIONAL_RAIL in modes,
 )
+
+/** TfL's ID for a mode that the app does not cover, but that makes a stop a station. */
+internal const val NATIONAL_RAIL = "national-rail"
 
 /** Those that the app covers, from TfL's own mode IDs, in [TransportMode] order. */
 internal fun List<String>.toTransportModes() = TransportMode.entries.filter { it.tflId in this }

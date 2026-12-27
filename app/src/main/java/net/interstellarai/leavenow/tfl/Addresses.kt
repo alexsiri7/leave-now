@@ -12,15 +12,29 @@ data class AddressResult(
     val coordinates: Coordinates,
 ) {
     sealed interface Kind {
-        /** [icsCode] and [modes] are as in [StopSearchResult]. */
-        data class Stop(val icsCode: String, val modes: List<TransportMode>) : Kind
+        /** As in [StopSearchResult], but TfL does not always say how it is served. */
+        data class Stop(
+            val icsCode: String,
+            val modes: List<TransportMode>,
+            val hasNationalRail: Boolean = false,
+        ) : Kind {
+            /** Whether the trains that call here call at [stop] too. If TfL names none, [stop] must be a station. */
+            fun isServedLike(stop: StopSearchResult) =
+                if (modes.isEmpty() && !hasNationalRail) {
+                    stop.isStation
+                } else {
+                    stop.modes.containsAll(modes - TransportMode.BUS) && (stop.hasNationalRail || !hasNationalRail)
+                }
+        }
         data object Postcode : Kind
         data object Address : Kind
         data object Street : Kind
         data object Place : Kind
     }
 
-    fun isSamePlaceAs(stop: StopSearchResult) = kind is Kind.Stop && kind.icsCode == stop.icsCode
+    /** Not for a station and a bus stop beside it, to which TfL gives the same code. */
+    fun isSamePlaceAs(stop: StopSearchResult) =
+        kind is Kind.Stop && kind.icsCode == stop.icsCode && kind.isServedLike(stop)
 }
 
 /** Misspelt places scored 810 or more, a place with extra words 685, and text that names no place at most 495. */
@@ -56,7 +70,8 @@ private const val SEPARATOR = ", "
 
 /** TfL writes streets in capitals, and names of places not. */
 private fun PlannedLeg.LegPoint.kindOf(name: String): AddressResult.Kind = when {
-    icsCode != null && icsCode != NO_STOP -> AddressResult.Kind.Stop(icsCode, modes.toTransportModes())
+    icsCode != null && icsCode != NO_STOP ->
+        AddressResult.Kind.Stop(icsCode, modes.toTransportModes(), NATIONAL_RAIL in modes)
     postcode.matches(name) -> AddressResult.Kind.Postcode
     placeType == "PointOfInterest" || name.any(Char::isLowerCase) -> AddressResult.Kind.Place
     name.first().isDigit() -> AddressResult.Kind.Address

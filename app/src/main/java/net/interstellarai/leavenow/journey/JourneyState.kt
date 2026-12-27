@@ -31,16 +31,40 @@ sealed interface Place {
 
 /** One search, of stops and of addresses. Each is null until TfL answers. */
 data class PlaceSearch(
-    val stops: Lookup<StopSearchResult>? = null,
+    private val stopsFound: Lookup<StopSearchResult>? = null,
     private val addressesFound: Lookup<AddressResult>? = null,
 ) {
-    /** Without those that are the same place as one of the [stops]. */
-    val addresses: Lookup<AddressResult>? = if (stops is Lookup.Found && addressesFound is Lookup.Found) {
-        Lookup.Found(addressesFound.results.filterNot { address -> stops.results.any(address::isSamePlaceAs) })
+    /** One of those that read the same and are beside each other, such as the bus stops of a station. */
+    val stops: Lookup<StopSearchResult>? = if (stopsFound is Lookup.Found) {
+        Lookup.Found(
+            stopsFound.results.fold(emptyList()) { kept, stop ->
+                if (kept.any { it.readsLike(stop) && it.isBeside(stop) }) kept else kept + stop
+            },
+        )
+    } else {
+        stopsFound
+    }
+
+    /** Without those that are the same place as a stop that TfL found. */
+    val addresses: Lookup<AddressResult>? = if (stopsFound is Lookup.Found && addressesFound is Lookup.Found) {
+        Lookup.Found(addressesFound.results.filterNot { address -> stopsFound.results.any(address::isSamePlaceAs) })
     } else {
         addressesFound
     }
+
+    /** Whether only its position tells [stop] from another of the [stops]. */
+    fun readsLikeAnother(stop: StopSearchResult) =
+        stops is Lookup.Found && stops.results.count { it.readsLike(stop) } > 1
 }
+
+private fun StopSearchResult.readsLike(other: StopSearchResult) =
+    name == other.name && modes == other.modes && towards == other.towards
+
+private fun StopSearchResult.isBeside(other: StopSearchResult) = coordinates != null && other.coordinates != null &&
+    coordinates.straightLineMetresTo(other.coordinates) <= BESIDE_METRES
+
+/** Stops of one name at one station were up to 149 m apart, and those of different places 417 m or more. */
+private const val BESIDE_METRES = 200.0
 
 sealed interface Lookup<out T> {
     data class Found<T>(val results: List<T>) : Lookup<T>

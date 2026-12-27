@@ -1,6 +1,9 @@
 package net.interstellarai.leavenow.ui
 
 import android.app.Application
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.flow.flowOf
 import net.interstellarai.leavenow.R
@@ -29,6 +32,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w320dp-h640dp-xhdpi")
@@ -44,7 +49,10 @@ class PlacePickerTest {
     private val street = AddressResult("HIGH STREET", "Barnet", AddressResult.Kind.Street, somewhere)
     private val failed = Lookup.Failed(TflFailure.ServerError)
 
-    private fun shownFor(search: PlaceSearch, fontScale: Float = 1f) = shown(fontScale) {
+    private fun shownFor(search: PlaceSearch, fontScale: Float = 1f) = shown(fontScale) { Picker(search) }
+
+    @Composable
+    private fun Picker(search: PlaceSearch) {
         val viewModel = JourneyViewModel(
             TflClient(MockEngine { respondJson("[]") }),
             { LocationResult.Refused },
@@ -67,6 +75,62 @@ class PlacePickerTest {
                 assertEquals("$text at $fontScale", node.size.height.toFloat(), node.boundsInRoot.height)
             }
         }
+    }
+
+    @Test
+    fun `while a lookup is awaited the search shows as running, and no address is above where stops will be`() {
+        val stops = Lookup.Found(listOf(stop))
+        val addresses = Lookup.Found(listOf(street))
+        val rows = setOf(stop.name, street.name)
+        // The indicator never stops moving, so frames must wait for the clock.
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        for ((search, expected) in listOf(
+            PlaceSearch() to emptySet(),
+            PlaceSearch(null, addresses) to emptySet(),
+            PlaceSearch(null, failed) to emptySet(),
+            PlaceSearch(stops, null) to setOf(stop.name),
+            PlaceSearch(failed, null) to emptySet(),
+            PlaceSearch(stops, addresses) to rows,
+        )) {
+            val nodes = shown.nodes { Picker(search) }
+            val texts = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }
+            val isRunning = nodes.any { SemanticsProperties.ProgressBarRangeInfo in it.config }
+
+            assertEquals("$search", expected, texts.toSet() intersect rows)
+            assertEquals("$search", search.stops == null || search.addresses == null, isRunning)
+        }
+    }
+
+    @Test
+    fun `stops that read the same say where they are, and those beside each other are one`() {
+        fun road(id: String, latitude: Double, longitude: Double) =
+            stop.copy(id, "Waterloo Road", coordinates = Coordinates(latitude, longitude))
+        val search = PlaceSearch(
+            Lookup.Found(
+                listOf(
+                    stop,
+                    road("near", 51.50526, -0.11247),
+                    road("beside", 51.50580, -0.11247),
+                    road("north-west", 51.56976, -0.23712),
+                    road("south-west", 51.33386, -0.26720),
+                ),
+            ),
+            Lookup.Found(emptyList()),
+        )
+
+        val details = shown.nodes { Picker(search) }
+            .mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }.filter { it.startsWith("Bus") }
+
+        assertEquals(
+            listOf(
+                "Bus",
+                "Bus · 1.1 km east of central London",
+                "Bus · 10.2 km north-west of central London",
+                "Bus · 21.6 km south-west of central London",
+            ),
+            details,
+        )
     }
 
     @Test

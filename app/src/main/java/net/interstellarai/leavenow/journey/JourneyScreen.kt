@@ -55,7 +55,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmSession
+import net.interstellarai.leavenow.location.CompassPoint
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.TRAFALGAR_SQUARE
 import net.interstellarai.leavenow.map.LondonMap
 import net.interstellarai.leavenow.map.cameraAround
 import net.interstellarai.leavenow.stops.Failure
@@ -195,7 +197,8 @@ private fun ColumnScope.PickPlace(screen: Screen.PickPlace, savedStops: List<Sav
         } else if (search.stops != null) {
             // Not before the stops, which would push them down.
             items(search.stops.found()) { stop ->
-                StopRow(stop.name, stop.details()) {
+                val whereabouts = stop.coordinates?.takeIf { search.readsLikeAnother(stop) }?.let { whereabouts(it) }
+                StopRow(stop.name, stop.details() + listOfNotNull(whereabouts)) {
                     stop.coordinates?.let { viewModel.choosePlace(Place.Named(stop.name, it)) }
                 }
             }
@@ -217,14 +220,34 @@ private val Lookup<*>.isEmpty get() = this is Lookup.Found && results.isEmpty()
 @Composable
 private fun AddressResult.details(): List<String> {
     val label = when (val kind = kind) {
-        is AddressResult.Kind.Stop -> kind.modes.map { stringResource(it.label) }.joinToString()
-            .ifEmpty { stringResource(R.string.place_stop) }
+        is AddressResult.Kind.Stop -> {
+            val nationalRail = R.string.mode_national_rail.takeIf { kind.hasNationalRail }
+            (kind.modes.map { it.label } + listOfNotNull(nationalRail)).ifEmpty { listOf(R.string.place_stop) }
+                .map { stringResource(it) }.joinToString()
+        }
         AddressResult.Kind.Postcode -> stringResource(R.string.place_postcode)
         AddressResult.Kind.Address -> stringResource(R.string.place_address)
         AddressResult.Kind.Street -> stringResource(R.string.place_street)
         AddressResult.Kind.Place -> stringResource(R.string.place_other)
     }
     return listOfNotNull(label, locality)
+}
+
+/** From the middle of London, because the app may not know where the user is. */
+@Composable
+private fun whereabouts(place: Coordinates): String {
+    val direction = when (TRAFALGAR_SQUARE.directionTo(place)) {
+        CompassPoint.North -> R.string.direction_north
+        CompassPoint.NorthEast -> R.string.direction_north_east
+        CompassPoint.East -> R.string.direction_east
+        CompassPoint.SouthEast -> R.string.direction_south_east
+        CompassPoint.South -> R.string.direction_south
+        CompassPoint.SouthWest -> R.string.direction_south_west
+        CompassPoint.West -> R.string.direction_west
+        CompassPoint.NorthWest -> R.string.direction_north_west
+    }
+    val kilometres = TRAFALGAR_SQUARE.straightLineMetresTo(place) / 1000
+    return stringResource(R.string.place_whereabouts, kilometres, stringResource(direction))
 }
 
 /** What the search has not found, or not yet. */
