@@ -260,7 +260,7 @@ private fun LazyListScope.savedPlaces(state: JourneyState, viewModel: JourneyVie
         if (place != null) {
             SavedPlaceRow(place, viewModel)
         } else {
-            StopRow(fixed.title, listOf(stringResource(R.string.place_not_set))) { viewModel.chooseFixed(fixed) }
+            StopRow(fixed.title, listOf(stringResource(R.string.place_not_set))) { viewModel.setFixed(fixed) }
         }
     }
     items(places.filter { it.fixed == null }) { SavedPlaceRow(it, viewModel) }

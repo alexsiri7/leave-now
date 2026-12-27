@@ -119,6 +119,9 @@ sealed interface Screen {
     /** Where back leads; null when back closes journey planning. */
     val parent: Screen?
 
+    /** With each chosen end that is a saved place as it is in [places], or not chosen when it is not there. */
+    fun withSaved(places: List<SavedPlace>): Screen
+
     data class Endpoints(
         val from: Place? = null,
         val to: Place? = null,
@@ -132,9 +135,9 @@ sealed interface Screen {
             End.To -> copy(to = place, status = Status.Idle)
         }
 
-        /** After the saved place with this [id] became [place], or null once it is removed. */
-        fun withSaved(id: String, place: Place?): Endpoints {
-            fun Place?.updated() = if (this is Place.Named && savedId == id) place else this
+        override fun withSaved(places: List<SavedPlace>): Endpoints {
+            fun Place?.updated() =
+                if (this is Place.Named && savedId != null) places.find { it.id == savedId }?.toPlace() else this
             return copy(from = from.updated(), to = to.updated())
         }
 
@@ -167,6 +170,7 @@ sealed interface Screen {
         override val search: PlaceSearch? = null,
     ) : Searching {
         override fun with(query: String, search: PlaceSearch?) = copy(query = query, search = search)
+        override fun withSaved(places: List<SavedPlace>) = copy(parent = parent.withSaved(places))
     }
 
     /** For the address of a saved place. */
@@ -182,6 +186,8 @@ sealed interface Screen {
         val isRefused: Boolean = false,
     ) : Searching {
         override fun with(query: String, search: PlaceSearch?) = copy(query = query, search = search)
+        override fun withSaved(places: List<SavedPlace>) =
+            copy(parent = parent.withSaved(places), picking = picking.withSaved(places))
     }
 
     data class EditPlace(
@@ -195,6 +201,9 @@ sealed interface Screen {
         val name: String = place.name,
         val problem: Problem? = null,
     ) : Screen {
+        override fun withSaved(places: List<SavedPlace>) =
+            copy(parent = parent.withSaved(places), picking = picking.withSaved(places))
+
         enum class Problem { NameMissing, NameTaken, NotEncrypted }
     }
 
@@ -225,6 +234,8 @@ sealed interface Screen {
         /** None for a chosen time, which live departures say nothing about. */
         val boardingStops: Set<BoardingStop>
             get() = if (plannedFor != null) emptySet() else journeys.mapNotNull { it.firstRide?.boardingStop }.toSet()
+
+        override fun withSaved(places: List<SavedPlace>) = copy(parent = parent.withSaved(places))
 
         fun liveFor(journey: Journey): Live? = live[journey.firstRide?.boardingStop]
     }

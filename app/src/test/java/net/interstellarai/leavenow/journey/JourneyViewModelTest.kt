@@ -749,7 +749,7 @@ class JourneyViewModelTest {
     @Test
     fun `Work that is not set is saved with the chosen address, and is that end of the journey`() = runTest(main) {
         val journey = picking(End.To)
-        journey.chooseFixed(FixedPlace.WORK)
+        journey.setFixed(FixedPlace.WORK)
         journey.chooseAddress("56 MOCK LANE", mockLane)
         runCurrent()
 
@@ -761,7 +761,7 @@ class JourneyViewModelTest {
     fun `a refused address stays on the screen, with a search that still finishes`() = runTest(main) {
         isEncrypted = false
         val journey = picking(End.To)
-        journey.chooseFixed(FixedPlace.HOME)
+        journey.setFixed(FixedPlace.HOME)
         val found = answer
         answer = {
             if ("/Journey/" in it.encodedPath) delay(5.seconds)
@@ -828,7 +828,7 @@ class JourneyViewModelTest {
     fun `a journey starts at the new address of Home, also when Home was chosen before it changed`() = runTest(main) {
         places = PlacesInMemory(home)
         val journey = picking(End.From)
-        journey.chooseFixed(FixedPlace.HOME)
+        journey.choosePlace(home.toPlace())
         journey.pickPlace(End.To)
         journey.editPlace(home)
         journey.changeAddress()
@@ -854,6 +854,37 @@ class JourneyViewModelTest {
 
         assertEquals(Screen.PickPlace(Screen.Endpoints(), End.To), journey.screen)
         assertEquals(emptyList<SavedPlace>(), journey.state.value.savedPlaces)
+    }
+
+    @Test
+    fun `an end follows its place when the user goes back before the change is confirmed`() = runTest(main) {
+        val stored = PlacesInMemory(home)
+        places = object : SavedPlaceDao by stored {
+            override suspend fun putIfNameIsFree(place: SavedPlace) =
+                stored.putIfNameIsFree(place).also { delay(5.seconds) }
+
+            override suspend fun remove(id: String) {
+                stored.remove(id)
+                delay(5.seconds)
+            }
+        }
+        val journey = picking(End.From)
+        journey.choosePlace(home.toPlace())
+        journey.pickPlace(End.To)
+        journey.editPlace(home)
+        journey.changeAddress()
+        journey.chooseAddress("56 MOCK LANE", mockLane)
+        journey.savePlace()
+        runCurrent()
+        journey.back()
+        val moved = Screen.Endpoints(from = Place.Named("Home", mockLane, "home"))
+        assertEquals(Screen.PickPlace(moved, End.To), journey.screen)
+
+        journey.editPlace(stored.all().single())
+        journey.removePlace()
+        runCurrent()
+        journey.back()
+        assertEquals(Screen.PickPlace(Screen.Endpoints(), End.To), journey.screen)
     }
 
     @Test

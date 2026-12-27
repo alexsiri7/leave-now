@@ -67,7 +67,9 @@ class JourneyViewModel(
         viewModelScope.launch { savedStops.collect { latest -> mutableState.update { it.copy(savedStops = latest) } } }
         viewModelScope.launch {
             try {
-                savedPlaces.all.collect { latest -> mutableState.update { it.copy(savedPlaces = latest) } }
+                savedPlaces.all.collect { latest ->
+                    mutableState.update { it.copy(savedPlaces = latest, screen = it.screen?.withSaved(latest)) }
+                }
             } catch (e: DatabaseLockedException) {
                 Log.w("JourneyViewModel", "Saved places cannot be unlocked", e)
                 mutableState.update { it.copy(savedPlacesLocked = true) }
@@ -139,11 +141,10 @@ class JourneyViewModel(
         is Searching, is EditPlace, null -> Unit
     }
 
-    /** Asks for its address first when it is not set. */
-    fun chooseFixed(fixed: FixedPlace) {
+    /** Asks for the address of one that is not set, to use it for the end being picked. */
+    fun setFixed(fixed: FixedPlace) {
         val picking = state.value.screen as? PickPlace ?: return
-        val saved = state.value.savedPlaces?.find { it.id == fixed.id }
-        if (saved != null) choosePlace(saved.toPlace()) else show(FindAddress(picking, picking, fixed))
+        show(FindAddress(picking, picking, fixed))
     }
 
     fun addPlace() {
@@ -203,7 +204,7 @@ class JourneyViewModel(
         if (place.name.isEmpty()) return refuse(EditPlace.Problem.NameMissing)
         launchSaving {
             when (savedPlaces.save(place)) {
-                SaveResult.Saved -> show(edit.picking.withSaved(place.id, place.toPlace()))
+                SaveResult.Saved -> updateScreen<EditPlace> { it.picking }
                 SaveResult.NameTaken -> refuse(EditPlace.Problem.NameTaken)
                 SaveResult.NotEncrypted -> refuse(EditPlace.Problem.NotEncrypted)
             }
@@ -214,11 +215,9 @@ class JourneyViewModel(
         val edit = state.value.screen as? EditPlace ?: return
         launchSaving {
             savedPlaces.remove(edit.place.id)
-            show(edit.picking.withSaved(edit.place.id, null))
+            updateScreen<EditPlace> { it.picking }
         }
     }
-
-    private fun PickPlace.withSaved(id: String, place: Place?) = copy(parent = parent.withSaved(id, place))
 
     private fun launchSaving(save: suspend () -> Unit) {
         saving?.cancel()
