@@ -4,6 +4,7 @@ import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg
@@ -154,12 +155,22 @@ internal val Ride.boardingStop get() = service?.let { BoardingStop(from.ids.firs
 
 internal val Journey.firstRide get() = legs.firstNotNullOfOrNull { it as? Ride }
 
-internal fun Journey.judgedWith(settings: Settings, savedStops: List<SavedStop>, live: LiveDepartures?): JourneyOption {
+/** [chosen] is the time that it was planned for. Null means now. */
+internal fun Journey.judgedWith(
+    settings: Settings,
+    savedStops: List<SavedStop>,
+    live: LiveDepartures?,
+    chosen: ChosenTime? = null,
+): JourneyOption {
     val pace = Pace(settings.activeMetresPerSecond)
     val walks = legs.takeWhile { it is JourneyLeg.Walk }.filterIsInstance<JourneyLeg.Walk>()
     val distance = WalkDistance.Street(walks.sumOf { it.metres })
     val ride = firstRide
-        ?: return JourneyOption.WalkOnly(walks, walkSeconds(distance, pace, entryOverheadSeconds = 0), startsAt)
+    if (ride == null) {
+        val seconds = walkSeconds(distance, pace, entryOverheadSeconds = 0)
+        val leaveAt = if (chosen?.kind == ChosenTime.Kind.ArriveBy) chosen.instant - seconds.seconds else startsAt
+        return JourneyOption.WalkOnly(walks, seconds, leaveAt)
+    }
     val saved = savedStops.boardedBy(ride)
     // An exact time is from the user's usual door, so it stands only when TfL does not say how far the walk is.
     val exactWalkSeconds = saved?.exactWalkSeconds.takeIf { walks.isEmpty() }
@@ -174,6 +185,24 @@ internal fun Journey.judgedWith(settings: Settings, savedStops: List<SavedStop>,
         live,
     )
 }
+
+/** What is wrong with an option for a chosen time. */
+enum class Mark {
+    /** The time to leave has passed. */
+    CannotMake,
+
+    /** The user would have to leave before the time they chose. */
+    CannotCatch,
+    Late,
+}
+
+internal fun JourneyOption.marks(chosen: ChosenTime, now: Instant): List<Mark> = listOfNotNull(
+    Mark.CannotMake.takeIf { leaveAt < now },
+    when (chosen.kind) {
+        ChosenTime.Kind.LeaveAt -> Mark.CannotCatch.takeIf { leaveAt < chosen.instant }
+        ChosenTime.Kind.ArriveBy -> Mark.Late.takeIf { arrivesAt > chosen.instant }
+    },
+)
 
 private fun List<SavedStop>.boardedBy(ride: Ride): SavedStop? {
     val sameMode = filter { it.mode == ride.service?.mode }

@@ -7,7 +7,6 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.time.Duration
 import kotlin.time.Instant
-import kotlin.time.toKotlinInstant
 
 data class Journey(val startsAt: Instant, val arrivesAt: Instant, val legs: List<JourneyLeg>)
 
@@ -207,8 +206,7 @@ internal data class PlannedLeg(
 internal val london = ZoneId.of("Europe/London")
 
 /** Journey times come without a zone, unlike every other time from TfL. */
-private fun londonTime(time: String): Instant =
-    LocalDateTime.parse(time).atZone(london).toInstant().toKotlinInstant()
+private fun londonTime(time: String): Instant = LocalDateTime.parse(time).toLondonInstant()
 
 private val platformId = Regex("(9[14]0)0(.*?)\\d?")
 

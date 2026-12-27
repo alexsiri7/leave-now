@@ -18,6 +18,7 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.LineStatuses
@@ -25,8 +26,10 @@ import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.keepRefreshing
+import net.interstellarai.leavenow.tfl.london
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.time.toJavaInstant
 
 /** Do not log its places: they show where the user is and lives. */
 class JourneyViewModel(
@@ -95,6 +98,25 @@ class JourneyViewModel(
         show(picking.parent.with(picking.end, place))
     }
 
+    /** Null to leave now. */
+    fun chooseTimeKind(kind: ChosenTime.Kind?) = changeTimeForm {
+        val today = now().toJavaInstant().atZone(london).toLocalDate()
+        it.copy(kind = kind, date = if (kind == null) it.date else it.date.ifBlank { today.format(enteredDate) })
+    }
+
+    fun changeDate(date: String) = changeTimeForm { it.copy(date = date) }
+
+    fun changeTime(time: String) = changeTimeForm { it.copy(time = time) }
+
+    private fun changeTimeForm(change: (TimeForm) -> TimeForm) = when (val screen = state.value.screen) {
+        // An answer that is under way would be for the time before.
+        is Endpoints -> show(screen.copy(time = change(screen.time), status = Endpoints.Status.Idle))
+        is Results -> updateScreen<Results> {
+            it.copy(parent = it.parent.copy(time = change(it.parent.time)))
+        }
+        is PickPlace, null -> Unit
+    }
+
     /** Also plans again from the results. */
     fun plan() = when (val screen = state.value.screen) {
         is Endpoints -> plan(screen)
@@ -107,14 +129,24 @@ class JourneyViewModel(
     private fun plan(endpoints: Endpoints) {
         val from = endpoints.from ?: return
         val to = endpoints.to ?: return
+        val time = endpoints.time.toChosenTime()
+        if (time == null && endpoints.time.kind != null) {
+            return show(endpoints.copy(status = Endpoints.Status.TimeUnreadable))
+        }
+        if (time?.hasPassed(now()) == true) return show(endpoints.copy(status = Endpoints.Status.TimePassed))
         show(endpoints.copy(status = Endpoints.Status.Planning))
         request = viewModelScope.launch {
-            val next = screenAfterPlanning(endpoints, from, to)
+            val next = screenAfterPlanning(endpoints, from, to, time)
             updateScreen<Endpoints> { next }
         }
     }
 
-    private suspend fun screenAfterPlanning(endpoints: Endpoints, from: Place, to: Place): Screen {
+    private suspend fun screenAfterPlanning(
+        endpoints: Endpoints,
+        from: Place,
+        to: Place,
+        time: ChosenTime?,
+    ): Screen {
         fun failed(status: Endpoints.Status) = endpoints.copy(status = status)
 
         var here: Coordinates? = null
@@ -126,12 +158,12 @@ class JourneyViewModel(
             }
         }
         val journeys = try {
-            tfl.journeys(from.coordinates(here), to.coordinates(here))
+            tfl.journeys(from.coordinates(here), to.coordinates(here), time)
         } catch (e: TflException) {
             return failed(Endpoints.Status.Failed(e.failure))
         }
         if (journeys.isEmpty()) return failed(Endpoints.Status.NoJourney)
-        return Results(endpoints.copy(status = Endpoints.Status.Idle), journeys, position = here)
+        return Results(endpoints.copy(status = Endpoints.Status.Idle), journeys, time, position = here)
     }
 
     /**

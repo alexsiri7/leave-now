@@ -405,7 +405,10 @@ class Phone {
         return findAll(field).map { it.text.orEmpty() }
     }
 
-    fun findAll(selector: BySelector): List<UiObject2> = device.findObjects(selector)
+    fun findAll(selector: BySelector): List<UiObject2> {
+        forgetScreen()
+        return device.findObjects(selector)
+    }
 
     /**
      * From the home screen, and back to it. The test's TfL knows `Test Stop` and `Other Stop`. Without [walkSeconds]

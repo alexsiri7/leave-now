@@ -233,7 +233,7 @@ private fun RemoveButton(onRemove: () -> Unit) {
 }
 
 @Composable
-private fun Field(
+internal fun Field(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,

@@ -4,9 +4,16 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.AddressResult
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.TflFailure
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.time.format.ResolverStyle
+import java.util.Locale
 
 data class JourneyState(
     val savedStops: List<SavedStop> = emptyList(),
@@ -17,7 +24,7 @@ data class JourneyState(
 ) {
     /** In TfL's order. Empty until the settings are read. */
     fun options(results: Screen.Results): List<JourneyOption> = settings?.let { settings ->
-        results.journeys.map { it.judgedWith(settings, savedStops, results.liveFor(it)?.loaded) }
+        results.journeys.map { it.judgedWith(settings, savedStops, results.liveFor(it)?.loaded, results.plannedFor) }
     }.orEmpty()
 }
 
@@ -28,6 +35,27 @@ sealed interface Place {
 
     data class Named(val name: String, val coordinates: Coordinates) : Place
 }
+
+/** When to travel, as the user enters it. [date] and [time] are London's, and count only with a [kind]. */
+data class TimeForm(
+    /** Null to leave now. */
+    val kind: ChosenTime.Kind? = null,
+    val date: String = "",
+    val time: String = "",
+) {
+    /** Null to leave now, and when the [date] or the [time] cannot be read. */
+    fun toChosenTime(): ChosenTime? {
+        if (kind == null) return null
+        return try {
+            ChosenTime(kind, LocalDate.parse(date.trim(), enteredDate).atTime(LocalTime.parse(time.trim(), enteredTime)))
+        } catch (_: DateTimeParseException) {
+            null
+        }
+    }
+}
+
+internal val enteredDate = DateTimeFormatter.ofPattern("d/M/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
+private val enteredTime = DateTimeFormatter.ofPattern("H:mm", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 
 /** One search, of stops and of addresses. Each is null until TfL answers. */
 data class PlaceSearch(
@@ -78,18 +106,21 @@ sealed interface Screen {
     data class Endpoints(
         val from: Place? = null,
         val to: Place? = null,
+        val time: TimeForm = TimeForm(),
         val status: Status = Status.Idle,
     ) : Screen {
         override val parent = null
 
         fun with(end: End, place: Place) = when (end) {
-            End.From -> Endpoints(place, to)
-            End.To -> Endpoints(from, place)
+            End.From -> copy(from = place, status = Status.Idle)
+            End.To -> copy(to = place, status = Status.Idle)
         }
 
         sealed interface Status {
             data object Idle : Status
             data object Planning : Status
+            data object TimeUnreadable : Status
+            data object TimePassed : Status
             data object LocationRefused : Status
             data object LocationUnavailable : Status
             data object NoJourney : Status
@@ -108,6 +139,8 @@ sealed interface Screen {
     data class Results(
         override val parent: Endpoints,
         val journeys: List<Journey>,
+        /** Null for now. The user may be changing the time in [parent] to plan again. */
+        val plannedFor: ChosenTime? = null,
         /** Where the user was when it was planned. Null unless an end is [Place.CurrentLocation]. */
         val position: Coordinates? = null,
         /** The index of the one on the map. */
@@ -127,7 +160,9 @@ sealed interface Screen {
             val isComplete get() = loaded != null && failure == null
         }
 
-        val boardingStops: Set<BoardingStop> get() = journeys.mapNotNull { it.firstRide?.boardingStop }.toSet()
+        /** None for a chosen time, which live departures say nothing about. */
+        val boardingStops: Set<BoardingStop>
+            get() = if (plannedFor != null) emptySet() else journeys.mapNotNull { it.firstRide?.boardingStop }.toSet()
 
         fun liveFor(journey: Journey): Live? = live[journey.firstRide?.boardingStop]
     }

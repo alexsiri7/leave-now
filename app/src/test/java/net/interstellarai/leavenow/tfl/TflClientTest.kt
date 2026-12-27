@@ -17,6 +17,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.time.LocalDateTime
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -275,11 +276,28 @@ class TflClientTest {
         val url = requests.single()
         assertEquals("/Journey/JourneyResults/51.507800,-0.127200/to/51.503400,-0.127600", url.encodedPath)
         assertEquals("bus,tube,overground,elizabeth-line,dlr,walking", url.parameters["mode"])
+        // TfL then plans for now.
+        assertEquals(emptyList<String>(), listOf("date", "time", "timeIs").filter(url.parameters::contains))
         val ride = answer.first().legs[1] as JourneyLeg.Ride
         assertEquals(Line(TransportMode.BUS, "29", "29"), ride.line)
         assertEquals(JourneyLeg.Service(TransportMode.BUS, "29", "Inbound"), ride.service)
         // Not the group that naptanId names, which has no departures.
         assertEquals(listOf("490013767C"), ride.from.ids)
+    }
+
+    @Test
+    fun `plans a journey for a chosen time, which can start the day before it arrives`() = runBlocking {
+        val tfl = TflClient(respondingWith("journey-arriving-after-midnight"))
+        val at = LocalDateTime.parse("2026-12-29T00:10")
+        val answer = tfl.journeys(here, stop, ChosenTime(ChosenTime.Kind.ArriveBy, at))
+        tfl.journeys(here, stop, ChosenTime(ChosenTime.Kind.LeaveAt, at))
+
+        assertEquals(
+            listOf(listOf("20261229", "0010", "Arriving"), listOf("20261229", "0010", "Departing")),
+            requests.map { url -> listOf("date", "time", "timeIs").map { url.parameters[it] } },
+        )
+        assertEquals(Instant.parse("2026-12-28T23:40:00Z"), answer[1].startsAt)
+        assertEquals(Instant.parse("2026-12-29T00:03:00Z"), answer[1].arrivesAt)
     }
 
     @Test
