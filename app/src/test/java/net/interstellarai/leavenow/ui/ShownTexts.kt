@@ -67,6 +67,11 @@ private fun ComponentActivity.shownNodes(): List<SemanticsNode> {
 private fun List<SemanticsNode>.byText(): Map<String, SemanticsNode> =
     mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.let { it.single().text to node } }.toMap()
 
+internal val SemanticsNode.text get() = config.getOrNull(SemanticsProperties.Text)?.single()?.text
+
+/** Its own and those of all in it. */
+internal fun SemanticsNode.texts(): List<String> = listOfNotNull(text) + children.flatMap { it.texts() }
+
 /** As a tap does, on whatever around this text takes one. */
 internal fun SemanticsNode.press() {
     generateSequence(this) { it.parent }.firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick) }.action!!()

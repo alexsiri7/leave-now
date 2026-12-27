@@ -59,7 +59,8 @@ internal fun MapPill(onClick: () -> Unit, modifier: Modifier = Modifier, content
     Surface(
         onClick,
         modifier,
-        shape = CircleShape,
+        // Round ends for one line. A circle would cut off the corners of large text on several.
+        shape = RoundedCornerShape(28.dp),
         color = if (isSystemInDarkTheme()) colors.surfaceVariant else colors.surface,
         contentColor = colors.onSurface,
         shadowElevation = 4.dp,

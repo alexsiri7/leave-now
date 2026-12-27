@@ -33,7 +33,10 @@ data class JourneyState(
     /** How planning from [screen] goes. Null when there is nothing to say. */
     val status: PlanningStatus? = null,
 ) {
-    /** In TfL's order. Empty until the settings are read. */
+    /**
+     * Every journey in TfL's order, because another by the same lines can take over a way. [waysAt] gives what to show.
+     * Empty until the settings are read.
+     */
     fun options(results: Screen.Results): List<JourneyOption> = settings?.let { settings ->
         results.journeys.map { it.judgedWith(settings, savedStops, results.liveFor(it)?.loaded, results.plannedFor) }
     }.orEmpty()
@@ -135,6 +138,9 @@ sealed interface Lookup<out T> {
     data class Failed(val failure: TflFailure) : Lookup<Nothing>
 }
 
+/** Empty unless TfL answered. */
+internal fun <T> Lookup<T>?.found(): List<T> = (this as? Lookup.Found)?.results.orEmpty()
+
 sealed interface Screen {
     /** Where back leads; null when back leaves the app. */
     val parent: Screen?
@@ -203,7 +209,7 @@ sealed interface Screen {
     }
 
     data class Results(
-        /** Its time may have changed since, for planning again. */
+        /** Its time may have changed since, until it is planned again. */
         val trip: Trip,
         val journeys: List<Journey>,
         /** Tells these from the ones of planning again, which can be equal. */
@@ -212,8 +218,10 @@ sealed interface Screen {
         val plannedFor: ChosenTime? = null,
         /** Where the user was when it was planned. Null unless an end is [Place.CurrentLocation]. */
         val position: Coordinates? = null,
-        /** The index of the one on the map. */
-        val selected: Int = 0,
+        /** Why some ways could not be looked up. Null when all were. */
+        val missing: TflFailure? = null,
+        /** The [takenLines] of a way. Null until the user chooses one, while the first is selected. */
+        val chosenLines: List<String>? = null,
         val live: Map<BoardingStop, Live> = emptyMap(),
     ) : Screen {
         /** A new one, because every new journey leaves as soon as possible. */
@@ -235,6 +243,10 @@ sealed interface Screen {
         /** None for a chosen time, which live departures say nothing about. */
         val boardingStops: Set<BoardingStop>
             get() = if (plannedFor != null) emptySet() else journeys.mapNotNull { it.firstRide?.boardingStop }.toSet()
+
+        /** The one on the map, of the [ways] that are shown. */
+        fun selectedOf(ways: List<JourneyOption>): JourneyOption? =
+            ways.find { it.takenLines == chosenLines } ?: ways.firstOrNull()
 
         fun liveFor(journey: Journey): Live? = live[journey.firstRide?.boardingStop]
     }

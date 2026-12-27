@@ -4,7 +4,10 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,10 +38,13 @@ import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
+import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.keepRefreshing
 import net.interstellarai.leavenow.tfl.london
 import java.util.UUID
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 
@@ -133,16 +139,17 @@ class JourneyViewModel(
     }
 
     /** Null to leave now. */
-    fun chooseTimeKind(kind: ChosenTime.Kind?) = changeTimeForm {
+    fun chooseTimeKind(kind: ChosenTime.Kind?) = changeTimeForm(planAfter = Duration.ZERO) {
         val today = now().toJavaInstant().atZone(london).toLocalDate()
         it.copy(kind = kind, date = if (kind == null) it.date else it.date.ifBlank { today.format(enteredDate) })
     }
 
-    fun changeDate(date: String) = changeTimeForm { it.copy(date = date) }
+    fun changeDate(date: String) = changeTimeForm(TYPING_PAUSE) { it.copy(date = date) }
 
-    fun changeTime(time: String) = changeTimeForm { it.copy(time = time) }
+    fun changeTime(time: String) = changeTimeForm(TYPING_PAUSE) { it.copy(time = time) }
 
-    private fun changeTimeForm(change: (TimeForm) -> TimeForm) {
+    /** Where the ways are shown, plans them again [planAfter] the last change. */
+    private fun changeTimeForm(planAfter: Duration, change: (TimeForm) -> TimeForm) {
         // An answer that is under way would be for the time before.
         dropPlanning()
         fun Trip.changed() = copy(time = change(time))
@@ -154,6 +161,14 @@ class JourneyViewModel(
                 is FindAddress, is EditPlace -> screen
             }
             it.copy(screen = screen)
+        }
+        val trip = (state.value.screen as? Results)?.trip ?: return
+        // The user has yet to enter it.
+        if (trip.time.kind != null && trip.time.time.isBlank()) return
+        planning = viewModelScope.launch {
+            delay(planAfter)
+            // Cancels this job, which has nothing left to do.
+            plan(trip)
         }
     }
 
@@ -247,7 +262,7 @@ class JourneyViewModel(
         plan(results.trip)
     }
 
-    fun select(index: Int) = updateScreen<Results> { it.copy(selected = index) }
+    fun select(way: JourneyOption) = updateScreen<Results> { it.copy(chosenLines = way.takenLines) }
 
     /** For the start of the journey that is shown, now and later. */
     fun changeTimeToGetOut(byMinutes: Int) {
@@ -286,13 +301,15 @@ class JourneyViewModel(
                 LocationResult.Unavailable -> return withoutLocation(trip, PlanningStatus.LocationUnavailable)
             }
         }
-        val journeys = try {
-            tfl.journeys(trip.from.coordinates(here), trip.to.coordinates(here), time)
-        } catch (e: TflException) {
-            return failed(PlanningStatus.Failed(e.failure))
+        val from = trip.from.coordinates(here)
+        val to = trip.to.coordinates(here)
+        val answers = coroutineScope {
+            askedModes.map { modes -> async { lookup { tfl.journeys(from, to, time, modes) } } }.awaitAll()
         }
-        if (journeys.isEmpty()) return failed(PlanningStatus.NoJourney)
-        val results = Results(trip, journeys, plannedAt = now(), time, position = here)
+        val journeys = answers.flatMap { it.found() }.distinct()
+        val failure = answers.firstNotNullOfOrNull { it as? Lookup.Failed }?.failure
+        if (journeys.isEmpty()) return failed(failure?.let(PlanningStatus::Failed) ?: PlanningStatus.NoJourney)
+        val results = Results(trip, journeys, plannedAt = now(), time, position = here, missing = failure)
         return { it.copy(screen = results, status = null) }
     }
 
@@ -390,6 +407,19 @@ class JourneyViewModel(
     private inline fun <reified S : Screen> updateScreen(change: (S) -> Screen) =
         mutableState.update { state -> (state.screen as? S)?.let { state.copy(screen = change(it)) } ?: state }
 }
+
+/** So that half a time is not planned for. */
+private val TYPING_PAUSE = 1.seconds
+
+/**
+ * TfL is asked for the ways by each of these apart, because it can rank several by one kind of transport before any by
+ * another. The first is for the ways that mix bus and rail.
+ */
+private val askedModes = listOf(
+    TransportMode.entries,
+    listOf(TransportMode.BUS),
+    TransportMode.entries - TransportMode.BUS,
+)
 
 /** For a user who may come back. An unfinished search would never finish, because leaving gives up on it. */
 private fun Screen.left() = if (this is Searching && search?.isFinished == false) with(search = null) else this

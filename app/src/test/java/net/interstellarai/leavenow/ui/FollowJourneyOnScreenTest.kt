@@ -130,8 +130,6 @@ class FollowJourneyOnScreenTest {
         }
     }
 
-    private val SemanticsNode.text get() = config.getOrNull(SemanticsProperties.Text)?.single()?.text
-
     @Test
     fun `one tap follows the way that the user selected, and shows its time to leave`() {
         val cards = ways().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
@@ -237,8 +235,6 @@ class FollowJourneyOnScreenTest {
         val why = RuntimeEnvironment.getApplication().getString(R.string.places_locked)
         assertTrue(nodes.any { it.text == why })
     }
-
-    private fun SemanticsNode.texts(): List<String> = listOfNotNull(text) + children.flatMap { it.texts() }
 
     /** As much as the smallest phones leave between their bars. */
     @Test
