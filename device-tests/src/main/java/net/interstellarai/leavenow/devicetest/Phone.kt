@@ -326,7 +326,20 @@ class Phone {
         return find(next)
     }
 
-    fun shows(text: String) = device.hasObject(By.text(text))
+    fun shows(text: String): Boolean {
+        forgetScreen()
+        return device.hasObject(By.text(text))
+    }
+
+    /**
+     * The app's list, by [share] of its height. False when nothing moved: it is at its end, or all of it fits on the
+     * screen. UiAutomator's own answer relies on scroll events, which Compose leaves out or sends with an old position.
+     */
+    fun scroll(direction: Direction, share: Float = 1f): Boolean {
+        val before = nodes().map { it.bounds.top }
+        findAll(By.pkg(APP).scrollable(true)).firstOrNull()?.scroll(direction, share)
+        return nodes().map { it.bounds.top } != before
+    }
 
     fun openNotifications() = device.openNotification()
 

@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.devicetest
 
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import net.interstellarai.leavenow.devicetest.Phone.Companion.waitFor
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -188,7 +189,12 @@ class JourneyPlanningTest {
         chooseEnds()
         planner.plan()
         // Otherwise a bus that the app would never highlight would pass for one that it rightly does not.
-        phone.find(By.pkg(APP).text(PlannerWords.earlier))
+        val highlight = containing("earlier than TfL")
+        waitFor("an earlier departure") {
+            phone.nodes().any { it.says(highlight) } || phone.scroll(Direction.DOWN, 0.5f).let { false }
+        }
+        waitFor("the results to be at their top") { !phone.scroll(Direction.UP) }
+        phone.find(By.text("Plan again"))
 
         phone.letFirstWalkBe(metres = 174, firstBus = nineTomorrow.withHour(8).withMinute(20))
         phone.letBusesArrive("73" to 7 * 60)
@@ -196,7 +202,9 @@ class JourneyPlanningTest {
         phone.expectWords(containing("leave", "08:17"))
         Thread.sleep(LIVE_DEPARTURES_LOAD_MILLIS)
 
-        assertShowsNo(PlannerWords.earlier)
+        do {
+            assertShowsNo(PlannerWords.earlier)
+        } while (phone.scroll(Direction.DOWN, 0.5f))
     }
 
     private fun assertShowsNo(words: Pattern) {
