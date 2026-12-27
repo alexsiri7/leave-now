@@ -179,7 +179,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun RestOfApp(session: AlarmSession?) {
         val mayBeLate by alarm.mayBeLate.collectAsState()
-        // Without the top, because the map on the home screen goes on under the status bar.
+        // Without the top, because the map of the saved stops goes on under the status bar.
         val insets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         Scaffold(contentWindowInsets = insets) { padding ->
             Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
@@ -197,12 +197,13 @@ class MainActivity : ComponentActivity() {
     private fun OpenScreen() {
         val form by settings.form.collectAsState()
         val journeyState by journey.state.collectAsState()
+        val stopsState by stops.state.collectAsState()
         val openForm = form
         when {
             openForm != null -> SettingsScreen(openForm, settings, Modifier.statusBarsPadding())
-            journeyState.screen != null ->
-                JourneyScreen(journeyState, journey, settings::open, alarm::start)
-            else -> StopsScreen(stops, home, board, walkRecording, settings::open, alarm::start, journey::open)
+            stopsState.screen != null ->
+                StopsScreen(stops, home, board, walkRecording, settings::open, alarm::start, onPlanJourney = stops::back)
+            else -> JourneyScreen(journeyState, journey, stops::open, settings::open, alarm::start)
         }
     }
 }

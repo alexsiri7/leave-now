@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.journey.Screen.EditPlace
-import net.interstellarai.leavenow.journey.Screen.Endpoints
 import net.interstellarai.leavenow.journey.Screen.FindAddress
+import net.interstellarai.leavenow.journey.Screen.GetTo
 import net.interstellarai.leavenow.journey.Screen.PickPlace
 import net.interstellarai.leavenow.journey.Screen.Results
 import net.interstellarai.leavenow.journey.Screen.Searching
@@ -57,9 +57,9 @@ class JourneyViewModel(
     /** As in [LineStatuses.state]. */
     val statuses: StateFlow<Map<String, LineStatus>> get() = lineStatuses.state
 
-    private var request: Job? = null
-
-    /** Apart from [request], because a search goes on when a place could not be saved. */
+    /** Apart from each other, because a search goes on when no journey was found or a place could not be saved. */
+    private var searching: Job? = null
+    private var planning: Job? = null
     private var saving: Job? = null
 
     init {
@@ -67,9 +67,7 @@ class JourneyViewModel(
         viewModelScope.launch { savedStops.collect { latest -> mutableState.update { it.copy(savedStops = latest) } } }
         viewModelScope.launch {
             try {
-                savedPlaces.all.collect { latest ->
-                    mutableState.update { it.copy(savedPlaces = latest, screen = it.screen?.withSaved(latest)) }
-                }
+                savedPlaces.all.collect { latest -> mutableState.update { it.copy(savedPlaces = latest) } }
             } catch (e: DatabaseLockedException) {
                 Log.w("JourneyViewModel", "Saved places cannot be unlocked", e)
                 mutableState.update { it.copy(savedPlacesLocked = true) }
@@ -77,14 +75,16 @@ class JourneyViewModel(
         }
     }
 
-    fun open() = show(Endpoints())
+    /** Clears a search first where there is nowhere to go back to. */
+    fun back() {
+        val screen = state.value.screen
+        if (screen is GetTo) show(GetTo(screen.time)) else screen.parent?.let(::show)
+    }
 
-    /** From the first screen, closes journey planning. */
-    fun back() = show(state.value.screen?.parent)
-
+    /** For the journey that is shown. */
     fun pickPlace(end: End) {
-        val endpoints = state.value.screen as? Endpoints ?: return
-        show(PickPlace(endpoints.copy(status = Endpoints.Status.Idle), end))
+        val results = state.value.screen as? Results ?: return
+        show(PickPlace(results, results.trip, end))
     }
 
     fun changeQuery(query: String) = updateScreen<Searching> { it.with(query = query) }
@@ -92,9 +92,10 @@ class JourneyViewModel(
     fun search() {
         val query = (state.value.screen as? Searching)?.query?.trim()
         if (query.isNullOrEmpty()) return
-        request?.cancel()
+        dropPlanning()
+        searching?.cancel()
         updateScreen<Searching> { it.with(search = PlaceSearch()) }
-        request = viewModelScope.launch {
+        searching = viewModelScope.launch {
             // Apart, because addresses can take much longer than stops.
             launch {
                 // One without coordinates cannot be chosen, so it must not hide an address.
@@ -117,9 +118,11 @@ class JourneyViewModel(
     private fun updateSearch(change: (PlaceSearch) -> PlaceSearch) =
         updateScreen<Searching> { it.with(search = it.search?.let(change)) }
 
-    fun choosePlace(place: Place) {
-        val picking = state.value.screen as? PickPlace ?: return
-        show(picking.parent.with(picking.end, place))
+    /** Plans the journey at once. */
+    fun choosePlace(place: Place) = when (val screen = state.value.screen) {
+        is GetTo -> plan(Trip(to = place, time = screen.time))
+        is PickPlace -> plan(screen.trip.with(screen.end, place))
+        is FindAddress, is EditPlace, is Results -> Unit
     }
 
     /** Null to leave now. */
@@ -132,29 +135,35 @@ class JourneyViewModel(
 
     fun changeTime(time: String) = changeTimeForm { it.copy(time = time) }
 
-    private fun changeTimeForm(change: (TimeForm) -> TimeForm) = when (val screen = state.value.screen) {
+    private fun changeTimeForm(change: (TimeForm) -> TimeForm) {
         // An answer that is under way would be for the time before.
-        is Endpoints -> show(screen.copy(time = change(screen.time), status = Endpoints.Status.Idle))
-        is Results -> updateScreen<Results> {
-            it.copy(parent = it.parent.copy(time = change(it.parent.time)))
+        dropPlanning()
+        fun Trip.changed() = copy(time = change(time))
+        mutableState.update {
+            val screen = when (val screen = it.screen) {
+                is GetTo -> screen.copy(time = change(screen.time))
+                is PickPlace -> screen.copy(trip = screen.trip.changed())
+                is Results -> screen.copy(trip = screen.trip.changed())
+                is FindAddress, is EditPlace -> screen
+            }
+            it.copy(screen = screen)
         }
-        is Searching, is EditPlace, null -> Unit
     }
 
-    /** Asks for the address of one that is not set, to use it for the end being picked. */
+    /** Asks for the address of one that is not set, to choose it on the screen that is open. */
     fun setFixed(fixed: FixedPlace) {
-        val picking = state.value.screen as? PickPlace ?: return
-        show(FindAddress(picking, fixed))
+        val screen = state.value.screen
+        if (screen is GetTo || screen is PickPlace) show(FindAddress(screen, fixed))
     }
 
     fun addPlace() {
-        val picking = state.value.screen as? PickPlace ?: return
-        show(FindAddress(picking))
+        val opening = state.value.screen as? GetTo ?: return
+        show(FindAddress(opening))
     }
 
     fun editPlace(place: SavedPlace) {
-        val picking = state.value.screen as? PickPlace ?: return
-        show(EditPlace(picking, place, isSaved = true))
+        val opening = state.value.screen as? GetTo ?: return
+        show(EditPlace(opening, place, isSaved = true))
     }
 
     fun changeAddress() {
@@ -170,7 +179,7 @@ class JourneyViewModel(
         when {
             finding.fixed != null -> {
                 val place = SavedPlace(finding.fixed.id, finding.fixed.title, address, latitude, longitude)
-                saveFixed(place, finding.picker)
+                saveFixed(place, finding.parent)
             }
             edit != null -> show(
                 edit.copy(
@@ -179,17 +188,18 @@ class JourneyViewModel(
                 ),
             )
             else -> {
-                // Leaving gives up on the search, so an unfinished one would never finish for a user who comes back.
-                val parent = if (finding.search?.isFinished == true) finding else finding.copy(search = null)
                 val place = SavedPlace(UUID.randomUUID().toString(), name = "", address, latitude, longitude)
-                show(EditPlace(parent, place, isSaved = false))
+                show(EditPlace(finding.left(), place, isSaved = false))
             }
         }
     }
 
-    private fun saveFixed(place: SavedPlace, picker: PickPlace) = launchSaving {
+    private fun saveFixed(place: SavedPlace, parent: Screen) = launchSaving {
         when (savedPlaces.save(place)) {
-            SaveResult.Saved -> show(picker.parent.with(picker.end, place.toPlace()))
+            SaveResult.Saved -> {
+                show(parent)
+                choosePlace(place.toPlace())
+            }
             SaveResult.NotEncrypted -> updateScreen<FindAddress> { it.copy(isRefused = true) }
             SaveResult.NameTaken -> error("No other place can have the name of a fixed one")
         }
@@ -204,7 +214,7 @@ class JourneyViewModel(
         if (place.name.isEmpty()) return refuse(EditPlace.Problem.NameMissing)
         launchSaving {
             when (savedPlaces.save(place)) {
-                SaveResult.Saved -> updateScreen<EditPlace> { it.picker }
+                SaveResult.Saved -> updateScreen<EditPlace> { it.opening }
                 SaveResult.NameTaken -> refuse(EditPlace.Problem.NameTaken)
                 SaveResult.NotEncrypted -> refuse(EditPlace.Problem.NotEncrypted)
             }
@@ -215,7 +225,7 @@ class JourneyViewModel(
         val edit = state.value.screen as? EditPlace ?: return
         launchSaving {
             savedPlaces.remove(edit.place.id)
-            updateScreen<EditPlace> { it.picker }
+            updateScreen<EditPlace> { it.opening }
         }
     }
 
@@ -224,53 +234,62 @@ class JourneyViewModel(
         saving = viewModelScope.launch { save() }
     }
 
-    /** Also plans again from the results. */
-    fun plan() = when (val screen = state.value.screen) {
-        is Endpoints -> plan(screen)
-        is Results -> plan(screen.parent)
-        is Searching, is EditPlace, null -> Unit
+    /** Plans the journey that is shown again, for the time that is now entered. */
+    fun planAgain() {
+        val results = state.value.screen as? Results ?: return
+        plan(results.trip)
     }
 
     fun select(index: Int) = updateScreen<Results> { it.copy(selected = index) }
 
-    private fun plan(endpoints: Endpoints) {
-        val from = endpoints.from ?: return
-        val to = endpoints.to ?: return
-        val time = endpoints.time.toChosenTime()
-        if (time == null && endpoints.time.kind != null) {
-            return show(endpoints.copy(status = Endpoints.Status.TimeUnreadable))
-        }
-        if (time?.hasPassed(now()) == true) return show(endpoints.copy(status = Endpoints.Status.TimePassed))
-        show(endpoints.copy(status = Endpoints.Status.Planning))
-        request = viewModelScope.launch {
-            val next = screenAfterPlanning(endpoints, from, to, time)
-            updateScreen<Endpoints> { next }
+    /** Without a journey to show, the user stays where they chose, and can choose again. */
+    private fun plan(trip: Trip) {
+        dropPlanning()
+        val time = trip.time.toChosenTime()
+        if (time == null && trip.time.kind != null) return refuseTime(PlanningStatus.TimeUnreadable)
+        if (time?.hasPassed(now()) == true) return refuseTime(PlanningStatus.TimePassed)
+        mutableState.update { it.copy(status = PlanningStatus.Planning) }
+        planning = viewModelScope.launch {
+            val planned = stateAfterPlanning(trip, time)
+            mutableState.update(planned)
         }
     }
 
-    private suspend fun screenAfterPlanning(
-        endpoints: Endpoints,
-        from: Place,
-        to: Place,
-        time: ChosenTime?,
-    ): Screen {
-        fun failed(status: Endpoints.Status) = endpoints.copy(status = status)
+    private fun refuseTime(problem: PlanningStatus) = mutableState.update {
+        val screen = it.screen
+        it.copy(status = problem, screen = if (screen is PickPlace) screen.copy(asksForTime = true) else screen)
+    }
+
+    private suspend fun stateAfterPlanning(trip: Trip, time: ChosenTime?): (JourneyState) -> JourneyState {
+        fun failed(status: PlanningStatus) = { state: JourneyState -> state.copy(status = status) }
 
         var here: Coordinates? = null
-        if (Place.CurrentLocation == from || Place.CurrentLocation == to) {
+        if (Place.CurrentLocation == trip.from || Place.CurrentLocation == trip.to) {
             here = when (val location = readLocation()) {
                 is LocationResult.Found -> location.coordinates
-                LocationResult.Refused -> return failed(Endpoints.Status.LocationRefused)
-                LocationResult.Unavailable -> return failed(Endpoints.Status.LocationUnavailable)
+                LocationResult.Refused -> return withoutLocation(trip, PlanningStatus.LocationRefused)
+                LocationResult.Unavailable -> return withoutLocation(trip, PlanningStatus.LocationUnavailable)
             }
         }
         val journeys = try {
-            tfl.journeys(from.coordinates(here), to.coordinates(here), time)
+            tfl.journeys(trip.from.coordinates(here), trip.to.coordinates(here), time)
         } catch (e: TflException) {
-            return failed(Endpoints.Status.Failed(e.failure))
+            return failed(PlanningStatus.Failed(e.failure))
         }
-        if (journeys.isEmpty()) return failed(Endpoints.Status.NoJourney)
-        return Results(endpoints.copy(status = Endpoints.Status.Idle), journeys, time, position = here)
+        if (journeys.isEmpty()) return failed(PlanningStatus.NoJourney)
+        val results = Results(trip, journeys, plannedAt = now(), time, position = here)
+        return { it.copy(screen = results, status = null) }
+    }
+
+    /** Asks for the start if that is what is missing. */
+    private fun withoutLocation(trip: Trip, problem: PlanningStatus) = { state: JourneyState ->
+        if (trip.from == Place.CurrentLocation) {
+            val screen = state.screen
+            val parent = if (screen is PickPlace) screen.parent else screen.left()
+            state.copy(screen = PickPlace(parent, trip, End.From, locationProblem = problem), status = null)
+        } else {
+            state.copy(status = problem)
+        }
     }
 
     /**
@@ -339,9 +358,16 @@ class JourneyViewModel(
     private fun updateLive(stop: BoardingStop, change: (Results.Live) -> Results.Live) =
         updateScreen<Results> { it.copy(live = it.live + (stop to change(it.live[stop] ?: Results.Live()))) }
 
+    /** So that a late answer does not replace what the user has done since. */
+    private fun dropPlanning() {
+        planning?.cancel()
+        mutableState.update { it.copy(status = null) }
+    }
+
     /** Gives up on any request for the screen before, and on moving on once its place is saved. */
-    private fun show(screen: Screen?) {
-        request?.cancel()
+    private fun show(screen: Screen) {
+        dropPlanning()
+        searching?.cancel()
         saving?.cancel()
         mutableState.update { it.copy(screen = screen) }
     }
@@ -349,6 +375,12 @@ class JourneyViewModel(
     private inline fun <reified S : Screen> updateScreen(change: (S) -> Screen) =
         mutableState.update { state -> (state.screen as? S)?.let { state.copy(screen = change(it)) } ?: state }
 }
+
+/** For a user who may come back. An unfinished search would never finish, because leaving gives up on it. */
+private fun Screen.left() = if (this is Searching && search?.isFinished == false) with(search = null) else this
+
+/** The screen that opened the app, as the user left it. */
+private val Screen.opening: Screen get() = parent?.opening ?: this
 
 /** Coordinates rather than an ID: TfL does not accept an interchange's, and leaves out the walk from a stop's. */
 private fun Place.coordinates(here: Coordinates?): Coordinates = when (this) {

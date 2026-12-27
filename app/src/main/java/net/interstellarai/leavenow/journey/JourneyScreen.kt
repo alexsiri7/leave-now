@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -18,11 +19,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -109,76 +113,111 @@ import kotlin.time.toJavaInstant
 fun JourneyScreen(
     state: JourneyState,
     viewModel: JourneyViewModel,
+    onOpenStops: () -> Unit,
     onOpenSettings: () -> Unit,
     onStartAlarm: (AlarmSession) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(onBack = viewModel::back)
+    val hasSearch = (state.screen as? Screen.Searching)?.let { it.query.isNotEmpty() || it.search != null } == true
+    BackHandler(enabled = state.screen.parent != null || hasSearch, onBack = viewModel::back)
     // A map reaches the edges.
     val margins = if (state.screen is Screen.Results) Modifier else Modifier.statusBarsPadding().padding(16.dp)
     Column(modifier.fillMaxSize().then(margins), Arrangement.spacedBy(12.dp)) {
         when (val screen = state.screen) {
-            is Screen.Endpoints -> Endpoints(screen, viewModel, onOpenSettings)
-            is Screen.PickPlace -> PickPlace(screen, state, viewModel)
+            is Screen.GetTo -> GetTo(screen, state, viewModel, onOpenStops, onOpenSettings)
+            is Screen.PickPlace -> PickPlace(screen, state, viewModel, onOpenSettings)
             is Screen.FindAddress -> FindAddress(screen, viewModel)
             is Screen.EditPlace -> EditPlace(screen, viewModel)
-            is Screen.Results -> Results(screen, state.options(screen), viewModel, onOpenSettings, onStartAlarm)
-            null -> Unit
+            is Screen.Results ->
+                Results(screen, state.options(screen), state.status, viewModel, onOpenSettings, onStartAlarm)
         }
     }
 }
 
 @Composable
-private fun Endpoints(screen: Screen.Endpoints, viewModel: JourneyViewModel, onOpenSettings: () -> Unit) {
-    Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-        TitleWithBack(stringResource(R.string.journey_plan_title), viewModel::back)
-        EndCard(stringResource(R.string.journey_from), label(screen.from)) { viewModel.pickPlace(End.From) }
-        EndCard(stringResource(R.string.journey_to), label(screen.to)) { viewModel.pickPlace(End.To) }
-        TimeChooser(screen.time, viewModel)
-        Button(planHidingKeyboard(viewModel), enabled = screen.from != null && screen.to != null) {
-            Text(stringResource(R.string.journey_plan))
-        }
-        when (val status = screen.status) {
-            Screen.Endpoints.Status.Idle -> Unit
-            Screen.Endpoints.Status.Planning -> CircularProgressIndicator()
-            Screen.Endpoints.Status.TimeUnreadable -> Text(stringResource(R.string.journey_time_unreadable))
-            Screen.Endpoints.Status.TimePassed -> Text(stringResource(R.string.journey_time_passed))
-            Screen.Endpoints.Status.LocationRefused -> {
-                Text(stringResource(R.string.journey_location_refused))
-                SettingsButton(onOpenSettings)
+private fun ColumnScope.GetTo(
+    screen: Screen.GetTo,
+    state: JourneyState,
+    viewModel: JourneyViewModel,
+    onOpenStops: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val choose = choosingHidesKeyboard(viewModel)
+    Search(
+        screen,
+        viewModel,
+        onChoose = { name, _, coordinates -> choose(Place.Named(name, coordinates)) },
+        title = {
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Title(stringResource(R.string.journey_get_to))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(onOpenStops) { Text(stringResource(R.string.my_stops)) }
+                    IconButton(onOpenSettings) {
+                        Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title))
+                    }
+                }
             }
-            Screen.Endpoints.Status.LocationUnavailable -> Text(stringResource(R.string.journey_location_unavailable))
-            Screen.Endpoints.Status.NoJourney -> Text(stringResource(R.string.journey_none))
-            is Screen.Endpoints.Status.Failed -> {
-                Failure(status.failure)
-                if (status.failure == TflFailure.InvalidKey) SettingsButton(onOpenSettings)
+        },
+        belowField = {
+            TimeChooser(screen.time, viewModel) {
+                Text(stringResource(R.string.journey_by), style = MaterialTheme.typography.titleMedium)
             }
-        }
+        },
+        beforeSearch = { savedPlaces(state, viewModel, choose, canChange = true) },
+    )
+    Status(state.status, onOpenSettings)
+}
+
+/** What planning says, if anything. */
+@Composable
+private fun Status(status: PlanningStatus?, onOpenSettings: () -> Unit) = when (status) {
+    null -> Unit
+    PlanningStatus.Planning -> CircularProgressIndicator()
+    PlanningStatus.TimeUnreadable -> Text(stringResource(R.string.journey_time_unreadable))
+    PlanningStatus.TimePassed -> Text(stringResource(R.string.journey_time_passed))
+    PlanningStatus.LocationRefused -> {
+        Text(stringResource(R.string.journey_location_refused))
+        SettingsButton(onOpenSettings)
+    }
+    PlanningStatus.LocationUnavailable -> Text(stringResource(R.string.journey_location_unavailable))
+    PlanningStatus.NoJourney -> Text(stringResource(R.string.journey_none))
+    is PlanningStatus.Failed -> {
+        Failure(status.failure)
+        if (status.failure == TflFailure.InvalidKey) SettingsButton(onOpenSettings) else Unit
     }
 }
 
 /** The keyboard could cover what planning says. */
 @Composable
-private fun planHidingKeyboard(viewModel: JourneyViewModel): () -> Unit {
+private fun choosingHidesKeyboard(viewModel: JourneyViewModel): (Place) -> Unit {
     val keyboard = LocalSoftwareKeyboardController.current
     return {
         keyboard?.hide()
-        viewModel.plan()
+        viewModel.choosePlace(it)
     }
 }
 
 @Composable
-private fun TimeChooser(form: TimeForm, viewModel: JourneyViewModel) = Column {
-    FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
-        for ((kind, label) in listOf(
-            null to R.string.journey_leave_now,
+private fun TimeChooser(form: TimeForm, viewModel: JourneyViewModel, label: @Composable () -> Unit = {}) = Column {
+    FlowRow(
+        Modifier.selectableGroup(),
+        Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        label()
+        for ((kind, words) in listOf(
+            null to R.string.journey_as_soon_as_possible,
             ChosenTime.Kind.LeaveAt to R.string.journey_leave_at,
             ChosenTime.Kind.ArriveBy to R.string.journey_arrive_by,
         )) {
             FilterChip(
                 form.kind == kind,
                 { viewModel.chooseTimeKind(kind) },
-                { Text(stringResource(label)) },
+                { Text(stringResource(words)) },
                 Modifier.semantics { role = Role.RadioButton },
             )
         }
@@ -198,92 +237,137 @@ private fun TimeChooser(form: TimeForm, viewModel: JourneyViewModel) = Column {
 }
 
 @Composable
-private fun EndCard(end: String, place: String, onClick: () -> Unit) = Surface(
-    onClick,
-    Modifier.fillMaxWidth(),
-    shape = MaterialTheme.shapes.medium,
-    color = MaterialTheme.colorScheme.surfaceContainer,
-) {
-    Column(Modifier.padding(16.dp)) {
-        Text(end, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        Text(place, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-@Composable
 private fun SettingsButton(onOpenSettings: () -> Unit) =
     TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
 
 @Composable
-private fun label(place: Place?) = when (place) {
+private fun label(place: Place) = when (place) {
     Place.CurrentLocation -> stringResource(R.string.journey_current_location)
     is Place.Named -> place.name
-    null -> stringResource(R.string.journey_choose_place)
 }
 
 @Composable
-private fun ColumnScope.PickPlace(screen: Screen.PickPlace, state: JourneyState, viewModel: JourneyViewModel) {
-    val title = when (screen.end) {
-        End.From -> R.string.journey_from
-        End.To -> R.string.journey_to
-    }
-    TitleWithBack(stringResource(title), viewModel::back)
+private fun ColumnScope.PickPlace(
+    screen: Screen.PickPlace,
+    state: JourneyState,
+    viewModel: JourneyViewModel,
+    onOpenSettings: () -> Unit,
+) {
+    val choose = choosingHidesKeyboard(viewModel)
     Search(
         screen,
         viewModel,
-        onChoose = { name, _, coordinates -> viewModel.choosePlace(Place.Named(name, coordinates)) },
+        onChoose = { name, _, coordinates -> choose(Place.Named(name, coordinates)) },
+        title = {
+            val title = when {
+                screen.locationProblem != null -> R.string.journey_where_from
+                screen.end == End.From -> R.string.journey_from
+                else -> R.string.journey_to
+            }
+            TitleWithBack(stringResource(title), viewModel::back)
+            if (screen.locationProblem != null) {
+                Text(
+                    stringResource(R.string.journey_to_place, label(screen.trip.to)),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Status(screen.locationProblem, onOpenSettings)
+            }
+        },
+        belowField = { if (screen.asksForTime) TimeChooser(screen.trip.time, viewModel) },
         beforeSearch = {
             item {
                 StopRow(stringResource(R.string.journey_current_location), emptyList()) {
-                    viewModel.choosePlace(Place.CurrentLocation)
+                    choose(Place.CurrentLocation)
                 }
             }
-            savedPlaces(state, viewModel)
+            savedPlaces(state, viewModel, choose, canChange = false)
             items(state.savedStops) { stop ->
                 StopRow(stop.name, listOf(stringResource(stop.mode.label))) {
-                    viewModel.choosePlace(Place.Named(stop.name, Coordinates(stop.latitude, stop.longitude)))
+                    choose(Place.Named(stop.name, Coordinates(stop.latitude, stop.longitude)))
                 }
             }
         },
     )
+    Status(state.status, onOpenSettings)
 }
 
-/** Not even Home and Work until they are read, because they could be taken for not set. */
-private fun LazyListScope.savedPlaces(state: JourneyState, viewModel: JourneyViewModel) {
+/**
+ * Not even Home and Work until they are read, because they could be taken for not set. With [canChange], the user can
+ * also edit them and add others.
+ */
+private fun LazyListScope.savedPlaces(
+    state: JourneyState,
+    viewModel: JourneyViewModel,
+    onChoose: (Place) -> Unit,
+    canChange: Boolean,
+) {
     if (state.savedPlacesLocked) {
         item { Text(stringResource(R.string.places_locked), Modifier.padding(vertical = 12.dp)) }
         return
     }
     val places = state.savedPlaces ?: return
+    val onEdit = if (canChange) viewModel::editPlace else null
     items(FixedPlace.entries) { fixed ->
         val place = places.find { it.fixed == fixed }
         if (place != null) {
-            SavedPlaceRow(place, viewModel)
+            SavedPlaceRow(place, onChoose, onEdit)
         } else {
-            StopRow(fixed.title, listOf(stringResource(R.string.place_not_set))) { viewModel.setFixed(fixed) }
+            PlaceRow(fixed.title, stringResource(R.string.place_not_set)) { viewModel.setFixed(fixed) }
         }
     }
-    items(places.filter { it.fixed == null }) { SavedPlaceRow(it, viewModel) }
-    item { StopRow(stringResource(R.string.place_add), emptyList(), onClick = viewModel::addPlace) }
+    items(places.filter { it.fixed == null }) { SavedPlaceRow(it, onChoose, onEdit) }
+    if (canChange) item { PlaceRow(stringResource(R.string.place_add), null, onClick = viewModel::addPlace) }
 }
 
 @Composable
-private fun SavedPlaceRow(place: SavedPlace, viewModel: JourneyViewModel) = StopRow(
+private fun SavedPlaceRow(place: SavedPlace, onChoose: (Place) -> Unit, onEdit: ((SavedPlace) -> Unit)?) = PlaceRow(
     place.name,
-    listOf(place.address),
+    place.address,
     action = {
-        IconButton({ viewModel.editPlace(place) }) {
-            Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.place_edit, place.name))
+        if (onEdit != null) {
+            IconButton({ onEdit(place) }) {
+                Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.place_edit, place.name))
+            }
         }
     },
-) { viewModel.choosePlace(place.toPlace()) }
+) { onChoose(place.toPlace()) }
+
+@Composable
+private fun PlaceRow(name: String, detail: String?, action: @Composable () -> Unit = {}, onClick: () -> Unit) =
+    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            onClick,
+            Modifier.weight(1f),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Column(
+                Modifier.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                Arrangement.Center,
+            ) {
+                Text(name, style = MaterialTheme.typography.titleLarge)
+                if (detail != null) {
+                    Text(
+                        detail,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+        action()
+    }
 
 @Composable
 private fun ColumnScope.FindAddress(screen: Screen.FindAddress, viewModel: JourneyViewModel) {
     val name = screen.fixed?.title ?: (screen.parent as? Screen.EditPlace)?.takeIf { it.isSaved }?.place?.name
     val title = name?.let { stringResource(R.string.place_address_of, it) }
-    TitleWithBack(title ?: stringResource(R.string.place_address_of_new), viewModel::back)
-    Search(screen, viewModel, onChoose = { _, address, coordinates -> viewModel.chooseAddress(address, coordinates) })
+    Search(
+        screen,
+        viewModel,
+        onChoose = { _, address, coordinates -> viewModel.chooseAddress(address, coordinates) },
+        title = { TitleWithBack(title ?: stringResource(R.string.place_address_of_new), viewModel::back) },
+    )
     if (screen.isRefused) NotEncrypted()
 }
 
@@ -328,7 +412,8 @@ private fun EditPlace(screen: Screen.EditPlace, viewModel: JourneyViewModel) {
 }
 
 /**
- * The field and what was found. [onChoose] gets the name of the place alone, then with its locality, which tells it from
+ * The field and what was found, or [beforeSearch]. All of it scrolls, because large text leaves no room for a list
+ * under the rest. [onChoose] gets the name of the place alone, then with its locality, which tells it from
  * others of that name.
  */
 @Composable
@@ -336,21 +421,36 @@ private fun ColumnScope.Search(
     screen: Screen.Searching,
     viewModel: JourneyViewModel,
     onChoose: (name: String, address: String, coordinates: Coordinates) -> Unit,
+    title: @Composable () -> Unit,
+    belowField: @Composable () -> Unit = {},
     beforeSearch: LazyListScope.() -> Unit = {},
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
-    SearchField(
-        screen.query,
-        viewModel::changeQuery,
-        stringResource(R.string.journey_search_label),
-        onSearch = {
-            // With large text it leaves no room for the results.
-            keyboard?.hide()
-            viewModel.search()
-        },
-    )
     val search = screen.search
-    LazyColumn(Modifier.weight(1f, fill = false)) {
+    val list = rememberLazyListState()
+    val hasResults =
+        search?.stops != null && (search.stops.found().isNotEmpty() || search.addresses.found().isNotEmpty())
+    LaunchedEffect(hasResults) {
+        // They could be below the screen.
+        if (hasResults) list.scrollToItem(1)
+    }
+    LazyColumn(Modifier.weight(1f, fill = false), list) {
+        item {
+            Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
+                title()
+                SearchField(
+                    screen.query,
+                    viewModel::changeQuery,
+                    stringResource(R.string.journey_search_label),
+                    onSearch = {
+                        // With large text it leaves no room for the results.
+                        keyboard?.hide()
+                        viewModel.search()
+                    },
+                )
+                belowField()
+            }
+        }
         if (search == null) {
             beforeSearch()
         } else if (search.stops != null) {
@@ -438,13 +538,14 @@ private fun SearchStatus(search: PlaceSearch) {
 private fun Results(
     screen: Screen.Results,
     options: List<JourneyOption>,
+    status: PlanningStatus?,
     viewModel: JourneyViewModel,
     onOpenSettings: () -> Unit,
     onStartAlarm: (AlarmSession) -> Unit,
 ) {
     var now by remember { mutableStateOf(Clock.System.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(screen.journeys, lifecycle) {
+    LaunchedEffect(screen.plannedAt, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             launch {
                 while (true) {
@@ -456,10 +557,14 @@ private fun Results(
         }
     }
     val statuses by viewModel.statuses.collectAsState()
-    val destination = label(screen.parent.to)
-    var choosingTime by remember { mutableStateOf(false) }
+    val destination = label(screen.trip.to)
+    var choosingTime by remember(screen.plannedAt) { mutableStateOf(false) }
+    LaunchedEffect(status) {
+        if (status == PlanningStatus.TimeUnreadable || status == PlanningStatus.TimePassed) choosingTime = true
+    }
+    val keyboard = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(-mapBehindPanel)) {
-        JourneyMap(screen, options.getOrNull(screen.selected), destination, viewModel::back, Modifier.weight(3f))
+        JourneyMap(screen, options.getOrNull(screen.selected), destination, viewModel, Modifier.weight(3f))
         MapPanel(Modifier.weight(4f)) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
@@ -470,12 +575,17 @@ private fun Results(
                             itemVerticalAlignment = Alignment.CenterVertically,
                         ) {
                             Title(destination)
-                            FilledTonalButton(planHidingKeyboard(viewModel)) {
+                            FilledTonalButton({
+                                // It could cover what planning says.
+                                keyboard?.hide()
+                                viewModel.planAgain()
+                            }) {
                                 Text(stringResource(R.string.journey_plan_again))
                             }
                         }
                         TextButton({ choosingTime = !choosingTime }) { Text(plannedFor(screen.plannedFor, now)) }
-                        if (choosingTime) TimeChooser(screen.parent.time, viewModel)
+                        Status(status, onOpenSettings)
+                        if (choosingTime) TimeChooser(screen.trip.time, viewModel)
                     }
                 }
                 itemsIndexed(options) { index, option ->
@@ -529,7 +639,7 @@ private fun JourneyMap(
     screen: Screen.Results,
     option: JourneyOption?,
     destination: String,
-    onBack: () -> Unit,
+    viewModel: JourneyViewModel,
     modifier: Modifier,
 ) = Box(modifier) {
     val colour = MaterialTheme.colorScheme.onSurface
@@ -544,7 +654,7 @@ private fun JourneyMap(
         coveredAbove = with(LocalDensity.current) { controlsHeight.toDp() },
         coveredBelow = mapBehindPanel,
         onChoose = {},
-        subject = screen.selected,
+        subject = screen.plannedAt to screen.selected,
     )
     Row(
         Modifier
@@ -554,20 +664,34 @@ private fun JourneyMap(
         Arrangement.spacedBy(10.dp),
         Alignment.CenterVertically,
     ) {
-        RoundMapButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack)
-        MapPill(onBack, Modifier.weight(1f)) {
-            Text(
-                destination,
-                Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Icon(
-                painterResource(R.drawable.ic_swap),
-                stringResource(R.string.journey_change_ends),
-                Modifier.size(20.dp),
-            )
+        RoundMapButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), viewModel::back)
+        ChangeEnds(destination, viewModel::pickPlace, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun ChangeEnds(destination: String, onChange: (End) -> Unit, modifier: Modifier) = Box(modifier) {
+    var choosing by remember { mutableStateOf(false) }
+    MapPill({ choosing = true }) {
+        Text(
+            destination,
+            Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Icon(
+            painterResource(R.drawable.ic_swap),
+            stringResource(R.string.journey_change_ends),
+            Modifier.size(20.dp),
+        )
+    }
+    DropdownMenu(choosing, { choosing = false }) {
+        for ((end, words) in listOf(
+            End.From to R.string.journey_change_start,
+            End.To to R.string.journey_change_destination,
+        )) {
+            DropdownMenuItem({ Text(stringResource(words)) }, { onChange(end) })
         }
     }
 }

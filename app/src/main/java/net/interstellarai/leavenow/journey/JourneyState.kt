@@ -16,6 +16,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.ResolverStyle
 import java.util.Locale
+import kotlin.time.Instant
 
 data class JourneyState(
     val savedStops: List<SavedStop> = emptyList(),
@@ -25,8 +26,9 @@ data class JourneyState(
     val savedPlacesLocked: Boolean = false,
     /** Null until read. */
     val settings: Settings? = null,
-    /** Null while journey planning is closed. */
-    val screen: Screen? = null,
+    val screen: Screen = Screen.GetTo(),
+    /** How planning from [screen] goes. Null when there is nothing to say. */
+    val status: PlanningStatus? = null,
 ) {
     /** In TfL's order. Empty until the settings are read. */
     fun options(results: Screen.Results): List<JourneyOption> = settings?.let { settings ->
@@ -39,12 +41,25 @@ enum class End { From, To }
 sealed interface Place {
     data object CurrentLocation : Place
 
-    data class Named(
-        val name: String,
-        val coordinates: Coordinates,
-        /** The ID of the [SavedPlace] that it is, if any. */
-        val savedId: String? = null,
-    ) : Place
+    data class Named(val name: String, val coordinates: Coordinates) : Place
+}
+
+/** What to plan. */
+data class Trip(val from: Place = Place.CurrentLocation, val to: Place, val time: TimeForm = TimeForm()) {
+    fun with(end: End, place: Place) = when (end) {
+        End.From -> copy(from = place)
+        End.To -> copy(to = place)
+    }
+}
+
+sealed interface PlanningStatus {
+    data object Planning : PlanningStatus
+    data object TimeUnreadable : PlanningStatus
+    data object TimePassed : PlanningStatus
+    data object LocationRefused : PlanningStatus
+    data object LocationUnavailable : PlanningStatus
+    data object NoJourney : PlanningStatus
+    data class Failed(val failure: TflFailure) : PlanningStatus
 }
 
 /** When to travel, as the user enters it. [date] and [time] are London's, and count only with a [kind]. */
@@ -68,7 +83,7 @@ data class TimeForm(
 internal val enteredDate = DateTimeFormatter.ofPattern("d/M/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 private val enteredTime = DateTimeFormatter.ofPattern("H:mm", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 
-internal fun SavedPlace.toPlace() = Place.Named(name, Coordinates(latitude, longitude), savedId = id)
+internal fun SavedPlace.toPlace() = Place.Named(name, Coordinates(latitude, longitude))
 
 /** One search, of stops and of addresses. Each is null until TfL answers. */
 data class PlaceSearch(
@@ -116,42 +131,8 @@ sealed interface Lookup<out T> {
 }
 
 sealed interface Screen {
-    /** Where back leads; null when back closes journey planning. */
+    /** Where back leads; null when back leaves the app. */
     val parent: Screen?
-
-    /** With each chosen end that is a saved place as it is in [places], or not chosen when it is not there. */
-    fun withSaved(places: List<SavedPlace>): Screen
-
-    data class Endpoints(
-        val from: Place? = null,
-        val to: Place? = null,
-        val time: TimeForm = TimeForm(),
-        val status: Status = Status.Idle,
-    ) : Screen {
-        override val parent = null
-
-        fun with(end: End, place: Place) = when (end) {
-            End.From -> copy(from = place, status = Status.Idle)
-            End.To -> copy(to = place, status = Status.Idle)
-        }
-
-        override fun withSaved(places: List<SavedPlace>): Endpoints {
-            fun Place?.updated() =
-                if (this is Place.Named && savedId != null) places.find { it.id == savedId }?.toPlace() else this
-            return copy(from = from.updated(), to = to.updated())
-        }
-
-        sealed interface Status {
-            data object Idle : Status
-            data object Planning : Status
-            data object TimeUnreadable : Status
-            data object TimePassed : Status
-            data object LocationRefused : Status
-            data object LocationUnavailable : Status
-            data object NoJourney : Status
-            data class Failed(val failure: TflFailure) : Status
-        }
-    }
 
     /** One where the user can search for a stop or an address. */
     sealed interface Searching : Screen {
@@ -163,62 +144,66 @@ sealed interface Screen {
         fun with(query: String = this.query, search: PlaceSearch? = this.search): Searching
     }
 
-    /** Choosing a place for an end of the journey, or a step on the way to it. */
-    sealed interface Picking : Screen {
-        /** Where the user goes on once a saved place is changed. */
-        val picker: PickPlace
+    /** Opens the app. */
+    data class GetTo(
+        val time: TimeForm = TimeForm(),
+        override val query: String = "",
+        override val search: PlaceSearch? = null,
+    ) : Searching {
+        override val parent = null
 
-        override fun withSaved(places: List<SavedPlace>): Picking
+        override fun with(query: String, search: PlaceSearch?) = copy(query = query, search = search)
     }
 
+    /** For one end of [trip], which is planned as soon as the user chooses. */
     data class PickPlace(
-        override val parent: Endpoints,
+        /** A [GetTo] or [Results]. */
+        override val parent: Screen,
+        val trip: Trip,
         val end: End,
         override val query: String = "",
         override val search: PlaceSearch? = null,
-    ) : Searching, Picking {
-        override val picker get() = this
-
+        /** Why the app has to ask for the start. Null when the user wanted to change [end]. */
+        val locationProblem: PlanningStatus? = null,
+        /** Whether the time of [trip] must be changed first. */
+        val asksForTime: Boolean = false,
+    ) : Searching {
         override fun with(query: String, search: PlaceSearch?) = copy(query = query, search = search)
-        override fun withSaved(places: List<SavedPlace>) = copy(parent = parent.withSaved(places))
     }
 
     /** For the address of a saved place. */
     data class FindAddress(
-        override val parent: Picking,
-        /** The place to save with the address as soon as it is chosen, for the end being picked. */
+        /** Where the place is used once it is saved, or an [EditPlace]. */
+        override val parent: Screen,
+        /** The place to save with the address as soon as it is chosen, and to choose on [parent]. */
         val fixed: FixedPlace? = null,
         override val query: String = "",
         override val search: PlaceSearch? = null,
         /** Whether [fixed] could not be saved, because the database is not encrypted. */
         val isRefused: Boolean = false,
-    ) : Searching, Picking {
-        override val picker get() = parent.picker
-
+    ) : Searching {
         override fun with(query: String, search: PlaceSearch?) = copy(query = query, search = search)
-        override fun withSaved(places: List<SavedPlace>) = copy(parent = parent.withSaved(places))
     }
 
     data class EditPlace(
-        override val parent: Picking,
+        override val parent: Screen,
         /** With the address on the screen, but its name from before it was edited. */
         val place: SavedPlace,
         /** Whether it is in the database, in whatever form. */
         val isSaved: Boolean,
         val name: String = place.name,
         val problem: Problem? = null,
-    ) : Picking {
-        override val picker get() = parent.picker
-
-        override fun withSaved(places: List<SavedPlace>) = copy(parent = parent.withSaved(places))
-
+    ) : Screen {
         enum class Problem { NameMissing, NameTaken, NotEncrypted }
     }
 
     data class Results(
-        override val parent: Endpoints,
+        /** Its time may have changed since, for planning again. */
+        val trip: Trip,
         val journeys: List<Journey>,
-        /** Null for now. The user may be changing the time in [parent] to plan again. */
+        /** Tells these from the ones of planning again, which can be equal. */
+        val plannedAt: Instant,
+        /** Null for now. */
         val plannedFor: ChosenTime? = null,
         /** Where the user was when it was planned. Null unless an end is [Place.CurrentLocation]. */
         val position: Coordinates? = null,
@@ -226,6 +211,9 @@ sealed interface Screen {
         val selected: Int = 0,
         val live: Map<BoardingStop, Live> = emptyMap(),
     ) : Screen {
+        /** A new one, because every new journey leaves as soon as possible. */
+        override val parent = GetTo()
+
         data class Live(
             /**
              * The last departures from TfL, kept while later requests fail. Null until the first.
@@ -242,8 +230,6 @@ sealed interface Screen {
         /** None for a chosen time, which live departures say nothing about. */
         val boardingStops: Set<BoardingStop>
             get() = if (plannedFor != null) emptySet() else journeys.mapNotNull { it.firstRide?.boardingStop }.toSet()
-
-        override fun withSaved(places: List<SavedPlace>) = copy(parent = parent.withSaved(places))
 
         fun liveFor(journey: Journey): Live? = live[journey.firstRide?.boardingStop]
     }

@@ -39,8 +39,8 @@ internal fun Screen.Results.marks(option: JourneyOption, colour: Color): List<Ma
         }
         .toMap()
     val atPosition = listOfNotNull(
-        start.takeIf { parent.from == Place.CurrentLocation },
-        end.takeIf { parent.to == Place.CurrentLocation },
+        start.takeIf { trip.from == Place.CurrentLocation },
+        end.takeIf { trip.to == Place.CurrentLocation },
     )
     val places = (listOfNotNull(start) + ofRides.keys + listOfNotNull(end)).distinct() - atPosition.toSet()
     val named = mutableSetOf<String>()

@@ -112,64 +112,158 @@ class JourneyViewModelTest {
         )
     }
 
-    private fun JourneyViewModel.choose(from: Place, to: Place) {
-        open()
-        pickPlace(End.From)
-        choosePlace(from)
-        pickPlace(End.To)
-        choosePlace(to)
-    }
-
-    private fun TestScope.planned(from: Place, to: Place) = viewModel().also {
-        it.choose(from, to)
-        it.plan()
+    /** In one request, because the app asks for the start when it gets no location. */
+    private fun TestScope.plan(journey: JourneyViewModel, from: Place, to: Place) {
+        val known = location
+        if (from != Place.CurrentLocation) location = LocationResult.Refused
+        journey.choosePlace(to)
+        runCurrent()
+        location = known
+        if (from == Place.CurrentLocation) return
+        journey.choosePlace(from)
         runCurrent()
     }
 
+    private fun TestScope.planned(from: Place, to: Place) = viewModel().also { plan(it, from, to) }
+
     private val tower = Place.Named("Tower", Coordinates(51.5078, -0.078))
+    private val museum = Place.Named("Museum", Coordinates(51.5187, -0.1249))
     private val JourneyViewModel.screen get() = state.value.screen
-    private val JourneyViewModel.status get() = (screen as Screen.Endpoints).status
+    private val JourneyViewModel.status get() = state.value.status
+    private val JourneyViewModel.results get() = screen as Screen.Results
 
     @Test
-    fun `plans from the current location, read once`() = runTest(main) {
-        val journey = planned(Place.CurrentLocation, tower)
+    fun `choosing where to go plans at once from the current location, read once and not before`() = runTest(main) {
+        val journey = viewModel()
+        runCurrent()
+        assertEquals(0, locationReadings)
+        assertEquals(emptyList<Url>(), requests)
+
+        journey.choosePlace(tower)
+        assertEquals(PlanningStatus.Planning, journey.status)
+        runCurrent()
 
         assertEquals("/Journey/JourneyResults/51.519270,0.000950/to/51.507800,-0.078000", requests.single().encodedPath)
         assertEquals(1, locationReadings)
-        assertEquals(3, journey.state.value.options(journey.screen as Screen.Results).size)
+        assertEquals(3, journey.state.value.options(journey.results).size)
+        assertNull(journey.status)
     }
 
     @Test
-    fun `without a location the user is told why, and nothing is asked of TfL`() = runTest(main) {
-        for ((result, status) in listOf(
-            LocationResult.Refused to Screen.Endpoints.Status.LocationRefused,
-            LocationResult.Unavailable to Screen.Endpoints.Status.LocationUnavailable,
+    fun `without a location the destination and the time stay, and only the start is asked for`() = runTest(main) {
+        for ((result, problem) in listOf(
+            LocationResult.Refused to PlanningStatus.LocationRefused,
+            LocationResult.Unavailable to PlanningStatus.LocationUnavailable,
         )) {
             location = result
-            assertEquals(status, planned(tower, Place.CurrentLocation).status)
+            requests.clear()
+            val journey = viewModel()
+            journey.chooseTimeKind(ChosenTime.Kind.ArriveBy)
+            journey.changeTime("09:00")
+            val opening = journey.screen as Screen.GetTo
+            val asking = Screen.PickPlace(opening, Trip(to = tower, time = opening.time), End.From, locationProblem = problem)
+            journey.choosePlace(tower)
+            runCurrent()
+            assertEquals(asking, journey.screen)
+
+            // Still without a location.
+            journey.choosePlace(Place.CurrentLocation)
+            runCurrent()
+            assertEquals(asking, journey.screen)
+            assertEquals(emptyList<Url>(), requests)
+
+            journey.choosePlace(museum)
+            runCurrent()
+            assertEquals(Trip(museum, tower, opening.time), journey.results.trip)
+            assertEquals(listOf("51.518700,-0.124900", "to", "51.507800,-0.078000"), requests.single().segments.takeLast(3))
+            assertEquals(listOf("20261222", "0900", "Arriving"), requests.single().timeAskedFor())
         }
-        assertEquals(emptyList<Url>(), requests)
     }
 
     @Test
-    fun `no journey and a failure are each reported where the user can change the places`() =
+    fun `without a location to go to, the user stays where they chose`() = runTest(main) {
+        val journey = planned(tower, museum)
+        journey.pickPlace(End.To)
+        val picking = journey.screen
+        location = LocationResult.Refused
+        journey.choosePlace(Place.CurrentLocation)
+        runCurrent()
+
+        assertEquals(PlanningStatus.LocationRefused, journey.status)
+        assertEquals(picking, journey.screen)
+    }
+
+    @Test
+    fun `no journey and a failure are each reported where the user can choose again`() = runTest(main) {
+        for ((code, status) in listOf(
+            HttpStatusCode.NotFound to PlanningStatus.NoJourney,
+            HttpStatusCode.BadGateway to PlanningStatus.Failed(TflFailure.ServerError),
+        )) {
+            val found = answer
+            val journey = viewModel()
+            answer = { respondError(code) }
+            journey.choosePlace(tower)
+            runCurrent()
+            assertEquals(Screen.GetTo() to status, journey.screen to journey.status)
+
+            answer = found
+            journey.choosePlace(tower)
+            runCurrent()
+            journey.pickPlace(End.From)
+            val picking = journey.screen
+            answer = { respondError(code) }
+            journey.choosePlace(museum)
+            runCurrent()
+            assertEquals(picking to status, journey.screen to journey.status)
+            answer = found
+        }
+    }
+
+    @Test
+    fun `an end of the journey that is shown can be changed, and is planned at once for the same time`() =
         runTest(main) {
-            answer = { respondError(HttpStatusCode.NotFound) }
-            assertEquals(Screen.Endpoints.Status.NoJourney, planned(tower, tower).status)
-            answer = { respondError(HttpStatusCode.BadGateway) }
-            assertEquals(Screen.Endpoints.Status.Failed(TflFailure.ServerError), planned(tower, tower).status)
+            val journey = plannedFor(ChosenTime.Kind.ArriveBy, "09:00")
+            val time = journey.results.trip.time
+            journey.pickPlace(End.From)
+            journey.choosePlace(museum)
+            runCurrent()
+            assertEquals(Trip(museum, tower, time), journey.results.trip)
+
+            journey.pickPlace(End.To)
+            journey.choosePlace(Place.CurrentLocation)
+            runCurrent()
+            assertEquals(Trip(museum, Place.CurrentLocation, time), journey.results.trip)
+            assertEquals(listOf("20261222", "0900", "Arriving"), requests.last().timeAskedFor())
         }
 
     @Test
     fun `leaving while TfL is asked drops the answer`() = runTest(main) {
-        val journey = viewModel()
-        journey.choose(tower, tower)
-        journey.plan()
+        val journey = planned(tower, tower)
+        val before = journey.screen
+        journey.pickPlace(End.To)
+        journey.choosePlace(museum)
         journey.back()
         runCurrent()
 
-        assertNull(journey.screen)
+        assertEquals(before, journey.screen)
+        assertNull(journey.status)
     }
+
+    @Test
+    fun `back leads from the journey to a new one that leaves as soon as possible, and first clears a search`() =
+        runTest(main) {
+            val journey = plannedFor(ChosenTime.Kind.ArriveBy, "09:00")
+            journey.back()
+            assertEquals(Screen.GetTo(), journey.screen)
+
+            journey.chooseTimeKind(ChosenTime.Kind.LeaveAt)
+            val opening = journey.screen
+            journey.changeQuery("Museum")
+            journey.search()
+            runCurrent()
+            journey.back()
+            assertEquals(opening, journey.screen)
+        }
 
     @Test
     fun `live departures refresh while the results are shown, and one failing stop does not slow another`() =
@@ -203,18 +297,17 @@ class JourneyViewModelTest {
     fun `the selected option stays selected while live departures refresh, and planning again selects the first`() =
         runTest(main) {
             val journey = planned(Place.CurrentLocation, tower)
-            fun results() = journey.screen as Screen.Results
-            assertEquals(0, results().selected)
+            assertEquals(0, journey.results.selected)
             journey.select(1)
             backgroundScope.launch { journey.showResults() }
             runCurrent()
-            assertTrue(results().live.isNotEmpty())
-            assertEquals(1, results().selected)
+            assertTrue(journey.results.live.isNotEmpty())
+            assertEquals(1, journey.results.selected)
 
-            journey.plan()
+            journey.planAgain()
             runCurrent()
 
-            assertEquals(0, results().selected)
+            assertEquals(0, journey.results.selected)
         }
 
     private fun bus(line: String, time: String) =
@@ -486,13 +579,11 @@ class JourneyViewModelTest {
     }
 
     private fun JourneyViewModel.searchFor(text: String) {
-        choose(tower, tower)
-        pickPlace(End.To)
         changeQuery(text)
         search()
     }
 
-    private val JourneyViewModel.search get() = (screen as Screen.PickPlace).search!!
+    private val JourneyViewModel.search get() = (screen as Screen.Searching).search!!
 
     private fun <T> Lookup<T>?.results() = (this as Lookup.Found).results
 
@@ -560,6 +651,38 @@ class JourneyViewModelTest {
     }
 
     @Test
+    fun `a search goes on while the time is changed and when no journey is found, and is cut short by leaving`() =
+        runTest(main) {
+            answer = { url ->
+                when {
+                    "/Search" in url.encodedPath -> respondJson(museumStop)
+                    "British Museum" in url.segments -> {
+                        delay(10.seconds)
+                        respond(fixture("address-named-place"), HttpStatusCode.MultipleChoices)
+                    }
+                    else -> respondError(HttpStatusCode.NotFound)
+                }
+            }
+            val journey = viewModel()
+            journey.searchFor("British Museum")
+            runCurrent()
+            journey.chooseTimeKind(null)
+            journey.choosePlace(museum)
+            runCurrent()
+            assertEquals(PlanningStatus.NoJourney, journey.status)
+            advanceTimeBy(11.seconds)
+            assertTrue(journey.search.isFinished)
+
+            journey.search()
+            runCurrent()
+            location = LocationResult.Refused
+            journey.choosePlace(museum)
+            runCurrent()
+            journey.back()
+            assertEquals(Screen.GetTo(query = "British Museum"), journey.screen)
+        }
+
+    @Test
     fun `a late answer to an earlier search is not shown for a new one`() = runTest(main) {
         answer = { url ->
             val isEarlier = "British Museum" in url.segments || url.parameters["query"] == "British Museum"
@@ -613,7 +736,6 @@ class JourneyViewModelTest {
         requests.clear()
 
         journey.choosePlace(Place.Named(address.name, address.coordinates))
-        journey.plan()
         runCurrent()
 
         assertEquals("51.512044,-0.120760", requests.single().segments.last())
@@ -622,11 +744,9 @@ class JourneyViewModelTest {
 
     /** At 07:25, for [time] today. */
     private fun TestScope.plannedFor(kind: ChosenTime.Kind, time: String) = viewModel().also {
-        it.choose(tower, tower)
         it.chooseTimeKind(kind)
         it.changeTime(time)
-        it.plan()
-        runCurrent()
+        plan(it, tower, tower)
     }
 
     private fun Url.timeAskedFor() = listOf("date", "time", "timeIs").map { parameters[it] }
@@ -652,33 +772,63 @@ class JourneyViewModelTest {
         runTest(main) {
             val journey = plannedFor(ChosenTime.Kind.LeaveAt, "07:30")
             advanceTimeBy(5.minutes + 59.seconds)
-            journey.plan()
+            journey.planAgain()
             runCurrent()
             assertEquals(2, requests.size)
 
             advanceTimeBy(1.seconds)
             runCurrent()
-            journey.plan()
+            journey.planAgain()
             runCurrent()
 
             assertEquals(2, requests.size)
-            val refused = journey.screen as Screen.Endpoints
-            assertEquals(Screen.Endpoints.Status.TimePassed, refused.status)
-            assertEquals(listOf(tower, tower), listOf(refused.from, refused.to))
-            assertEquals(TimeForm(ChosenTime.Kind.LeaveAt, "22/12/2026", "07:30"), refused.time)
+            assertEquals(PlanningStatus.TimePassed, journey.status)
+            val time = TimeForm(ChosenTime.Kind.LeaveAt, "22/12/2026", "07:30")
+            assertEquals(Trip(tower, tower, time), journey.results.trip)
         }
 
     @Test
     fun `a time that cannot be read is refused, and nothing is asked of TfL`() = runTest(main) {
         for (time in listOf("", "9", "24:00")) {
-            assertEquals(Screen.Endpoints.Status.TimeUnreadable, plannedFor(ChosenTime.Kind.LeaveAt, time).status)
+            assertEquals(PlanningStatus.TimeUnreadable, plannedFor(ChosenTime.Kind.LeaveAt, time).status)
         }
         val journey = plannedFor(ChosenTime.Kind.LeaveAt, "")
         journey.changeTime("09:00")
+        assertNull(journey.status)
         journey.changeDate("29/02/2027")
-        journey.plan()
-        assertEquals(Screen.Endpoints.Status.TimeUnreadable, journey.status)
+        journey.choosePlace(tower)
+        assertEquals(PlanningStatus.TimeUnreadable, journey.status)
+        assertTrue(journey.screen is Screen.GetTo)
         assertEquals(emptyList<Url>(), requests)
+    }
+
+    @Test
+    fun `a time that passes before the start is changed can be corrected there`() = runTest(main) {
+        val journey = plannedFor(ChosenTime.Kind.LeaveAt, "07:30")
+        journey.pickPlace(End.From)
+        advanceTimeBy(6.minutes)
+        journey.choosePlace(museum)
+        assertEquals(PlanningStatus.TimePassed, journey.status)
+        assertTrue((journey.screen as Screen.PickPlace).asksForTime)
+
+        journey.changeTime("07:40")
+        journey.choosePlace(museum)
+        runCurrent()
+
+        assertEquals(listOf("20261222", "0740", "Departing"), requests.last().timeAskedFor())
+        assertEquals(museum, journey.results.trip.from)
+    }
+
+    @Test
+    fun `planning again that fails keeps the journey that is shown, and says why`() = runTest(main) {
+        val journey = planned(tower, tower)
+        val before = journey.screen
+        answer = { respondError(HttpStatusCode.BadGateway) }
+        journey.planAgain()
+        runCurrent()
+
+        assertEquals(before, journey.screen)
+        assertEquals(PlanningStatus.Failed(TflFailure.ServerError), journey.status)
     }
 
     @Test
@@ -703,14 +853,14 @@ class JourneyViewModelTest {
             assertEquals(before.plannedFor, editing.plannedFor)
             assertEquals(before.journeys, editing.journeys)
 
-            journey.plan()
+            journey.planAgain()
             runCurrent()
 
             assertEquals(listOf("20261223", "1830", "Departing"), requests.last().timeAskedFor())
             assertEquals(requests.first().encodedPath, requests.last().encodedPath)
 
             journey.chooseTimeKind(null)
-            journey.plan()
+            journey.planAgain()
             runCurrent()
 
             assertEquals(listOf(null, null, null), requests.last().timeAskedFor())
@@ -718,21 +868,16 @@ class JourneyViewModelTest {
         }
 
     @Test
-    fun `changing the time while TfL is asked drops the answer, and changing an end keeps the time`() = runTest(main) {
+    fun `changing the time while TfL is asked drops the answer`() = runTest(main) {
         val journey = viewModel()
-        journey.choose(tower, tower)
         journey.chooseTimeKind(ChosenTime.Kind.LeaveAt)
         journey.changeTime("09:00")
-        journey.plan()
+        journey.choosePlace(tower)
         journey.changeTime("10:00")
         runCurrent()
-        assertEquals(Screen.Endpoints.Status.Idle, journey.status)
 
-        journey.pickPlace(End.To)
-        journey.choosePlace(Place.CurrentLocation)
-
-        val time = TimeForm(ChosenTime.Kind.LeaveAt, "22/12/2026", "10:00")
-        assertEquals(Screen.Endpoints(tower, Place.CurrentLocation, time), journey.screen)
+        assertNull(journey.status)
+        assertEquals(Screen.GetTo(TimeForm(ChosenTime.Kind.LeaveAt, "22/12/2026", "10:00")), journey.screen)
     }
 
     private val mockLane = Coordinates(51.4613, -0.1157)
@@ -740,27 +885,31 @@ class JourneyViewModelTest {
     private val gym = SavedPlace("1", "Gym", "34 SAMPLE STREET", 51.5457, -0.0553)
 
     /** Once the saved places are read. */
-    private fun TestScope.picking(end: End) = viewModel().also {
-        it.open()
-        it.pickPlace(end)
-        runCurrent()
-    }
+    private fun TestScope.opened() = viewModel().also { runCurrent() }
 
     @Test
     fun `Work that is not set is saved with the chosen address, and is that end of the journey`() = runTest(main) {
-        val journey = picking(End.To)
+        val journey = opened()
         journey.setFixed(FixedPlace.WORK)
         journey.chooseAddress("56 MOCK LANE", mockLane)
         runCurrent()
 
         assertEquals(listOf(SavedPlace("work", "Work", "56 MOCK LANE", 51.4613, -0.1157)), places.all())
-        assertEquals(Screen.Endpoints(to = Place.Named("Work", mockLane, "work")), journey.screen)
+        assertEquals(Trip(to = Place.Named("Work", mockLane)), journey.results.trip)
+
+        journey.pickPlace(End.From)
+        journey.setFixed(FixedPlace.HOME)
+        journey.chooseAddress("34 SAMPLE STREET", museum.coordinates)
+        runCurrent()
+
+        val changed = Trip(Place.Named("Home", museum.coordinates), Place.Named("Work", mockLane))
+        assertEquals(changed, journey.results.trip)
     }
 
     @Test
     fun `a refused address stays on the screen, with a search that still finishes`() = runTest(main) {
         isEncrypted = false
-        val journey = picking(End.To)
+        val journey = opened()
         journey.setFixed(FixedPlace.HOME)
         val found = answer
         answer = {
@@ -784,7 +933,9 @@ class JourneyViewModelTest {
     fun `a new place that is refused stays on the screen as entered, and can be saved under another name`() =
         runTest(main) {
             places = PlacesInMemory(gym)
-            val journey = picking(End.To)
+            val journey = opened()
+            journey.chooseTimeKind(ChosenTime.Kind.ArriveBy)
+            val opening = journey.screen
             journey.addPlace()
             journey.chooseAddress("56 MOCK LANE", mockLane)
             fun edit() = journey.screen as Screen.EditPlace
@@ -806,13 +957,13 @@ class JourneyViewModelTest {
 
             isEncrypted = true
             saveAs(" Pool ")
-            assertEquals(Screen.PickPlace(Screen.Endpoints(), End.To), journey.screen)
+            assertEquals(opening, journey.screen)
             assertEquals(listOf("Gym", "Pool"), places.all().map { it.name })
         }
 
     @Test
     fun `going back from a new place to a search that was cut short lets the user search again`() = runTest(main) {
-        val journey = picking(End.To)
+        val journey = opened()
         journey.addPlace()
         journey.changeQuery("Mock Lane")
         journey.search()
@@ -825,66 +976,31 @@ class JourneyViewModelTest {
     }
 
     @Test
-    fun `a journey starts at the new address of Home, also when Home was chosen before it changed`() = runTest(main) {
+    fun `a journey goes to the new address of Home`() = runTest(main) {
         places = PlacesInMemory(home)
-        val journey = picking(End.From)
-        journey.choosePlace(home.toPlace())
-        journey.pickPlace(End.To)
+        val journey = opened()
         journey.editPlace(home)
         journey.changeAddress()
         journey.chooseAddress("56 MOCK LANE", mockLane)
         journey.savePlace()
         runCurrent()
-        journey.choosePlace(tower)
-        journey.plan()
+        assertEquals(Screen.GetTo(), journey.screen)
+        journey.choosePlace(journey.state.value.savedPlaces!!.single().toPlace())
         runCurrent()
 
-        assertEquals("/Journey/JourneyResults/51.461300,-0.115700/to/51.507800,-0.078000", requests.single().encodedPath)
+        assertEquals("51.461300,-0.115700", requests.single().segments.last())
     }
 
     @Test
-    fun `a removed place is no longer an end of the journey`() = runTest(main) {
+    fun `a removed place is no longer offered`() = runTest(main) {
         places = PlacesInMemory(gym)
-        val journey = picking(End.From)
-        journey.choosePlace(gym.toPlace())
-        journey.pickPlace(End.To)
+        val journey = opened()
         journey.editPlace(gym)
         journey.removePlace()
         runCurrent()
 
-        assertEquals(Screen.PickPlace(Screen.Endpoints(), End.To), journey.screen)
+        assertEquals(Screen.GetTo(), journey.screen)
         assertEquals(emptyList<SavedPlace>(), journey.state.value.savedPlaces)
-    }
-
-    @Test
-    fun `an end follows its place when the user goes back before the change is confirmed`() = runTest(main) {
-        val stored = PlacesInMemory(home)
-        places = object : SavedPlaceDao by stored {
-            override suspend fun putIfNameIsFree(place: SavedPlace) =
-                stored.putIfNameIsFree(place).also { delay(5.seconds) }
-
-            override suspend fun remove(id: String) {
-                stored.remove(id)
-                delay(5.seconds)
-            }
-        }
-        val journey = picking(End.From)
-        journey.choosePlace(home.toPlace())
-        journey.pickPlace(End.To)
-        journey.editPlace(home)
-        journey.changeAddress()
-        journey.chooseAddress("56 MOCK LANE", mockLane)
-        journey.savePlace()
-        runCurrent()
-        journey.back()
-        val moved = Screen.Endpoints(from = Place.Named("Home", mockLane, "home"))
-        assertEquals(Screen.PickPlace(moved, End.To), journey.screen)
-
-        journey.editPlace(stored.all().single())
-        journey.removePlace()
-        runCurrent()
-        journey.back()
-        assertEquals(Screen.PickPlace(Screen.Endpoints(), End.To), journey.screen)
     }
 
     @Test
@@ -892,7 +1008,7 @@ class JourneyViewModelTest {
         places = object : SavedPlaceDao by places {
             override fun observeAll() = flow<List<SavedPlace>> { throw DatabaseLockedException(Exception()) }
         }
-        val state = picking(End.To).state.value
+        val state = opened().state.value
 
         assertTrue(state.savedPlacesLocked)
         assertNull(state.savedPlaces)

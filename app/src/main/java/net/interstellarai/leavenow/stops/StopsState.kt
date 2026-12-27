@@ -13,11 +13,12 @@ data class StopsState(
     val savedStops: List<SavedStop>? = null,
     /** The database cannot be opened, so nothing that needs it may be offered. */
     val savedStopsLocked: Boolean = false,
-    val screen: Screen = Screen.Saved,
+    /** Null while the saved stops are closed. */
+    val screen: Screen? = null,
 )
 
 sealed interface Screen {
-    /** Where back leads; null when back leaves the app. */
+    /** Where back leads; null when back closes the saved stops. */
     val parent: Screen?
 
     data object Saved : Screen {

@@ -34,14 +34,16 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
             Log.w("StopsViewModel", "Saved stops cannot be unlocked", e)
             request?.cancel()
             // Leaves a search opened in the meantime, since choosing a stop reads the database.
-            mutableState.update { it.copy(savedStopsLocked = true, screen = Screen.Saved) }
+            mutableState.update { it.copy(savedStopsLocked = true, screen = it.screen?.let { Screen.Saved }) }
         }
     }
 
+    fun open() = show(Screen.Saved)
+
+    /** From the saved stops themselves, closes them. */
     fun back() {
-        val parent = state.value.screen.parent ?: return
         request?.cancel()
-        show(parent)
+        show(state.value.screen?.parent)
     }
 
     fun openSearch() = show(Screen.Search())
@@ -119,7 +121,7 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
         return Screen.Edit(parent, option.toSavedStop(saved), option.direction, savedMode = saved?.mode)
     }
 
-    private fun show(screen: Screen) = mutableState.update { it.copy(screen = screen) }
+    private fun show(screen: Screen?) = mutableState.update { it.copy(screen = screen) }
 
     private inline fun <reified S : Screen> updateScreen(change: (S) -> Screen) =
         mutableState.update { state -> (state.screen as? S)?.let { state.copy(screen = change(it)) } ?: state }

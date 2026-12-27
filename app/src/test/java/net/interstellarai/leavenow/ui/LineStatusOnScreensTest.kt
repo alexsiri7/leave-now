@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import net.interstellarai.leavenow.R
-import net.interstellarai.leavenow.journey.End
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
 import net.interstellarai.leavenow.journey.Place
@@ -117,23 +116,18 @@ class LineStatusOnScreensTest {
         )
         val journey = JourneyViewModel(
             TflClient(engine),
-            { LocationResult.Refused },
+            { LocationResult.Found(Coordinates(51.5, -0.1)) },
             flowOf(briskSettings),
             flowOf(emptyList()),
             SavedPlaces(PlacesInMemory()) { true },
             statuses,
         )
-        journey.open()
-        for (end in End.entries) {
-            journey.pickPlace(end)
-            journey.choosePlace(Place.Named("Tower", Coordinates(51.5078, -0.078)))
-        }
-        journey.plan()
+        journey.choosePlace(Place.Named("Tower", Coordinates(51.5078, -0.078)))
         shadowOf(Looper.getMainLooper()).idle()
         return shown {
             // A fixed state would leave the progress indicator turning, and the test would never end.
             val state by journey.state.collectAsState()
-            CompositionLocalProvider(LocalInspectionMode provides true) { JourneyScreen(state, journey, {}, {}) }
+            CompositionLocalProvider(LocalInspectionMode provides true) { JourneyScreen(state, journey, {}, {}, {}) }
         }.keys
     }
 
