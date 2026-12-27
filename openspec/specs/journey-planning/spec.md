@@ -46,7 +46,7 @@ The app SHALL be offered by Android when the user opens a location from another 
 
 ### Requirement: Choose a way to get there
 
-The ways to get to the destination SHALL be shown on one page, each with its time to leave, its arrival and its legs, by Tube, bus, Overground, Elizabeth line, DLR or on foot. When TfL can plan them, they SHALL include a way by bus alone and a way by rail, even when TfL does not rank them among its first. Journeys that take the same lines in the same order SHALL be shown as one way. The first SHALL be selected until the user chooses another: with an arrival time, the one that lets the user leave last and still arrive by it; otherwise, the one that arrives first. If only some ways could be looked up, the app SHALL show those and say that others may be missing.
+The ways to get to the destination SHALL be shown on one page, each with its time to leave, its arrival and its legs, by Tube, bus, Overground, Elizabeth line, DLR or on foot. When TfL can plan them, they SHALL include a way by bus alone and a way by rail, even when TfL does not rank them among its first. Journeys that take the same lines in the same order SHALL be shown as one way. The first SHALL be selected until the user chooses another. Among the ways that the user can still make, it is the one that lets them leave last and still arrive by the arrival time, or the one that arrives first when there is no arrival time or none arrives by it. If only some ways could be looked up, the app SHALL show those and say that others may be missing.
 
 #### Scenario: Comparing Tube and bus
 - GIVEN TfL ranks three Tube journeys first, and can also plan one by bus alone
@@ -62,6 +62,12 @@ The ways to get to the destination SHALL be shown on one page, each with its tim
 - GIVEN an arrival time of 19:00, a way that leaves at 18:24 and arrives at 18:50, and one that leaves at 18:04 and arrives at 18:55
 - WHEN the ways are shown
 - THEN the one that leaves at 18:24 is first and selected
+
+#### Scenario: None arrives in time
+- GIVEN an arrival time of 19:00, and two ways the user can make, arriving at 19:08 and at 19:15
+- WHEN the ways are shown
+- THEN the one that arrives at 19:08 is first and selected
+- AND both are marked as late
 
 #### Scenario: Choosing another
 - GIVEN several ways are shown

@@ -8,7 +8,7 @@ The user has chosen a way to get somewhere and wants to forget about it until it
 
 ### Requirement: Be told when to leave
 
-The user SHALL be able to follow the selected way of a journey with one tap, whether it leaves now, leaves at a chosen time or arrives by one. The app SHALL then show the time to leave, the time of the alarm, the way and the arrival, also in a persistent notification from which the user can cancel. One journey or departure alarm SHALL be active at a time, and starting another SHALL ask before it replaces the first.
+The user SHALL be able to follow the selected way of a journey with one tap, whether it leaves now, leaves at a chosen time or arrives by one. The app SHALL then show the time to leave, the time of the alarm, the way and the arrival, also in a persistent notification from which the user can cancel. One followed journey or departure alarm SHALL be active at a time. Following a journey SHALL ask before it replaces either, and starting a departure alarm SHALL ask before it replaces a followed journey. Of the rules in `leave-alarm`, only those that this capability names apply to a followed journey.
 
 #### Scenario: Hours ahead
 - GIVEN it is 16:15 and the selected way leaves at 18:24 to arrive by 19:00
@@ -37,7 +37,7 @@ The app SHALL check the followed way again with TfL, and the status of its lines
 
 ### Requirement: The user's choice is kept while it works
 
-The app SHALL stay with the lines the user chose for as long as TfL still plans that way and it can arrive by the arrival time, even when another way has become better. When the chosen way no longer works, because a line on it is suspended or closed, TfL no longer plans it, or it would arrive late, the app SHALL move to the way that lets the user leave last and still arrive in time, or without an arrival time to the one that arrives first. When a check finds no way at all, the app SHALL keep the last known plan and go on checking.
+The app SHALL stay with the lines the user chose for as long as TfL still plans that way and it can arrive by the arrival time, even when another way has become better. When the chosen way no longer works, because a line on it is suspended or closed, TfL no longer plans it, or it would arrive late, the app SHALL move to the way that `journey-planning` would select first. When a check finds no way at all, the app SHALL go on checking, and SHALL show that there is no way left rather than the last plan as if it still worked.
 
 #### Scenario: Another way becomes faster
 - GIVEN the user follows a way by bus that arrives in time
@@ -75,7 +75,7 @@ The app SHALL alert the user, with sound and vibration as the phone's settings a
 
 ### Requirement: The alarm leaves time to get out
 
-For a followed journey the alarm SHALL sound the time to get out before the time to leave, at the alarm volume, even when the phone is silenced, locked or idle, and SHALL then count down to the time to leave. It SHALL sound once for each journey followed. When a change takes the time left from at least the time to get out to less than that, it SHALL sound at once. When the user starts to follow with less than that left, it SHALL sound at the time to leave instead.
+For a followed journey the alarm SHALL sound the time to get out before the time to leave, at the alarm volume, even when the phone is silenced, locked or idle, and SHALL then count down to the time to leave. It SHALL sound once for each journey followed. When a change takes the time left from at least the time to get out to less than that, it SHALL sound at once. When the user starts to follow with less than that left, it SHALL sound at the time to leave instead. Stopping the sound SHALL NOT end the journey: the countdown, the checks and the alerts SHALL go on until the time to leave.
 
 #### Scenario: Three minutes at home
 - GIVEN a followed journey with 18:24 as the time to leave and 3 minutes to get out
@@ -86,6 +86,11 @@ For a followed journey the alarm SHALL sound the time to get out before the time
 - GIVEN a way whose time to leave is 2 minutes away and 3 minutes to get out
 - WHEN the user asks to be told when to leave
 - THEN the alarm sounds in 2 minutes
+
+#### Scenario: Silencing the alarm
+- GIVEN the alarm of a followed journey sounds 3 minutes before the time to leave
+- WHEN the user stops the sound
+- THEN it is silent and the app still counts down to the time to leave
 
 ### Requirement: Time to get out depends on the place
 

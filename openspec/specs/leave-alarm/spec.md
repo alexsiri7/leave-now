@@ -2,13 +2,13 @@
 
 ## Purpose
 
-The user wants to stop watching the clock and be told when to walk out of the door. The app follows one chosen departure, adapts as it runs late or early, and sounds an alarm at the moment to leave. A missed alarm means a missed bus, so it must still sound when the network or the app itself fails.
+The user wants to stop watching the clock and be told when to walk out of the door. The app follows one chosen departure, adapts as it runs late or early, and sounds an alarm at the moment to leave. A missed alarm means a missed bus, so it must still sound when the network or the app itself fails. This is the alarm on one departure. A followed journey has its own alarm and alerts, as `journey-following` says, and takes from here only what is named there.
 
 ## Requirements
 
 ### Requirement: Alarm on a chosen departure
 
-The user SHALL be able to start an alarm on any listed departure. The time to leave SHALL be the departure's predicted arrival minus the walk time and the safety buffer, and SHALL move whenever the prediction moves. One alarm SHALL be active at a time.
+The user SHALL be able to start an alarm on any listed departure. The time to leave SHALL be the departure's predicted arrival minus the walk time and the safety buffer, and SHALL move whenever the prediction moves. One alarm SHALL be active at a time, and starting one on another departure SHALL replace it. Starting one while a journey is followed SHALL ask first.
 
 #### Scenario: The bus is delayed
 - GIVEN an alarm due in 6 minutes

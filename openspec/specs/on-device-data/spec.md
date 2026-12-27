@@ -64,7 +64,7 @@ The user SHALL be able to enter their TfL API key in settings. The key MUST NOT 
 
 ### Requirement: Saved stops are stored encrypted
 
-The database that holds saved stops SHALL be encrypted, with a key protected by Android Keystore. The one exception is a plain database from an earlier version that the phone cannot convert: it SHALL be kept and stay in use, and converting it tried again at the next start. An encrypted database that cannot be unlocked MUST NOT be deleted or replaced. Alarm, followed-journey and walk-recording data SHALL be kept in the same private storage, excluded from backup.
+The database that holds saved stops SHALL be encrypted, with a key protected by Android Keystore. The one exception is a plain database from an earlier version that the phone cannot convert: it SHALL be kept and stay in use, and converting it tried again at the next start. An encrypted database that cannot be unlocked MUST NOT be deleted or replaced. Alarm, followed-journey and walk-recording data SHALL be kept in the same private storage, excluded from backup. Followed-journey data can hold the position of a saved place, so it SHALL also be encrypted, with a key protected by Android Keystore.
 
 #### Scenario: Stops saved by an earlier version
 - GIVEN an earlier version saved stops in a plain database and the phone can encrypt it
