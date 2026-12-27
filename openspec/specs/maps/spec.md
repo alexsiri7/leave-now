@@ -12,8 +12,8 @@ The app SHALL draw its maps of London from map data included in the app, with it
 
 #### Scenario: No network
 - GIVEN the phone has no network
-- WHEN the user opens the app
-- THEN the map of the area around the saved stops is drawn
+- WHEN the user opens the saved stops
+- THEN the map of the area around them is drawn
 
 #### Scenario: A day's use
 - GIVEN the app is used to look around the map, open a stop and plan a journey
@@ -31,7 +31,7 @@ The app SHALL credit OpenStreetMap contributors where the user can find it from 
 
 ### Requirement: Saved stops on a map
 
-The home screen SHALL show the saved stops on a map, each at its place with its line or mode, and the user's position when location is allowed. Choosing a stop on the map SHALL open it. Everything on the map SHALL also be reachable from a list that a screen reader can read.
+The screen of saved stops SHALL show them on a map, each at its place with its line or mode, and the user's position when location is allowed. Choosing a stop on the map SHALL open it. Everything on the map SHALL also be reachable from a list that a screen reader can read.
 
 #### Scenario: Opening a stop from the map
 - GIVEN a saved stop shown on the map
@@ -40,8 +40,8 @@ The home screen SHALL show the saved stops on a map, each at its place with its 
 
 #### Scenario: Location refused
 - GIVEN location permission is refused
-- WHEN the user opens the app
-- THEN the saved stops are on the map, without the user's position
+- WHEN the user opens the saved stops
+- THEN they are on the map, without the user's position
 
 ### Requirement: The walk to a stop is drawn
 
