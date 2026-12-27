@@ -10,19 +10,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.Timeout
+import org.junit.rules.RuleChain
 import java.util.regex.Pattern
 import kotlin.math.abs
 
 /**
  * One test for each scenario of "The position is sent only for a walk or a journey", "An address is sent only for a
- * search or a journey" and "Saved places are stored encrypted" in `openspec/specs/on-device-data/spec.md`, by its name.
+ * search or a journey" and "Saved places are stored encrypted" in `openspec/specs/on-device-data/spec.md`, by its name,
+ * but for "Following ends", which is in [JourneyFollowingTest].
  */
 class OnDeviceDataTest {
     @get:Rule
-    val timeLimit: Timeout = Phone.timeLimit()
+    val rules: RuleChain = RuleChain.outerRule(ExpectedToFailRule()).around(Phone.timeLimit())
 
     private val phone = Phone()
+    private val trip = Trip(phone)
     private val planner = JourneyPlanner(phone)
 
     /** Not where a stop is, because the app may send that. */
@@ -45,18 +47,18 @@ class OnDeviceDataTest {
     fun stop() = phone.startAfresh()
 
     @Test
-    fun homeScreen() {
-        phone.openApp()
+    @ExpectedToFail("#113")
+    fun openingTheApp() {
+        trip.open()
+        // This plans a journey there. Otherwise a position that this test cannot recognise would pass for one that is
+        // not sent.
+        trip.setPlace("Home", Address.EXAMPLE_ROAD)
+        waitFor("the position to be noted in a request") { phone.requests().any { it.contains(position) } }
+        trip.showSavedStops()
         // An exact walk time would leave the app no reason to ask for the walk.
         phone.saveStop("Test Stop", walkSeconds = null)
-        // Otherwise a position that this test cannot recognise would pass for one that is not sent.
-        phone.planJourney()
-        waitFor("the position to be noted in a request") { phone.requests().any { it.contains(position) } }
-        phone.goHome()
-        phone.killApp()
-        val earlier = phone.requests().size
-
-        phone.openApp()
+        var earlier = 0
+        trip.reopenSavedStops { earlier = phone.requests().size }
         val map = streetsOnMap()
         phone.swipeAcross(map)
         streetsOnMap()
@@ -75,15 +77,16 @@ class OnDeviceDataTest {
     }
 
     @Test
+    @ExpectedToFail("#118")
     fun readingTheExplanation() {
         phone.openApp()
         phone.openLocationSettings()
 
-        // The walk and the journey count only from the sentence that names TfL. An earlier one may say when the app reads
-        // the position without sending it.
+        // The walk, the journey and following one count only from the sentence that names TfL. An earlier one may say
+        // when the app reads the position without sending it.
         val tflGetsIt = Pattern.compile(
             """(?is)(?=.*\b(where you are|current location)\b)(.*\.\s)?""" +
-                """(?=[^.]*\bTfL\b)(?=.*\bwalk\b[^.]*\bstop\b)(?=.*\bjourney\b).*""",
+                """(?=[^.]*\bTfL\b)(?=.*\bwalk\b[^.]*\bstop\b)(?=.*\bjourney\b)(?=.*\bfollow).*""",
         )
         phone.expectWords(tflGetsIt)
     }

@@ -32,10 +32,19 @@ wait_until() {
   done
 }
 
+wake_up() { phone 'svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard'; }
 boot_id() { phone cat /proc/sys/kernel/random/boot_id; }
 has_restarted() {
   local id
   id=$(boot_id 2>/dev/null) && [ "$id" != "$1" ] && [ "$(phone getprop sys.boot_completed)" = 1 ]
+}
+restart() {
+  local before
+  # Otherwise the permission given by appops is lost.
+  phone appops write-settings
+  before=$(boot_id)
+  timeout 60 "$adb" reboot
+  wait_until 900 has_restarted "$before"
 }
 alarm_sounds() { grep -q 'state:started.*usage=USAGE_ALARM' <<<"$(phone dumpsys audio)"; }
 is_locked() { grep -q 'State: RUNNING_LOCKED' <<<"$(phone dumpsys user)"; }
@@ -60,7 +69,7 @@ time_zone=$(phone getprop persist.sys.timezone)
 clock_format=$(phone settings get system time_12_24)
 output=$(mktemp)
 trap clean_up EXIT
-phone 'svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard'
+wake_up
 # On a small screen the keyboard opens over the button that a test is about to tap.
 # shellcheck disable=SC2016 # Expanded on the phone.
 phone 'for keyboard in $(ime list -s); do ime disable "$keyboard"; done'
@@ -70,17 +79,25 @@ run 10m WalkRecordingTest
 run 25m MapsTest
 run 20m LookAndFeelTest
 run 20m OnDeviceDataTest
-run 40m JourneyPlanningTest
+run 60m JourneyPlanningTest
 run 25m SavedPlacesTest
+# Most of these wait for the app to check a journey again, which can take it 5 minutes.
+run 120m JourneyFollowingTest
+
+echo "A journey must still be followed after a restart"
+run 10m BeforeReboot#followJourney
+if grep -q '^Expected to fail until ' "$output"; then
+  echo "No restart, because the app is not expected to follow a journey yet"
+else
+  restart
+  wake_up
+  run 30m AfterReboot
+fi
 
 echo "An alarm must sound after a restart, before the phone is unlocked"
-run 10m BeforeReboot
+run 10m BeforeReboot#startAlarm
 phone locksettings set-pin "$pin"
-# Otherwise the permission given by appops is lost.
-phone appops write-settings
-before=$(boot_id)
-timeout 60 "$adb" reboot
-wait_until 900 has_restarted "$before"
+restart
 wait_until 300 alarm_sounds
 is_locked
 echo "All device tests passed"

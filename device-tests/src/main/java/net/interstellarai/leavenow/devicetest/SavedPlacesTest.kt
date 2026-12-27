@@ -7,14 +7,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.Timeout
+import org.junit.rules.RuleChain
 
 /** One test for each scenario of `openspec/specs/saved-places/spec.md`, by its name. */
 class SavedPlacesTest {
     @get:Rule
-    val timeLimit: Timeout = Phone.timeLimit()
+    val rules: RuleChain = RuleChain.outerRule(ExpectedToFailRule()).around(Phone.timeLimit())
 
     private val phone = Phone()
+    private val trip = Trip(phone)
     private val planner = JourneyPlanner(phone)
 
     @Before
@@ -106,18 +107,36 @@ class SavedPlacesTest {
     }
 
     @Test
+    @ExpectedToFail("#113")
+    fun openingTheApp() {
+        trip.reopen()
+        // Not in the order that they are listed in.
+        trip.addPlace("Gym", Address.MOCK_LANE)
+        trip.setPlace("Work", Address.SAMPLE_STREET)
+        trip.setPlace("Home", Address.EXAMPLE_ROAD)
+
+        val inOrder = listOf("Home", "Work", "Gym")
+        phone.expect("Home, Work and Gym, in that order") {
+            phone.wordsInList().filter { it in inOrder }.takeIf { it == inOrder }
+        }
+    }
+
+    @Test
+    @ExpectedToFail("#114")
     fun fromHomeToWork() {
-        planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
-        planner.setPlaceAsEnd("Work", Address.SAMPLE_STREET)
-        reopenPlanner()
+        trip.reopen()
+        trip.setPlace("Home", Address.EXAMPLE_ROAD)
+        trip.setPlace("Work", Address.SAMPLE_STREET)
         val earlier = phone.requests().size
 
-        planner.chooseSavedPlace("From", "Home")
-        planner.chooseSavedPlace("To", "Work")
-        planner.plan()
-        val journey = planner.requests().last()
-        assertNear(Address.EXAMPLE_ROAD, journey.from)
-        assertNear(Address.SAMPLE_STREET, journey.to)
+        trip.choose("Work")
+        trip.startFrom("Home")
+        phone.expect("options from asking TfL for journeys from Home to Work") {
+            planner.requests().lastOrNull()?.takeIf {
+                it.from.isNear(Address.EXAMPLE_ROAD.position) && it.to.isNear(Address.SAMPLE_STREET.position)
+            }
+        }
+        trip.expectWayBy("Northern")
         assertEquals("Searches", 0, phone.requests().drop(earlier).count { it.isSearch })
     }
 

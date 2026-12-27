@@ -14,9 +14,11 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import org.junit.Assert.assertTrue
 import org.junit.rules.Timeout
 import java.io.File
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.util.regex.Pattern
 import kotlin.math.min
 
@@ -33,6 +35,29 @@ object Redesign {
     /** For a walk and buffer of 5 minutes, a 38 in 3 minutes and a 73 in 7. */
     val lineOfTime: Pattern =
         Pattern.compile("(?s).*walk takes 5.*38 in 3.*too soon.*73 in 7.*caught.*")
+}
+
+/**
+ * A journey by one line, for [Phone.letWaysBe]. [line] is a bus route or TfL's ID of a Tube line. The user must leave
+ * at [leaveAt], with a walk of [walkMinutes] by the app's own reckoning and its buffer. Without [leaveAt] that is a few
+ * seconds after each time TfL is asked. Times are London time.
+ */
+class Way(val line: String, val leaveAt: LocalDateTime?, val arriveAt: LocalDateTime, walkMinutes: Int = 5) {
+    private val mode = if (line.first().isDigit()) "bus" else "tube"
+    private val walkSeconds = walkMinutes * 60L
+
+    /** When the ride leaves. */
+    val departsAt: LocalDateTime? = leaveAt?.plusSeconds(walkSeconds + BUFFER_SECONDS)
+
+    val setting: String
+        get() {
+            val departure = departsAt?.truncatedTo(ChronoUnit.SECONDS) ?: "+${walkSeconds + BUFFER_SECONDS + 20}"
+            return "$mode/$line/$walkSeconds/$departure/${arriveAt.truncatedTo(ChronoUnit.SECONDS)}"
+        }
+
+    private companion object {
+        const val BUFFER_SECONDS = 60L
+    }
 }
 
 /** Drives the app from outside its process, and reads what Android itself reports about it. */
@@ -54,6 +79,18 @@ class Phone {
 
     /** By the ID of its notification. */
     val dropAlertIsShown get() = "|$APP|4|" in shell("cmd notification list")
+
+    /**
+     * What each of the app's alerts says: a notification that appears over what is on the screen, with sound and
+     * vibration if the phone allows them. Unlike the shade, this has neither the app's name nor other notifications.
+     */
+    val alerts: List<String>
+        get() = shell("dumpsys notification --noredact").split("NotificationRecord(").drop(1)
+            .filter { ALERT_OF_APP.containsMatchIn(it.lineSequence().first()) }
+            .map { alert ->
+                NOTIFICATION_TEXT.findAll(alert.substringBefore("stats=")).joinToString("\n") { it.groupValues[1] }
+            }
+
     val settingsAreOpen get() = isInFront("com.android.settings")
 
     private fun isInFront(app: String) =
@@ -116,6 +153,20 @@ class Phone {
         }
     }
 
+    /** For every journey, in TfL's order. TfL gives the first three that the modes asked for allow. */
+    fun letWaysBe(vararg ways: Way) =
+        shell("settings put global leave_now_test_ways ${ways.joinToString(",") { it.setting }}")
+
+    /** By TfL's ID. */
+    fun suspendLine(id: String) = shell("settings put global leave_now_test_suspended $id")
+
+    /** When the user must leave for the journey followed before a restart of the phone, which keeps it. */
+    var followedLeaveAt: LocalDateTime
+        get() = LocalDateTime.parse(shell("settings get global leave_now_test_followed_leave_at").trim())
+        set(time) {
+            shell("settings put global leave_now_test_followed_leave_at $time")
+        }
+
     fun failAddressSearches() = shell("settings put global leave_now_test_answer_addresses error")
 
     fun setPosition(position: Position) =
@@ -125,6 +176,32 @@ class Phone {
         shell("pm grant $APP android.permission.ACCESS_COARSE_LOCATION")
         shell("pm grant $APP android.permission.ACCESS_FINE_LOCATION")
     }
+
+    /** The app must not run, because Android would kill it. */
+    fun refuseLocation() {
+        shell("pm revoke $APP android.permission.ACCESS_FINE_LOCATION")
+        shell("pm revoke $APP android.permission.ACCESS_COARSE_LOCATION")
+    }
+
+    /** Opens [text] with this app as a calendar does with where an event is. Expects Android to offer that. */
+    fun openAsLocation(text: String) {
+        val intent = "-a android.intent.action.VIEW -d geo:0,0?q=${Uri.encode(text)}"
+        assertOffered(intent)
+        shell("am start -W $intent -p $APP")
+    }
+
+    /** Chooses this app for [text] that is selected in another one. Expects Android to offer that. */
+    fun openSelectedText(text: String) {
+        assertOffered("-a $PROCESS_TEXT -t text/plain")
+        // A URI, because Android splits a command at every space.
+        shell("am start -W intent:#Intent;action=$PROCESS_TEXT;type=text/plain;package=$APP;" +
+            "S.android.intent.extra.PROCESS_TEXT=${Uri.encode(text)};end")
+    }
+
+    private fun assertOffered(intent: String) = assertTrue(
+        "Android does not offer the app for $intent",
+        "$APP/" in shell("cmd package query-activities --brief $intent"),
+    )
 
     /** The URLs that the app has asked for since its data was cleared. */
     fun requests(): List<Uri> =
@@ -204,23 +281,34 @@ class Phone {
         check(size == "${database.length()}") { "The database was not copied: $size" }
     }
 
+    /** Fails its assertion unless the alarm starts to sound at [due]. */
+    fun assertSoundsAt(due: LocalDateTime) {
+        fun now() = LocalDateTime.now(LONDON)
+        while (!soundsAnAlarm) {
+            assertTrue("No alarm sounds at $due", now() < due.plusSeconds(60))
+            Thread.sleep(500)
+        }
+        assertTrue("The alarm sounds at ${now()}, not at $due", now() >= due.minusSeconds(10))
+    }
+
     /** Runs [test] with the phone in another time zone. */
     fun inTimeZone(zone: String, test: () -> Unit) {
         val before = timeZone
-        setTimeZone(zone)
+        timeZone = zone
         try {
             test()
         } finally {
-            setTimeZone(before.ifEmpty { "GMT" })
+            timeZone = before.ifEmpty { "GMT" }
         }
     }
 
-    private val timeZone get() = shell("getprop persist.sys.timezone").trim()
-
-    private fun setTimeZone(zone: String) {
-        shell("cmd alarm set-timezone $zone")
-        waitFor("the time zone to change") { timeZone == zone }
-    }
+    /** Empty when the phone was never told one. */
+    private var timeZone: String
+        get() = shell("getprop persist.sys.timezone").trim()
+        set(zone) {
+            shell("cmd alarm set-timezone $zone")
+            waitFor("the time zone to change") { timeZone == zone }
+        }
 
     /** `12` or `24`. Null leaves it to the phone's language. */
     var clockFormat: String?
@@ -252,12 +340,38 @@ class Phone {
     /** [expect]s a text or a description in the app. */
     fun expectWords(words: Pattern) = expect("words that match $words") { nodes().find { it.says(words) } }
 
+    /** [expect]s something to tap in the app's list, wherever that is scrolled to. */
+    fun expectInList(selector: BySelector): UiObject2 = expect("$selector in the list") {
+        findAll(selector).firstOrNull() ?: null.also { if (!scroll(Direction.DOWN, 0.5f)) scrollToTop() }
+    }
+
+    /** What all of the app's list says, from its top to its end. */
+    fun wordsInList(): List<String> {
+        scrollToTop()
+        val words = mutableSetOf<String>()
+        do {
+            words += nodes().flatMap { it.words }
+        } while (scroll(Direction.DOWN, 0.5f))
+        return words.toList()
+    }
+
+    fun scrollToTop() = waitFor("the list to be at its top") { !scroll(Direction.UP) }
+
+    /** What each thing on the screen says that is marked as the chosen one. */
+    fun chosen(): List<List<String>> {
+        // Android has one mark for a tab and another for a radio button.
+        val areas = listOf(By.pkg(APP).checked(true), By.pkg(APP).selected(true))
+            .flatMap { marked -> read(marked) { it.visibleBounds } }
+        val nodes = nodes()
+        return areas.map { area -> nodes.filter { area.contains(it.bounds) }.flatMap { it.words } }
+    }
+
     /**
      * Fails its assertion when [look] keeps finding nothing. What it finds, it finds again a while later, because
      * a map moves and lines change while the app is still loading.
      */
-    fun <T : Any> expect(what: String, look: () -> T?): T {
-        val deadline = System.currentTimeMillis() + EXPECTED_WITHIN_MILLIS
+    fun <T : Any> expect(what: String, millis: Long = EXPECTED_WITHIN_MILLIS, look: () -> T?): T {
+        val deadline = System.currentTimeMillis() + millis
         do {
             if (look() != null) {
                 Thread.sleep(SETTLED_AFTER_MILLIS)
@@ -279,14 +393,16 @@ class Phone {
     /** Of the app only, so without the clock in the status bar. */
     fun nodes(): List<Node> = nodes(By.pkg(APP))
 
-    private fun nodes(selector: BySelector): List<Node> {
+    private fun nodes(selector: BySelector): List<Node> = read(selector) { shown ->
+        val words = listOfNotNull(shown.text, shown.contentDescription).filter(String::isNotBlank)
+        Node(words, shown.visibleBounds)
+    }.filter { it.words.isNotEmpty() }
+
+    private fun <T> read(selector: BySelector, convert: (UiObject2) -> T): List<T> {
         repeat(10) {
             forgetScreen()
             try {
-                return device.findObjects(selector).map { shown ->
-                    val words = listOfNotNull(shown.text, shown.contentDescription).filter(String::isNotBlank)
-                    Node(words, shown.visibleBounds)
-                }.filter { it.words.isNotEmpty() }
+                return device.findObjects(selector).map(convert)
             } catch (_: StaleObjectException) {
                 // The screen changed in between.
             }
@@ -340,7 +456,15 @@ class Phone {
      * Taps until [next] is on the screen and returns it. Android drops a tap on a window that is shown but not ready
      * for touches yet.
      */
-    fun tapUntil(next: BySelector, button: BySelector): UiObject2 {
+    fun tapUntil(next: BySelector, button: BySelector): UiObject2 = tapWhileMissing(next, button) ?: find(next)
+
+    /** As [tapUntil], for what may not be built yet: fails its assertion. */
+    fun expectAfterTapping(next: BySelector, button: BySelector): UiObject2 {
+        expect(button)
+        return tapWhileMissing(next, button) ?: expect(next)
+    }
+
+    private fun tapWhileMissing(next: BySelector, button: BySelector): UiObject2? {
         repeat(PATIENCE_MILLIS.toInt() / 10_000) {
             try {
                 device.findObject(button)?.click()
@@ -349,7 +473,7 @@ class Phone {
             }
             look(next, 10_000)?.let { return it }
         }
-        return find(next)
+        return null
     }
 
     fun shows(text: String): Boolean {
@@ -379,6 +503,10 @@ class Phone {
         // Android expands only the first notification by itself, and shows buttons only on an expanded one.
         if (!device.wait(Until.hasObject(By.desc(button)), 10_000)) tapDescription("Expand")
         tapDescription(button)
+    }
+
+    fun tapDescriptionIfShown(description: String) {
+        findAll(By.desc(description)).firstOrNull()?.click()
     }
 
     private fun tapDescription(description: String) = find(By.desc(description)).click()
@@ -454,7 +582,9 @@ class Phone {
 
     companion object {
         /** Says where a test is stuck. Android's shell commands have no time limit of their own. */
-        fun timeLimit(): Timeout = Timeout.seconds(480)
+        fun timeLimit(seconds: Long = 480): Timeout = Timeout.seconds(seconds)
+
+        private const val PROCESS_TEXT = "android.intent.action.PROCESS_TEXT"
 
         /** For an emulator without hardware acceleration. */
         private const val PATIENCE_MILLIS = 60_000L
@@ -466,8 +596,14 @@ class Phone {
         private const val OTHER_STOP_ID = "490000130X"
         private val TEST_SETTINGS = listOf(
             "offline", "arrival_before_buffer", "buses", "answer_$OTHER_STOP_ID", "answer_addresses", "position",
-            "no_path", "walk_metres", "first_bus",
+            "no_path", "walk_metres", "first_bus", "ways", "suspended", "followed_leave_at",
         )
+
+        private val ALERT_OF_APP = Regex("""pkg=${Regex.escape(APP)} .* importance=[45] """)
+
+        /** Among the extras of a notification, as `android.title=String (Leave at 18:04)`. Can have several lines. */
+        private val NOTIFICATION_TEXT =
+            Regex("""(?ims)^ +android\.[a-z.]*(?:title|text)[a-z.]*=\w+ \((.*?)\)\n(?= *(?:[\w.]+=|\}))""")
 
         private const val DATABASE_KEY = "no_backup/leave-now.key"
         private const val HIDDEN_DATABASE_KEY = "no_backup/hidden.key"
