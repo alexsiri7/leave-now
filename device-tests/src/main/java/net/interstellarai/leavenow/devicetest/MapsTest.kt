@@ -46,7 +46,6 @@ class MapsTest {
     }
 
     @Test
-    @ExpectedToFail("#113")
     fun noNetwork() {
         // Before the app first opens, so that it cannot have stored a map from elsewhere.
         phone.useAirplaneMode()
@@ -69,6 +68,7 @@ class MapsTest {
         val map = phone.expectOnMap("streets", stopName) { map -> map.area.takeIf { map.isStreetMap() } }
         phone.swipeAcross(map)
         phone.openStop("Test Stop")
+        phone.goBack()
         phone.goBack()
         phone.planJourney()
 
@@ -98,7 +98,6 @@ class MapsTest {
     }
 
     @Test
-    @ExpectedToFail("#113")
     fun locationRefused() {
         phone.setPosition(nearTestStop)
         openSavedStopsWithOne()
@@ -181,6 +180,7 @@ class MapsTest {
         phone.allowLocation()
         phone.setPosition(DrawnJourney.start)
         openAppWithSavedStop()
+        phone.goBack()
         return selectedJourneyOnMap()
     }
 

@@ -19,10 +19,15 @@ val LONDON: ZoneId = ZoneId.of("Europe/London")
 object PlannerWords {
     const val LEAVE_AT = "Leave at"
     const val ARRIVE_BY = "Arrive by"
-    const val ADD_PLACE = "Add place"
+    const val ADD_PLACE = "Add a place"
     const val CHANGE_ADDRESS = "Change address"
 
     val plannedFor: Pattern = Pattern.compile("(Leaving|Arriving) .*")
+
+    /** The description of a button. */
+    const val CHANGE_ENDS = "Change start or destination"
+    const val CHANGE_START = "Change start"
+    const val CHANGE_DESTINATION = "Change destination"
 
     fun editPlace(name: String) = "Edit $name"
 
@@ -119,37 +124,33 @@ fun Position.isNear(other: Position) =
 class JourneyPlanner(private val phone: Phone) {
     private val field = By.clazz("android.widget.EditText")
 
-    /** On the screen with both ends, but not on the one that chooses an end. */
-    private val planButton = By.text("Plan")
+    /** Only where the ways are shown. */
+    private val planAgain = By.text("Plan again")
 
-    /** From the home screen. */
-    fun open() = phone.tapUntil(planButton, By.text("Where to?"))
+    /** Expects the app to have just been opened. */
+    fun open() = phone.find(By.text(TripWords.GET_TO))
 
-    /** To the screen that chooses an end, `From` or `To`. */
-    fun pick(end: String): UiObject2 = phone.tapUntil(field, By.text(end))
-
-    fun startAtCurrentLocation() {
-        pick("From")
-        phone.tapUntil(planButton, By.text("Current location"))
+    /** From the page with the ways, to the screen that chooses an end: [PlannerWords.CHANGE_START] or the other. */
+    fun pick(end: String): UiObject2 {
+        phone.tapUntil(By.text(end), By.desc(PlannerWords.CHANGE_ENDS))
+        return phone.tapUntil(field, By.text(end))
     }
 
-    fun endAtStop(name: String) {
+    /** From the screen that opens the app or one that chooses an end, to the ways. */
+    fun goToStop(name: String) {
         // Not the whole name, which would then be in the field as well as in the result.
-        pick("To").text = name.substringBefore(' ')
+        phone.find(field).text = name.substringBefore(' ')
         phone.tapUntil(By.text(name), By.text("Search"))
-        phone.tapUntil(planButton, By.text(name))
+        phone.tapUntil(planAgain, By.text(name))
     }
 
-    /** From the screen that chooses an end, or an address for a saved place. */
+    /** From any screen with a search. */
     fun search(text: String) {
         phone.find(field).text = text
         phone.tap("Search")
     }
 
-    /** The field is on the screen before too, so looking for that would not do. */
-    private fun expectAddressSearch(whose: String) = phone.expect("the search for an address of $whose") {
-        Unit.takeIf { phone.shows("Search") && !phone.shows("Current location") }
-    }
+    private fun expectAddressSearch() = phone.expect(By.text(TripWords.addressOf))
 
     /** From the search for an address. */
     fun chooseAddress(address: Address) {
@@ -157,66 +158,68 @@ class JourneyPlanner(private val phone: Phone) {
         phone.expect(By.pkg(APP).text(address.shown)).click()
     }
 
-    fun endAtAddress(address: Address) {
-        pick("To")
+    /** As [goToStop]. */
+    fun goToAddress(address: Address) {
         chooseAddress(address)
-        phone.expect(planButton)
+        phone.expect(planAgain)
     }
 
-    fun chooseSavedPlace(end: String, name: String) {
-        pick(end)
-        phone.expect(By.text(name)).click()
-        phone.expect(planButton)
+    /** As [goToStop]. */
+    fun goToSavedPlace(name: String) {
+        phone.expectInList(By.text(name)).click()
+        phone.expect(planAgain)
     }
 
-    /** By choosing it, unset, as the end of a journey, which it then is. */
-    fun setPlaceAsEnd(name: String, address: Address) {
-        pick("To")
-        phone.expect(By.text(name)).click()
-        expectAddressSearch(name)
-        chooseAddress(address)
-        phone.expect(planButton)
+    /** As [goToStop], by choosing a place that is not set yet. */
+    fun setPlaceAndGo(name: String, address: Address) {
+        phone.expectInList(By.text(name)).click()
+        expectAddressSearch()
+        goToAddress(address)
     }
 
-    /** From the screen that chooses an end, and back to it. */
+    /** From the ways, back to the screen that opens the app. */
+    fun startAgain() {
+        phone.goBack()
+        open()
+    }
+
+    /** From the screen that opens the app, and back to it. */
     fun addPlace(name: String, address: Address) {
         tryToAddPlace(name, address)
-        phone.expect(By.desc(PlannerWords.editPlace(name)))
+        phone.expectInList(By.desc(PlannerWords.editPlace(name)))
     }
 
-    /** From the screen that chooses an end. The app may refuse. */
+    /** From the screen that opens the app. The app may refuse. */
     fun tryToAddPlace(name: String, address: Address) {
-        phone.expect(By.text(PlannerWords.ADD_PLACE)).click()
-        expectAddressSearch(name)
+        phone.expectInList(By.text(PlannerWords.ADD_PLACE)).click()
+        expectAddressSearch()
         chooseAddress(address)
         phone.expect(By.text("Save"))
         phone.find(field).text = name
         phone.tap("Save")
     }
 
-    /** From the screen that chooses an end, and back to it. */
+    /** From the screen that opens the app, and back to it. */
     fun changeAddress(name: String, address: Address) {
-        phone.expect(By.desc(PlannerWords.editPlace(name))).click()
+        phone.expectInList(By.desc(PlannerWords.editPlace(name))).click()
         phone.expect(By.text(PlannerWords.CHANGE_ADDRESS)).click()
-        expectAddressSearch(name)
+        expectAddressSearch()
         chooseAddress(address)
         phone.expect(By.text("Save")).click()
-        phone.expect(By.desc(PlannerWords.editPlace(name)))
+        phone.expectInList(By.desc(PlannerWords.editPlace(name)))
     }
 
-    /** From the screen that chooses an end, and back to it. */
+    /** From the screen that opens the app, and back to it. */
     fun removePlace(name: String) {
-        phone.expect(By.desc(PlannerWords.editPlace(name))).click()
+        phone.expectInList(By.desc(PlannerWords.editPlace(name))).click()
         phone.expect(By.text("Remove")).click()
         val question = By.hasDescendant(By.text("Remove this place?"))
         phone.expect(By.text("Remove").hasAncestor(question)).click()
         phone.expect("the places without $name") {
-            Unit.takeIf { phone.shows("Current location") && !phone.shows(name) }
+            val words = phone.wordsInList()
+            Unit.takeIf { TripWords.GET_TO in words && name !in words }
         }
     }
-
-    /** Until the results are shown. */
-    fun plan() = phone.tapUntil(By.text("Plan again"), planButton)
 
     /** [choice] is [PlannerWords.LEAVE_AT] or [PlannerWords.ARRIVE_BY]. [time] is what the user enters. */
     fun chooseTime(choice: String, time: LocalDateTime) {
@@ -236,16 +239,19 @@ class JourneyPlanner(private val phone: Phone) {
         timeField.text = time.format(DateTimeFormatter.ofPattern("HH:mm"))
     }
 
-    /** From both ends or from results, to the results. Expects TfL to be asked for the time, as London time. */
+    /** From the ways, to those for another time. Expects TfL to be asked for the time, as London time. */
     fun planFor(choice: String, time: LocalDateTime) {
         chooseTime(choice, time)
-        phone.find(By.text(Pattern.compile("Plan( again)?"))).click()
+        phone.find(planAgain).click()
         val timeIs = if (choice == PlannerWords.ARRIVE_BY) "Arriving" else "Departing"
         val date = time.format(DateTimeFormatter.BASIC_ISO_DATE)
         val clockTime = time.format(DateTimeFormatter.ofPattern("HHmm"))
+        // The old ones stay until TfL answers.
+        val plannedFor = containing(if (choice == PlannerWords.ARRIVE_BY) "Arriving" else "Leaving", at = time)
         phone.expect("results from asking TfL for journeys $timeIs $date $clockTime") {
             requests().lastOrNull()?.takeIf {
-                phone.shows("Plan again") && it.timeIs == timeIs && it.date == date && it.time == clockTime
+                phone.nodes().any { node -> node.says(plannedFor) } &&
+                    it.timeIs == timeIs && it.date == date && it.time == clockTime
             }
         }
     }

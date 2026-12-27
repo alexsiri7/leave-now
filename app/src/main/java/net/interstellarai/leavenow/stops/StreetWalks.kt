@@ -10,8 +10,9 @@ import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.retryUntilLoaded
 
 /**
- * TfL's last walk to each stop. Shared, so that the home screen, which may not send the position, has the same time to
- * leave as the open stop, and an active alarm the same walk. Never stored, because it shows where the user was.
+ * TfL's last walk to each stop. Shared, so that the screen of saved stops, which may not send the position, has the
+ * same time to leave as the open stop, and an active alarm the same walk. Never stored, because it shows where the user
+ * was.
  */
 class StreetWalks(private val load: suspend (from: Coordinates, to: Coordinates) -> StreetWalk?) {
     private val mutableState = MutableStateFlow(emptyMap<String, StreetWalk>())

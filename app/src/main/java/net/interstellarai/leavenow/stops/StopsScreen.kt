@@ -56,10 +56,10 @@ fun StopsScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
-    BackHandler(enabled = state.screen.parent != null, onBack = viewModel::back)
+    BackHandler(onBack = viewModel::back)
     // A map reaches the edges.
     val margins = when (state.screen) {
-        Screen.Saved, is Screen.Board -> Modifier
+        Screen.Saved, is Screen.Board, null -> Modifier
         is Screen.Search, is Screen.Choose, is Screen.Edit -> Modifier.statusBarsPadding().padding(16.dp)
     }
     Column(modifier.fillMaxSize().then(margins), Arrangement.spacedBy(12.dp)) {
@@ -87,6 +87,7 @@ fun StopsScreen(
             is Screen.Search -> Search(screen, viewModel)
             is Screen.Choose -> Choose(screen, state.savedStops.orEmpty(), viewModel)
             is Screen.Edit -> Edit(screen, viewModel)
+            null -> Unit
         }
     }
 }

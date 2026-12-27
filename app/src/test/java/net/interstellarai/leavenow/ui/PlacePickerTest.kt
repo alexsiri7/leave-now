@@ -1,8 +1,11 @@
 package net.interstellarai.leavenow.ui
 
 import android.app.Application
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import io.ktor.client.engine.mock.MockEngine
@@ -13,8 +16,12 @@ import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyState
 import net.interstellarai.leavenow.journey.JourneyViewModel
 import net.interstellarai.leavenow.journey.Lookup
+import net.interstellarai.leavenow.journey.Place
 import net.interstellarai.leavenow.journey.PlaceSearch
+import net.interstellarai.leavenow.journey.PlanningStatus
 import net.interstellarai.leavenow.journey.Screen
+import net.interstellarai.leavenow.journey.TimeForm
+import net.interstellarai.leavenow.journey.Trip
 import net.interstellarai.leavenow.journey.briskSettings
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
@@ -24,6 +31,7 @@ import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedPlaces
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.AddressResult
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.StopService
@@ -59,7 +67,7 @@ class PlacePickerTest {
     private val street = AddressResult("HIGH STREET", "Barnet", AddressResult.Kind.Street, somewhere)
     private val failed = Lookup.Failed(TflFailure.ServerError)
 
-    private fun shownFor(search: PlaceSearch, fontScale: Float = 1f) = shown(fontScale) { Picker(search) }
+    private fun shownFor(search: PlaceSearch) = shown { Picker(search) }
 
     /** What each row says below its name, in order, for those that are served by bus. */
     private fun busDetails(search: PlaceSearch) = shown.nodes { Picker(search) }
@@ -67,7 +75,7 @@ class PlacePickerTest {
 
     @Composable
     private fun Picker(search: PlaceSearch) =
-        Journey(JourneyState(screen = Screen.PickPlace(Screen.Endpoints(), End.To, "High Street", search)))
+        Journey(JourneyState(screen = picking.copy(query = "High Street", search = search)))
 
     @Composable
     private fun Journey(state: JourneyState) {
@@ -79,17 +87,53 @@ class PlacePickerTest {
             SavedPlaces(PlacesInMemory()) { true },
             LineStatuses({ emptyMap() }),
         )
-        JourneyScreen(state, viewModel, {}, {})
+        JourneyScreen(state, viewModel, {}, {}, {})
     }
 
-    private val picking = Screen.PickPlace(Screen.Endpoints(), End.To)
+    private val picking =
+        Screen.PickPlace(Screen.GetTo(), Trip(to = Place.Named("Tower", somewhere)), End.To)
     private val gym = SavedPlace("1", "Gym", "56 MOCK LANE, Lambeth (London)", 51.4613, -0.1157)
     private val savedStop = SavedStop("490000129D", "By the park", 51.5, -0.1, TransportMode.BUS, 200, 0)
 
+    private val work = gym.copy(id = FixedPlace.WORK.id, name = "Work", address = "34 SAMPLE STREET")
+
+    /** Tall, because a list has only the rows that are on the screen. */
     @Test
-    fun `before a search, Home and Work come first among the places, and places before stops`() {
-        val work = gym.copy(id = FixedPlace.WORK.id, name = "Work", address = "34 SAMPLE STREET")
+    @Config(qualifiers = "w320dp-h1600dp-xhdpi")
+    fun `the opening screen asks where to, then by when, then offers the places with Home and Work first`() {
+        val state = JourneyState(listOf(savedStop), savedPlaces = listOf(gym, work))
+        val nodes = shown.nodes { Journey(state) }
+        val texts = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }
+
+        val inOrder = listOf(
+            string(R.string.journey_get_to),
+            string(R.string.my_stops),
+            string(R.string.journey_search_label),
+            string(R.string.journey_by),
+            string(R.string.journey_as_soon_as_possible),
+            "Home",
+            string(R.string.place_not_set),
+            "Work",
+            work.address,
+            "Gym",
+            gym.address,
+            string(R.string.place_add),
+        )
+        assertEquals(inOrder, texts.filter { it in inOrder })
+        assertFalse("$texts", savedStop.name in texts)
+        assertEquals(listOf("Edit Work", "Edit Gym"), editButtons(nodes))
+    }
+
+    private fun editButtons(nodes: List<SemanticsNode>) =
+        nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.single() }
+            .filter { it.startsWith("Edit ") }
+
+    @Test
+    @Config(qualifiers = "w320dp-h1600dp-xhdpi")
+    fun `for an end, the places come before the stops, and cannot be changed`() {
         val state = JourneyState(listOf(savedStop), savedPlaces = listOf(gym, work), screen = picking)
+        val nodes = shown.nodes { Journey(state) }
+        val texts = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }
 
         val current = string(R.string.journey_current_location)
         assertEquals(
@@ -101,21 +145,76 @@ class PlacePickerTest {
                 work.address,
                 "Gym",
                 gym.address,
-                string(R.string.place_add),
                 savedStop.name,
             ),
-            shown { Journey(state) }.keys.dropWhile { it != current }.take(9),
+            texts.dropWhile { it != current }.take(8),
         )
+        assertEquals(emptyList<String>(), editButtons(nodes))
     }
 
     @Test
-    fun `when the places cannot be read the picker says so, and offers neither Home nor Work nor a new place`() {
-        val state = JourneyState(listOf(savedStop), savedPlacesLocked = true, screen = picking)
+    fun `when the places cannot be read the app says so, and offers neither Home nor Work nor a new place`() {
+        for (screen in listOf(Screen.GetTo(), picking)) {
+            val texts = shown { Journey(JourneyState(savedPlacesLocked = true, screen = screen)) }.keys
 
-        val texts = shown { Journey(state) }.keys
+            assertTrue("$texts", string(R.string.places_locked) in texts)
+            assertEquals(emptySet<String>(), texts intersect setOf("Home", "Work", string(R.string.place_add)))
+        }
+    }
 
-        assertTrue("$texts", texts.containsAll(listOf(string(R.string.places_locked), savedStop.name)))
-        assertEquals(emptySet<String>(), texts intersect setOf("Home", "Work", string(R.string.place_add)))
+    @Test
+    fun `why there is no journey is wholly on the screen, also with large text and many places`() {
+        val places = List(20) { gym.copy(id = "$it", name = "Gym $it") }
+        val reason = string(R.string.journey_time_unreadable)
+        for (screen in listOf(Screen.GetTo(), picking)) {
+            val state = JourneyState(savedPlaces = places, screen = screen, status = PlanningStatus.TimeUnreadable)
+            val node = shown(fontScale = 2f) { Journey(state) }.getValue(reason)
+
+            assertEquals(node.size.height.toFloat(), node.boundsInRoot.height)
+        }
+    }
+
+    @Test
+    fun `when only the start is missing, the app says where the journey goes and why it asks`() {
+        val screen = picking.copy(end = End.From, locationProblem = PlanningStatus.LocationRefused)
+        val texts = shown { Journey(JourneyState(screen = screen)) }.keys
+
+        val expected = listOf(
+            string(R.string.journey_where_from),
+            "To Tower",
+            string(R.string.journey_location_refused),
+            string(R.string.settings_title),
+        )
+        assertTrue("$texts", texts.containsAll(expected))
+    }
+
+    @Test
+    fun `back leaves the app from the opening screen, but clears a search first`() {
+        fun takesBack(screen: Screen): Boolean {
+            lateinit var dispatcher: OnBackPressedDispatcher
+            shown {
+                dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+                Journey(JourneyState(screen = screen))
+            }
+            return dispatcher.hasEnabledCallbacks()
+        }
+
+        assertFalse(takesBack(Screen.GetTo()))
+        assertTrue(takesBack(Screen.GetTo(query = "High Street")))
+        assertTrue(takesBack(Screen.GetTo(search = PlaceSearch(Lookup.Found(listOf(stop)), failed))))
+        assertTrue(takesBack(picking))
+    }
+
+    @Test
+    fun `when the time has to be changed first, it can be changed where the app says so`() {
+        val time = TimeForm(ChosenTime.Kind.LeaveAt, "22/12/2026", "07:30")
+        val asking = picking.copy(trip = picking.trip.copy(time = time))
+        fun canChangeTime(screen: Screen) =
+            string(R.string.journey_time) in
+                shown { Journey(JourneyState(screen = screen, status = PlanningStatus.TimePassed)) }
+
+        assertFalse(canChangeTime(asking))
+        assertTrue(canChangeTime(asking.copy(asksForTime = true)))
     }
 
     @Test
@@ -144,8 +243,9 @@ class PlacePickerTest {
     @Test
     fun `a long list hides neither what is missing nor its own start, also with large text`() {
         val search = PlaceSearch(Lookup.Found(List(50) { stop.copy(name = "Stop $it") }), failed)
-        for (fontScale in listOf(1f, 2f)) {
-            val texts = shownFor(search, fontScale)
+        val screens = listOf(picking, Screen.GetTo()).map { it.with("High Street", search) }
+        for ((screen, fontScale) in screens.flatMap { listOf(it to 1f, it to 2f) }) {
+            val texts = shown(fontScale) { Journey(JourneyState(screen = screen)) }
 
             for (text in listOf("Stop 0", string(R.string.search_addresses_failed), string(R.string.failure_server_error))) {
                 val node = texts.getValue(text)

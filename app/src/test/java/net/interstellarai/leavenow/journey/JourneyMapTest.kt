@@ -9,6 +9,7 @@ import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.ui.lineColours
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlin.time.Instant
 
 class JourneyMapTest {
     /** A walk to Angel, the Northern line to Bank, the DLR to Canary Wharf and a walk. */
@@ -62,7 +63,7 @@ class JourneyMapTest {
     private val place = Place.Named("Somewhere", Coordinates(51.5, -0.1))
 
     private fun markers(from: Place, to: Place) =
-        Screen.Results(Screen.Endpoints(from, to), listOf(journey)).marks(journey.option(), walkColour)
+        Screen.Results(Trip(from, to), listOf(journey), plannedAt = Instant.DISTANT_PAST).marks(journey.option(), walkColour)
 
     @Test
     fun `each station is named once, and an address is not`() {

@@ -19,7 +19,6 @@ object TripWords {
     const val GET_TO = "Get to"
     const val MY_STOPS = "My stops"
     const val AS_SOON_AS_I_CAN = "As soon as I can"
-    const val ADD_PLACE = "Add a place"
     const val TELL_ME = "Tell me when to leave"
     const val GOT_IT = "Got it"
 
@@ -119,7 +118,7 @@ class Trip(private val phone: Phone) {
 
     /** From the screen that opens the app, and back to it. */
     fun addPlace(name: String, address: Address) {
-        choose(TripWords.ADD_PLACE)
+        choose(PlannerWords.ADD_PLACE)
         phone.expect(By.text(TripWords.addressOf))
         planner.chooseAddress(address)
         phone.expect(By.text("Save"))
@@ -133,6 +132,7 @@ class Trip(private val phone: Phone) {
 
     /** On the screen that opens the app. */
     fun arriveBy(time: LocalDateTime) {
+        phone.scrollToTop()
         phone.expect(By.text(TripWords.AS_SOON_AS_I_CAN)).click()
         planner.enterTime(PlannerWords.ARRIVE_BY, time)
     }

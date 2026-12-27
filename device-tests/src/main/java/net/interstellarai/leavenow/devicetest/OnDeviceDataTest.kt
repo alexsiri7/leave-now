@@ -47,7 +47,6 @@ class OnDeviceDataTest {
     fun stop() = phone.startAfresh()
 
     @Test
-    @ExpectedToFail("#113")
     fun openingTheApp() {
         trip.open()
         // This plans a journey there. Otherwise a position that this test cannot recognise would pass for one that is
@@ -95,14 +94,15 @@ class OnDeviceDataTest {
     fun typingWithoutSearching() {
         phone.openApp()
         planner.open()
-        planner.pick("To").text = "12 Exam"
+        phone.find(By.clazz("android.widget.EditText")).text = "12 Exam"
         Thread.sleep(5_000) // Longer than an app that searches while the user types would wait.
+        // Clears the field.
         phone.goBack()
-        phone.find(By.text("Plan"))
+        waitFor("the text to go") { !phone.shows("12 Exam") }
+        planner.open()
         assertEquals("Requests with the text", emptyList<Uri>(), requestsWith("Exam"))
 
         // Otherwise a text that this test cannot recognise would pass for one that is not sent.
-        planner.pick("To")
         planner.search("12 Exam")
         waitFor("the text to be noted in a request") { requestsWith("Exam").isNotEmpty() }
     }
@@ -113,18 +113,16 @@ class OnDeviceDataTest {
     fun lookingAtSavedPlaces() {
         phone.openApp()
         planner.open()
-        planner.startAtCurrentLocation()
-        planner.setPlaceAsEnd("Work", Address.SAMPLE_STREET)
-        planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
-        planner.plan()
+        planner.setPlaceAndGo("Work", Address.SAMPLE_STREET)
+        planner.startAgain()
+        planner.setPlaceAndGo("Home", Address.EXAMPLE_ROAD)
         // Otherwise what this test cannot recognise would pass for what is not sent.
         waitFor("Home to be noted in a request") { phone.requests().any { it.contains(Address.EXAMPLE_ROAD) } }
         var earlier = 0
         phone.restartApp { earlier = phone.requests().size }
 
         planner.open()
-        planner.pick("To")
-        phone.expect("Home and Work") { Unit.takeIf { phone.shows("Home") && phone.shows("Work") } }
+        phone.expect("Home and Work") { phone.wordsInList().takeIf { "Home" in it && "Work" in it } }
 
         val sent = phone.requests().drop(earlier)
             .filter { it.contains(Address.EXAMPLE_ROAD) || it.contains(Address.SAMPLE_STREET) }
@@ -138,7 +136,7 @@ class OnDeviceDataTest {
     fun updatingFromAVersionWithoutSavedPlaces() {
         openWithVersionOneStops()
         planner.open()
-        planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
+        planner.setPlaceAndGo("Home", Address.EXAMPLE_ROAD)
 
         assertVersionOneStopsAreUnchanged()
     }
@@ -149,22 +147,24 @@ class OnDeviceDataTest {
         openWithVersionOneStops()
         check(phone.databaseIsPlain) { "The app encrypted the database" }
         planner.open()
-        planner.pick("To")
         planner.tryToAddPlace("Gym", Address.MOCK_LANE)
         phone.expectWords(PlannerWords.notStoredSafely)
 
         phone.restartApp()
         planner.open()
-        planner.pick("To")
-        phone.expect("Home and Work") { Unit.takeIf { phone.shows("Home") && phone.shows("Work") } }
-        assertFalse("Gym is offered", phone.shows("Gym"))
+        val offered = phone.expect("Home and Work") {
+            phone.wordsInList().takeIf { "Home" in it && "Work" in it }
+        }
+        assertFalse("Gym is offered", "Gym" in offered)
         assertVersionOneStopsAreUnchanged()
     }
 
     private fun openWithVersionOneStops() {
         phone.installDatabase(versionOneDatabase(versionOneStops))
         phone.openApp()
+        phone.showSavedStops()
         versionOneStops.forEach { phone.find(By.text(it.name)) }
+        phone.goBack()
     }
 
     private fun assertVersionOneStopsAreUnchanged() {
@@ -179,18 +179,15 @@ class OnDeviceDataTest {
     fun placesCannotBeUnlocked() {
         phone.openApp()
         planner.open()
-        planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
+        planner.setPlaceAndGo("Home", Address.EXAMPLE_ROAD)
         phone.restartApp(whileStopped = phone::hideDatabaseKey)
         planner.open()
-        planner.pick("To")
         phone.expectWords(PlannerWords.placesNotRead)
         assertFalse("Home and Work are offered", phone.shows("Home") || phone.shows("Work"))
 
         phone.restartApp(whileStopped = phone::restoreDatabaseKey)
         planner.open()
-        planner.startAtCurrentLocation()
-        planner.chooseSavedPlace("To", "Home")
-        planner.plan()
+        planner.goToSavedPlace("Home")
         val end = planner.requests().last().to
         assertTrue("$end", end.isNear(Address.EXAMPLE_ROAD.position))
     }

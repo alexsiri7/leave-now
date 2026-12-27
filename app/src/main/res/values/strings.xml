@@ -118,12 +118,14 @@
     <string name="alarm_open_notification_settings">Open notification settings</string>
     <string name="alarm_open_exact_alarm_settings">Open alarm settings</string>
 
-    <string name="journey_plan_title">Plan a journey</string>
+    <string name="journey_get_to">Get to</string>
+    <string name="my_stops">My stops</string>
+    <string name="journey_by">by</string>
     <string name="journey_from">From</string>
     <string name="journey_to">To</string>
-    <string name="journey_choose_place">Choose a place</string>
-    <string name="journey_plan">Plan</string>
-    <string name="journey_leave_now">Leave now</string>
+    <string name="journey_where_from">Where do you start?</string>
+    <string name="journey_to_place">To %s</string>
+    <string name="journey_as_soon_as_possible">As soon as I can</string>
     <string name="journey_leave_at">Leave at</string>
     <string name="journey_arrive_by">Arrive by</string>
     <string name="journey_date">Date</string>
@@ -143,6 +145,8 @@
     <string name="journey_none">TfL found no journey.</string>
     <string name="journey_map">Map of the journey to %s</string>
     <string name="journey_change_ends">Change start or destination</string>
+    <string name="journey_change_start">Change start</string>
+    <string name="journey_change_destination">Change destination</string>
     <string name="journey_time_range">%1$s – %2$s</string>
     <string name="journey_times">Leave %1$s, arrive %2$s</string>
     <string name="journey_planned_arrival">Planned arrival %s</string>
@@ -159,7 +163,7 @@
     <string name="journey_no_earlier">No earlier departure that you can catch.</string>
 
     <string name="place_not_set">Not set</string>
-    <string name="place_add">Add place</string>
+    <string name="place_add">Add a place</string>
     <string name="place_edit">Edit %s</string>
     <string name="place_address_of">Address of %s</string>
     <string name="place_address_of_new">Address of the new place</string>

@@ -37,77 +37,74 @@ class SavedPlacesTest {
 
     @Test
     fun settingHome() {
-        planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
+        planner.setPlaceAndGo("Home", Address.EXAMPLE_ROAD)
         reopenPlanner()
 
-        planner.startAtCurrentLocation()
-        planner.chooseSavedPlace("To", "Home")
-        planner.plan()
+        planner.goToSavedPlace("Home")
         assertNear(Address.EXAMPLE_ROAD, planner.requests().last().to)
     }
 
     @Test
     fun anotherPlace() {
-        planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
-        planner.setPlaceAsEnd("Work", Address.SAMPLE_STREET)
-        planner.pick("To")
+        planner.setPlaceAndGo("Home", Address.EXAMPLE_ROAD)
+        planner.startAgain()
+        planner.setPlaceAndGo("Work", Address.SAMPLE_STREET)
+        planner.startAgain()
         planner.addPlace("Gym", Address.MOCK_LANE)
 
         phone.expect("Gym with Home and Work") {
-            listOf("Home", "Work", "Gym").takeIf { names -> names.all(phone::shows) }
+            phone.wordsInList().takeIf { it.containsAll(listOf("Home", "Work", "Gym")) }
         }
     }
 
     @Test
     fun aNameThatIsTaken() {
-        planner.pick("To")
         planner.tryToAddPlace("work", Address.MOCK_LANE)
         phone.expectWords(PlannerWords.nameIsTaken)
         reopenPlanner()
 
-        planner.pick("To")
         val names = phone.expect("Home and Work") {
-            phone.nodes().flatMap { it.words }.takeIf { "Home" in it && "Work" in it }
+            phone.wordsInList().takeIf { "Home" in it && "Work" in it }
         }
         assertEquals("Places named Work", listOf("Work"), names.filter { it.equals("Work", ignoreCase = true) })
-        phone.goBack()
-        phone.find(By.text("Plan"))
         // Expects to be asked for the address, so fails when Work got the one above.
-        planner.setPlaceAsEnd("Work", Address.SAMPLE_STREET)
+        planner.setPlaceAndGo("Work", Address.SAMPLE_STREET)
     }
 
     @Test
     fun movingHouse() {
-        planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
-        planner.pick("To")
+        planner.setPlaceAndGo("Home", Address.EXAMPLE_ROAD)
+        planner.startAgain()
         planner.changeAddress("Home", Address.MOCK_LANE)
         reopenPlanner()
 
-        planner.chooseSavedPlace("From", "Home")
-        planner.endAtStop("Other Stop")
-        planner.plan()
+        planner.goToStop("Other Stop")
+        planner.pick(PlannerWords.CHANGE_START)
+        planner.goToSavedPlace("Home")
         assertNear(Address.MOCK_LANE, planner.requests().last().from)
     }
 
     @Test
     fun removingAPlace() {
-        planner.pick("To")
         planner.addPlace("Gym", Address.MOCK_LANE)
         planner.removePlace("Gym")
         reopenPlanner()
 
-        for (end in listOf("From", "To")) {
+        expectNoGym("the screen that opens the app")
+        planner.goToStop("Other Stop")
+        for (end in listOf(PlannerWords.CHANGE_START, PlannerWords.CHANGE_DESTINATION)) {
             planner.pick(end)
-            phone.expect("the places without Gym, for $end") {
-                Unit.takeIf { phone.shows("Home") && !phone.shows("Gym") }
-            }
+            expectNoGym(end)
             phone.goBack()
-            phone.find(By.text("Plan"))
+            phone.find(By.text("Plan again"))
         }
     }
 
+    private fun expectNoGym(where: String) = phone.expect("the places without Gym, for $where") {
+        phone.wordsInList().takeIf { "Home" in it && "Gym" !in it }
+    }
+
     @Test
-    @ExpectedToFail("#113")
     fun openingTheApp() {
         trip.reopen()
         // Not in the order that they are listed in.
@@ -142,15 +139,11 @@ class SavedPlacesTest {
 
     @Test
     fun workIsNotSetYet() {
-        planner.startAtCurrentLocation()
-        planner.setPlaceAsEnd("Work", Address.SAMPLE_STREET)
-        planner.plan()
+        planner.setPlaceAndGo("Work", Address.SAMPLE_STREET)
         assertNear(Address.SAMPLE_STREET, planner.requests().last().to)
         reopenPlanner()
 
-        planner.startAtCurrentLocation()
-        planner.chooseSavedPlace("To", "Work")
-        planner.plan()
+        planner.goToSavedPlace("Work")
         assertNear(Address.SAMPLE_STREET, planner.requests().last().to)
     }
 

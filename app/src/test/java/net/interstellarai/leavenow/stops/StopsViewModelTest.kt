@@ -192,7 +192,7 @@ class StopsViewModelTest {
         saveHomeStop()
         val stop = viewModel.state.value.savedStops!!.single()
         val board = Screen.Board(stop.naptanId)
-        fun screenAfter(action: StopsViewModel.() -> Unit): Screen {
+        fun screenAfter(action: StopsViewModel.() -> Unit): Screen? {
             act {
                 openBoard(stop)
                 editSaved(stop)
@@ -270,6 +270,23 @@ class StopsViewModelTest {
         searchIsOpen.complete(Unit)
 
         assertEquals(Screen.Saved, awaitState { it.savedStopsLocked }.screen)
+    }
+
+    @Test
+    fun `a database that cannot be unlocked does not open the saved stops`() {
+        saveHomeStop()
+        keystoreFails = true
+        restart()
+
+        assertNull(awaitState { it.savedStopsLocked }.screen)
+    }
+
+    @Test
+    fun `back from the saved stops closes them`() {
+        act { open() }
+        assertEquals(Screen.Saved, viewModel.state.value.screen)
+        act { back() }
+        assertNull(viewModel.state.value.screen)
     }
 
     /** The saved list never loads. */
