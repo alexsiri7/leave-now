@@ -2,6 +2,7 @@ package net.interstellarai.leavenow.ui
 
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import io.ktor.client.engine.mock.MockEngine
@@ -31,6 +32,7 @@ import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.respondJson
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -114,6 +116,18 @@ class PlacePickerTest {
 
         assertTrue("$texts", texts.containsAll(listOf(string(R.string.places_locked), savedStop.name)))
         assertEquals(emptySet<String>(), texts intersect setOf("Home", "Work", string(R.string.place_add)))
+    }
+
+    @Test
+    fun `Home and Work cannot be renamed, unlike another place`() {
+        fun canBeRenamed(place: SavedPlace) =
+            shown.nodes { Journey(JourneyState(screen = Screen.EditPlace(picking, picking, place, isSaved = true))) }
+                .any { SemanticsActions.SetText in it.config }
+
+        assertTrue(canBeRenamed(gym))
+        for (fixed in FixedPlace.entries) {
+            assertFalse(fixed.title, canBeRenamed(gym.copy(id = fixed.id, name = fixed.title)))
+        }
     }
 
     @Test
