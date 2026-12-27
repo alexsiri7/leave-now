@@ -11,16 +11,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import java.util.regex.Pattern
 
 /** One test for each scenario of `openspec/specs/maps/spec.md`, by its name. */
 class MapsTest {
     @get:Rule
-    val timeLimit = Phone.timeLimit()
+    val rules: RuleChain = RuleChain.outerRule(ExpectedToFailRule()).around(Phone.timeLimit())
 
     private val phone = Phone()
+    private val trip = Trip(phone)
 
-    /** The first words in the panel over the map of the home screen and of the stop. */
+    /** The first words in the panel over the map of the saved stops and of the stop. */
     private val stopName = Pattern.compile("Test Stop")
     private val nearTestStop = Position(51.4975, -0.1040)
 
@@ -38,13 +40,19 @@ class MapsTest {
         phone.saveStop("Test Stop", walkSeconds = 240)
     }
 
+    private fun openSavedStopsWithOne() {
+        trip.openSavedStops()
+        phone.saveStop("Test Stop", walkSeconds = 240)
+    }
+
     @Test
+    @ExpectedToFail("#113")
     fun noNetwork() {
         // Before the app first opens, so that it cannot have stored a map from elsewhere.
         phone.useAirplaneMode()
-        openAppWithSavedStop()
+        openSavedStopsWithOne()
         phone.loseNetwork()
-        phone.restartApp()
+        trip.reopenSavedStops()
 
         phone.expectOnMap("streets around the stop", stopName) { map ->
             map.takeIf { it.isStreetMap() && it.blob(Ink.RED) != null }
@@ -90,16 +98,17 @@ class MapsTest {
     }
 
     @Test
+    @ExpectedToFail("#113")
     fun locationRefused() {
         phone.setPosition(nearTestStop)
-        openAppWithSavedStop()
-        phone.restartApp()
+        openSavedStopsWithOne()
+        trip.reopenSavedStops()
         val map = phone.expectOnMap("the stop", stopName) { map -> map.takeIf { it.blob(Ink.RED) != null } }
         assertNull("The position is on the map", map.spot(Ink.BLUE))
 
         // Otherwise a position that this test cannot recognise would pass for one that is not there.
         phone.allowLocation()
-        phone.restartApp()
+        trip.reopenSavedStops()
         phone.expectOnMap("the position", stopName) { it.spot(Ink.BLUE) }
     }
 

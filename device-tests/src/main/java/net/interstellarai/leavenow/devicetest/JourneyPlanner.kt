@@ -6,6 +6,7 @@ import androidx.test.uiautomator.UiObject2
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.regex.Pattern
 import kotlin.math.abs
 
@@ -52,6 +53,9 @@ class Address(val typed: String, shown: String, val position: Position) {
         val EXAMPLE_ROAD = Address("12 Example Rd", "12 Example Road", Position(51.5402, -0.1431))
         val SAMPLE_STREET = Address("34 Sample St", "34 Sample Street", Position(51.5457, -0.0553))
         val MOCK_LANE = Address("56 Mock Ln", "56 Mock Lane", Position(51.4613, -0.1157))
+
+        /** TfL knows one in Camden by this name too. */
+        val MOCK_HILL_IN_CROYDON = Address("Mock Hill", "Croydon", Position(51.3801, -0.0912))
     }
 }
 
@@ -66,7 +70,22 @@ data class JourneyRequest(
     val timeIs: String,
     val date: String?,
     val time: String?,
-)
+) {
+    /** Also when the app says what time it is now. */
+    val leavesNow: Boolean
+        get() {
+            if (timeIs != "Departing") return false
+            val asked = LocalDateTime.parse(
+                (date ?: return time == null) + (time ?: return false),
+                DateTimeFormatter.ofPattern("yyyyMMddHHmm"),
+            )
+            return abs(ChronoUnit.MINUTES.between(LocalDateTime.now(LONDON), asked)) <= 5
+        }
+
+    fun arrivesBy(time: LocalDateTime) = timeIs == "Arriving" &&
+        date == time.format(DateTimeFormatter.BASIC_ISO_DATE) &&
+        this.time == time.format(DateTimeFormatter.ofPattern("HHmm"))
+}
 
 /** Null for any other request, such as one with a text to look up or one for a walk alone. */
 fun Uri.toJourneyRequest(): JourneyRequest? {
@@ -132,7 +151,8 @@ class JourneyPlanner(private val phone: Phone) {
         Unit.takeIf { phone.shows("Search") && !phone.shows("Current location") }
     }
 
-    private fun chooseAddress(address: Address) {
+    /** From the search for an address. */
+    fun chooseAddress(address: Address) {
         search(address.typed)
         phone.expect(By.pkg(APP).text(address.shown)).click()
     }
@@ -202,9 +222,15 @@ class JourneyPlanner(private val phone: Phone) {
     fun chooseTime(choice: String, time: LocalDateTime) {
         // Results only say what they were planned for until that is tapped.
         if (!phone.shows(choice)) phone.expect(By.text(PlannerWords.plannedFor)).click()
+        enterTime(choice, time)
+    }
+
+    /** Where [choice] is offered. */
+    fun enterTime(choice: String, time: LocalDateTime) {
         phone.expect(By.text(choice)).click()
         val (dateField, timeField) = phone.expect("a field for the date and one for the time") {
-            phone.findAll(field).takeIf { it.size == 2 }
+            // A field to search in can be above them.
+            phone.findAll(field).takeIf { it.size >= 2 }?.takeLast(2)
         }
         dateField.text = time.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
         timeField.text = time.format(DateTimeFormatter.ofPattern("HH:mm"))

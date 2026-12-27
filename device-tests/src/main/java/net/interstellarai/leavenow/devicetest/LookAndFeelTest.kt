@@ -17,7 +17,8 @@ import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * One test for each scenario of `openspec/specs/look-and-feel/spec.md`, by its name. Buses come 50 seconds after the
+ * One test for each scenario of `openspec/specs/look-and-feel/spec.md`, by its name, but for those about a followed
+ * journey, which are in [JourneyFollowingTest]. Buses come 50 seconds after the
  * minute that a test names, so that the app, which rounds down, shows that minute for long enough.
  */
 class LookAndFeelTest {
@@ -25,6 +26,7 @@ class LookAndFeelTest {
     val rules: RuleChain = RuleChain.outerRule(ExpectedToFailRule()).around(Phone.timeLimit())
 
     private val phone = Phone()
+    private val trip = Trip(phone)
     private val leaveInTwoMinutes = Pattern.compile("(?s)(Leave in )?2( min.*)?")
 
     @Before
@@ -37,23 +39,25 @@ class LookAndFeelTest {
     private fun saveStop(name: String) = phone.saveStop(name, walkSeconds = 240)
 
     @Test
-    fun homeScreen() {
-        phone.openApp()
+    @ExpectedToFail("#113")
+    fun savedStops() {
+        trip.openSavedStops()
         saveStop("Test Stop")
         phone.letBusesArrive("73" to 7 * 60 + 50)
-        phone.restartApp()
+        trip.reopenSavedStops()
 
         phone.expectWords(leaveInTwoMinutes)
     }
 
     @Test
+    @ExpectedToFail("#113")
     fun departuresCannotBeRead() {
-        phone.openApp()
+        trip.openSavedStops()
         saveStop("Test Stop")
         saveStop("Other Stop")
         phone.letOtherStopAnswer("error")
         phone.letBusesArrive("73" to 7 * 60 + 50)
-        phone.restartApp()
+        trip.reopenSavedStops()
         phone.expect("minutes to leave for Test Stop") {
             rowOf("Test Stop").find { leaveInTwoMinutes.matcher(it).matches() }
         }
@@ -63,7 +67,7 @@ class LookAndFeelTest {
         }
 
         phone.letOtherStopAnswer("none")
-        phone.restartApp()
+        trip.reopenSavedStops()
         phone.expect("other words for Other Stop than $unread") {
             rowOf("Other Stop").takeIf { it.size > 1 && it != unread }
         }
@@ -108,7 +112,7 @@ class LookAndFeelTest {
         phone.letBusesArrive("38" to 3 * 60 + 50, "73" to 10 * 60 + 50)
         phone.openStop("Test Stop")
 
-        val (tooSoon, catchable) = phone.expect("a row for the 38 and one for the 73", ::departureRows)
+        val (tooSoon, catchable) = phone.expect("a row for the 38 and one for the 73", look = ::departureRows)
         assertNotEquals("Nothing but numbers tells which bus can be caught", tooSoon, catchable)
     }
 
@@ -154,12 +158,13 @@ class LookAndFeelTest {
     }
 
     @Test
+    @ExpectedToFail("#113")
     fun darkTheme() {
         phone.useDarkTheme()
-        phone.openApp()
+        trip.openSavedStops()
         saveStop("Test Stop")
         phone.letBusesArrive("73" to 7 * 60 + 50)
-        phone.restartApp()
+        trip.reopenSavedStops()
 
         phone.expectOnMap("dark colours", Pattern.compile("Test Stop")) { map -> map.takeIf { it.isDark() } }
         phone.expect("a dark panel around the stop") { panelAroundStop()?.takeIf { it.isDark() } }

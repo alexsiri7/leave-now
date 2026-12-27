@@ -100,9 +100,12 @@ class AlarmTest {
     @Test
     fun aGhostBusIsReportedAndOneTapMovesTheAlarmToTheNext() {
         startAlarm(leaveInSeconds = 240) // Six minutes before the bus.
+        // Otherwise the tests that expect no alert would prove nothing.
+        assertFalse(phone.alertIsShown)
         // TfL no longer predicts the bus, but another one on its line.
         phone.letBusesArrive("73" to 15 * 60)
         waitFor("the drop to be reported", millis = 180_000) { phone.dropAlertIsShown }
+        assertTrue(phone.alertIsShown)
 
         phone.openNotifications()
         phone.find(By.text(Pattern.compile("Next: 73 to Victoria arrives in 1[0-4] min")))
