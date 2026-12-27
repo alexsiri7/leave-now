@@ -151,9 +151,15 @@ class Phone {
 
     fun killApp() {
         val process = appProcess
+        check(isKnownToAndroid(process)) { "Android does not list the app's process '$process'" }
         shell("run-as $APP kill -9 $process")
-        waitFor("the app to be killed") { appProcess != process }
+        // Android removes the dead app's screen a little later. A start before then brings that one forward, and so
+        // leaves the app without a screen.
+        waitFor("Android to handle the app's death") { !isKnownToAndroid(process) }
     }
+
+    private fun isKnownToAndroid(process: String) =
+        "PID #$process: ProcessRecord{" in shell("dumpsys activity processes $APP")
 
     /** Opens the app as if for the first time that day, with nothing loaded. */
     fun restartApp(whileStopped: () -> Unit = {}) {
