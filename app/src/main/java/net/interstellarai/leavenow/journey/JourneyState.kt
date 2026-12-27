@@ -58,7 +58,7 @@ data class PlaceSearch(
 }
 
 private fun StopSearchResult.readsLike(other: StopSearchResult) =
-    name == other.name && modes == other.modes && towards == other.towards
+    name == other.name && service == other.service && towards == other.towards
 
 private fun StopSearchResult.isBeside(other: StopSearchResult) = coordinates != null && other.coordinates != null &&
     coordinates.straightLineMetresTo(other.coordinates) <= BESIDE_METRES

@@ -85,7 +85,7 @@ class TflClientTest {
 
     @Test
     fun `search results carry only covered modes, in the app's order`() {
-        fun modesOf(match: String) = tflJson.decodeFromString<MatchedStop>(match).toSearchResult().modes
+        fun modesOf(match: String) = tflJson.decodeFromString<MatchedStop>(match).toSearchResult().service.modes
 
         assertEquals(
             listOf(TransportMode.BUS, TransportMode.TUBE, TransportMode.DLR),
@@ -372,7 +372,8 @@ class TflClientTest {
 
     @Test
     fun `each place says what it is and where, however TfL words it`() = runBlocking {
-        fun stop(icsCode: String, vararg modes: TransportMode) = AddressResult.Kind.Stop(icsCode, modes.toList())
+        fun stop(icsCode: String, vararg modes: TransportMode) =
+            AddressResult.Kind.Stop(icsCode, StopService(modes.toList()))
         val answers = mapOf(
             "address-streets" to listOf(
                 Triple("WELLINGTON STREET", "Greenwich (London)", AddressResult.Kind.Street),

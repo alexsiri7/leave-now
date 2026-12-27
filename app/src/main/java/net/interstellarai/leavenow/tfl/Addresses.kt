@@ -12,19 +12,18 @@ data class AddressResult(
     val coordinates: Coordinates,
 ) {
     sealed interface Kind {
-        /** As in [StopSearchResult], but TfL does not always say how it is served. */
-        data class Stop(
-            val icsCode: String,
-            val modes: List<TransportMode>,
-            val hasNationalRail: Boolean = false,
-        ) : Kind {
+        /** [icsCode] as in [StopSearchResult]. TfL does not always name the [service], which is then empty. */
+        data class Stop(val icsCode: String, val service: StopService) : Kind {
             /** Whether the trains that call here call at [stop] too. If TfL names none, [stop] must be a station. */
-            fun isServedLike(stop: StopSearchResult) =
-                if (modes.isEmpty() && !hasNationalRail) {
-                    stop.isStation
-                } else {
-                    stop.modes.containsAll(modes - TransportMode.BUS) && (stop.hasNationalRail || !hasNationalRail)
-                }
+            fun isServedLike(stop: StopSearchResult): Boolean {
+                val (modes, hasNationalRail) = service
+                if (modes.isEmpty() && !hasNationalRail) return stop.service.isStation
+                // A stop search leaves National Rail out for some Overground stations.
+                val mayHaveNationalRail =
+                    stop.service.hasNationalRail || TransportMode.OVERGROUND in stop.service.modes
+                return stop.service.modes.containsAll(modes - TransportMode.BUS) &&
+                    (mayHaveNationalRail || !hasNationalRail)
+            }
         }
         data object Postcode : Kind
         data object Address : Kind
@@ -71,7 +70,7 @@ private const val SEPARATOR = ", "
 /** TfL writes streets in capitals, and names of places not. */
 private fun PlannedLeg.LegPoint.kindOf(name: String): AddressResult.Kind = when {
     icsCode != null && icsCode != NO_STOP ->
-        AddressResult.Kind.Stop(icsCode, modes.toTransportModes(), NATIONAL_RAIL in modes)
+        AddressResult.Kind.Stop(icsCode, modes.toStopService())
     postcode.matches(name) -> AddressResult.Kind.Postcode
     placeType == "PointOfInterest" || name.any(Char::isLowerCase) -> AddressResult.Kind.Place
     name.first().isDigit() -> AddressResult.Kind.Address

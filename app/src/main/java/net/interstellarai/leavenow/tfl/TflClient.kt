@@ -33,12 +33,17 @@ import kotlin.time.TimeSource
 data class StopSearchResult(
     val id: String,
     val name: String,
-    /** In [TransportMode] order; empty when the app covers none of the stop's modes. */
-    val modes: List<TransportMode>,
+    val service: StopService,
     val towards: String?,
     val coordinates: Coordinates? = null,
     /** TfL's planner gives all the stops of an interchange the same one. Null when TfL gives none. */
     val icsCode: String? = null,
+)
+
+/** What calls at a stop. */
+data class StopService(
+    /** In [TransportMode] order; empty when the app covers none of the stop's modes. */
+    val modes: List<TransportMode>,
     val hasNationalRail: Boolean = false,
 ) {
     /** False for a bus stop. */
@@ -353,15 +358,15 @@ internal data class MatchedStop(
 internal fun MatchedStop.toSearchResult() = StopSearchResult(
     id,
     name,
-    modes.toTransportModes(),
+    modes.toStopService(),
     towards,
     if (lat != null && lon != null) Coordinates(lat, lon) else null,
     icsId,
-    NATIONAL_RAIL in modes,
 )
 
 /** TfL's ID for a mode that the app does not cover, but that makes a stop a station. */
-internal const val NATIONAL_RAIL = "national-rail"
+private const val NATIONAL_RAIL = "national-rail"
 
-/** Those that the app covers, from TfL's own mode IDs, in [TransportMode] order. */
-internal fun List<String>.toTransportModes() = TransportMode.entries.filter { it.tflId in this }
+/** From TfL's own mode IDs. */
+internal fun List<String>.toStopService() =
+    StopService(TransportMode.entries.filter { it.tflId in this }, NATIONAL_RAIL in this)

@@ -514,11 +514,13 @@ class JourneyViewModelTest {
         val busStop = "London Bridge Station" to listOf("bus")
         val hub = "London Bridge" to listOf("bus", "tube", "national-rail")
         val tube = "London Bridge" to listOf("tube")
+        val overground = "London Bridge" to listOf("overground")
         for ((modes, listed, isShown) in listOf(
             Triple(listOf("national-rail", "tube", "bus"), arrayOf(busStop), true),
             Triple(listOf("national-rail", "tube", "bus", "coach", "tram"), arrayOf(busStop, hub), false),
             Triple(listOf("national-rail", "bus"), arrayOf(busStop), true),
             Triple(listOf("national-rail", "tube"), arrayOf(tube), true),
+            Triple(listOf("national-rail", "overground", "bus"), arrayOf(busStop, overground), false),
             Triple(listOf("tube", "bus"), arrayOf(tube), false),
             Triple(listOf("bus", "replacement-bus"), arrayOf(busStop), false),
             // TfL does not say, so it can be the station.

@@ -154,15 +154,11 @@
     <string name="place_address">Address</string>
     <string name="place_street">Street</string>
     <string name="place_other">Place</string>
-    <string name="place_whereabouts">%1$.1f km %2$s of central London</string>
+    <string name="place_whereabouts">%1$.1f km %2$s and %3$.1f km %4$s of central London</string>
     <string name="direction_north">north</string>
-    <string name="direction_north_east">north-east</string>
     <string name="direction_east">east</string>
-    <string name="direction_south_east">south-east</string>
     <string name="direction_south">south</string>
-    <string name="direction_south_west">south-west</string>
     <string name="direction_west">west</string>
-    <string name="direction_north_west">north-west</string>
     <string name="towards">Towards %s</string>
 
     <string name="choose_none">This has no bus, Tube, Overground, Elizabeth line or DLR stop to save.</string>

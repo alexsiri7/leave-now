@@ -20,6 +20,7 @@ import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.StopSearchResult
+import net.interstellarai.leavenow.tfl.StopService
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
@@ -45,11 +46,16 @@ class PlacePickerTest {
     private fun string(id: Int) = RuntimeEnvironment.getApplication().getString(id)
 
     private val somewhere = Coordinates(51.5, -0.1)
-    private val stop = StopSearchResult("490000129D", "High Street", listOf(TransportMode.BUS), null, somewhere)
+    private val bus = StopService(listOf(TransportMode.BUS))
+    private val stop = StopSearchResult("490000129D", "High Street", bus, null, somewhere)
     private val street = AddressResult("HIGH STREET", "Barnet", AddressResult.Kind.Street, somewhere)
     private val failed = Lookup.Failed(TflFailure.ServerError)
 
     private fun shownFor(search: PlaceSearch, fontScale: Float = 1f) = shown(fontScale) { Picker(search) }
+
+    /** What each row says below its name, in order, for those that are served by bus. */
+    private fun busDetails(search: PlaceSearch) = shown.nodes { Picker(search) }
+        .mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }.filter { it.startsWith("Bus") }
 
     @Composable
     private fun Picker(search: PlaceSearch) {
@@ -113,23 +119,49 @@ class PlacePickerTest {
                     road("near", 51.50526, -0.11247),
                     road("beside", 51.50580, -0.11247),
                     road("north-west", 51.56976, -0.23712),
-                    road("south-west", 51.33386, -0.26720),
+                    // 549 m apart, at the same distance from central London and in the same direction.
+                    road("south", 51.43998, -0.16425),
+                    road("also south", 51.43869, -0.15661),
                 ),
             ),
             Lookup.Found(emptyList()),
         )
 
-        val details = shown.nodes { Picker(search) }
-            .mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }.filter { it.startsWith("Bus") }
-
         assertEquals(
             listOf(
                 "Bus",
-                "Bus · 1.1 km east of central London",
-                "Bus · 10.2 km north-west of central London",
-                "Bus · 21.6 km south-west of central London",
+                "Bus · 0.3 km south and 1.1 km east of central London",
+                "Bus · 6.9 km north and 7.5 km west of central London",
+                "Bus · 7.6 km south and 2.5 km west of central London",
+                "Bus · 7.7 km south and 2.0 km west of central London",
             ),
-            details,
+            busDetails(search),
+        )
+    }
+
+    @Test
+    fun `stops beside each other that differ in direction or in what calls there are all listed, and say so`() {
+        val stops = listOf(
+            stop.copy(towards = "Loughton"),
+            stop.copy(towards = "Ponders End"),
+            stop,
+            stop.copy(service = StopService(listOf(TransportMode.BUS, TransportMode.TUBE))),
+            stop.copy(service = bus.copy(hasNationalRail = true)),
+        )
+
+        assertEquals(
+            listOf("Bus · Towards Loughton", "Bus · Towards Ponders End", "Bus", "Bus, Tube", "Bus, National Rail"),
+            busDetails(PlaceSearch(Lookup.Found(stops), Lookup.Found(emptyList()))),
+        )
+    }
+
+    @Test
+    fun `a station among the addresses says that it has National Rail`() {
+        val station = street.copy(kind = AddressResult.Kind.Stop("1000139", bus.copy(hasNationalRail = true)))
+
+        assertEquals(
+            listOf("Bus, National Rail · Barnet"),
+            busDetails(PlaceSearch(Lookup.Found(emptyList()), Lookup.Found(listOf(station)))),
         )
     }
 
