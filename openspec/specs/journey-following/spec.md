@@ -1,0 +1,125 @@
+# Journey Following
+
+## Purpose
+
+The user has chosen a way to get somewhere and wants to forget about it until it is time to go. The app keeps the goal, not only the departure: it checks the way again as the time to leave nears, says what to do instead when something goes wrong, early enough to act on it, and sounds an alarm with time to get out of the door.
+
+## Requirements
+
+### Requirement: Be told when to leave
+
+The user SHALL be able to follow the selected way of a journey with one tap, whether it leaves now, leaves at a chosen time or arrives by one. The app SHALL then show the time to leave, the time of the alarm, the way and the arrival, also in a persistent notification from which the user can cancel. One journey or departure alarm SHALL be active at a time, and starting another SHALL ask before it replaces the first.
+
+#### Scenario: Hours ahead
+- GIVEN it is 16:15 and the selected way leaves at 18:24 to arrive by 19:00
+- WHEN the user asks to be told when to leave
+- THEN the app shows that journey as followed, with 18:24 as its time to leave
+
+#### Scenario: Cancelling
+- GIVEN a followed journey
+- WHEN the user cancels it from the notification
+- THEN checking stops and no alarm sounds
+
+### Requirement: The way is checked until it is time to leave
+
+The app SHALL check the followed way again with TfL, and the status of its lines, from 2 hours before the time to leave at the latest: at least every 10 minutes, and at least every 5 minutes in the last hour. Once TfL lists live departures for the first ride, the time to leave SHALL come from the live departure that fits the way, followed as `leave-alarm` says. A failed check SHALL keep the last known plan and show how old it is.
+
+#### Scenario: The live bus appears
+- GIVEN a followed way whose first ride is a bus planned for 18:11, and a walk time and buffer of 7 minutes
+- WHEN TfL lists that bus live for 18:14
+- THEN the time to leave becomes 18:07
+
+#### Scenario: No network
+- GIVEN a followed journey last checked 12 minutes ago
+- WHEN the next check fails
+- THEN the time to leave stays as it was
+- AND the app says that it was last checked 12 minutes ago
+
+### Requirement: The user's choice is kept while it works
+
+The app SHALL stay with the lines the user chose for as long as TfL still plans that way and it can arrive by the arrival time, even when another way has become better. When the chosen way no longer works, because a line on it is suspended or closed, TfL no longer plans it, or it would arrive late, the app SHALL move to the way that lets the user leave last and still arrive in time, or without an arrival time to the one that arrives first.
+
+#### Scenario: Another way becomes faster
+- GIVEN the user follows a way by bus that arrives in time
+- WHEN a way by Tube now lets the user leave later
+- THEN the app stays with the bus and does not alert
+
+#### Scenario: The line is suspended
+- GIVEN the user follows a way by the Victoria line, and a way by the 73 bus also arrives in time
+- WHEN TfL reports the Victoria line suspended
+- THEN the app follows the way by the 73 bus
+
+### Requirement: Changes are told in time to recover
+
+The app SHALL alert the user, with sound and vibration as the phone's settings allow, as soon as a check finds that they must take other lines, must leave at least 3 minutes earlier, or will now arrive late. The alert SHALL say what happened, what to take, the new time to leave and whether they will still arrive in time, and the other ways SHALL be one tap away. A change that asks for none of these SHALL update the times without an alert.
+
+#### Scenario: Tube to bus
+- GIVEN it is 17:32 and the user follows the Victoria line with 18:24 as the time to leave, to arrive by 19:00
+- WHEN a check finds the line suspended and the best other way is the 73, leaving at 18:04 and arriving at 18:55
+- THEN the user is alerted at once to take the 73, leaving at 18:04 and not at 18:24, and that they will still arrive in time
+
+#### Scenario: A little more time
+- GIVEN a followed journey with 18:24 as the time to leave
+- WHEN a check moves it to 18:28 by the same lines
+- THEN the time to leave shows 18:28 and there is no alert
+
+#### Scenario: Too late to arrive in time
+- GIVEN a followed journey to arrive by 19:00
+- WHEN no way arrives by 19:00 any more and the fastest arrives at 19:08 by leaving now
+- THEN the user is alerted to leave now, by that way, and that they will be 8 minutes late
+
+### Requirement: The alarm leaves time to get out
+
+For a followed journey the alarm SHALL sound the time to get out before the time to leave, at the alarm volume, even when the phone is silenced, locked or idle, and SHALL then count down to the time to leave. It SHALL sound once for each journey followed. When a change leaves less than the time to get out, it SHALL sound at once. When the user starts to follow with less than that left, it SHALL sound at the time to leave instead.
+
+#### Scenario: Three minutes at home
+- GIVEN a followed journey with 18:24 as the time to leave and 3 minutes to get out
+- WHEN it is 18:21
+- THEN the alarm sounds and the app says to leave in 3 minutes
+
+#### Scenario: Already nearly time
+- GIVEN a way whose time to leave is 2 minutes away and 3 minutes to get out
+- WHEN the user asks to be told when to leave
+- THEN the alarm sounds in 2 minutes
+
+### Requirement: Time to get out depends on the place
+
+The time to get out SHALL default to 3 minutes when the journey starts at Home and to 10 minutes when it starts anywhere else. The user SHALL be able to change it where the way is chosen, from 0 to 60 minutes, and see the time of the alarm change with it. A change SHALL be remembered for the saved place where the journey starts, or for everywhere else when it starts at none. Whether the current location is at a saved place, within 150 metres of it, SHALL be worked out on the phone.
+
+#### Scenario: At a party
+- GIVEN Home is set and the user is several kilometres from every saved place
+- WHEN the user plans a journey from the current location
+- THEN the time to get out is 10 minutes
+
+#### Scenario: Current location is home
+- GIVEN Home is set and the current location is 40 metres from it
+- WHEN the user plans a journey from the current location
+- THEN the time to get out is 3 minutes
+
+#### Scenario: Remembered for a place
+- GIVEN the user changed the time to get out to 5 minutes for a journey from Work
+- WHEN the user next plans a journey from Work
+- THEN it is 5 minutes
+
+### Requirement: Following survives failure
+
+While a journey is followed the app SHALL keep a system alarm set for the latest known time of the alarm, so that it sounds even if checking has stopped, the app's process has been killed or the phone has restarted. If a permission needed for the alarm or the alerts is missing, the app SHALL say so when the user starts to follow, as `leave-alarm` says, and MUST NOT appear to follow a journey whose alarm cannot sound.
+
+#### Scenario: Process killed
+- GIVEN a followed journey whose alarm is due in 40 minutes
+- WHEN the system kills the app's process
+- THEN the alarm still sounds in 40 minutes or, if the app has checked again since, at the newer time
+
+#### Scenario: Phone restarted
+- GIVEN a followed journey whose alarm is due in 40 minutes
+- WHEN the phone restarts and takes 2 minutes
+- THEN the journey is still followed and the alarm sounds in 38 minutes
+
+### Requirement: The start is where the user was
+
+A journey followed from the current location SHALL be checked from the position it was planned from, because the app does not read the location in the background. When the user opens the app and is more than 200 metres from that position before the alarm has sounded, the app SHALL check the journey again from where they are now.
+
+#### Scenario: Moved since
+- GIVEN a journey followed from the current location, with an alarm due in an hour
+- WHEN the user opens the app 2 kilometres from there
+- THEN the time to leave is worked out from the new position
