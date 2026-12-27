@@ -538,12 +538,15 @@ class Phone {
         return device.findObjects(selector)
     }
 
+    /** From the screen that opens the app. Stays on the saved stops when they are open already. */
+    fun showSavedStops() = tapUntil(By.text("Add stop"), By.text(TripWords.MY_STOPS))
+
     /**
-     * From the home screen, and back to it. The test's TfL knows `Test Stop` and `Other Stop`. Without [walkSeconds]
-     * the walk time depends on the position.
+     * From the screen that opens the app or the saved stops, to the saved stops. The test's TfL knows `Test Stop` and
+     * `Other Stop`. Without [walkSeconds] the walk time depends on the position.
      */
     fun saveStop(name: String, walkSeconds: Int?) {
-        find(By.text("Add stop"))
+        showSavedStops()
         tapUntil(By.clazz("android.widget.EditText"), By.text("Add stop")).text = name.substringBefore(' ')
         tapUntil(By.text(name), By.text("Search"))
         tapUntil(By.text("Save stop"), By.text(name))
@@ -553,10 +556,13 @@ class Phone {
         tapUntil(By.text("Add stop"), By.text("Save"))
     }
 
-    /** From the home screen. */
-    fun openStop(name: String) = tapUntil(By.desc("Edit stop"), By.text(name))
+    /** From the screen that opens the app or the saved stops. */
+    fun openStop(name: String): UiObject2 {
+        showSavedStops()
+        return tapUntil(By.desc("Edit stop"), By.text(name))
+    }
 
-    /** From the home screen, to what settings say about location, which is at their end. */
+    /** From the screen that opens the app, to what settings say about location, which is at their end. */
     fun openLocationSettings() {
         tapUntil(By.text("Walking pace"), By.desc("Settings"))
         val settings = find(By.scrollable(true))
@@ -566,13 +572,11 @@ class Phone {
         settings.scroll(Direction.DOWN, 1f) // The text is below its title.
     }
 
-    /** From the home screen, from where the phone is to Canary Wharf. */
+    /** From the screen that opens the app, from where the phone is to Canary Wharf. */
     fun planJourney() {
         with(JourneyPlanner(this)) {
             open()
-            startAtCurrentLocation()
-            endAtStop("Canary Wharf")
-            plan()
+            goToStop("Canary Wharf")
         }
         find(By.textContains("Northern"))
     }

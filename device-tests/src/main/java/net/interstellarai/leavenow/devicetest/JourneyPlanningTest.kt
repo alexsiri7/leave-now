@@ -52,16 +52,14 @@ class JourneyPlanningTest {
     private fun searchForEnd(text: String) {
         phone.openApp()
         planner.open()
-        planner.startAtCurrentLocation()
-        planner.pick("To")
         planner.search(text)
     }
 
+    /** With the ways to go there now. */
     private fun chooseEnds() {
         phone.openApp()
         planner.open()
-        planner.startAtCurrentLocation()
-        planner.endAtStop("Other Stop")
+        planner.goToStop("Other Stop")
     }
 
     private fun openWith(vararg places: Pair<String, Address>) {
@@ -81,7 +79,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#113")
     fun goingHomeNow() {
         openWith("Home" to Address.EXAMPLE_ROAD)
         val before = planner.requests().size
@@ -92,7 +89,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#113")
     fun beingSomewhereByATime() {
         trip.open()
         trip.addPlace("Studio", Address.MOCK_LANE)
@@ -105,7 +101,6 @@ class JourneyPlanningTest {
     }
 
     @Test
-    @ExpectedToFail("#113")
     fun locationRefused() {
         openWith("Home" to Address.EXAMPLE_ROAD)
         trip.reopen(whileStopped = phone::refuseLocation)
@@ -250,11 +245,9 @@ class JourneyPlanningTest {
     fun searchingForAnAddress() {
         phone.openApp()
         planner.open()
-        planner.startAtCurrentLocation()
-        planner.endAtAddress(Address.EXAMPLE_ROAD)
+        planner.goToAddress(Address.EXAMPLE_ROAD)
         phone.expectWords(Address.EXAMPLE_ROAD.shown)
 
-        planner.plan()
         val end = planner.requests().last().to
         assertTrue("$end", end.isNear(Address.EXAMPLE_ROAD.position))
     }
@@ -266,9 +259,10 @@ class JourneyPlanningTest {
         // Not by the word station, which the label of the search field has too.
         val station = Pattern.compile("(?is).*\\b(Tube|Underground)\\b.*")
         phone.expect("a Tube station, a street in Camden and one in Croydon") {
-            val nodes = phone.nodes()
-            nodes.takeIf {
-                listOf(station, containing("Camden"), containing("Croydon")).all { kind -> nodes.any { it.says(kind) } }
+            val words = phone.wordsInList()
+            words.takeIf {
+                listOf(station, containing("Camden"), containing("Croydon"))
+                    .all { kind -> words.any { kind.matcher(it).matches() } }
             }
         }
     }
@@ -375,7 +369,6 @@ class JourneyPlanningTest {
         phone.letFirstWalkBe(metres = 174, firstBus = inAnHour)
         phone.letBusesArrive("73" to 15 * 60)
         chooseEnds()
-        planner.plan()
         // Otherwise a bus that the app would never highlight would pass for one that it rightly does not.
         val highlight = containing("earlier than TfL")
         waitFor("an earlier departure") {

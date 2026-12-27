@@ -36,6 +36,7 @@ class WalkRecordingTest {
         Thread.sleep(5_000)
 
         phone.openApp()
+        phone.showSavedStops()
         phone.find(By.text("Stop timing"))
         val beforeStop = SystemClock.elapsedRealtime()
         phone.tap("Stop timing")

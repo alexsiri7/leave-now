@@ -39,7 +39,6 @@ class LookAndFeelTest {
     private fun saveStop(name: String) = phone.saveStop(name, walkSeconds = 240)
 
     @Test
-    @ExpectedToFail("#113")
     fun savedStops() {
         trip.openSavedStops()
         saveStop("Test Stop")
@@ -50,7 +49,6 @@ class LookAndFeelTest {
     }
 
     @Test
-    @ExpectedToFail("#113")
     fun departuresCannotBeRead() {
         trip.openSavedStops()
         saveStop("Test Stop")
@@ -158,7 +156,6 @@ class LookAndFeelTest {
     }
 
     @Test
-    @ExpectedToFail("#113")
     fun darkTheme() {
         phone.useDarkTheme()
         trip.openSavedStops()
