@@ -328,6 +328,10 @@ class Phone {
 
     fun shows(text: String) = device.hasObject(By.text(text))
 
+    /** The app's list, by [share] of its height. False once it is at its end, or when all of it fits on the screen. */
+    fun scroll(direction: Direction, share: Float = 1f): Boolean =
+        findAll(By.pkg(APP).scrollable(true)).firstOrNull()?.scroll(direction, share) ?: false
+
     fun openNotifications() = device.openNotification()
 
     /** By the button's description, because Android can show its text in capitals. */
