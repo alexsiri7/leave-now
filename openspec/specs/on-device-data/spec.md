@@ -8,7 +8,7 @@ This is a personal app for one person commuting in London. It has no accounts, n
 
 ### Requirement: Everything is stored on the device
 
-Saved stops, saved places, walk times, settings and alarms SHALL be stored only on the device and SHALL survive restarts and app updates. The app MUST NOT include analytics, advertising or an account.
+Saved stops, saved places, walk times, settings, alarms and followed journeys SHALL be stored only on the device and SHALL survive restarts and app updates. The app MUST NOT include analytics, advertising or an account.
 
 #### Scenario: Restart
 - GIVEN saved stops and a changed pace
@@ -26,7 +26,7 @@ The app SHALL send journey, address and stop requests only to TfL's API, over HT
 
 ### Requirement: An address is sent only for a search or a journey
 
-The app SHALL send an address, or the position of a saved place, only when the user searches for it or plans a journey that starts or ends there. The text being typed MUST NOT be sent before the user asks for the search. The name the user gave a saved place MUST NOT be sent. Addresses, saved places and searches MUST NOT appear in logs.
+The app SHALL send an address, or the position of a saved place, only when the user searches for it, opens it from another app with Leave Now, plans a journey that starts or ends there, or follows such a journey. For a followed journey it SHALL stop at the time to leave or when the user cancels. The text being typed MUST NOT be sent before the user asks for the search. The name the user gave a saved place MUST NOT be sent. Addresses, saved places, searches and text received from other apps MUST NOT appear in logs.
 
 #### Scenario: Typing without searching
 - GIVEN the user is choosing the end of a journey
@@ -37,6 +37,11 @@ The app SHALL send an address, or the position of a saved place, only when the u
 - GIVEN Home and Work are set
 - WHEN the user opens the app and looks at the saved places without planning a journey
 - THEN no request contains the address or position of either
+
+#### Scenario: Following ends
+- GIVEN a followed journey to Home
+- WHEN the user cancels it
+- THEN no later request contains the position of Home until the user plans another journey there
 
 ### Requirement: The TfL key is the user's setting
 
@@ -59,7 +64,7 @@ The user SHALL be able to enter their TfL API key in settings. The key MUST NOT 
 
 ### Requirement: Saved stops are stored encrypted
 
-The database that holds saved stops SHALL be encrypted, with a key protected by Android Keystore. The one exception is a plain database from an earlier version that the phone cannot convert: it SHALL be kept and stay in use, and converting it tried again at the next start. An encrypted database that cannot be unlocked MUST NOT be deleted or replaced. Alarm and walk-recording data SHALL be kept in the same private storage, excluded from backup.
+The database that holds saved stops SHALL be encrypted, with a key protected by Android Keystore. The one exception is a plain database from an earlier version that the phone cannot convert: it SHALL be kept and stay in use, and converting it tried again at the next start. An encrypted database that cannot be unlocked MUST NOT be deleted or replaced. Alarm, followed-journey and walk-recording data SHALL be kept in the same private storage, excluded from backup.
 
 #### Scenario: Stops saved by an earlier version
 - GIVEN an earlier version saved stops in a plain database and the phone can encrypt it
@@ -94,7 +99,7 @@ Saved places SHALL be stored encrypted in the same database as saved stops and e
 
 ### Requirement: Location only on demand
 
-The app SHALL read the phone's location only while the user is using the app, when it needs a distance or a walk to a stop, shows the user's position on a map, or plans a journey that the user starts or ends at the current location, and MUST NOT request background location. If location is refused, saved stops with an exact walk time SHALL work fully.
+The app SHALL read the phone's location only while the user is using the app, when it needs a distance or a walk to a stop, shows the user's position on a map, plans a journey that the user starts or ends at the current location, or checks whether the user has moved since following one from there, and MUST NOT request background location. If location is refused, saved stops with an exact walk time SHALL work fully.
 
 #### Scenario: Location refused
 - GIVEN location permission is refused and a saved stop has an exact walk time
@@ -103,17 +108,17 @@ The app SHALL read the phone's location only while the user is using the app, wh
 
 ### Requirement: The position is sent only for a walk or a journey
 
-The app SHALL send the user's position only to TfL, and only to get the walk to a stop that is open or has an active alarm, or to plan a journey that starts or ends at the current location. Showing the home screen or its map MUST NOT send it. The app's own explanation of location SHALL say when TfL gets the position.
+The app SHALL send the user's position only to TfL, and only to get the walk to a stop that is open or has an active alarm, or to plan or follow a journey that starts or ends at the current location. Showing the screen that opens the app, or the saved stops and their map, MUST NOT send it. The app's own explanation of location SHALL say when TfL gets the position.
 
-#### Scenario: Home screen
-- GIVEN location is allowed and stops are saved
-- WHEN the user opens the app and looks around the map without opening a stop
+#### Scenario: Opening the app
+- GIVEN location is allowed, and stops and places are saved
+- WHEN the user opens the app, opens the saved stops and looks around the map without opening a stop
 - THEN no request contains the user's position
 
 #### Scenario: Reading the explanation
 - GIVEN location is allowed
 - WHEN the user reads about location in settings
-- THEN it says that TfL gets the position for the walk to a stop and for a journey from or to where the user is
+- THEN it says that TfL gets the position for the walk to a stop and for a journey from or to where the user is, and again while such a journey is followed
 
 ### Requirement: Safety buffer setting
 
