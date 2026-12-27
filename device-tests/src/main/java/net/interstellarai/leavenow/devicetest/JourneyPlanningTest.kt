@@ -193,7 +193,8 @@ class JourneyPlanningTest {
         waitFor("an earlier departure") {
             phone.nodes().any { it.says(highlight) } || phone.scroll(Direction.DOWN, 0.5f).let { false }
         }
-        waitFor("the top of the results") { !phone.scroll(Direction.UP) && phone.shows("Plan again") }
+        waitFor("the results to be at their top") { !phone.scroll(Direction.UP) }
+        phone.find(By.text("Plan again"))
 
         phone.letFirstWalkBe(metres = 174, firstBus = nineTomorrow.withHour(8).withMinute(20))
         phone.letBusesArrive("73" to 7 * 60)
@@ -204,7 +205,6 @@ class JourneyPlanningTest {
         do {
             assertShowsNo(PlannerWords.earlier)
         } while (phone.scroll(Direction.DOWN, 0.5f))
-        assertShowsNo(PlannerWords.earlier)
     }
 
     private fun assertShowsNo(words: Pattern) {
