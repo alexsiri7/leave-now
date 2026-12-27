@@ -428,6 +428,57 @@ class JourneyViewModelTest {
     }
 
     @Test
+    fun `an earlier train of another line is highlighted as soon as TfL's own train is known to be late`() =
+        runTest(main) {
+            val station = "910GCMDNRD"
+            val end = "910GSTFD"
+            fun train(planned: String, live: String) = """[{"destinationNaptanId":"$end","destinationName":"Stratford",
+                "scheduledTimeOfDeparture":"2026-12-22T${planned}:00Z",
+                "estimatedTimeOfDeparture":"2026-12-22T${live}:00Z"}]"""
+            var mildmay = train(planned = "07:40", live = "07:48")
+            answer = { url ->
+                respondJson(
+                    when {
+                        "/Journey/" in url.encodedPath -> """{"journeys":[{
+                            "startDateTime":"2026-12-22T07:40:00","arrivalDateTime":"2026-12-22T08:00:00","legs":[{
+                            "departureTime":"2026-12-22T07:40:00","scheduledDepartureTime":"2026-12-22T07:40:00",
+                            "arrivalTime":"2026-12-22T08:00:00","mode":{"id":"overground"},
+                            "instruction":{"summary":"Mildmay line to Stratford"},
+                            "departurePoint":{"naptanId":"$station","commonName":"Camden Road"},
+                            "arrivalPoint":{"naptanId":"$end","commonName":"Stratford"},
+                            "routeOptions":[{"lineIdentifier":{"id":"mildmay","name":"Mildmay"}}]}]}]}"""
+                        "/Route/" in url.encodedPath -> """{"stopPointSequences":[],"orderedLineRoutes":[
+                            {"name":"East","naptanIds":["$station","$end"]}]}"""
+                        "ArrivalDepartures" in url.encodedPath ->
+                            if (url.parameters["lineIds"] == "mildmay") mildmay else train("07:44", "07:44")
+                        "/StopPoint/$station" in url.encodedPath -> """{"id":"$station","commonName":"Camden Road",
+                            "lat":51.54,"lon":-0.14,"lineModeGroups":[
+                            {"modeName":"overground","lineIdentifier":["mildmay","windrush"]}],
+                            "lines":[{"id":"mildmay","name":"Mildmay"},{"id":"windrush","name":"Windrush"}]}"""
+                        else -> "[]"
+                    },
+                )
+            }
+            fun JourneyViewModel.earlier() = option(0).earlier(start).map { it.lines.single() }
+
+            val lateAtFirst = planned(tower, tower)
+            backgroundScope.launch { lateAtFirst.showResults() }
+            runCurrent()
+            assertEquals(listOf("Windrush"), lateAtFirst.earlier())
+
+            mildmay = train(planned = "07:40", live = "07:40")
+            val lateAfterwards = planned(tower, tower)
+            backgroundScope.launch { lateAfterwards.showResults() }
+            runCurrent()
+            assertEquals(emptyList<String>(), lateAfterwards.earlier())
+
+            mildmay = train(planned = "07:40", live = "07:48")
+            advanceTimeBy(31.seconds)
+            runCurrent()
+            assertEquals(listOf("Windrush"), lateAfterwards.earlier())
+        }
+
+    @Test
     fun `a stop with nothing loaded yet is not complete`() = assertFalse(Screen.Results.Live().isComplete)
 
     @Test

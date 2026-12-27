@@ -189,23 +189,26 @@ class JourneyViewModel(
         val current = state.value
         val results = current.screen as? Results ?: return LiveDepartures(departures, emptyMap(), at) to null
         val known = results.live[stop]?.loaded
-        val routes = known?.routes.orEmpty().toMutableMap()
-        val timetables = known?.timetables.orEmpty().toMutableMap()
-        val options = current.options(results).filterIsInstance<JourneyOption.Transit>()
+        var live = LiveDepartures(departures, known?.routes.orEmpty(), at, known?.timetables.orEmpty())
+        fun options() = current.options(results.copy(live = mapOf(stop to Results.Live(live))))
+            .filterIsInstance<JourneyOption.Transit>()
             .filter { it.ride.boardingStop == stop }
         val failure = try {
-            for (line in options.flatMap { it.linesToLookUp(departures, at) }.toSet() - routes.keys) {
-                routes[line] = tfl.routes(line)
+            while (true) {
+                // Asked again after each line, because the routes of TfL's own train tell that it is late, and then
+                // more departures are earlier ones.
+                val line = options().flatMap { it.linesToLookUp(at) }.find { it !in live.routes } ?: break
+                live = live.copy(routes = live.routes + (line to tfl.routes(line)))
             }
-            val starts = options.mapNotNull { it.timetableToLookUp(departures, routes, at) }.toSet()
-            for (start in starts - timetables.keys) {
-                timetables[start] = tfl.timetable(PICCADILLY, start, TURNHAM_GREEN)
+            for (start in options().mapNotNull { it.timetableToLookUp(at) }.toSet() - live.timetables.keys) {
+                val timetable = tfl.timetable(PICCADILLY, start, TURNHAM_GREEN)
+                live = live.copy(timetables = live.timetables + (start to timetable))
             }
             null
         } catch (e: TflException) {
             e.failure
         }
-        return LiveDepartures(departures, routes, at, timetables) to failure
+        return live to failure
     }
 
     private fun updateLive(stop: BoardingStop, change: (Results.Live) -> Results.Live) =

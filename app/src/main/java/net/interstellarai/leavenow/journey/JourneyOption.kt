@@ -90,26 +90,22 @@ sealed interface JourneyOption {
         fun isTflChoiceCatchable(now: Instant) = leaveAt >= now
 
         /** The departures that the user can catch before the one that TfL chose, soonest first. */
-        fun earlier(now: Instant): List<Departure> = live?.departures.orEmpty().catchableBeforeRide(now)
+        fun earlier(now: Instant): List<Departure> = catchableBeforeRide(now)
             .filter { isServed(it) && !isTflChoice(it) }
             .sortedBy { it.time }
 
-        /** The lines whose routes tell which of [departures] are [earlier] ones, the leg's own first. */
-        fun linesToLookUp(departures: List<Departure>, now: Instant): Set<String> {
+        /** The lines whose routes tell which departures are [earlier] ones, the leg's own first. */
+        fun linesToLookUp(now: Instant): Set<String> {
             val service = ride.service ?: return emptySet()
-            val lines = setOf(service.lineId) + departures.catchableBeforeRide(now).flatMap { it.lineIds }
+            val lines = setOf(service.lineId) + catchableBeforeRide(now).flatMap { it.lineIds }
             // The direction is enough for the leg's own bus route.
             return if (service.mode == TransportMode.BUS) lines - service.lineId else lines
         }
 
-        /** The station whose timetable tells which of [departures] are [earlier] ones, if one is needed. */
-        fun timetableToLookUp(
-            departures: List<Departure>,
-            routes: Map<String, List<LineRoute>>,
-            now: Instant,
-        ): String? {
-            if (departures.catchableBeforeRide(now).none { PICCADILLY in it.lineIds }) return null
-            return ride.timetableStart(routes[PICCADILLY].orEmpty())
+        /** The station whose timetable tells which departures are [earlier] ones, if one is needed. */
+        fun timetableToLookUp(now: Instant): String? {
+            if (catchableBeforeRide(now).none { PICCADILLY in it.lineIds }) return null
+            return ride.timetableStart(live?.routes?.get(PICCADILLY).orEmpty())
         }
 
         /** Null once [departure] is no longer one of the [earlier] ones. */
@@ -126,7 +122,7 @@ sealed interface JourneyOption {
             )
         }
 
-        private fun List<Departure>.catchableBeforeRide(now: Instant) = filter {
+        private fun catchableBeforeRide(now: Instant) = live?.departures.orEmpty().filter {
             it.status == Departure.Status.Expected && it.time < tflDepartsAt && isCatchable(it.time - now)
         }
 

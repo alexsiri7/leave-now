@@ -306,9 +306,9 @@ internal fun DepartureRow(
     val modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
     @Composable
     fun Unavailable(@StringRes reason: Int) = SideBySide(modifier, departure) { MutedLabel(reason) }
+    val whyNoTime = row.departure.status.whyNoTime
     when {
-        row.departure.status == Departure.Status.Cancelled -> Unavailable(R.string.board_cancelled)
-        row.departure.status == Departure.Status.NoEstimate -> Unavailable(R.string.board_no_estimate)
+        whyNoTime != null -> Unavailable(whyNoTime)
         hasGone -> Unavailable(R.string.board_time_passed)
         row.minutesToLeave != null ->
             SideBySide(modifier, departure) { LeaveInButton(row.minutesToLeave, onStartAlarm) }
@@ -317,6 +317,15 @@ internal fun DepartureRow(
         else -> Box(modifier) { departure() }
     }
 }
+
+/** Null for a departure with an expected time. */
+@get:StringRes
+internal val Departure.Status.whyNoTime: Int?
+    get() = when (this) {
+        Departure.Status.Cancelled -> R.string.board_cancelled
+        Departure.Status.NoEstimate -> R.string.board_no_estimate
+        Departure.Status.Expected -> null
+    }
 
 @Composable
 private fun DepartureDetails(

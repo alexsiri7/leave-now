@@ -157,15 +157,15 @@ class JourneyOptionTest {
 
     @Test
     fun `only the routes of lines that could bring an earlier departure are looked up`() {
-        val departures = listOf(
+        val option = journey.transit(
             bus(7.minutes),
             bus(7.minutes, line = "390"),
             bus(5.minutes, line = "too soon"),
             bus(13.minutes, line = "too late"),
         )
 
-        assertEquals(setOf("390"), journey.transit().linesToLookUp(departures, now))
-        assertEquals(setOf("mildmay"), overground.transit().linesToLookUp(emptyList(), now))
+        assertEquals(setOf("390"), option.linesToLookUp(now))
+        assertEquals(setOf("mildmay"), overground.transit().linesToLookUp(now))
     }
 
     private val mildmayRoutes = mapOf("mildmay" to listOf(route("A", "B", "C"), route("C", "B", "A")))
