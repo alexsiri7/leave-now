@@ -212,7 +212,7 @@ class AlarmService : Service() {
         }
 
     /** Without a limit, because the journey can be days away. It ends with the need for it, or with the service. */
-    @SuppressLint("WakelockTimeout")
+    @SuppressLint("Wakelock", "WakelockTimeout")
     private fun keepAwake(awake: Boolean) = if (awake) app.alarmWakeLock.acquire() else app.alarmWakeLock.release()
 
     companion object {

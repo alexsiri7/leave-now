@@ -46,7 +46,8 @@ class FollowedJourneyScreenTest {
         val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
         val alarm = AlarmViewModel(alarms, { emptySet() }, {})
         fun press(button: String) {
-            shown { FollowedJourneyScreen(alarms.current.value as FollowedJourney, alarm) }.getValue(button).press()
+            val journey = alarms.current.value as FollowedJourney
+            shown { FollowedJourneyScreen(journey, alarm) }.getValue(button).press()
         }
         alarm.start(journeyLeavingIn(3.minutes, now))
 
