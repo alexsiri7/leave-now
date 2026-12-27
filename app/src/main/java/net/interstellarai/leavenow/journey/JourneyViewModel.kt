@@ -144,22 +144,22 @@ class JourneyViewModel(
     /** Asks for the address of one that is not set, to use it for the end being picked. */
     fun setFixed(fixed: FixedPlace) {
         val picking = state.value.screen as? PickPlace ?: return
-        show(FindAddress(picking, picking, fixed))
+        show(FindAddress(picking, fixed))
     }
 
     fun addPlace() {
         val picking = state.value.screen as? PickPlace ?: return
-        show(FindAddress(picking, picking))
+        show(FindAddress(picking))
     }
 
     fun editPlace(place: SavedPlace) {
         val picking = state.value.screen as? PickPlace ?: return
-        show(EditPlace(picking, picking, place, isSaved = true))
+        show(EditPlace(picking, place, isSaved = true))
     }
 
     fun changeAddress() {
         val edit = state.value.screen as? EditPlace ?: return
-        show(FindAddress(edit, edit.picking))
+        show(FindAddress(edit))
     }
 
     /** [address] is what TfL calls it. */
@@ -170,7 +170,7 @@ class JourneyViewModel(
         when {
             finding.fixed != null -> {
                 val place = SavedPlace(finding.fixed.id, finding.fixed.title, address, latitude, longitude)
-                saveFixed(place, finding.picking)
+                saveFixed(place, finding.picker)
             }
             edit != null -> show(
                 edit.copy(
@@ -182,14 +182,14 @@ class JourneyViewModel(
                 // Leaving gives up on the search, so an unfinished one would never finish for a user who comes back.
                 val parent = if (finding.search?.isFinished == true) finding else finding.copy(search = null)
                 val place = SavedPlace(UUID.randomUUID().toString(), name = "", address, latitude, longitude)
-                show(EditPlace(parent, finding.picking, place, isSaved = false))
+                show(EditPlace(parent, place, isSaved = false))
             }
         }
     }
 
-    private fun saveFixed(place: SavedPlace, picking: PickPlace) = launchSaving {
+    private fun saveFixed(place: SavedPlace, picker: PickPlace) = launchSaving {
         when (savedPlaces.save(place)) {
-            SaveResult.Saved -> show(picking.parent.with(picking.end, place.toPlace()))
+            SaveResult.Saved -> show(picker.parent.with(picker.end, place.toPlace()))
             SaveResult.NotEncrypted -> updateScreen<FindAddress> { it.copy(isRefused = true) }
             SaveResult.NameTaken -> error("No other place can have the name of a fixed one")
         }
@@ -204,7 +204,7 @@ class JourneyViewModel(
         if (place.name.isEmpty()) return refuse(EditPlace.Problem.NameMissing)
         launchSaving {
             when (savedPlaces.save(place)) {
-                SaveResult.Saved -> updateScreen<EditPlace> { it.picking }
+                SaveResult.Saved -> updateScreen<EditPlace> { it.picker }
                 SaveResult.NameTaken -> refuse(EditPlace.Problem.NameTaken)
                 SaveResult.NotEncrypted -> refuse(EditPlace.Problem.NotEncrypted)
             }
@@ -215,7 +215,7 @@ class JourneyViewModel(
         val edit = state.value.screen as? EditPlace ?: return
         launchSaving {
             savedPlaces.remove(edit.place.id)
-            updateScreen<EditPlace> { it.picking }
+            updateScreen<EditPlace> { it.picker }
         }
     }
 

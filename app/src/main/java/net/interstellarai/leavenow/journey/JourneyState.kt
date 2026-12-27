@@ -163,46 +163,54 @@ sealed interface Screen {
         fun with(query: String = this.query, search: PlaceSearch? = this.search): Searching
     }
 
+    /** Choosing a place for an end of the journey, or a step on the way to it. */
+    sealed interface Picking : Screen {
+        /** Where the user goes on once a saved place is changed. */
+        val picker: PickPlace
+
+        override fun withSaved(places: List<SavedPlace>): Picking
+    }
+
     data class PickPlace(
         override val parent: Endpoints,
         val end: End,
         override val query: String = "",
         override val search: PlaceSearch? = null,
-    ) : Searching {
+    ) : Searching, Picking {
+        override val picker get() = this
+
         override fun with(query: String, search: PlaceSearch?) = copy(query = query, search = search)
         override fun withSaved(places: List<SavedPlace>) = copy(parent = parent.withSaved(places))
     }
 
     /** For the address of a saved place. */
     data class FindAddress(
-        override val parent: Screen,
-        /** Where the user goes on once the place is saved. */
-        val picking: PickPlace,
+        override val parent: Picking,
         /** The place to save with the address as soon as it is chosen, for the end being picked. */
         val fixed: FixedPlace? = null,
         override val query: String = "",
         override val search: PlaceSearch? = null,
         /** Whether [fixed] could not be saved, because the database is not encrypted. */
         val isRefused: Boolean = false,
-    ) : Searching {
+    ) : Searching, Picking {
+        override val picker get() = parent.picker
+
         override fun with(query: String, search: PlaceSearch?) = copy(query = query, search = search)
-        override fun withSaved(places: List<SavedPlace>) =
-            copy(parent = parent.withSaved(places), picking = picking.withSaved(places))
+        override fun withSaved(places: List<SavedPlace>) = copy(parent = parent.withSaved(places))
     }
 
     data class EditPlace(
-        override val parent: Screen,
-        /** Where the user goes on once the place is saved or removed. */
-        val picking: PickPlace,
+        override val parent: Picking,
         /** With the address on the screen, but its name from before it was edited. */
         val place: SavedPlace,
         /** Whether it is in the database, in whatever form. */
         val isSaved: Boolean,
         val name: String = place.name,
         val problem: Problem? = null,
-    ) : Screen {
-        override fun withSaved(places: List<SavedPlace>) =
-            copy(parent = parent.withSaved(places), picking = picking.withSaved(places))
+    ) : Picking {
+        override val picker get() = parent.picker
+
+        override fun withSaved(places: List<SavedPlace>) = copy(parent = parent.withSaved(places))
 
         enum class Problem { NameMissing, NameTaken, NotEncrypted }
     }

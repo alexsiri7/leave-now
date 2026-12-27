@@ -121,7 +121,7 @@ class PlacePickerTest {
     @Test
     fun `Home and Work cannot be renamed, unlike another place`() {
         fun canBeRenamed(place: SavedPlace) =
-            shown.nodes { Journey(JourneyState(screen = Screen.EditPlace(picking, picking, place, isSaved = true))) }
+            shown.nodes { Journey(JourneyState(screen = Screen.EditPlace(picking, place, isSaved = true))) }
                 .any { SemanticsActions.SetText in it.config }
 
         assertTrue(canBeRenamed(gym))
@@ -134,7 +134,7 @@ class PlacePickerTest {
     fun `a long list does not hide why the place was not saved, also with large text`() {
         val reason = string(R.string.place_not_encrypted)
         val results = PlaceSearch(Lookup.Found(List(50) { stop.copy(name = "Stop $it") }), Lookup.Found(emptyList()))
-        val screen = Screen.FindAddress(picking, picking, FixedPlace.HOME, "High Street", results, isRefused = true)
+        val screen = Screen.FindAddress(picking, FixedPlace.HOME, "High Street", results, isRefused = true)
 
         val node = shown(fontScale = 2f) { Journey(JourneyState(screen = screen)) }.getValue(reason)
 
