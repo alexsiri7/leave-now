@@ -127,6 +127,11 @@ class JourneyPlanner(private val phone: Phone) {
         phone.tap("Search")
     }
 
+    /** The field is on the screen before too, so looking for that would not do. */
+    private fun expectAddressSearch(whose: String) = phone.expect("the search for an address of $whose") {
+        Unit.takeIf { phone.shows("Search") && !phone.shows("Current location") }
+    }
+
     private fun chooseAddress(address: Address) {
         search(address.typed)
         phone.expect(By.pkg(APP).text(address.shown)).click()
@@ -148,9 +153,7 @@ class JourneyPlanner(private val phone: Phone) {
     fun setPlaceAsEnd(name: String, address: Address) {
         pick("To")
         phone.expect(By.text(name)).click()
-        phone.expect("the search for an address of $name") {
-            Unit.takeIf { phone.shows("Search") && !phone.shows("Current location") }
-        }
+        expectAddressSearch(name)
         chooseAddress(address)
         phone.expect(planButton)
     }
@@ -164,6 +167,7 @@ class JourneyPlanner(private val phone: Phone) {
     /** From the screen that chooses an end. The app may refuse. */
     fun tryToAddPlace(name: String, address: Address) {
         phone.expect(By.text(PlannerWords.ADD_PLACE)).click()
+        expectAddressSearch(name)
         chooseAddress(address)
         phone.expect(By.text("Save"))
         phone.find(field).text = name
@@ -174,7 +178,9 @@ class JourneyPlanner(private val phone: Phone) {
     fun changeAddress(name: String, address: Address) {
         phone.expect(By.desc(PlannerWords.editPlace(name))).click()
         phone.expect(By.text(PlannerWords.CHANGE_ADDRESS)).click()
+        expectAddressSearch(name)
         chooseAddress(address)
+        phone.expect(By.text("Save")).click()
         phone.expect(By.desc(PlannerWords.editPlace(name)))
     }
 
@@ -182,6 +188,11 @@ class JourneyPlanner(private val phone: Phone) {
     fun removePlace(name: String) {
         phone.expect(By.desc(PlannerWords.editPlace(name))).click()
         phone.expect(By.text("Remove")).click()
+        val question = By.hasDescendant(By.text("Remove this place?"))
+        phone.expect(By.text("Remove").hasAncestor(question)).click()
+        phone.expect("the places without $name") {
+            Unit.takeIf { phone.shows("Current location") && !phone.shows(name) }
+        }
     }
 
     /** Until the results are shown. */

@@ -118,6 +118,25 @@ class EncryptedDatabaseTest {
     }
 
     @Test
+    fun `a place is saved only once the database is encrypted`() {
+        saveInPlainDatabase(home)
+        val work = home.copy(naptanId = "b", name = "Work")
+        val gym = SavedPlace("1", "Gym", "56 MOCK LANE", 51.4613, -0.1157)
+        fun saveGym() = openDatabase().use { it.placesAfterSaving(gym) }
+
+        keystoreFails = true
+        assertEquals(SaveResult.NotEncrypted to emptyList<SavedPlace>(), saveGym())
+        withDatabase { it.save(work) }
+
+        keystoreFails = false
+        assertEquals(SaveResult.Saved to listOf(gym), saveGym())
+        assertEquals(listOf(home, work), storedStops())
+    }
+
+    private suspend fun LeaveNowDatabase.placesAfterSaving(place: SavedPlace) =
+        SavedPlaces(savedPlaces(), ::isEncrypted).save(place) to savedPlaces().all()
+
+    @Test
     fun `stops that cannot be unlocked are back once the phone can unlock them`() {
         withDatabase { it.save(home) }
 
@@ -141,13 +160,16 @@ class EncryptedDatabaseTest {
     private fun storedStops() = withDatabase { it.observeAll().first() }
 
     private fun <T> withDatabase(use: suspend (SavedStopDao) -> T): T =
-        LeaveNowDatabase.open(context, cipher) { encryption }.useStops(use)
+        openDatabase().use { use(it.savedStops()) }
+
+    private fun openDatabase() = LeaveNowDatabase.open(context, cipher) { encryption }
 
     private fun saveInPlainDatabase(stop: SavedStop) =
-        Room.databaseBuilder(context, LeaveNowDatabase::class.java, plainFile.name).build().useStops { it.save(stop) }
+        Room.databaseBuilder(context, LeaveNowDatabase::class.java, plainFile.name).build()
+            .use { it.savedStops().save(stop) }
 
-    private fun <T> LeaveNowDatabase.useStops(use: suspend (SavedStopDao) -> T): T = try {
-        runBlocking { use(savedStops()) }
+    private fun <T> LeaveNowDatabase.use(use: suspend (LeaveNowDatabase) -> T): T = try {
+        runBlocking { use(this@use) }
     } finally {
         close()
     }

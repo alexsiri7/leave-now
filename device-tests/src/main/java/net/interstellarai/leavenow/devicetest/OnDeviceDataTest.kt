@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.RuleChain
+import org.junit.rules.Timeout
 import java.util.regex.Pattern
 import kotlin.math.abs
 
@@ -20,7 +20,7 @@ import kotlin.math.abs
  */
 class OnDeviceDataTest {
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(ExpectedToFailRule()).around(Phone.timeLimit())
+    val timeLimit: Timeout = Phone.timeLimit()
 
     private val phone = Phone()
     private val planner = JourneyPlanner(phone)
@@ -107,7 +107,6 @@ class OnDeviceDataTest {
     private fun requestsWith(text: String) = phone.requests().filter { text in Uri.decode(it.toString()) }
 
     @Test
-    @ExpectedToFail("#99")
     fun lookingAtSavedPlaces() {
         phone.openApp()
         planner.open()
@@ -133,7 +132,6 @@ class OnDeviceDataTest {
         contains(address.position) || address.typed.substringBeforeLast(' ') in Uri.decode(toString()).replace('+', ' ')
 
     @Test
-    @ExpectedToFail("#99")
     fun updatingFromAVersionWithoutSavedPlaces() {
         openWithVersionOneStops()
         planner.open()
@@ -143,7 +141,6 @@ class OnDeviceDataTest {
     }
 
     @Test
-    @ExpectedToFail("#99")
     fun databaseIsStillPlain() {
         phone.preventDatabaseEncryption()
         openWithVersionOneStops()
@@ -176,7 +173,6 @@ class OnDeviceDataTest {
     }
 
     @Test
-    @ExpectedToFail("#99")
     fun placesCannotBeUnlocked() {
         phone.openApp()
         planner.open()

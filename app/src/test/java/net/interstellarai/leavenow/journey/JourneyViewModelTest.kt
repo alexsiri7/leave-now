@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -25,6 +26,12 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
+import net.interstellarai.leavenow.stops.DatabaseLockedException
+import net.interstellarai.leavenow.stops.FixedPlace
+import net.interstellarai.leavenow.stops.PlacesInMemory
+import net.interstellarai.leavenow.stops.SavedPlace
+import net.interstellarai.leavenow.stops.SavedPlaceDao
+import net.interstellarai.leavenow.stops.SavedPlaces
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.LineStatuses
@@ -58,6 +65,8 @@ class JourneyViewModelTest {
     private val requests = mutableListOf<Url>()
     private var location: LocationResult = LocationResult.Found(Coordinates(51.51927, 0.00095))
     private var locationReadings = 0
+    private var places: SavedPlaceDao = PlacesInMemory()
+    private var isEncrypted = true
     private val linesAskedFor = mutableListOf<Set<String>>()
 
     private var answer: suspend MockRequestHandleScope.(Url) -> HttpResponseData = { url ->
@@ -94,6 +103,7 @@ class JourneyViewModelTest {
             },
             flowOf(briskSettings),
             flowOf(emptyList()),
+            SavedPlaces(places) { isEncrypted },
             LineStatuses({ ids ->
                 linesAskedFor += ids
                 emptyMap()
@@ -723,5 +733,168 @@ class JourneyViewModelTest {
 
         val time = TimeForm(ChosenTime.Kind.LeaveAt, "22/12/2026", "10:00")
         assertEquals(Screen.Endpoints(tower, Place.CurrentLocation, time), journey.screen)
+    }
+
+    private val mockLane = Coordinates(51.4613, -0.1157)
+    private val home = SavedPlace("home", "Home", "12 EXAMPLE ROAD", 51.5402, -0.1431)
+    private val gym = SavedPlace("1", "Gym", "34 SAMPLE STREET", 51.5457, -0.0553)
+
+    /** Once the saved places are read. */
+    private fun TestScope.picking(end: End) = viewModel().also {
+        it.open()
+        it.pickPlace(end)
+        runCurrent()
+    }
+
+    @Test
+    fun `Work that is not set is saved with the chosen address, and is that end of the journey`() = runTest(main) {
+        val journey = picking(End.To)
+        journey.setFixed(FixedPlace.WORK)
+        journey.chooseAddress("56 MOCK LANE", mockLane)
+        runCurrent()
+
+        assertEquals(listOf(SavedPlace("work", "Work", "56 MOCK LANE", 51.4613, -0.1157)), places.all())
+        assertEquals(Screen.Endpoints(to = Place.Named("Work", mockLane, "work")), journey.screen)
+    }
+
+    @Test
+    fun `a refused address stays on the screen, with a search that still finishes`() = runTest(main) {
+        isEncrypted = false
+        val journey = picking(End.To)
+        journey.setFixed(FixedPlace.HOME)
+        val found = answer
+        answer = {
+            if ("/Journey/" in it.encodedPath) delay(5.seconds)
+            found(it)
+        }
+        journey.changeQuery("Mock Lane")
+        journey.search()
+        runCurrent()
+        journey.chooseAddress("56 MOCK LANE", mockLane)
+        advanceTimeBy(6.seconds)
+        runCurrent()
+
+        val screen = journey.screen as Screen.FindAddress
+        assertTrue(screen.isRefused)
+        assertTrue(screen.search!!.isFinished)
+        assertEquals(emptyList<SavedPlace>(), places.all())
+    }
+
+    @Test
+    fun `a new place that is refused stays on the screen as entered, and can be saved under another name`() =
+        runTest(main) {
+            places = PlacesInMemory(gym)
+            val journey = picking(End.To)
+            journey.addPlace()
+            journey.chooseAddress("56 MOCK LANE", mockLane)
+            fun edit() = journey.screen as Screen.EditPlace
+            fun saveAs(name: String) {
+                journey.changeName(name)
+                journey.savePlace()
+                runCurrent()
+            }
+
+            saveAs(" ")
+            assertEquals(Screen.EditPlace.Problem.NameMissing, edit().problem)
+            saveAs("gym")
+            assertEquals(Screen.EditPlace.Problem.NameTaken, edit().problem)
+            isEncrypted = false
+            saveAs("Pool")
+            assertEquals(Screen.EditPlace.Problem.NotEncrypted, edit().problem)
+            assertEquals("Pool" to "56 MOCK LANE", edit().name to edit().place.address)
+            assertEquals(listOf(gym), places.all())
+
+            isEncrypted = true
+            saveAs(" Pool ")
+            assertEquals(Screen.PickPlace(Screen.Endpoints(), End.To), journey.screen)
+            assertEquals(listOf("Gym", "Pool"), places.all().map { it.name })
+        }
+
+    @Test
+    fun `going back from a new place to a search that was cut short lets the user search again`() = runTest(main) {
+        val journey = picking(End.To)
+        journey.addPlace()
+        journey.changeQuery("Mock Lane")
+        journey.search()
+        journey.chooseAddress("56 MOCK LANE", mockLane)
+        journey.back()
+
+        val screen = journey.screen as Screen.FindAddress
+        assertEquals("Mock Lane", screen.query)
+        assertNull(screen.search)
+    }
+
+    @Test
+    fun `a journey starts at the new address of Home, also when Home was chosen before it changed`() = runTest(main) {
+        places = PlacesInMemory(home)
+        val journey = picking(End.From)
+        journey.choosePlace(home.toPlace())
+        journey.pickPlace(End.To)
+        journey.editPlace(home)
+        journey.changeAddress()
+        journey.chooseAddress("56 MOCK LANE", mockLane)
+        journey.savePlace()
+        runCurrent()
+        journey.choosePlace(tower)
+        journey.plan()
+        runCurrent()
+
+        assertEquals("/Journey/JourneyResults/51.461300,-0.115700/to/51.507800,-0.078000", requests.single().encodedPath)
+    }
+
+    @Test
+    fun `a removed place is no longer an end of the journey`() = runTest(main) {
+        places = PlacesInMemory(gym)
+        val journey = picking(End.From)
+        journey.choosePlace(gym.toPlace())
+        journey.pickPlace(End.To)
+        journey.editPlace(gym)
+        journey.removePlace()
+        runCurrent()
+
+        assertEquals(Screen.PickPlace(Screen.Endpoints(), End.To), journey.screen)
+        assertEquals(emptyList<SavedPlace>(), journey.state.value.savedPlaces)
+    }
+
+    @Test
+    fun `an end follows its place when the user goes back before the change is confirmed`() = runTest(main) {
+        val stored = PlacesInMemory(home)
+        places = object : SavedPlaceDao by stored {
+            override suspend fun putIfNameIsFree(place: SavedPlace) =
+                stored.putIfNameIsFree(place).also { delay(5.seconds) }
+
+            override suspend fun remove(id: String) {
+                stored.remove(id)
+                delay(5.seconds)
+            }
+        }
+        val journey = picking(End.From)
+        journey.choosePlace(home.toPlace())
+        journey.pickPlace(End.To)
+        journey.editPlace(home)
+        journey.changeAddress()
+        journey.chooseAddress("56 MOCK LANE", mockLane)
+        journey.savePlace()
+        runCurrent()
+        journey.back()
+        val moved = Screen.Endpoints(from = Place.Named("Home", mockLane, "home"))
+        assertEquals(Screen.PickPlace(moved, End.To), journey.screen)
+
+        journey.editPlace(stored.all().single())
+        journey.removePlace()
+        runCurrent()
+        journey.back()
+        assertEquals(Screen.PickPlace(Screen.Endpoints(), End.To), journey.screen)
+    }
+
+    @Test
+    fun `places that cannot be unlocked are told from places that are not set`() = runTest(main) {
+        places = object : SavedPlaceDao by places {
+            override fun observeAll() = flow<List<SavedPlace>> { throw DatabaseLockedException(Exception()) }
+        }
+        val state = picking(End.To).state.value
+
+        assertTrue(state.savedPlacesLocked)
+        assertNull(state.savedPlaces)
     }
 }

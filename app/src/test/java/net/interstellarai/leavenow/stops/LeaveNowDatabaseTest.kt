@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 class LeaveNowDatabaseTest {
     /** Spelled out, not built from today's code: phones already hold databases in exactly this form. */
     @Test
-    fun `stops saved by version 1 are still readable`() {
+    fun `stops saved by version 1 are unchanged, also once a place is saved`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.openOrCreateDatabase("leave-now.db", Context.MODE_PRIVATE, null).use { version1 ->
             version1.execSQL(
@@ -37,19 +37,27 @@ class LeaveNowDatabaseTest {
             version1.version = 1
         }
 
-        val database = LeaveNowDatabase.open(context, testCipher()) { CopyWithoutEncrypting }
-        val stops = runBlocking { database.savedStops().observeAll().first() }
-        database.close()
-
-        assertEquals(
-            listOf(
-                SavedStop("a", "A", 51.5, -0.1, TransportMode.BUS, 200, 0),
-                SavedStop("b", "B", 51.5, -0.1, TransportMode.TUBE, null, 90),
-                SavedStop("c", "C", 51.5, -0.1, TransportMode.OVERGROUND, null, 0),
-                SavedStop("d", "D", 51.5, -0.1, TransportMode.ELIZABETH_LINE, null, 0),
-                SavedStop("e", "E", 51.5, -0.1, TransportMode.DLR, null, 0),
-            ),
-            stops,
+        val expected = listOf(
+            SavedStop("a", "A", 51.5, -0.1, TransportMode.BUS, 200, 0),
+            SavedStop("b", "B", 51.5, -0.1, TransportMode.TUBE, null, 90),
+            SavedStop("c", "C", 51.5, -0.1, TransportMode.OVERGROUND, null, 0),
+            SavedStop("d", "D", 51.5, -0.1, TransportMode.ELIZABETH_LINE, null, 0),
+            SavedStop("e", "E", 51.5, -0.1, TransportMode.DLR, null, 0),
         )
+        val place = SavedPlace("home", "Home", "12 EXAMPLE ROAD, Camden (London)", 51.5402, -0.1431)
+        val cipher = testCipher()
+        fun <T> withDatabase(use: suspend (LeaveNowDatabase) -> T): T {
+            val database = LeaveNowDatabase.open(context, cipher) { CopyWithoutEncrypting }
+            return runBlocking { use(database) }.also { database.close() }
+        }
+
+        withDatabase {
+            assertEquals(expected, it.savedStops().observeAll().first())
+            assertEquals(SaveResult.Saved, SavedPlaces(it.savedPlaces(), it::isEncrypted).save(place))
+        }
+        withDatabase {
+            assertEquals(expected, it.savedStops().observeAll().first())
+            assertEquals(listOf(place), it.savedPlaces().observeAll().first())
+        }
     }
 }

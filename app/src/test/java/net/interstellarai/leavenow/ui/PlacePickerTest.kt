@@ -2,6 +2,7 @@ package net.interstellarai.leavenow.ui
 
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import io.ktor.client.engine.mock.MockEngine
@@ -17,6 +18,11 @@ import net.interstellarai.leavenow.journey.Screen
 import net.interstellarai.leavenow.journey.briskSettings
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
+import net.interstellarai.leavenow.stops.FixedPlace
+import net.interstellarai.leavenow.stops.PlacesInMemory
+import net.interstellarai.leavenow.stops.SavedPlace
+import net.interstellarai.leavenow.stops.SavedPlaces
+import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.StopSearchResult
@@ -26,6 +32,8 @@ import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.respondJson
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,16 +66,79 @@ class PlacePickerTest {
         .mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }.filter { it.startsWith("Bus") }
 
     @Composable
-    private fun Picker(search: PlaceSearch) {
+    private fun Picker(search: PlaceSearch) =
+        Journey(JourneyState(screen = Screen.PickPlace(Screen.Endpoints(), End.To, "High Street", search)))
+
+    @Composable
+    private fun Journey(state: JourneyState) {
         val viewModel = JourneyViewModel(
             TflClient(MockEngine { respondJson("[]") }),
             { LocationResult.Refused },
             flowOf(briskSettings),
             flowOf(emptyList()),
+            SavedPlaces(PlacesInMemory()) { true },
             LineStatuses({ emptyMap() }),
         )
-        val picking = Screen.PickPlace(Screen.Endpoints(), End.To, "High Street", search)
-        JourneyScreen(JourneyState(screen = picking), viewModel, {}, {})
+        JourneyScreen(state, viewModel, {}, {})
+    }
+
+    private val picking = Screen.PickPlace(Screen.Endpoints(), End.To)
+    private val gym = SavedPlace("1", "Gym", "56 MOCK LANE, Lambeth (London)", 51.4613, -0.1157)
+    private val savedStop = SavedStop("490000129D", "By the park", 51.5, -0.1, TransportMode.BUS, 200, 0)
+
+    @Test
+    fun `before a search, Home and Work come first among the places, and places before stops`() {
+        val work = gym.copy(id = FixedPlace.WORK.id, name = "Work", address = "34 SAMPLE STREET")
+        val state = JourneyState(listOf(savedStop), savedPlaces = listOf(gym, work), screen = picking)
+
+        val current = string(R.string.journey_current_location)
+        assertEquals(
+            listOf(
+                current,
+                "Home",
+                string(R.string.place_not_set),
+                "Work",
+                work.address,
+                "Gym",
+                gym.address,
+                string(R.string.place_add),
+                savedStop.name,
+            ),
+            shown { Journey(state) }.keys.dropWhile { it != current }.take(9),
+        )
+    }
+
+    @Test
+    fun `when the places cannot be read the picker says so, and offers neither Home nor Work nor a new place`() {
+        val state = JourneyState(listOf(savedStop), savedPlacesLocked = true, screen = picking)
+
+        val texts = shown { Journey(state) }.keys
+
+        assertTrue("$texts", texts.containsAll(listOf(string(R.string.places_locked), savedStop.name)))
+        assertEquals(emptySet<String>(), texts intersect setOf("Home", "Work", string(R.string.place_add)))
+    }
+
+    @Test
+    fun `Home and Work cannot be renamed, unlike another place`() {
+        fun canBeRenamed(place: SavedPlace) =
+            shown.nodes { Journey(JourneyState(screen = Screen.EditPlace(picking, place, isSaved = true))) }
+                .any { SemanticsActions.SetText in it.config }
+
+        assertTrue(canBeRenamed(gym))
+        for (fixed in FixedPlace.entries) {
+            assertFalse(fixed.title, canBeRenamed(gym.copy(id = fixed.id, name = fixed.title)))
+        }
+    }
+
+    @Test
+    fun `a long list does not hide why the place was not saved, also with large text`() {
+        val reason = string(R.string.place_not_encrypted)
+        val results = PlaceSearch(Lookup.Found(List(50) { stop.copy(name = "Stop $it") }), Lookup.Found(emptyList()))
+        val screen = Screen.FindAddress(picking, FixedPlace.HOME, "High Street", results, isRefused = true)
+
+        val node = shown(fontScale = 2f) { Journey(JourneyState(screen = screen)) }.getValue(reason)
+
+        assertEquals(node.size.height.toFloat(), node.boundsInRoot.height)
     }
 
     @Test

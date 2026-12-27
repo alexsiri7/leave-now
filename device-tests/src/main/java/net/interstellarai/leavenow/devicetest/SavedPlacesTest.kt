@@ -7,12 +7,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.RuleChain
+import org.junit.rules.Timeout
 
 /** One test for each scenario of `openspec/specs/saved-places/spec.md`, by its name. */
 class SavedPlacesTest {
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(ExpectedToFailRule()).around(Phone.timeLimit())
+    val timeLimit: Timeout = Phone.timeLimit()
 
     private val phone = Phone()
     private val planner = JourneyPlanner(phone)
@@ -35,7 +35,6 @@ class SavedPlacesTest {
     }
 
     @Test
-    @ExpectedToFail("#99")
     fun settingHome() {
         planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
         reopenPlanner()
@@ -47,7 +46,6 @@ class SavedPlacesTest {
     }
 
     @Test
-    @ExpectedToFail("#99")
     fun anotherPlace() {
         planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
         planner.setPlaceAsEnd("Work", Address.SAMPLE_STREET)
@@ -60,7 +58,6 @@ class SavedPlacesTest {
     }
 
     @Test
-    @ExpectedToFail("#99")
     fun aNameThatIsTaken() {
         planner.pick("To")
         planner.tryToAddPlace("work", Address.MOCK_LANE)
@@ -79,7 +76,6 @@ class SavedPlacesTest {
     }
 
     @Test
-    @ExpectedToFail("#99")
     fun movingHouse() {
         planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
         planner.pick("To")
@@ -93,7 +89,6 @@ class SavedPlacesTest {
     }
 
     @Test
-    @ExpectedToFail("#99")
     fun removingAPlace() {
         planner.pick("To")
         planner.addPlace("Gym", Address.MOCK_LANE)
@@ -111,7 +106,6 @@ class SavedPlacesTest {
     }
 
     @Test
-    @ExpectedToFail("#99")
     fun fromHomeToWork() {
         planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
         planner.setPlaceAsEnd("Work", Address.SAMPLE_STREET)
@@ -128,7 +122,6 @@ class SavedPlacesTest {
     }
 
     @Test
-    @ExpectedToFail("#99")
     fun workIsNotSetYet() {
         planner.startAtCurrentLocation()
         planner.setPlaceAsEnd("Work", Address.SAMPLE_STREET)
