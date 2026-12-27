@@ -22,12 +22,11 @@ object PlannerWords {
     const val ADD_PLACE = "Add a place"
     const val CHANGE_ADDRESS = "Change address"
 
-    val plannedFor: Pattern = Pattern.compile("(Leaving|Arriving) .*")
-
     /** The description of a button. */
-    const val CHANGE_ENDS = "Change start or destination"
+    const val CHANGE_TRIP = "Change start, destination or time"
     const val CHANGE_START = "Change start"
     const val CHANGE_DESTINATION = "Change destination"
+    const val CHANGE_TIME = "Change time"
 
     fun editPlace(name: String) = "Edit $name"
 
@@ -105,11 +104,6 @@ fun Uri.toJourneyRequest(): JourneyRequest? {
     )
 }
 
-/** For stops, or for the places that a text can mean. */
-val Uri.isSearch: Boolean
-    get() = path.orEmpty().endsWith("/Search") ||
-        isForJourneys && listOf(pathSegments[2], pathSegments[4]).any { it.toPosition() == null }
-
 private val Uri.isForJourneys get() = pathSegments.firstOrNull() == "Journey"
 
 private fun String.toPosition(): Position? {
@@ -132,7 +126,7 @@ class JourneyPlanner(private val phone: Phone) {
 
     /** From the page with the ways, to the screen that chooses an end: [PlannerWords.CHANGE_START] or the other. */
     fun pick(end: String): UiObject2 {
-        phone.tapUntil(By.text(end), By.desc(PlannerWords.CHANGE_ENDS))
+        phone.tapUntil(By.text(end), By.desc(PlannerWords.CHANGE_TRIP))
         return phone.tapUntil(field, By.text(end))
     }
 
@@ -223,8 +217,12 @@ class JourneyPlanner(private val phone: Phone) {
 
     /** [choice] is [PlannerWords.LEAVE_AT] or [PlannerWords.ARRIVE_BY]. [time] is what the user enters. */
     fun chooseTime(choice: String, time: LocalDateTime) {
-        // Results only say what they were planned for until that is tapped.
-        if (!phone.shows(choice)) phone.expect(By.text(PlannerWords.plannedFor)).click()
+        // Results only say what they were planned for until the user asks to change it.
+        if (!phone.shows(choice)) {
+            val changeTime = By.text(PlannerWords.CHANGE_TIME)
+            phone.expectAfterTapping(changeTime, By.desc(PlannerWords.CHANGE_TRIP))
+            phone.tapUntil(By.text(choice), changeTime)
+        }
         enterTime(choice, time)
     }
 
