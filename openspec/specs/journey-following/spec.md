@@ -49,6 +49,16 @@ The app SHALL stay with the lines the user chose for as long as TfL still plans 
 - WHEN TfL reports the Victoria line suspended
 - THEN the app follows the way by the 73 bus
 
+### Requirement: No way left is never shown as a plan
+
+While the last successful check found no way to get there, the app SHALL say so wherever it would otherwise show or say what to take or when to leave: on its screens, in the notification and with the alarm. It MUST NOT say to leave now for the old way. The alarm SHALL still sound at the last known time for it, and say that there is no way left. When a later check finds a way again, the app SHALL follow that way and alert the user to it.
+
+#### Scenario: The alarm with no way left
+- GIVEN a followed journey for which a check found no way left, and whose alarm was last due at 18:21
+- WHEN it is 18:21 and no check has found a way since
+- THEN the alarm sounds and the app says that there is no way left
+- AND it does not say to leave
+
 ### Requirement: Changes are told in time to recover
 
 The app SHALL alert the user, with sound and vibration as the phone's settings allow, as soon as a check finds that they must take other lines, must leave at least 3 minutes earlier, will now arrive late, or have no way left to get there. The alert SHALL say what happened, what to take, the new time to leave and whether they will still arrive in time, and the other ways SHALL be one tap away. With no way left, it SHALL say that instead. A change that asks for none of these SHALL update the times without an alert.
@@ -75,7 +85,7 @@ The app SHALL alert the user, with sound and vibration as the phone's settings a
 
 ### Requirement: The alarm leaves time to get out
 
-For a followed journey the alarm SHALL sound the time to get out before the time to leave, at the alarm volume, even when the phone is silenced, locked or idle, and SHALL then count down to the time to leave. It SHALL sound once for each journey followed. When a change takes the time left from at least the time to get out to less than that, it SHALL sound at once. When the user starts to follow with less than that left, it SHALL sound at the time to leave instead. Stopping the sound SHALL NOT end the journey: the countdown, the checks and the alerts SHALL go on until the time to leave.
+For a followed journey the alarm SHALL sound and vibrate the time to get out before the time to leave, at the alarm volume, even when the phone is silenced, locked or idle, and SHALL then count down to the time to leave. It SHALL sound once for each journey followed. When a change takes the time left from at least the time to get out to less than that, it SHALL sound at once. When the user starts to follow with less than that left, it SHALL sound at the time to leave instead. Stopping the sound SHALL NOT end the journey: the countdown, the checks and the alerts SHALL go on until the time to leave.
 
 #### Scenario: Three minutes at home
 - GIVEN a followed journey with 18:24 as the time to leave and 3 minutes to get out
