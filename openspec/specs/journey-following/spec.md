@@ -22,7 +22,7 @@ The user SHALL be able to follow the selected way of a journey with one tap, whe
 
 ### Requirement: The way is checked until it is time to leave
 
-The app SHALL check the followed way again with TfL, and the status of its lines, from 2 hours before the time to leave at the latest: at least every 10 minutes, and at least every 5 minutes in the last hour. Once TfL lists live departures for the first ride, the time to leave SHALL come from the live departure that fits the way, followed as `leave-alarm` says. A failed check SHALL keep the last known plan and show how old it is.
+The app SHALL check the followed way again with TfL, and the status of its lines, from 2 hours before the time to leave at the latest: at least every 10 minutes, and at least every 5 minutes in the last hour. Once TfL lists live departures for the first ride, the time to leave SHALL come from the live departure that fits the way. The app SHALL match that departure from one refresh to the next, and refresh it as often, as `leave-alarm` says. When it is dropped, as `leave-alarm` defines that, the app SHALL check the way again and tell the user only of the changes named under "Changes are told in time to recover". A failed check SHALL keep the last known plan and show how old it is.
 
 #### Scenario: The live bus appears
 - GIVEN a followed way whose first ride is a bus planned for 18:11, and a walk time and buffer of 7 minutes
@@ -37,7 +37,7 @@ The app SHALL check the followed way again with TfL, and the status of its lines
 
 ### Requirement: The user's choice is kept while it works
 
-The app SHALL stay with the lines the user chose for as long as TfL still plans that way and it can arrive by the arrival time, even when another way has become better. When the chosen way no longer works, because a line on it is suspended or closed, TfL no longer plans it, or it would arrive late, the app SHALL move to the way that lets the user leave last and still arrive in time, or without an arrival time to the one that arrives first.
+The app SHALL stay with the lines the user chose for as long as TfL still plans that way and it can arrive by the arrival time, even when another way has become better. When the chosen way no longer works, because a line on it is suspended or closed, TfL no longer plans it, or it would arrive late, the app SHALL move to the way that lets the user leave last and still arrive in time, or without an arrival time to the one that arrives first. When a check finds no way at all, the app SHALL keep the last known plan and go on checking.
 
 #### Scenario: Another way becomes faster
 - GIVEN the user follows a way by bus that arrives in time
@@ -51,7 +51,7 @@ The app SHALL stay with the lines the user chose for as long as TfL still plans 
 
 ### Requirement: Changes are told in time to recover
 
-The app SHALL alert the user, with sound and vibration as the phone's settings allow, as soon as a check finds that they must take other lines, must leave at least 3 minutes earlier, or will now arrive late. The alert SHALL say what happened, what to take, the new time to leave and whether they will still arrive in time, and the other ways SHALL be one tap away. A change that asks for none of these SHALL update the times without an alert.
+The app SHALL alert the user, with sound and vibration as the phone's settings allow, as soon as a check finds that they must take other lines, must leave at least 3 minutes earlier, will now arrive late, or have no way left to get there. The alert SHALL say what happened, what to take, the new time to leave and whether they will still arrive in time, and the other ways SHALL be one tap away. With no way left, it SHALL say that instead. A change that asks for none of these SHALL update the times without an alert.
 
 #### Scenario: Tube to bus
 - GIVEN it is 17:32 and the user follows the Victoria line with 18:24 as the time to leave, to arrive by 19:00
@@ -68,9 +68,14 @@ The app SHALL alert the user, with sound and vibration as the phone's settings a
 - WHEN no way arrives by 19:00 any more and the fastest arrives at 19:08 by leaving now
 - THEN the user is alerted to leave now, by that way, and that they will be 8 minutes late
 
+#### Scenario: No way left
+- GIVEN the user follows a way by the Victoria line
+- WHEN a check finds the line suspended and no other way to get there
+- THEN the user is alerted at once that there is no way left
+
 ### Requirement: The alarm leaves time to get out
 
-For a followed journey the alarm SHALL sound the time to get out before the time to leave, at the alarm volume, even when the phone is silenced, locked or idle, and SHALL then count down to the time to leave. It SHALL sound once for each journey followed. When a change leaves less than the time to get out, it SHALL sound at once. When the user starts to follow with less than that left, it SHALL sound at the time to leave instead.
+For a followed journey the alarm SHALL sound the time to get out before the time to leave, at the alarm volume, even when the phone is silenced, locked or idle, and SHALL then count down to the time to leave. It SHALL sound once for each journey followed. When a change takes the time left from at least the time to get out to less than that, it SHALL sound at once. When the user starts to follow with less than that left, it SHALL sound at the time to leave instead.
 
 #### Scenario: Three minutes at home
 - GIVEN a followed journey with 18:24 as the time to leave and 3 minutes to get out
