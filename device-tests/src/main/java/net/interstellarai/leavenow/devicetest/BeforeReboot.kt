@@ -4,7 +4,6 @@ import androidx.test.uiautomator.By
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.RuleChain
 import java.time.LocalDateTime
 
 /**
@@ -13,7 +12,7 @@ import java.time.LocalDateTime
  */
 class BeforeReboot {
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(ExpectedToFailRule()).around(Phone.timeLimit())
+    val timeLimit = Phone.timeLimit()
 
     private val phone = Phone()
 
@@ -26,7 +25,6 @@ class BeforeReboot {
 
     /** "Phone restarted" of `openspec/specs/journey-following/spec.md`. */
     @Test
-    @ExpectedToFail("#116")
     fun followJourney() {
         phone.allowLocation()
         phone.setPosition(Position(51.4975, -0.1040))

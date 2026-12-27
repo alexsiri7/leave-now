@@ -25,7 +25,7 @@ class AlarmNotificationsTest {
     private val fresh = Countdown(6, "73", "Victoria", 11, predictionAge = null, mayBeLate = false)
 
     private fun shown(countdown: Countdown, vararg keys: String): String {
-        val extras = AlarmNotifications(app).countdown(countdown).extras
+        val extras = AlarmNotifications(app).countdown(countdown.notice(app.resources)).extras
         return keys.joinToString { extras.getCharSequence(it)?.toString().orEmpty() }
     }
 

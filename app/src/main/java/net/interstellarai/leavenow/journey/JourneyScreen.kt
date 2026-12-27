@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -62,6 +63,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.alarm.Alarm
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.TRAFALGAR_SQUARE
@@ -78,10 +80,8 @@ import net.interstellarai.leavenow.stops.SearchField
 import net.interstellarai.leavenow.stops.StopRow
 import net.interstellarai.leavenow.stops.Title
 import net.interstellarai.leavenow.stops.TitleWithBack
-import net.interstellarai.leavenow.stops.clockTime
 import net.interstellarai.leavenow.stops.fixed
 import net.interstellarai.leavenow.stops.label
-import net.interstellarai.leavenow.stops.weekdayAndDate
 import net.interstellarai.leavenow.stops.whyNoTime
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
@@ -99,6 +99,9 @@ import net.interstellarai.leavenow.ui.MapPanel
 import net.interstellarai.leavenow.ui.MapPill
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.SideBySide
+import net.interstellarai.leavenow.ui.clockTime
+import net.interstellarai.leavenow.ui.dayUnlessToday
+import net.interstellarai.leavenow.ui.leaveAtText
 import net.interstellarai.leavenow.ui.mapBehindPanel
 import java.time.ZoneId
 import kotlin.math.abs
@@ -107,7 +110,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlin.time.toJavaInstant
 
 @Composable
 fun JourneyScreen(
@@ -115,7 +117,7 @@ fun JourneyScreen(
     viewModel: JourneyViewModel,
     onOpenStops: () -> Unit,
     onOpenSettings: () -> Unit,
-    onStartAlarm: (AlarmSession) -> Unit,
+    onStartAlarm: (Alarm) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hasSearch = (state.screen as? Screen.Searching)?.let { it.query.isNotEmpty() || it.search != null } == true
@@ -128,8 +130,7 @@ fun JourneyScreen(
             is Screen.PickPlace -> PickPlace(screen, state, viewModel, onOpenSettings)
             is Screen.FindAddress -> FindAddress(screen, viewModel)
             is Screen.EditPlace -> EditPlace(screen, viewModel)
-            is Screen.Results ->
-                Results(screen, state.options(screen), state.status, viewModel, onOpenSettings, onStartAlarm)
+            is Screen.Results -> Results(screen, state, viewModel, onOpenSettings, onStartAlarm)
         }
     }
 }
@@ -537,12 +538,14 @@ private fun SearchStatus(search: PlaceSearch) {
 @Composable
 private fun Results(
     screen: Screen.Results,
-    options: List<JourneyOption>,
-    status: PlanningStatus?,
+    state: JourneyState,
     viewModel: JourneyViewModel,
     onOpenSettings: () -> Unit,
-    onStartAlarm: (AlarmSession) -> Unit,
+    onStartAlarm: (Alarm) -> Unit,
 ) {
+    val options = remember(state, screen) { state.options(screen) }
+    val selected = options.getOrNull(screen.selected)
+    val status = state.status
     var now by remember { mutableStateOf(Clock.System.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(screen.plannedAt, lifecycle) {
@@ -564,9 +567,9 @@ private fun Results(
     }
     val keyboard = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(-mapBehindPanel)) {
-        JourneyMap(screen, options.getOrNull(screen.selected), destination, viewModel, Modifier.weight(3f))
-        MapPanel(Modifier.weight(4f)) {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        JourneyMap(screen, selected, destination, viewModel, Modifier.weight(3f))
+        MapPanel(Modifier.weight(5f)) {
+            LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Column {
                         FlowRow(
@@ -602,6 +605,14 @@ private fun Results(
                     )
                 }
             }
+            val timeToGetOut = timeToGetOut(screen.trip.from, state.savedPlaces)
+            fun toFollow(at: Instant) = selected?.toFollow(destination, timeToGetOut, screen.plannedFor, at)
+            if (toFollow(now) != null) {
+                Button(
+                    { toFollow(Clock.System.now())?.let(onStartAlarm) },
+                    Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.journey_tell_me)) }
+            }
         }
     }
 }
@@ -613,19 +624,8 @@ private fun plannedFor(time: ChosenTime?, now: Instant): String {
         ChosenTime.Kind.LeaveAt -> R.string.journey_leaving_at
         ChosenTime.Kind.ArriveBy -> R.string.journey_arriving_by
     }
-    val day = dayUnlessToday(time.instant, now) ?: stringResource(R.string.journey_today)
+    val day = LocalContext.current.dayUnlessToday(time.instant, now) ?: stringResource(R.string.journey_today)
     return stringResource(text, clockTime(time.instant, london), day)
-}
-
-/** In London. Null for today. */
-@Composable
-private fun dayUnlessToday(time: Instant, now: Instant): String? {
-    val today = now.toJavaInstant().atZone(london).toLocalDate()
-    return when (time.toJavaInstant().atZone(london).toLocalDate()) {
-        today -> null
-        today.plusDays(1) -> stringResource(R.string.journey_tomorrow)
-        else -> weekdayAndDate(time, london)
-    }
 }
 
 /** Null when the app does not look up live departures for the first ride. */
@@ -729,7 +729,11 @@ internal fun OptionCard(
             } else {
                 // Not side by side, where a day and a time would not fit.
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TimeToLeave(option.leaveAt, now)
+                    Text(
+                        LocalContext.current.leaveAtText(option.leaveAt, now),
+                        color = colors.primary,
+                        style = MaterialTheme.typography.titleLarge,
+                    )
                     Marks(option.marks(chosen, now), chosen)
                     Times(option, zone)
                 }
@@ -760,22 +764,6 @@ private fun WhenToLeave(option: JourneyOption, now: Instant) {
         },
         color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
         style = if (problem != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-    )
-}
-
-/** By the clock in London, with the day unless it is today. */
-@Composable
-private fun TimeToLeave(leaveAt: Instant, now: Instant) {
-    val time = clockTime(leaveAt, london)
-    val day = dayUnlessToday(leaveAt, now)
-    Text(
-        if (day == null) {
-            stringResource(R.string.alarm_leave_at, time)
-        } else {
-            stringResource(R.string.journey_leave_on_day, day, time)
-        },
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.titleLarge,
     )
 }
 

@@ -83,6 +83,9 @@
     <string name="alarm_stop">Stop</string>
     <string name="alarm_stop_alarm">Stop alarm</string>
     <string name="alarm_open">Open the alarm</string>
+    <string name="alarm_stop_following">Stop following</string>
+    <string name="alarm_done">Done</string>
+    <string name="alarm_at">Alarm at %s</string>
     <string name="alarm_leave_at">Leave at %s</string>
     <string name="alarm_minutes_unit">min</string>
     <string name="alarm_under_a_minute">&lt;1</string>
@@ -109,6 +112,11 @@
     <string name="alarm_channel_countdown">Countdown</string>
     <string name="alarm_channel_alarm">Time to leave</string>
     <string name="alarm_not_set">That alarm is not set</string>
+    <string name="alarm_replace_title">Replace it?</string>
+    <string name="alarm_replaces_journey">You already follow a journey. Only one journey or alarm can be active.</string>
+    <string name="alarm_replaces_alarm">An alarm is already set. Only one journey or alarm can be active.</string>
+    <string name="alarm_replace">Replace</string>
+    <string name="alarm_time_to_leave_passed">The time to leave has passed. Plan again.</string>
     <string name="alarm_not_stored">This phone could not store the alarm. Try again.</string>
     <string name="alarm_departure_gone">That departure has already gone.</string>
     <string name="alarm_not_allowed">Alarms are not allowed</string>
@@ -137,6 +145,7 @@
     <string name="journey_arriving_by">Arriving by %1$s %2$s</string>
     <string name="journey_today">today</string>
     <string name="journey_tomorrow">tomorrow</string>
+    <string name="journey_tell_me">Tell me when to leave</string>
     <string name="journey_plan_again">Plan again</string>
     <string name="journey_current_location">Current location</string>
     <string name="journey_search_label">Stop, station, address or place</string>

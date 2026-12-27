@@ -10,11 +10,10 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** One alarm, from start to finish. Serialisable, so that it can outlive the app's process. */
+/** One alarm for a departure, from start to finish. Serialisable, so that it can outlive the app's process. */
 @Serializable
 data class AlarmSession(
-    /** Tells this alarm from any other. */
-    val startedAt: Instant,
+    override val startedAt: Instant,
     val naptanId: String,
     val mode: TransportMode,
     /** As TfL last predicted it. */
@@ -24,7 +23,7 @@ data class AlarmSession(
     val state: State = State.Monitoring(),
     /** True from a failed refresh until one succeeds. */
     val lastRefreshFailed: Boolean = false,
-) {
+) : Alarm {
     @Serializable
     data class Sighting(val departure: Departure, val readAt: Instant)
 
@@ -51,6 +50,10 @@ data class AlarmSession(
 
     val isActive get() = state !is State.Triggered
 
+    override val soundsAt: Instant? get() = leaveAt.takeIf { isActive }
+
+    override val isSounding get() = !isActive
+
     /** Also once triggered. */
     val drop: State.Dropped?
         get() = when (state) {
@@ -69,8 +72,10 @@ data class AlarmSession(
     /** Whether the user should be told how old the prediction is. */
     fun isStale(now: Instant): Boolean = lastRefreshFailed || predictionAge(now) > FRESH_FOR
 
+    override fun start(now: Instant): AlarmSession? = if (isOver(now)) null else tick(now)
+
     /** Whether there is no longer any point in leaving for the departure. */
-    fun isGone(now: Instant): Boolean = now - followed.departure.time > 1.minutes
+    override fun isOver(now: Instant): Boolean = now - followed.departure.time > 1.minutes
 
     fun refreshInterval(now: Instant): Duration {
         val leaveIn = leaveIn(now)
@@ -82,7 +87,7 @@ data class AlarmSession(
     }
 
     /** Call when [leaveIn] may have reached zero. Triggers once, unless [followNext] then moves the alarm. */
-    fun tick(now: Instant): AlarmSession =
+    override fun tick(now: Instant): AlarmSession =
         if (isActive && leaveIn(now) <= Duration.ZERO) copy(state = State.Triggered(drop)) else this
 
     /** [departures] is TfL's whole answer for the stop. */

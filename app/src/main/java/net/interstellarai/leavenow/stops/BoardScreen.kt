@@ -1,6 +1,5 @@
 package net.interstellarai.leavenow.stops
 
-import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -42,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -74,12 +72,11 @@ import net.interstellarai.leavenow.ui.LineStatusNotices
 import net.interstellarai.leavenow.ui.MapPanel
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.SideBySide
+import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.mapBehindPanel
 import net.interstellarai.leavenow.ui.mapButtonSize
 import net.interstellarai.leavenow.ui.modeColour
 import net.interstellarai.leavenow.walk.wholeMinutes
-import java.time.ZoneId
-import java.util.Formatter
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -404,22 +401,3 @@ private fun MutedLabel(@StringRes text: Int) = Text(
 
 @Composable
 private fun scheduled(time: Instant) = stringResource(R.string.board_scheduled, clockTime(time))
-
-/** In the phone's time zone when [zone] is null. */
-@Composable
-internal fun clockTime(time: Instant, zone: ZoneId? = null): String =
-    formatted(time, zone, DateUtils.FORMAT_SHOW_TIME)
-
-/** Such as `Mon, Jan 4`, in the user's language. */
-@Composable
-internal fun weekdayAndDate(time: Instant, zone: ZoneId): String = formatted(
-    time,
-    zone,
-    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL,
-)
-
-@Composable
-private fun formatted(time: Instant, zone: ZoneId?, flags: Int): String {
-    val millis = time.toEpochMilliseconds()
-    return DateUtils.formatDateRange(LocalContext.current, Formatter(), millis, millis, flags, zone?.id).toString()
-}

@@ -9,6 +9,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.flow.first
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.Alarms
+import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.SystemAlarm
 import net.interstellarai.leavenow.location.CurrentLocation
 import net.interstellarai.leavenow.location.LocationResult
@@ -30,7 +31,7 @@ import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.update.AppUpdate
 
-/** After a restart, only the alarm can be read until the user unlocks the phone. */
+/** After a restart, only an alarm or a followed journey can be read until the user unlocks the phone. */
 open class LeaveNowApplication : Application() {
     val database by lazy { LeaveNowDatabase.open(this) }
     val savedPlaces by lazy { SavedPlaces(database.savedPlaces(), database::isEncrypted) }
@@ -47,8 +48,12 @@ open class LeaveNowApplication : Application() {
     val alarms by lazy {
         // Out of device-protected storage, so that an alarm does not wait for the phone to be unlocked.
         val directory = { createDeviceProtectedStorageContext().noBackupFilesDir }
-        val store = EncryptedFile("alarm", AlarmSession.serializer(), directory, alarmCipher())
-        Alarms(store, SystemAlarm(this)::set)
+        val cipher = alarmCipher()
+        Alarms(
+            EncryptedFile("alarm", AlarmSession.serializer(), directory, cipher),
+            EncryptedFile("followed_journey", FollowedJourney.serializer(), directory, cipher),
+            SystemAlarm(this)::set,
+        )
     }
 
     val walkRecording by lazy {

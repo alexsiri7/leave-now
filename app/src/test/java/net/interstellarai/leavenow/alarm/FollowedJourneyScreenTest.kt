@@ -1,0 +1,116 @@
+package net.interstellarai.leavenow.alarm
+
+import android.app.Application
+import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.alarm.FollowedJourney.Sound
+import net.interstellarai.leavenow.tfl.london
+import net.interstellarai.leavenow.ui.ShownTexts
+import net.interstellarai.leavenow.ui.clockTime
+import net.interstellarai.leavenow.ui.press
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, qualifiers = "w360dp-h800dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class FollowedJourneyScreenTest {
+    @get:Rule
+    val shown = ShownTexts()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val now = Clock.System.now()
+    private val app get() = RuntimeEnvironment.getApplication()
+    private val stop = app.getString(R.string.alarm_stop_alarm)
+    private val stopFollowing = app.getString(R.string.alarm_stop_following)
+    private val done = app.getString(R.string.alarm_done)
+
+    private fun texts(journey: FollowedJourney, mayBeLate: Boolean = false): Set<String> =
+        shown { FollowedJourneyScreen(journey, mayBeLate, {}, {}, {}) }.keys
+
+    @Test
+    fun `the button stops the sound and keeps the journey, and then stops following it`() {
+        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
+        val alarm = AlarmViewModel(alarms, { emptySet() }, {})
+        fun press(button: String) {
+            val journey = alarms.current.value as FollowedJourney
+            shown { FollowedJourneyScreen(journey, alarm) }.getValue(button).press()
+        }
+        alarm.start(journeyLeavingIn(3.minutes, now))
+
+        press(stop)
+        assertEquals(Sound.Stopped, (alarms.current.value as FollowedJourney).sound)
+        press(stopFollowing)
+        assertNull(alarms.current.value)
+    }
+
+    private fun assertShows(texts: Set<String>, vararg expected: String) =
+        assertTrue("$texts", texts.containsAll(expected.toList()))
+
+    private fun assertOneButton(label: String, texts: Set<String>) =
+        assertEquals(listOf(label), listOf(stop, stopFollowing, done).filter { it in texts })
+
+    @Test
+    fun `hours ahead, it says by the clock when to leave, and for where, without a countdown`() {
+        val journey = journeyLeavingIn(129.minutes, now).start(now)!!
+        val texts = texts(journey)
+
+        val leaveAt = app.clockTime(journey.leaveAt, london)
+        assertTrue("$texts", texts.any { it.startsWith("Leave ") && it.endsWith("at $leaveAt") })
+        assertTrue("$texts", texts.none { it.startsWith("Leave in") })
+        assertShows(texts, "Work", "73", "Alarm at ${app.clockTime(journey.leaveAt - 3.minutes, london)}")
+        assertShows(texts, "Planned arrival ${app.clockTime(journey.arrivesAt, london)}")
+        assertOneButton(stopFollowing, texts)
+    }
+
+    @Test
+    fun `within an hour it counts down`() {
+        val texts = texts(journeyLeavingIn(59.minutes + 30.seconds, now).start(now)!!)
+
+        assertShows(texts, "Leave in 60 min", "Work")
+        assertOneButton(stopFollowing, texts)
+    }
+
+    @Test
+    fun `while the alarm sounds before the time to leave, it still counts down, and its button stops the sound`() {
+        val texts = texts(journeyLeavingIn(2.minutes + 30.seconds, now).copy(sound = Sound.Sounding))
+
+        assertShows(texts, "Leave in 3 min")
+        assertOneButton(stop, texts)
+    }
+
+    @Test
+    fun `from the time to leave it says to leave now, with one button that ends it`() {
+        for ((sound, button) in listOf(Sound.Sounding to stop, Sound.Stopped to done, Sound.Unanswered to done)) {
+            val texts = texts(journeyLeavingIn(7.minutes, now - 8.minutes).copy(sound = sound))
+            assertShows(texts, app.getString(R.string.alarm_leave_now), "Work")
+            assertOneButton(button, texts)
+        }
+    }
+
+    @Test
+    fun `an alarm that may be late says why, with the way to allow it`() = assertShows(
+        texts(journeyLeavingIn(40.minutes, now).start(now)!!, mayBeLate = true),
+        app.getString(R.string.alarm_needs_exact_alarms),
+        app.getString(R.string.alarm_open_exact_alarm_settings),
+    )
+
+    @Test
+    fun `the way back to the journey says when to leave, by what and for where`() {
+        val journey = journeyLeavingIn(40.minutes, now).start(now)!!
+        assertEquals(setOf("Leave in 40 min", "Work", "73"), shown { AlarmBar(journey, mayBeLate = false) {} }.keys)
+    }
+}

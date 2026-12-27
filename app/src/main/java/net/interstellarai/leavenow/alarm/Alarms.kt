@@ -19,19 +19,20 @@ import kotlin.time.Instant
  * tracking and Android's alarm only [tick] it, so whichever comes first triggers it and the other changes nothing.
  */
 class Alarms(
-    private val store: EncryptedFile<AlarmSession>,
+    private val sessions: EncryptedFile<AlarmSession>,
+    private val journeys: EncryptedFile<FollowedJourney>,
     /** Replaces the time at which Android wakes the app; null for none. Returns false if Android refuses. */
     private val setSystemAlarm: (Instant?) -> Boolean,
     private val now: () -> Instant = Clock.System::now,
 ) {
     private val mutex = Mutex()
-    private val mutableSession = MutableStateFlow<AlarmSession?>(null)
+    private val mutableCurrent = MutableStateFlow<Alarm?>(null)
     private val mutableMayBeLate = MutableStateFlow(false)
-    private val mutableIsSet = MutableStateFlow(store.exists())
+    private val mutableIsSet = MutableStateFlow(isStored)
     private var restored = false
 
     /** Null when there is no alarm, or [restore] has not read it yet. */
-    val session: StateFlow<AlarmSession?> = mutableSession.asStateFlow()
+    val current: StateFlow<Alarm?> = mutableCurrent.asStateFlow()
 
     /** True while Android refuses to wake the app for the alarm, so only a process that keeps running can sound it. */
     val mayBeLate: StateFlow<Boolean> = mutableMayBeLate.asStateFlow()
@@ -39,21 +40,25 @@ class Alarms(
     /** Whether there is an alarm, including one that [restore] has not read yet. */
     val isSet: StateFlow<Boolean> = mutableIsSet.asStateFlow()
 
-    val isStored: Boolean get() = store.exists()
+    val isStored: Boolean get() = sessions.exists() || journeys.exists()
+
+    /** Whether the alarm is for a followed journey, including one that [restore] has not read yet. */
+    val followsJourney: Boolean get() = journeys.exists()
 
     /**
-     * Takes up the alarm of an earlier process, once in each process. If its departure has already gone, it is
-     * cleared and returned instead.
+     * Takes up the alarm of an earlier process, once in each process. If it is already over, it is cleared and
+     * returned instead.
      *
      * @throws StorageException when it cannot be read now. Call again to retry.
      */
-    suspend fun restore(): AlarmSession? = changing {
+    suspend fun restore(): Alarm? = changing {
         if (restored) return@changing null
-        val stored = store.read()
+        // Both are there if the process died while one replaced the other.
+        val stored = listOfNotNull(sessions.read(), journeys.read()).maxByOrNull { it.startedAt }
         restored = true
         when {
             stored == null -> null
-            stored.isGone(now()) -> stored.also { clear() }
+            stored.isOver(now()) -> stored.also { clear() }
             else -> {
                 update(stored.tick(now()))
                 null
@@ -62,36 +67,54 @@ class Alarms(
     }
 
     /**
-     * Replaces any alarm there was. Returns false, and changes nothing, if the departure has already gone.
+     * Replaces any alarm there was. Returns false, and changes nothing, if it is too late for it.
      *
      * @throws StorageException when it could not be stored, in which case nothing has changed.
      */
-    suspend fun start(session: AlarmSession): Boolean = changing {
-        if (session.isGone(now())) return@changing false
-        val started = session.tick(now())
-        store.write(started)
+    suspend fun start(alarm: Alarm): Boolean = changing {
+        val started = alarm.start(now()) ?: return@changing false
+        store(started)
         restored = true
         publish(started)
         true
     }
 
+    private val session get() = current.value as? AlarmSession
+
     /** Does nothing unless [startedAt] is still that of the alarm, so a late answer cannot move a newer one. */
     suspend fun refreshed(startedAt: Instant, departures: List<Departure>) = changing {
-        session.value?.takeIf { it.startedAt == startedAt }?.let { update(it.refreshed(departures, now())) }
+        session?.takeIf { it.startedAt == startedAt }?.let { update(it.refreshed(departures, now())) }
     }
 
     /** As [refreshed], when no answer came. */
     suspend fun refreshFailed(startedAt: Instant) = changing {
-        session.value?.takeIf { it.startedAt == startedAt }?.let { update(it.refreshFailed(now())) }
+        session?.takeIf { it.startedAt == startedAt }?.let { update(it.refreshFailed(now())) }
     }
 
     /** Takes the departure offered after a drop. Does nothing without one, so an outdated tap moves no alarm. */
     suspend fun followNext() = changing {
-        session.value?.followNext(now())?.let { update(it) }
+        session?.followNext(now())?.let { update(it) }
+    }
+
+    private val journey get() = current.value as? FollowedJourney
+
+    /** Stops the sound of a followed journey, which goes on until the time to leave. */
+    suspend fun silence() = changing {
+        journey?.let { journey -> journey.silenced(now())?.let { update(it) } ?: clear() }
+    }
+
+    /** As [silence], when nobody has done so for long enough. */
+    suspend fun soundTimedOut() = changing {
+        journey?.let { update(it.unanswered()) }
+    }
+
+    /** Ends a followed journey that the user has not ended. An alarm for a departure ends when its sound does. */
+    suspend fun endIfOver() = changing {
+        if (journey?.isOver(now()) == true) clear()
     }
 
     suspend fun tick() = changing {
-        val current = session.value ?: return@changing
+        val current = current.value ?: return@changing
         val ticked = current.tick(now())
         when {
             ticked != current -> update(ticked)
@@ -106,23 +129,36 @@ class Alarms(
     }
 
     private suspend fun clear() {
-        store.delete()
+        sessions.delete()
+        journeys.delete()
         publish(null)
     }
 
-    private suspend fun update(session: AlarmSession) {
+    /** Writes before it deletes, so that there is always one to restore. */
+    private suspend fun store(alarm: Alarm) = when (alarm) {
+        is AlarmSession -> {
+            sessions.write(alarm)
+            journeys.delete()
+        }
+        is FollowedJourney -> {
+            journeys.write(alarm)
+            sessions.delete()
+        }
+    }
+
+    private suspend fun update(alarm: Alarm) {
         try {
-            store.write(session)
+            store(alarm)
         } catch (e: StorageException) {
             Log.w("Alarms", "The stored alarm is out of date until the next change", e)
         }
-        publish(session)
+        publish(alarm)
     }
 
-    private fun publish(session: AlarmSession?) {
-        mutableMayBeLate.value = !setSystemAlarm(session?.takeIf { it.isActive }?.leaveAt)
-        mutableSession.value = session
-        mutableIsSet.value = session != null
+    private fun publish(alarm: Alarm?) {
+        mutableMayBeLate.value = !setSystemAlarm(alarm?.soundsAt)
+        mutableCurrent.value = alarm
+        mutableIsSet.value = alarm != null
     }
 
     /** One change at a time, and none left half done when the caller is cancelled. */

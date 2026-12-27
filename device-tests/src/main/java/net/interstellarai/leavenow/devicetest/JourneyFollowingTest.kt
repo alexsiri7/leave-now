@@ -3,8 +3,6 @@ package net.interstellarai.leavenow.devicetest
 import androidx.test.uiautomator.By
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -15,9 +13,9 @@ import java.time.temporal.ChronoUnit
 import java.util.regex.Pattern
 
 /**
- * One test for each scenario of `openspec/specs/journey-following/spec.md`, by its name, but for "Phone restarted",
- * which is [AfterReboot]. Also those of other specs about a followed journey: "Following ends" of
- * `on-device-data`, and "A journey later today" and "Tube to bus" of `look-and-feel`.
+ * One test for each scenario of `openspec/specs/journey-following/spec.md` that the app has yet to build, by its name.
+ * Those that it has are Robolectric tests in `:app`, but for "Phone restarted", which is [AfterReboot]. Also those of
+ * other specs about a followed journey: "Following ends" of `on-device-data`, and "Tube to bus" of `look-and-feel`.
  *
  * A scenario's clock times are as far from now here as from its own now, or closer where a test waits for them.
  */
@@ -74,14 +72,6 @@ class JourneyFollowingTest {
         trip.follow()
     }
 
-    private fun followFromHomeToWork(way: Way) {
-        planToWork(way)
-        trip.startFrom("Home")
-        waitForJourney("from Home") { it.from.isNear(Address.EXAMPLE_ROAD.position) }
-        trip.expectSelected(way)
-        trip.follow()
-    }
-
     private fun waitForJourney(what: String, isWanted: (JourneyRequest) -> Boolean) =
         phone.expect("a request for a journey $what") { planner.requests().find(isWanted) }
 
@@ -105,36 +95,6 @@ class JourneyFollowingTest {
         expectCheck()
         Thread.sleep(CHANGE_SHOWN_MILLIS)
         assertEquals("Alerts", emptyList<String>(), phone.alerts)
-    }
-
-    @Test
-    @ExpectedToFail("#116")
-    fun hoursAhead() {
-        openWithWork()
-        // The user's choice and not the app's, so that this also shows which way is followed.
-        val best = Way("victoria", leaveAt = inMinutes(139), arriveAt = inMinutes(160))
-        val chosen = Way("73", leaveAt = inMinutes(129), arriveAt = inMinutes(155))
-        planToWork(best, chosen, arriveBy = inMinutes(165))
-        trip.expectSelected(best)
-        trip.select(chosen)
-        trip.expectSelected(chosen)
-        trip.follow()
-
-        trip.expectFollowed(chosen.leaveAt!!)
-    }
-
-    /** That checking stops too is in [followingEnds]. */
-    @Test
-    @ExpectedToFail("#116")
-    fun cancelling() {
-        openWithWork()
-        val leaveAt = now().plusSeconds(180)
-        followToWork(Way("73", leaveAt, arriveAt = inMinutes(40)))
-        cancelFromNotification()
-
-        Thread.sleep(Duration.between(now(), leaveAt.plusSeconds(30)).toMillis().coerceAtLeast(0))
-        assertFalse("An alarm sounds", phone.soundsAnAlarm)
-        assertFalse("An alarm is set", phone.systemAlarmIsSet)
     }
 
     private fun cancelFromNotification() {
@@ -252,28 +212,6 @@ class JourneyFollowingTest {
     }
 
     @Test
-    @ExpectedToFail("#116")
-    fun threeMinutesAtHome() {
-        openWithHomeAndWork()
-        // Long enough to follow it before the alarm is due.
-        val leaveAt = now().plusMinutes(7)
-        followFromHomeToWork(Way("73", leaveAt, arriveAt = inMinutes(40)))
-
-        phone.assertSoundsAt(leaveAt.minusMinutes(3))
-        trip.expectFollowed(leaveAt)
-    }
-
-    @Test
-    @ExpectedToFail("#116")
-    fun alreadyNearlyTime() {
-        openWithHomeAndWork()
-        val leaveAt = now().plusSeconds(175)
-        followFromHomeToWork(Way("73", leaveAt, arriveAt = inMinutes(40)))
-
-        phone.assertSoundsAt(leaveAt)
-    }
-
-    @Test
     @ExpectedToFail("#117")
     fun atAParty() {
         trip.open()
@@ -337,18 +275,6 @@ class JourneyFollowingTest {
     }
 
     @Test
-    @ExpectedToFail("#116")
-    fun processKilled() {
-        openWithWork()
-        val leaveAt = now().plusMinutes(13)
-        followToWork(Way("73", leaveAt, arriveAt = inMinutes(50)))
-        phone.goHome()
-        phone.killApp()
-
-        phone.assertSoundsAt(leaveAt.minusMinutes(10))
-    }
-
-    @Test
     @ExpectedToFail("#120")
     fun movedSince() {
         openWithWork()
@@ -382,21 +308,6 @@ class JourneyFollowingTest {
         Thread.sleep(CHECKED_WITHIN_MILLIS)
         val sent = planner.requests().drop(before).filter { it.to.isNear(Address.EXAMPLE_ROAD.position) }
         assertEquals("Requests with Home", emptyList<Any>(), sent)
-    }
-
-    /** `look-and-feel`. */
-    @Test
-    @ExpectedToFail("#116")
-    fun aJourneyLaterToday() {
-        openWithWork()
-        val leaveAt = inMinutes(129)
-        followToWork(Way("73", leaveAt, arriveAt = inMinutes(160)))
-        phone.goHome()
-        phone.openApp()
-
-        phone.expectWords(containing("leave", at = leaveAt))
-        phone.expectWords(containing("Work"))
-        assertFalse("The journey leaves room for the first screen", phone.shows(TripWords.GET_TO))
     }
 
     /** "Tube to bus" of `look-and-feel`. */
