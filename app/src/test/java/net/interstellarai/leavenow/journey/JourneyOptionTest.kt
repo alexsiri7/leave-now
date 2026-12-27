@@ -603,16 +603,17 @@ class JourneyOptionTest {
             way("18:30", "19:10", "leaves last of all"),
             way("18:04", "18:55", "leaves earlier"),
             way("18:20", "19:05", "less late"),
+            way("17:50", "18:40", "first to arrive"),
             way("18:24", "18:50", "best"),
         )
 
         assertEquals(
-            listOf("best", "leaves earlier", "less late", "leaves last of all"),
+            listOf("best", "leaves earlier", "first to arrive", "less late", "leaves last of all"),
             ways.linesAt(arriveBy("19:00"), now = "17:00"),
         )
         // None in time can be made any more.
         assertEquals(
-            listOf("leaves last of all", "best", "leaves earlier", "less late"),
+            listOf("leaves last of all", "best", "leaves earlier", "first to arrive", "less late"),
             ways.linesAt(arriveBy("19:00"), now = "18:25"),
         )
     }

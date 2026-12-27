@@ -189,11 +189,12 @@ class ChooseWayOnScreenTest {
     fun `the best for an arrival time - the last to leave of those in time is first and selected`() {
         val best = Way("tube", "victoria", "18:24", "18:50")
         val other = Way("bus", "73", "18:04", "18:55")
+        val firstToArrive = Way("bus", "24", "17:50", "18:40")
         // The last to leave of all, and TfL's first.
         val late = Way("tube", "jubilee", "18:29", "19:05")
-        val journey = planned(ChosenTime.Kind.ArriveBy, "19:00", ranked(late, other, best))
+        val journey = planned(ChosenTime.Kind.ArriveBy, "19:00", ranked(late, firstToArrive, other, best))
 
-        assertWays(nodes(journey).cards(), best, other, late, selected = best)
+        assertWays(nodes(journey).cards(), best, other, firstToArrive, late, selected = best)
     }
 
     @Test
