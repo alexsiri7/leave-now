@@ -53,7 +53,7 @@ fun journeyLeavingIn(leaveIn: Duration, startedAt: Instant = alarmStart, timeToG
         "Work",
         leaveAt = startedAt + leaveIn,
         arrivesAt = startedAt + leaveIn + 30.minutes,
-        timeToGetOutSeconds = timeToGetOut.inWholeSeconds.toInt(),
+        alarmAt = startedAt + leaveIn - timeToGetOut,
         walkSeconds = 240,
         rides = listOf(FollowedJourney.Ride("73", TransportMode.BUS)),
     )

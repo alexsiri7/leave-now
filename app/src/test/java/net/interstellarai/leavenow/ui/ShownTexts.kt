@@ -19,9 +19,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import java.time.Duration
 
-/** Shows content in an activity of its own, which it closes after the test. */
+/** Shows content in an activity of its own, or an activity of the app, which it closes after the test. */
 class ShownTexts : ExternalResource() {
-    private var activity: ActivityController<ComponentActivity>? = null
+    private var activity: ActivityController<out ComponentActivity>? = null
 
     override fun after() {
         activity?.close()
@@ -35,9 +35,7 @@ class ShownTexts : ExternalResource() {
 
     /** The texts on the screen, by what they say. */
     operator fun invoke(fontScale: Float = 1f, content: @Composable () -> Unit): Map<String, SemanticsNode> =
-        nodes(fontScale, content)
-            .mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.let { it.single().text to node } }
-            .toMap()
+        nodes(fontScale, content).byText()
 
     /** Everything on the screen. */
     fun nodes(fontScale: Float = 1f, content: @Composable () -> Unit): List<SemanticsNode> {
@@ -48,10 +46,31 @@ class ShownTexts : ExternalResource() {
         controller.setup()
         controller.get().setContent { LeaveNowTheme(content) }
         settle()
-        val composeView = controller.get().findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
-        return (composeView.getChildAt(0) as RootForTest).semanticsOwner
-            .getAllSemanticsNodes(mergingEnabled = false)
+        return controller.get().shownNodes()
     }
+
+    /** The texts that [opened] shows, as [invoke] gives them. */
+    fun textsOf(opened: Class<out ComponentActivity>): Map<String, SemanticsNode> {
+        activity?.close()
+        val controller = Robolectric.buildActivity(opened).also { activity = it }
+        controller.setup()
+        settle()
+        return controller.get().shownNodes().byText()
+    }
+}
+
+private fun ComponentActivity.shownNodes(): List<SemanticsNode> {
+    val composeView = findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+    return (composeView.getChildAt(0) as RootForTest).semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
+}
+
+private fun List<SemanticsNode>.byText(): Map<String, SemanticsNode> =
+    mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.let { it.single().text to node } }.toMap()
+
+/** As a tap does, on whatever around this text takes one. */
+internal fun SemanticsNode.press() {
+    generateSequence(this) { it.parent }.firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick) }.action!!()
+    shadowOf(Looper.getMainLooper()).idle()
 }
 
 internal fun SemanticsNode.linesOfText(): List<String> {

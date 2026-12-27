@@ -141,7 +141,7 @@ private fun RidePart(ride: JourneyLeg.Ride) {
     val border = if (isSystemInDarkTheme()) Modifier.border(1.dp, colors.outline, partShape) else Modifier
     Part(colours.background, border) {
         Text(
-            ride.line?.name ?: ride.summary,
+            ride.name,
             color = colours.text,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,

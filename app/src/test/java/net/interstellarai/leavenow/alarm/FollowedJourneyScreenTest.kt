@@ -6,10 +6,13 @@ import net.interstellarai.leavenow.alarm.FollowedJourney.Sound
 import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.ui.ShownTexts
 import net.interstellarai.leavenow.ui.clockTime
+import net.interstellarai.leavenow.ui.press
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -26,6 +29,9 @@ class FollowedJourneyScreenTest {
     @get:Rule
     val shown = ShownTexts()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private val now = Clock.System.now()
     private val app get() = RuntimeEnvironment.getApplication()
     private val stop = app.getString(R.string.alarm_stop_alarm)
@@ -34,6 +40,21 @@ class FollowedJourneyScreenTest {
 
     private fun texts(journey: FollowedJourney, mayBeLate: Boolean = false): Set<String> =
         shown { FollowedJourneyScreen(journey, mayBeLate, {}, {}, {}) }.keys
+
+    @Test
+    fun `the button stops the sound and keeps the journey, and then stops following it`() {
+        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
+        val alarm = AlarmViewModel(alarms, { emptySet() }, {})
+        fun press(button: String) {
+            shown { FollowedJourneyScreen(alarms.current.value as FollowedJourney, alarm) }.getValue(button).press()
+        }
+        alarm.start(journeyLeavingIn(3.minutes, now))
+
+        press(stop)
+        assertEquals(Sound.Stopped, (alarms.current.value as FollowedJourney).sound)
+        press(stopFollowing)
+        assertNull(alarms.current.value)
+    }
 
     private fun assertShows(texts: Set<String>, vararg expected: String) =
         assertTrue("$texts", texts.containsAll(expected.toList()))

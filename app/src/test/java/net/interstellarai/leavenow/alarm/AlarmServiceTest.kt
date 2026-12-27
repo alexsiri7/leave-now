@@ -381,9 +381,11 @@ class AlarmServiceTest {
         runBlocking { app.alarms.start(journeyLeavingIn(50.minutes, startedAt = Clock.System.now())) }
         val service = service(Intent())
         waitUntil { notification(AlarmNotifications.COUNTDOWN_ID) != null }
-        passes(seconds = 5)
+        // Longer than the lock that each start takes.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofHours(4))
         assertTrue(app.alarmWakeLock.isHeld)
         service.destroy()
+        assertFalse(app.alarmWakeLock.isHeld)
     }
 
     @Test
@@ -395,6 +397,24 @@ class AlarmServiceTest {
 
         assertEquals("Work", missedNotice?.extras?.getCharSequence(Notification.EXTRA_TEXT).toString())
         assertFalse(vibrates)
+        assertFalse(app.alarms.isStored)
+        service.destroy()
+    }
+
+    /** Waits for the real clock, which the service reads. */
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `a journey that nobody ends is over 5 minutes after the time to leave, with a notification for where`() {
+        val endsAt = Clock.System.now() + 4.seconds
+        val leaveAt = endsAt - 5.minutes
+        store(journeyLeavingIn(40.minutes, leaveAt - 40.minutes).copy(sound = FollowedJourney.Sound.Unanswered))
+        val service = service(Intent())
+        waitUntil { journey != null }
+        assertNull(missedNotice)
+
+        Thread.sleep((endsAt - Clock.System.now()).inWholeMilliseconds.coerceAtLeast(0))
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        assertEquals("Work", missedNotice?.extras?.getCharSequence(Notification.EXTRA_TEXT).toString())
         assertFalse(app.alarms.isStored)
         service.destroy()
     }

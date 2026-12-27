@@ -9,7 +9,6 @@ import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** From hearing the alarm to being out of the door. [savedPlaces] is null until read. */
@@ -30,16 +29,17 @@ internal fun JourneyOption.toFollow(
 ): FollowedJourney? {
     // A walk that leaves now can be left for at any time.
     val isWalkNow = this is JourneyOption.WalkOnly && chosen == null
-    val leaveAt = if (isWalkNow) maxOf(leaveAt, now) else leaveAt
     val firstDeparture = (this as? JourneyOption.Transit)?.tflChoice
-    if (leaveAt < now || firstDeparture != null && firstDeparture.status != Departure.Status.Expected) return null
+    if (leaveAt < now && !isWalkNow) return null
+    if (firstDeparture != null && firstDeparture.status != Departure.Status.Expected) return null
     return FollowedJourney(
         startedAt = now,
         destination,
         leaveAt,
-        arrivesAt = if (isWalkNow) leaveAt + walkSeconds.seconds else arrivesAt,
-        timeToGetOut.inWholeSeconds.toInt(),
+        arrivesAt,
+        alarmAt = leaveAt - timeToGetOut,
         walkSeconds,
-        legs.filterIsInstance<Ride>().map { FollowedJourney.Ride(it.line?.name ?: it.summary, it.line?.mode) },
+        legs.filterIsInstance<Ride>().map { FollowedJourney.Ride(it.name, it.line?.mode) },
+        leavesAnyTime = isWalkNow,
     )
 }

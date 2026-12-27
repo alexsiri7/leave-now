@@ -44,7 +44,7 @@ fun Countdown.notice(resources: Resources) = AlarmNotice(
     soundStopsAlone = false,
 )
 
-/** When to leave, by the clock while that is more than an hour away. */
+/** When to leave, by the clock until it counts down. */
 internal fun FollowedJourney.title(context: Context, now: Instant): String = when {
     isTimeToLeave(now) -> context.getString(R.string.alarm_leave_now)
     isHoursAway(now) -> context.leaveAtText(leaveAt, now)
@@ -54,7 +54,10 @@ internal fun FollowedJourney.title(context: Context, now: Instant): String = whe
     }
 }
 
-internal fun FollowedJourney.isHoursAway(now: Instant): Boolean = leaveAt - now > 1.hours
+/** How long before the time to leave a journey starts to count down. */
+internal val COUNTS_DOWN_FROM = 1.hours
+
+internal fun FollowedJourney.isHoursAway(now: Instant): Boolean = leaveAt - now > COUNTS_DOWN_FROM
 
 /** Rounded up, so that it says 3 when the alarm sounds 3 minutes before the time to leave. Zero is less than one. */
 internal fun FollowedJourney.minutesToLeave(now: Instant): Long {

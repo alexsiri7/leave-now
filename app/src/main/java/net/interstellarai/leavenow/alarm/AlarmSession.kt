@@ -72,12 +72,10 @@ data class AlarmSession(
     /** Whether the user should be told how old the prediction is. */
     fun isStale(now: Instant): Boolean = lastRefreshFailed || predictionAge(now) > FRESH_FOR
 
+    override fun start(now: Instant): AlarmSession? = if (isOver(now)) null else tick(now)
+
     /** Whether there is no longer any point in leaving for the departure. */
-    fun isGone(now: Instant): Boolean = now - followed.departure.time > 1.minutes
-
-    override fun start(now: Instant): AlarmSession? = if (isGone(now)) null else tick(now)
-
-    override fun isOver(now: Instant): Boolean = isGone(now)
+    override fun isOver(now: Instant): Boolean = now - followed.departure.time > 1.minutes
 
     fun refreshInterval(now: Instant): Duration {
         val leaveIn = leaveIn(now)

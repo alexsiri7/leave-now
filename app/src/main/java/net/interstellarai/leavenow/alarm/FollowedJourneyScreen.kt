@@ -37,7 +37,6 @@ import net.interstellarai.leavenow.ui.LineBadge
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.dayUnlessToday
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 /** Fills the window with the followed journey until the user goes back to the rest of the app. */
@@ -119,8 +118,8 @@ private fun TimeToLeave(journey: FollowedJourney, now: Instant, width: Dp, room:
         journey.isTimeToLeave(now) -> LeaveNow(minOf(92.dp, room * 0.3f, width / 3))
         journey.isHoursAway(now) -> LeaveAt(journey.leaveAt, title, now, minOf(92.dp, room * 0.3f, width / 5))
         else -> {
-            // The countdown starts an hour before, however long ago the user chose the journey.
-            val whole = minOf(journey.leaveAt - journey.startedAt, 1.hours)
+            // However long ago the user chose the journey.
+            val whole = minOf(journey.leaveAt - journey.startedAt, COUNTS_DOWN_FROM)
             val left = ((journey.leaveAt - now) / whole).toFloat()
             Ring(journey.minutesToLeave(now), title, left, minOf(260.dp, width, room * 0.6f))
         }

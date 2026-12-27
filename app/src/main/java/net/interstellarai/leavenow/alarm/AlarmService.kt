@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.alarm
 
+import android.annotation.SuppressLint
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Service
 import android.content.Context
@@ -21,17 +22,14 @@ import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.storage.StorageException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private const val ACTION_END = "net.interstellarai.leavenow.END_ALARM"
 private const val ACTION_SILENCE = "net.interstellarai.leavenow.SILENCE_ALARM"
 private const val ACTION_FOLLOW_NEXT = "net.interstellarai.leavenow.FOLLOW_NEXT"
 
-/** Longer than TfL predicts ahead. A journey can be further away, so the phone may sleep until its alarm is near. */
+/** Longer than TfL predicts ahead. What a journey needs, which can be further away, is decided once it is read. */
 private val AWAKE_FOR = 3.hours
-
-private val SOUNDS_FOR = 5.minutes
 
 /** Runs while there is an alarm: keeps its departure up to date, shows the countdown, and is all that ever sounds it. */
 class AlarmService : Service() {
@@ -164,7 +162,7 @@ class AlarmService : Service() {
 
     private suspend fun soundUntilTimeout() {
         sound.start()
-        delay(SOUNDS_FOR)
+        delay(UNANSWERED_FOR)
         sound.stop()
     }
 
@@ -213,8 +211,9 @@ class AlarmService : Service() {
             }
         }
 
-    private fun keepAwake(awake: Boolean) =
-        if (awake) app.alarmWakeLock.acquire(AWAKE_FOR.inWholeMilliseconds) else app.alarmWakeLock.release()
+    /** Without a limit, because the journey can be days away. It ends with the need for it, or with the service. */
+    @SuppressLint("WakelockTimeout")
+    private fun keepAwake(awake: Boolean) = if (awake) app.alarmWakeLock.acquire() else app.alarmWakeLock.release()
 
     companion object {
         /** Looks at the stored alarm. [due] is for when Android's own alarm went off. */

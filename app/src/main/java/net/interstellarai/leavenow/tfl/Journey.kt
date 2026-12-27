@@ -46,6 +46,9 @@ sealed interface JourneyLeg {
         override val path: LegPath? = null,
     ) : JourneyLeg {
         override val duration get() = arrivesAt - departsAt
+
+        /** Of its line, or what TfL calls the ride when it names none. */
+        val name get() = line?.name ?: summary
     }
 
     data class Service(

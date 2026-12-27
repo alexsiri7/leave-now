@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.alarm
 
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** What the one alarm is for. */
@@ -21,3 +22,6 @@ sealed interface Alarm {
     /** Whether it is of no more use, even if nobody has ended it. */
     fun isOver(now: Instant): Boolean
 }
+
+/** How long it sounds, and how long it says to leave now, while nobody ends it. */
+internal val UNANSWERED_FOR = 5.minutes

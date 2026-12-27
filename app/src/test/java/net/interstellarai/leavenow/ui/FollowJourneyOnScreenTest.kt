@@ -7,7 +7,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -24,12 +23,16 @@ import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
 import net.interstellarai.leavenow.alarm.alarmStore
 import net.interstellarai.leavenow.alarm.journeyStore
 import net.interstellarai.leavenow.journey.JourneyScreen
+import net.interstellarai.leavenow.journey.End
 import net.interstellarai.leavenow.journey.JourneyViewModel
 import net.interstellarai.leavenow.journey.Place
 import net.interstellarai.leavenow.journey.briskSettings
+import net.interstellarai.leavenow.journey.toPlace
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
+import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.PlacesInMemory
+import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedPlaces
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.LineStatuses
@@ -50,6 +53,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.time.Duration.Companion.minutes
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w360dp-h1600dp-xhdpi")
@@ -64,6 +68,8 @@ class FollowJourneyOnScreenTest {
     private val tellMe = RuntimeEnvironment.getApplication().getString(R.string.journey_tell_me)
     private val alarms by lazy { Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }) }
     private val alarm by lazy { AlarmViewModel(alarms, { emptySet() }, {}) }
+
+    private val home = SavedPlace(FixedPlace.HOME.id, "Home", "12 EXAMPLE ROAD", 51.5362, -0.1033)
 
     /** To arrive by 08:05 tomorrow, as recorded: by the Piccadilly line at 08:00 or 08:05, or by the 14 at 08:04. */
     private val journey by lazy {
@@ -80,7 +86,7 @@ class FollowJourneyOnScreenTest {
             { LocationResult.Found(Coordinates(51.5, -0.1)) },
             flowOf(briskSettings),
             flowOf(emptyList()),
-            SavedPlaces(PlacesInMemory()) { true },
+            SavedPlaces(PlacesInMemory(home)) { true },
             LineStatuses({ emptyMap() }),
         ).apply {
             chooseTimeKind(ChosenTime.Kind.ArriveBy)
@@ -102,11 +108,6 @@ class FollowJourneyOnScreenTest {
 
     private val SemanticsNode.text get() = config.getOrNull(SemanticsProperties.Text)?.single()?.text
 
-    private fun SemanticsNode.press() {
-        generateSequence(this) { it.parent }.firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick) }.action!!()
-        settle()
-    }
-
     @Test
     fun `one tap follows the way that the user selected, and shows its time to leave`() {
         val cards = ways().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
@@ -120,6 +121,21 @@ class FollowJourneyOnScreenTest {
         assertEquals(listOf("14"), followed.rides.map { it.name })
         val texts = shown { FollowedJourneyScreen(followed, alarm) }.keys
         assertTrue("$texts", texts.containsAll(listOf(timeToLeave, "14", "Work")))
+    }
+
+    @Test
+    fun `from the saved Home the alarm is 3 minutes before the time to leave, and from elsewhere 10`() {
+        for ((from, before) in listOf(Place.CurrentLocation to 10.minutes, home.toPlace() to 3.minutes)) {
+            journey.pickPlace(End.From)
+            journey.choosePlace(from)
+            settle()
+            ways().single { it.text == tellMe }.press()
+
+            val followed = alarms.current.value as FollowedJourney
+            assertEquals("$from", followed.leaveAt - before, followed.soundsAt)
+            alarm.end()
+            settle()
+        }
     }
 
     private fun SemanticsNode.texts(): List<String> = listOfNotNull(text) + children.flatMap { it.texts() }

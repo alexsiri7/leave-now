@@ -4,6 +4,7 @@ import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.SavedPlace
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg
@@ -13,7 +14,9 @@ import net.interstellarai.leavenow.tfl.Stop
 import net.interstellarai.leavenow.tfl.TransportMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -68,7 +71,8 @@ class FollowJourneyTest {
 
         assertEquals(now + 6.minutes, followed.leaveAt)
         assertEquals(now + 40.minutes, followed.arrivesAt)
-        assertEquals("Work" to 600, followed.destination to followed.timeToGetOutSeconds)
+        assertEquals("Work", followed.destination)
+        assertEquals(10.minutes, followed.leaveAt - followed.alarmAt)
         val rides = listOf(
             FollowedJourney.Ride("Mildmay", TransportMode.OVERGROUND),
             FollowedJourney.Ride("Southern to Kent", null),
@@ -83,14 +87,27 @@ class FollowJourneyTest {
         assertNull(byTrain(Departure.Status.Cancelled).followed())
     }
 
-    @Test
-    fun `a walk that leaves now can be followed at any time, and leaves then`() {
-        val walkOnly = Journey(now, now + 15.minutes, listOf(walk)).judgedWith(briskSettings, emptyList(), live = null)
-        val tap = now + 2.minutes
-        val followed = walkOnly.followed(at = tap)!!
+    private val walkOnly = Journey(now, now + 15.minutes, listOf(walk))
 
-        assertEquals(tap, followed.leaveAt)
-        assertEquals(tap + walkOnly.walkSeconds.seconds, followed.arrivesAt)
+    @Test
+    fun `a walk that leaves now leaves when it starts, however long a question held that up after the tap`() {
+        val option = walkOnly.judgedWith(briskSettings, emptyList(), live = null)
+        val start = now + 7.minutes
+        val followed = option.followed(at = now + 2.minutes)!!.start(start)!!
+
+        assertEquals(start, followed.leaveAt)
+        assertEquals(start + option.walkSeconds.seconds, followed.arrivesAt)
+        assertTrue(followed.isSounding)
         assertEquals(emptyList<FollowedJourney.Ride>(), followed.rides)
+    }
+
+    @Test
+    fun `a walk for a chosen time is refused once that has passed`() {
+        val chosen = ChosenTime(ChosenTime.Kind.LeaveAt, LocalDateTime.parse("2026-12-22T07:20"))
+        val option = walkOnly.judgedWith(briskSettings, emptyList(), live = null, chosen)
+        val followed = option.toFollow("Work", 10.minutes, chosen, now)!!
+
+        assertNull(followed.start(now + 2.minutes))
+        assertNull(option.toFollow("Work", 10.minutes, chosen, now + 2.minutes))
     }
 }
