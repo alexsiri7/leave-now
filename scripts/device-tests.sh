@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds the device tests and runs them on the one connected emulator or phone. They erase the app's data there,
 # set and clear a lock-screen PIN, so the phone must have none, reset its choice of keyboards, replace its colour
-# correction with greyscale and turn that off, change its time zone for a while, and leave its light theme on and
-# airplane mode off.
+# correction with greyscale and turn that off, change its time zone and clock format for a while, and leave its light
+# theme on and airplane mode off.
 # Usage: scripts/device-tests.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -47,6 +47,8 @@ clean_up() {
   fi
   phone 'cmd connectivity airplane-mode disable; cmd uimode night no
     settings put secure accessibility_display_daltonizer_enabled 0' || true
+  phone "cmd alarm set-timezone ${time_zone:-GMT}; settings delete system time_12_24" || true
+  [ "$clock_format" = null ] || phone "settings put system time_12_24 $clock_format" || true
   phone "ime reset; locksettings clear --old $pin; pm clear $app" || true
   rm "$output"
 }
@@ -54,6 +56,8 @@ clean_up() {
 ./gradlew :app:assembleDeviceTest :device-tests:assembleDeviceTest
 "$adb" install -r app/build/outputs/apk/deviceTest/app-deviceTest.apk
 "$adb" install -r device-tests/build/outputs/apk/deviceTest/device-tests-deviceTest.apk
+time_zone=$(phone getprop persist.sys.timezone)
+clock_format=$(phone settings get system time_12_24)
 output=$(mktemp)
 trap clean_up EXIT
 phone 'svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard'

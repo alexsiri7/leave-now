@@ -30,8 +30,14 @@ object PlannerWords {
         Pattern.compile("(?is)(?=.*\\baddress(es)?\\b)(?=.*(could not|couldn.t|cannot|can.t|unavailable)).*")
     val placesNotRead: Pattern =
         Pattern.compile("(?is)(?=.*\\bsaved\\b.*\\bplaces\\b)(?=.*(could not|couldn.t|cannot|can.t)).*")
+    val nameIsTaken: Pattern =
+        Pattern.compile("(?is)(?=.*\\b(name|called|place)\\b)(?=.*\\b(taken|already|in use)\\b).*")
+    val notStoredSafely: Pattern = Pattern.compile(
+        "(?is)(?=.*(could not|couldn.t|cannot|can.t))(?=.*\\b(safely|securely|encrypt(ed)?)\\b).*",
+    )
     val timeHasPassed: Pattern = Pattern.compile("(?is).*\\btime\\b.*\\b(passed|past)\\b.*")
     val cannotCatch: Pattern = Pattern.compile("(?is).*\\b(cannot|can.t|can no longer)\\b.*\\bcatch\\b.*")
+    val cannotMake: Pattern = Pattern.compile("(?is).*\\b(cannot|can.t|can no longer)\\b.*\\b(make|catch)\\b.*")
     val earlier: Pattern = Pattern.compile("(?is).*\\bearlier\\b.*")
 }
 
@@ -149,12 +155,17 @@ class JourneyPlanner(private val phone: Phone) {
 
     /** From the screen that chooses an end, and back to it. */
     fun addPlace(name: String, address: Address) {
+        tryToAddPlace(name, address)
+        phone.expect(By.desc(PlannerWords.editPlace(name)))
+    }
+
+    /** From the screen that chooses an end. The app may refuse. */
+    fun tryToAddPlace(name: String, address: Address) {
         phone.expect(By.text(PlannerWords.ADD_PLACE)).click()
         chooseAddress(address)
         phone.expect(By.text("Save"))
         phone.find(field).text = name
         phone.tap("Save")
-        phone.expect(By.desc(PlannerWords.editPlace(name)))
     }
 
     /** From the screen that chooses an end, and back to it. */

@@ -175,6 +175,18 @@ class Phone {
         check(shell("run-as $APP ls $to").trim() == to) { "$from was not moved to $to" }
     }
 
+    /**
+     * Before the app first opens, so that it cannot store a key and [installDatabase]'s stays as it is. Android replaces
+     * an empty directory in the key's place, but not one with something in it.
+     */
+    fun preventDatabaseEncryption() {
+        shell("run-as $APP mkdir -p $DATABASE_KEY/in-the-way")
+        check(shell("run-as $APP ls $DATABASE_KEY").trim() == "in-the-way") { "The key's place was not taken" }
+    }
+
+    /** The app deletes the plain database once it has an encrypted one. */
+    val databaseIsPlain get() = "leave-now.db" in shell("run-as $APP ls databases").lines()
+
     /** Before the app first opens. The database is of a version from before it was encrypted. */
     fun installDatabase(database: File) {
         shell("run-as $APP mkdir -p databases")
@@ -203,6 +215,14 @@ class Phone {
         shell("cmd alarm set-timezone $zone")
         waitFor("the time zone to change") { timeZone == zone }
     }
+
+    /** `12` or `24`. Null leaves it to the phone's language. */
+    var clockFormat: String?
+        get() = shell("settings get system time_12_24").trim().takeUnless { it == "null" }
+        set(format) {
+            shell(if (format == null) "settings delete system time_12_24" else "settings put system time_12_24 $format")
+            check(clockFormat == format) { "The clock format was not changed to $format" }
+        }
 
     /** For what works today. See [expect] for what does not yet. */
     fun find(selector: BySelector, millis: Long = PATIENCE_MILLIS): UiObject2 =

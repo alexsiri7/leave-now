@@ -20,7 +20,8 @@ import java.util.regex.Pattern
  * against the chosen time" in `openspec/specs/journey-planning/spec.md`, and for its "Planned for later", by its name.
  *
  * At the app's own pace of 1.45 m/s, with its buffer of 60 seconds. Where a scenario leaves at 18:30 today, its test
- * leaves an hour from now, which has not passed whenever the test runs.
+ * leaves an hour from now, which has not passed whenever the test runs. The app shows times as the phone's clock does,
+ * so that has 24 hours here.
  */
 class JourneyPlanningTest {
     @get:Rule
@@ -32,17 +33,23 @@ class JourneyPlanningTest {
     private val nineTomorrow = LocalDate.now(LONDON).plusDays(1).atTime(9, 0)
     private val inAnHour = thisMinute().plusHours(1)
 
+    private val clockFormatBefore = phone.clockFormat
+
     private fun thisMinute() = LocalDateTime.now(LONDON).truncatedTo(ChronoUnit.MINUTES)
 
     @Before
     fun startAfresh() {
         phone.startAfresh()
+        phone.clockFormat = "24"
         phone.allowLocation()
         phone.setPosition(Position(51.4975, -0.1040))
     }
 
     @After
-    fun stop() = phone.startAfresh()
+    fun stop() {
+        phone.clockFormat = clockFormatBefore
+        phone.startAfresh()
+    }
 
     private fun searchForEnd(text: String) {
         phone.openApp()
@@ -112,6 +119,8 @@ class JourneyPlanningTest {
     @Test
     @ExpectedToFail("#100")
     fun arrivingByATime() {
+        // The option arrives at 08:30, so that only what the results were planned for is at 09:00.
+        phone.letFirstWalkBe(metres = 435, firstBus = nineTomorrow.withHour(8).withMinute(20))
         chooseEnds()
         planner.planFor(PlannerWords.ARRIVE_BY, nineTomorrow)
 
@@ -157,6 +166,18 @@ class JourneyPlanningTest {
         planner.planFor(PlannerWords.LEAVE_AT, inAnHour)
 
         phone.expectWords(PlannerWords.cannotCatch)
+    }
+
+    @Test
+    @ExpectedToFail("#100")
+    fun timeToLeaveHasPassed() {
+        chooseEnds()
+        // A walk of 5 minutes. Only now, because getting here can take a slow emulator minutes.
+        val now = thisMinute()
+        phone.letFirstWalkBe(metres = 435, firstBus = now.plusMinutes(4))
+        planner.planFor(PlannerWords.ARRIVE_BY, now.plusMinutes(32))
+
+        phone.expectWords(PlannerWords.cannotMake)
     }
 
     @Test

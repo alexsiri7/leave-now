@@ -28,6 +28,11 @@ class OnDeviceDataTest {
     /** Not where a stop is, because the app may send that. */
     private val position = Position(51.4975, -0.1040)
 
+    private val versionOneStops = listOf(
+        VersionOneStop("490000129D", "Test Stop", Position(51.5, -0.1), exactWalkSeconds = 240, 0),
+        VersionOneStop("490000130X", "By the park", Position(51.503, -0.095), exactWalkSeconds = null, 45),
+    )
+
     @Before
     fun startAfresh() {
         phone.startAfresh()
@@ -130,17 +135,40 @@ class OnDeviceDataTest {
     @Test
     @ExpectedToFail("#99")
     fun updatingFromAVersionWithoutSavedPlaces() {
-        val stops = listOf(
-            VersionOneStop("490000129D", "Test Stop", Position(51.5, -0.1), exactWalkSeconds = 240, 0),
-            VersionOneStop("490000130X", "By the park", Position(51.503, -0.095), exactWalkSeconds = null, 45),
-        )
-        phone.installDatabase(versionOneDatabase(stops))
-        phone.openApp()
-        stops.forEach { phone.find(By.text(it.name)) }
+        openWithVersionOneStops()
         planner.open()
         planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
 
-        for (stop in stops) {
+        assertVersionOneStopsAreUnchanged()
+    }
+
+    @Test
+    @ExpectedToFail("#99")
+    fun databaseIsStillPlain() {
+        phone.preventDatabaseEncryption()
+        openWithVersionOneStops()
+        check(phone.databaseIsPlain) { "The app encrypted the database" }
+        planner.open()
+        planner.pick("To")
+        planner.tryToAddPlace("Gym", Address.MOCK_LANE)
+        phone.expectWords(PlannerWords.notStoredSafely)
+
+        phone.restartApp()
+        planner.open()
+        planner.pick("To")
+        phone.expect("Home and Work") { Unit.takeIf { phone.shows("Home") && phone.shows("Work") } }
+        assertFalse("Gym is offered", phone.shows("Gym"))
+        assertVersionOneStopsAreUnchanged()
+    }
+
+    private fun openWithVersionOneStops() {
+        phone.installDatabase(versionOneDatabase(versionOneStops))
+        phone.openApp()
+        versionOneStops.forEach { phone.find(By.text(it.name)) }
+    }
+
+    private fun assertVersionOneStopsAreUnchanged() {
+        for (stop in versionOneStops) {
             phone.restartApp()
             phone.openStop(stop.name)
             assertEquals(stop.fields, phone.savedFields())
