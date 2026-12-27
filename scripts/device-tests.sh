@@ -46,7 +46,6 @@ restart() {
   timeout 60 "$adb" reboot
   wait_until 900 has_restarted "$before"
 }
-alarm_is_set() { grep -q "Alarm{.* $app}" <<<"$(phone dumpsys alarm)"; }
 alarm_sounds() { grep -q 'state:started.*usage=USAGE_ALARM' <<<"$(phone dumpsys audio)"; }
 is_locked() { grep -q 'State: RUNNING_LOCKED' <<<"$(phone dumpsys user)"; }
 clean_up() {
@@ -85,13 +84,14 @@ run 25m SavedPlacesTest
 # Most of these wait for the app to check a journey again, which can take it 5 minutes.
 run 120m JourneyFollowingTest
 
-echo "The alarm of a followed journey must sound after a restart"
+echo "A journey must still be followed after a restart"
 run 10m BeforeReboot#followJourney
-# Not while the app cannot follow a journey, which is when that is marked as expected to fail.
-if alarm_is_set; then
+if grep -q '^Expected to fail until ' "$output"; then
+  echo "No restart, because the app is not expected to follow a journey yet"
+else
   restart
-  wait_until 300 alarm_sounds
   wake_up
+  run 30m AfterReboot
 fi
 
 echo "An alarm must sound after a restart, before the phone is unlocked"

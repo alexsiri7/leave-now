@@ -39,13 +39,12 @@ object Redesign {
 
 /**
  * A journey by one line, for [Phone.letWaysBe]. [line] is a bus route or TfL's ID of a Tube line. The user must leave
- * at [leaveAt], with a walk of [walkMinutes] at the app's own pace, the extra time it adds for a Tube station, and its
- * buffer. Without [leaveAt] that is a few seconds after each time TfL is asked. Times are London time.
+ * at [leaveAt], with a walk of [walkMinutes] by the app's own reckoning and its buffer. Without [leaveAt] that is a few
+ * seconds after each time TfL is asked. Times are London time.
  */
 class Way(val line: String, val leaveAt: LocalDateTime?, val arriveAt: LocalDateTime, walkMinutes: Int = 5) {
-    private val isBus = line.first().isDigit()
+    private val mode = if (line.first().isDigit()) "bus" else "tube"
     private val walkSeconds = walkMinutes * 60L
-    private val metres = (if (isBus) walkSeconds else walkSeconds - TUBE_ENTRY_SECONDS) * METRES_PER_SECOND
 
     /** When the ride leaves. */
     val departsAt: LocalDateTime? = leaveAt?.plusSeconds(walkSeconds + BUFFER_SECONDS)
@@ -53,13 +52,11 @@ class Way(val line: String, val leaveAt: LocalDateTime?, val arriveAt: LocalDate
     val setting: String
         get() {
             val departure = departsAt?.truncatedTo(ChronoUnit.SECONDS) ?: "+${walkSeconds + BUFFER_SECONDS + 20}"
-            return "$line/$metres/$departure/${arriveAt.truncatedTo(ChronoUnit.SECONDS)}"
+            return "$mode/$line/$walkSeconds/$departure/${arriveAt.truncatedTo(ChronoUnit.SECONDS)}"
         }
 
     private companion object {
-        const val METRES_PER_SECOND = 1.45
         const val BUFFER_SECONDS = 60L
-        const val TUBE_ENTRY_SECONDS = 90
     }
 }
 
@@ -83,10 +80,16 @@ class Phone {
     /** By the ID of its notification. */
     val dropAlertIsShown get() = "|$APP|4|" in shell("cmd notification list")
 
-    /** A notification that appears over what is on the screen, with sound and vibration if the phone allows them. */
-    val alertIsShown
-        get() = Regex("""NotificationRecord\(.*pkg=${Regex.escape(APP)} .* importance=[45] """) in
-            shell("dumpsys notification")
+    /**
+     * What each of the app's alerts says: a notification that appears over what is on the screen, with sound and
+     * vibration if the phone allows them. Unlike the shade, this has neither the app's name nor other notifications.
+     */
+    val alerts: List<String>
+        get() = shell("dumpsys notification --noredact").split("NotificationRecord(").drop(1)
+            .filter { ALERT_OF_APP.containsMatchIn(it.lineSequence().first()) }
+            .map { alert ->
+                NOTIFICATION_TEXT.findAll(alert.substringBefore("stats=")).joinToString("\n") { it.groupValues[1] }
+            }
 
     val settingsAreOpen get() = isInFront("com.android.settings")
 
@@ -150,12 +153,19 @@ class Phone {
         }
     }
 
-    /** For every journey, best first. TfL gives the first three that the modes asked for allow. */
+    /** For every journey, in TfL's order. TfL gives the first three that the modes asked for allow. */
     fun letWaysBe(vararg ways: Way) =
         shell("settings put global leave_now_test_ways ${ways.joinToString(",") { it.setting }}")
 
     /** By TfL's ID. */
     fun suspendLine(id: String) = shell("settings put global leave_now_test_suspended $id")
+
+    /** When the user must leave for the journey followed before a restart of the phone, which keeps it. */
+    var followedLeaveAt: LocalDateTime
+        get() = LocalDateTime.parse(shell("settings get global leave_now_test_followed_leave_at").trim())
+        set(time) {
+            shell("settings put global leave_now_test_followed_leave_at $time")
+        }
 
     fun failAddressSearches() = shell("settings put global leave_now_test_answer_addresses error")
 
@@ -271,6 +281,16 @@ class Phone {
         check(size == "${database.length()}") { "The database was not copied: $size" }
     }
 
+    /** Fails its assertion unless the alarm starts to sound at [due]. */
+    fun assertSoundsAt(due: LocalDateTime) {
+        fun now() = LocalDateTime.now(LONDON)
+        while (!soundsAnAlarm) {
+            assertTrue("No alarm sounds at $due", now() < due.plusSeconds(60))
+            Thread.sleep(500)
+        }
+        assertTrue("The alarm sounds at ${now()}, not at $due", now() >= due.minusSeconds(10))
+    }
+
     /** Runs [test] with the phone in another time zone. */
     fun inTimeZone(zone: String, test: () -> Unit) {
         val before = timeZone
@@ -283,7 +303,7 @@ class Phone {
     }
 
     /** Empty when the phone was never told one. */
-    var timeZone: String
+    private var timeZone: String
         get() = shell("getprop persist.sys.timezone").trim()
         set(zone) {
             shell("cmd alarm set-timezone $zone")
@@ -344,16 +364,6 @@ class Phone {
             .flatMap { marked -> read(marked) { it.visibleBounds } }
         val nodes = nodes()
         return areas.map { area -> nodes.filter { area.contains(it.bounds) }.flatMap { it.words } }
-    }
-
-    /** [expect]s each of [words] somewhere in the notifications, which it opens and closes again. */
-    fun expectInNotifications(vararg words: Pattern) {
-        openNotifications()
-        expect("notifications that match ${words.toList()}") {
-            val shown = nodes(By.text(Pattern.compile("(?s).+")))
-            Unit.takeIf { words.all { pattern -> shown.any { it.says(pattern) } } }
-        }
-        shell("cmd statusbar collapse")
     }
 
     /**
@@ -586,8 +596,14 @@ class Phone {
         private const val OTHER_STOP_ID = "490000130X"
         private val TEST_SETTINGS = listOf(
             "offline", "arrival_before_buffer", "buses", "answer_$OTHER_STOP_ID", "answer_addresses", "position",
-            "no_path", "walk_metres", "first_bus", "ways", "suspended",
+            "no_path", "walk_metres", "first_bus", "ways", "suspended", "followed_leave_at",
         )
+
+        private val ALERT_OF_APP = Regex("""pkg=${Regex.escape(APP)} .* importance=[45] """)
+
+        /** Among the extras of a notification, as `android.title=String (Leave at 18:04)`. Can have several lines. */
+        private val NOTIFICATION_TEXT =
+            Regex("""(?ims)^ +android\.[a-z.]*(?:title|text)[a-z.]*=\w+ \((.*?)\)\n(?= *(?:[\w.]+=|\}))""")
 
         private const val DATABASE_KEY = "no_backup/leave-now.key"
         private const val HIDDEN_DATABASE_KEY = "no_backup/hidden.key"

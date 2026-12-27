@@ -7,7 +7,10 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import java.time.LocalDateTime
 
-/** Not tests by themselves: scripts/device-tests.sh restarts the phone after each and checks that the alarm sounds. */
+/**
+ * Not tests by themselves: scripts/device-tests.sh restarts the phone after each. It then runs [AfterReboot] for
+ * [followJourney], and checks that the alarm sounds for [startAlarm].
+ */
 class BeforeReboot {
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(ExpectedToFailRule()).around(Phone.timeLimit())
@@ -30,9 +33,10 @@ class BeforeReboot {
         val trip = Trip(phone)
         trip.open()
         trip.setPlace("Work", Address.SAMPLE_STREET)
-        // With a walk this long the alarm still sounds, at once, if the phone takes longer than this to restart.
-        val now = LocalDateTime.now(LONDON)
-        phone.letWaysBe(Way("73", leaveAt = now.plusSeconds(180), arriveAt = now.plusMinutes(60), walkMinutes = 30))
+        // The alarm is due 10 minutes before. Until then the phone has time to restart.
+        val leaveAt = LocalDateTime.now(LONDON).plusMinutes(22)
+        phone.followedLeaveAt = leaveAt
+        phone.letWaysBe(Way("73", leaveAt, arriveAt = leaveAt.plusMinutes(30)))
         trip.choose("Work")
         trip.follow()
     }

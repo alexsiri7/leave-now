@@ -6,6 +6,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.DEFAULT_BUFFER_SECONDS
+import net.interstellarai.leavenow.settings.PaceProfile
+import net.interstellarai.leavenow.tfl.TransportMode
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -180,33 +182,34 @@ internal class FakeTfl(private val settings: ContentResolver) {
     }
 
     /**
-     * The first of [ways] that the modes asked for allow, each as `line/metres/departure/arrival`: a walk and then one
-     * ride. A departure of `+seconds` is that long after each time TfL is asked.
+     * The first of [ways] that the modes asked for allow, each as `mode/line/walkSeconds/departure/arrival`: a walk, as
+     * long as the app reckons it, and then one ride. A departure of `+seconds` is that long after each time TfL is
+     * asked.
      */
     private fun ways(ways: String, here: Place, url: Url): List<List<Leg>> {
         val modes = url.parameters["mode"]?.split(",")
         return ways.split(",").map { it.split("/") }
-            .filter { (line) -> modes == null || modeOf(line) in modes }
+            .filter { (mode) -> modes == null || mode in modes }
             .take(JOURNEYS_AT_ONCE)
-            .map { (line, metres, departure, arrival) ->
+            .map { (mode, line, walkSeconds, departure, arrival) ->
                 val departs = if (departure.startsWith("+")) {
                     londonNow().plusSeconds(departure.toLong())
                 } else {
                     LocalDateTime.parse(departure)
                 }
-                val (from, to) = if (modeOf(line) == "bus") testStop to otherStop else angel to bank
+                val (from, to) = if (mode == TransportMode.BUS.tflId) testStop to otherStop else angel to bank
+                val entrySeconds = TransportMode.entries.first { it.tflId == mode }.defaultEntryOverheadSeconds
+                val metres = (walkSeconds.toInt() - entrySeconds) * PaceProfile.Normal.defaultMetresPerSecond
                 // At 1 m/s, so TfL takes longer over the walk than the app does.
-                val walkMinutes = (metres.toDouble() / 60).toLong() + 1
+                val walkMinutes = (metres / 60).toLong() + 1
                 val arrives = LocalDateTime.parse(arrival)
                 val name = line.replaceFirstChar(Char::uppercase)
                 listOf(
-                    walk(here, from, departs.minusMinutes(walkMinutes), walkMinutes, metres.toDouble()),
-                    ride(modeOf(line), line, name, from, to, departs, straight(from, to), arrives),
+                    walk(here, from, departs.minusMinutes(walkMinutes), walkMinutes, metres),
+                    ride(mode, line, name, from, to, departs, straight(from, to), arrives),
                 )
             }
     }
-
-    private fun modeOf(line: String) = if (line.first().isDigit()) "bus" else "tube"
 
     /**
      * To the test stop when only a walk is asked for. Otherwise by Tube and DLR to Canary Wharf, unless the test sets

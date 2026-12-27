@@ -194,10 +194,11 @@ class JourneyPlanningTest {
     fun theBestForAnArrivalTime() {
         openWith("Work" to Address.SAMPLE_STREET)
         val now = thisMinute()
-        val best = Way("victoria", leaveAt = now.plusMinutes(54), arriveAt = now.plusMinutes(80))
-        val other = Way("73", leaveAt = now.plusMinutes(34), arriveAt = now.plusMinutes(85))
-        // The other way round, so that the order is the app's.
-        phone.letWaysBe(other, best)
+        // Neither the first to arrive, nor the last to leave of all, nor TfL's first.
+        val best = Way("victoria", leaveAt = now.plusMinutes(54), arriveAt = now.plusMinutes(85))
+        val other = Way("73", leaveAt = now.plusMinutes(34), arriveAt = now.plusMinutes(80))
+        val late = Way("jubilee", leaveAt = now.plusMinutes(59), arriveAt = now.plusMinutes(95))
+        phone.letWaysBe(late, other, best)
         trip.arriveBy(now.plusMinutes(90))
         trip.choose("Work")
 
@@ -217,9 +218,10 @@ class JourneyPlanningTest {
     fun choosingAnother() {
         openWith("Work" to Address.SAMPLE_STREET)
         val now = thisMinute()
-        val first = Way("victoria", leaveAt = now.plusMinutes(20), arriveAt = now.plusMinutes(45))
-        val second = Way("73", leaveAt = now.plusMinutes(15), arriveAt = now.plusMinutes(60))
-        phone.letWaysBe(first, second)
+        // The first to arrive, but neither the last to leave nor TfL's first.
+        val first = Way("victoria", leaveAt = now.plusMinutes(15), arriveAt = now.plusMinutes(45))
+        val second = Way("73", leaveAt = now.plusMinutes(20), arriveAt = now.plusMinutes(60))
+        phone.letWaysBe(second, first)
         trip.choose("Work")
         trip.expectSelected(first)
         trip.select(second)

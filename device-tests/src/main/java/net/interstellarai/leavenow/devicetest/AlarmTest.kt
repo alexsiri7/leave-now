@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.devicetest
 import androidx.test.uiautomator.By
 import net.interstellarai.leavenow.devicetest.Phone.Companion.waitFor
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -100,12 +101,12 @@ class AlarmTest {
     @Test
     fun aGhostBusIsReportedAndOneTapMovesTheAlarmToTheNext() {
         startAlarm(leaveInSeconds = 240) // Six minutes before the bus.
-        // Otherwise the tests that expect no alert would prove nothing.
-        assertFalse(phone.alertIsShown)
+        // Otherwise the tests that expect no alert, or what one says, would prove nothing.
+        assertEquals(emptyList<String>(), phone.alerts)
         // TfL no longer predicts the bus, but another one on its line.
         phone.letBusesArrive("73" to 15 * 60)
         waitFor("the drop to be reported", millis = 180_000) { phone.dropAlertIsShown }
-        assertTrue(phone.alertIsShown)
+        assertTrue("${phone.alerts}", phone.alerts.any { "73 to Victoria has dropped" in it })
 
         phone.openNotifications()
         phone.find(By.text(Pattern.compile("Next: 73 to Victoria arrives in 1[0-4] min")))

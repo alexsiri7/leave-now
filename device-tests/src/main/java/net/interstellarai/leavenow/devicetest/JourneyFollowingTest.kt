@@ -12,10 +12,11 @@ import org.junit.rules.RuleChain
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
+import java.util.regex.Pattern
 
 /**
  * One test for each scenario of `openspec/specs/journey-following/spec.md`, by its name, but for "Phone restarted",
- * which is [BeforeReboot.followJourney]. Also those of other specs about a followed journey: "Following ends" of
+ * which is [AfterReboot]. Also those of other specs about a followed journey: "Following ends" of
  * `on-device-data`, and "A journey later today" and "Tube to bus" of `look-and-feel`.
  *
  * A scenario's clock times are as far from now here as from its own now, or closer where a test waits for them.
@@ -90,14 +91,17 @@ class JourneyFollowingTest {
         phone.expect("a check with TfL", CHECKED_WITHIN_MILLIS) { Unit.takeIf { planner.requests().size > before } }
     }
 
-    private fun expectAlert() = phone.expect("an alert", CHECKED_WITHIN_MILLIS) { Unit.takeIf { phone.alertIsShown } }
-
-    private fun assertSoundsAt(due: LocalDateTime) {
-        while (!phone.soundsAnAlarm) {
-            assertTrue("No alarm sounds at $due", now() < due.plusSeconds(60))
-            Thread.sleep(500)
+    /** One that says all of [words]. */
+    private fun expectAlert(vararg words: Pattern) =
+        phone.expect("an alert that matches ${words.toList()}", CHECKED_WITHIN_MILLIS) {
+            phone.alerts.find { alert -> words.all { it.matcher(alert).matches() } }
         }
-        assertTrue("The alarm sounds at ${now()}, not at $due", now() >= due.minusSeconds(10))
+
+    /** For an app in the background. In front, one that alerts by mistake may not show it. */
+    private fun assertNextCheckDoesNotAlert() {
+        expectCheck()
+        Thread.sleep(CHANGE_SHOWN_MILLIS)
+        assertEquals("Alerts", emptyList<String>(), phone.alerts)
     }
 
     @Test
@@ -157,6 +161,8 @@ class JourneyFollowingTest {
         val lastChecked = now()
         phone.loseNetwork()
         expectCheck()
+        // By now an app that also counts failed checks, of which there is one every 5 minutes, says less.
+        Thread.sleep(Duration.between(now(), lastChecked.plusMinutes(8)).toMillis().coerceAtLeast(0))
 
         trip.expectFollowed(way.leaveAt!!)
         phone.expect("how long ago the app checked") {
@@ -171,11 +177,10 @@ class JourneyFollowingTest {
         openWithWork()
         val bus = Way("73", leaveAt = inMinutes(40), arriveAt = inMinutes(70))
         followToWork(bus, arriveBy = inMinutes(80))
+        phone.goHome()
         phone.letWaysBe(Way("victoria", leaveAt = inMinutes(52), arriveAt = inMinutes(75)), bus)
-        expectCheck()
-        Thread.sleep(CHANGE_SHOWN_MILLIS)
 
-        assertFalse("The user is alerted", phone.alertIsShown)
+        assertNextCheckDoesNotAlert()
         trip.expectFollowed(bus.leaveAt!!, line = "73")
     }
 
@@ -203,9 +208,8 @@ class JourneyFollowingTest {
     fun tubeToBus() {
         val bus = followTubeUntilSuspended()
         phone.goHome()
-        expectAlert()
 
-        phone.expectInNotifications(containing("73"), leavingAt(bus.leaveAt!!), TripWords.stillInTime)
+        expectAlert(containing("73"), leavingAt(bus.leaveAt!!), TripWords.stillInTime)
     }
 
     @Test
@@ -214,10 +218,11 @@ class JourneyFollowingTest {
         openWithWork()
         val leaveAt = inMinutes(40)
         followToWork(Way("73", leaveAt, arriveAt = inMinutes(70)))
+        phone.goHome()
         phone.letWaysBe(Way("73", leaveAt.plusMinutes(4), arriveAt = inMinutes(74)))
 
-        trip.expectFollowed(leaveAt.plusMinutes(4), millis = CHECKED_WITHIN_MILLIS)
-        assertFalse("The user is alerted", phone.alertIsShown)
+        assertNextCheckDoesNotAlert()
+        trip.expectFollowed(leaveAt.plusMinutes(4))
     }
 
     @Test
@@ -228,9 +233,19 @@ class JourneyFollowingTest {
         followToWork(Way("victoria", leaveAt = inMinutes(40), arriveAt = inMinutes(70)), arriveBy = arriveBy)
         phone.letWaysBe(Way("73", leaveAt = null, arriveAt = arriveBy.plusMinutes(8)))
         phone.goHome()
-        expectAlert()
 
-        phone.expectInNotifications(containing("73"), TripWords.leaveNow, TripWords.minutesLate(8))
+        expectAlert(containing("73"), TripWords.leaveNow, TripWords.minutesLate(8))
+    }
+
+    @Test
+    @ExpectedToFail("#118")
+    fun noWayLeft() {
+        openWithWork()
+        followToWork(Way("victoria", leaveAt = inMinutes(40), arriveAt = inMinutes(70)))
+        phone.goHome()
+        phone.suspendLine("victoria")
+
+        expectAlert(TripWords.noWayLeft)
     }
 
     @Test
@@ -241,7 +256,7 @@ class JourneyFollowingTest {
         val leaveAt = now().plusMinutes(7)
         followFromHomeToWork(Way("73", leaveAt, arriveAt = inMinutes(40)))
 
-        assertSoundsAt(leaveAt.minusMinutes(3))
+        phone.assertSoundsAt(leaveAt.minusMinutes(3))
         trip.expectFollowed(leaveAt)
     }
 
@@ -252,7 +267,7 @@ class JourneyFollowingTest {
         val leaveAt = now().plusSeconds(175)
         followFromHomeToWork(Way("73", leaveAt, arriveAt = inMinutes(40)))
 
-        assertSoundsAt(leaveAt)
+        phone.assertSoundsAt(leaveAt)
     }
 
     @Test
@@ -294,20 +309,23 @@ class JourneyFollowingTest {
         openWithHomeAndWork()
         val leaveAt = inMinutes(40)
         phone.letWaysBe(Way("73", leaveAt, arriveAt = inMinutes(70)))
-        planFromWorkToHome()
+        trip.choose("Home")
+        startFromWork()
         expectAlarmAt(leaveAt.minusMinutes(10))
         phone.expect("an alarm at 5 minutes before $leaveAt, by the button for less time") {
             phone.nodes().find { it.says(alarmAt(leaveAt.minusMinutes(5))) }
                 ?: null.also { phone.tapDescriptionIfShown(TripWords.LESS_TIME_TO_GET_OUT) }
         }
         trip.reopen()
-        planFromWorkToHome()
+        trip.choose("Home")
 
+        // Still from the current location, which is at no saved place.
+        expectAlarmAt(leaveAt.minusMinutes(10))
+        startFromWork()
         expectAlarmAt(leaveAt.minusMinutes(5))
     }
 
-    private fun planFromWorkToHome() {
-        trip.choose("Home")
+    private fun startFromWork() {
         val before = planner.requests().size
         trip.startFrom("Work")
         phone.expect("a request for a journey from Work") {
@@ -324,7 +342,7 @@ class JourneyFollowingTest {
         phone.goHome()
         phone.killApp()
 
-        assertSoundsAt(leaveAt.minusMinutes(10))
+        phone.assertSoundsAt(leaveAt.minusMinutes(10))
     }
 
     @Test
@@ -356,12 +374,10 @@ class JourneyFollowingTest {
         // Otherwise an app that never checks would pass for one that has stopped.
         expectCheck()
         cancelFromNotification()
-        val before = phone.requests().size
+        val before = planner.requests().size
 
         Thread.sleep(CHECKED_WITHIN_MILLIS)
-        val sent = phone.requests().drop(before).filter { request ->
-            request.toJourneyRequest()?.let { it.to.isNear(Address.EXAMPLE_ROAD.position) } == true
-        }
+        val sent = planner.requests().drop(before).filter { it.to.isNear(Address.EXAMPLE_ROAD.position) }
         assertEquals("Requests with Home", emptyList<Any>(), sent)
     }
 

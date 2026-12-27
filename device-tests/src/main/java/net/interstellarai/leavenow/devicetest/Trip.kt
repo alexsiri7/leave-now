@@ -2,7 +2,9 @@ package net.interstellarai.leavenow.devicetest
 
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiObject2
-import org.junit.rules.ExternalResource
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -28,9 +30,13 @@ object TripWords {
     val addressOf: Pattern = Pattern.compile("Address of .*")
     val startHere: Pattern = Pattern.compile("(?i)(from )?current location")
     val asksForStart: Pattern = Pattern.compile("(?is).*\\b(from|start(s|ing)?)\\b.*")
-    val followed: Pattern = Pattern.compile("(?is).*\\bleave\\b.*")
     val leaveNow: Pattern = Pattern.compile("(?is).*\\bleave (now|at once|in less than 1 min)\\b.*")
+
+    /** Not the app's own name, "Leave Now", which Android writes above a notification. */
+    val followed: Pattern = Pattern.compile("(?s).*\\b[Ll]eave\\b(?! Now\\b).*")
     val stillInTime: Pattern = Pattern.compile("(?is).*\\b(in|on) time\\b.*")
+
+    val noWayLeft: Pattern = Pattern.compile("(?is).*\\bno (other )?way\\b.*")
 
     fun minutesLate(minutes: Int): Pattern =
         Pattern.compile("(?is)(?=.*\\b$minutes min(ute)?s?\\b)(?=.*\\blate\\b).*")
@@ -53,20 +59,17 @@ fun leavingAt(time: LocalDateTime): Pattern {
 }
 
 /** So that the app shows times as [at] writes them. */
-class LondonClock(private val phone: Phone) : ExternalResource() {
-    private var timeZone = ""
-    private var clockFormat: String? = null
-
-    override fun before() {
-        timeZone = phone.timeZone
-        clockFormat = phone.clockFormat
-        phone.timeZone = "Europe/London"
-        phone.clockFormat = "24"
-    }
-
-    override fun after() {
-        phone.clockFormat = clockFormat
-        phone.timeZone = timeZone.ifEmpty { "GMT" }
+class LondonClock(private val phone: Phone) : TestRule {
+    override fun apply(base: Statement, description: Description) = object : Statement() {
+        override fun evaluate() = phone.inTimeZone("Europe/London") {
+            val clockFormat = phone.clockFormat
+            phone.clockFormat = "24"
+            try {
+                base.evaluate()
+            } finally {
+                phone.clockFormat = clockFormat
+            }
+        }
     }
 }
 
