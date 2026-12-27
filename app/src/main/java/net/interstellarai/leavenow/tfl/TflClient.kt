@@ -110,13 +110,14 @@ class TflClient(
         }
     }
 
-    /** The street of [address], which is [place] without its postcode, when TfL does not find the house number. */
+    /** The street of [address], which is [place] without its postcode, when TfL does not find the house. */
     private suspend fun addressesOrStreet(place: String, address: String = place): List<AddressResult> {
         val matches = addresses(place)
-        val numbers = houseNumbers(address)
-        if (numbers.isEmpty() || matches.size > 1 || matches.any { it.hasAnyNumberOf(numbers) }) return matches
-        val street = address.substring(numbers.last().range.last + 1).trim(' ', ',')
-        if (street.none(Char::isLetter)) return matches
+        val house = withoutFlat(address)
+        val numbers = houseNumbers(house)
+        if (matches.size > 1 || matches.any { it.hasAnyNumberOf(numbers) }) return matches
+        val street = house.substring(numbers.lastOrNull()?.range?.last?.plus(1) ?: 0).trim(' ', ',')
+        if (street == address || street.none(Char::isLetter)) return matches
         return addresses(street).ifEmpty { matches }
     }
 

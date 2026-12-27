@@ -165,7 +165,8 @@ TfL has no address search that we know of, but the planner finds addresses, post
 What `searchAddresses` does about it, with 1 to 3 requests:
 
 - When the text holds a postcode, it asks for that as well and keeps only matches within 150 m of it. The right houses were at most 83 m away, and the nearest wrong match 189 m. When none is left, the result is the postcode. **When TfL does not know the postcode, or gives another one, the matches are not checked**. This located all 27 full addresses: 12 as the house, 14 as the postcode and 1 as the street.
-- When TfL gives at most one match and that does not have the house number, it asks for the street without it. A number counts as the house's when a name follows it: for `Flat 1, 35 Wellington Street` TfL gave `Wellington House (Greenberry Street 1)` (about 04:49 UTC), where only the flat's number agrees.
+- When TfL gives at most one match and that does not have the house number, it asks for the street without it. For `197 Mare Street Flat 2 London` that is `Mare Street London`.
+- The number of a flat, unit, floor or the like does not count as the house's: for `Flat 1, 35 Wellington Street` TfL gave `Wellington House (Greenberry Street 1)` (about 04:49 UTC), where only the flat's number agrees. It does count when it is the only number and a name follows it, because TfL gave `96 EUSTON ROAD` for `Top Flat 96 Euston Road` (about 05:05 UTC). So for `Flat 1 Trinity House` a match with a 1 in its name is kept.
 - A `404` counts as nothing found.
 - It leaves out matches with a `matchQuality` below 500, and those without a letter or digit in the name.
 
@@ -276,7 +277,7 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `journey-disambiguation` | the `300` answer to free text |
 | `journey-none` (2026-12-24, 08:19 UTC) | the `404` answer when there is no journey |
 | `address-postcode`, `address-house`, `address-elsewhere-postcode`, `address-elsewhere` (2026-12-27, about 04:30 UTC, like all `address-*`) | understood text: `SW1A 2AS` and `70 Whitehall` with it; `E16 2QU` and `1000 Dockside Road` with it, which TfL takes for a station in Dorking (only the first leg of one journey) |
-| `address-other-postcode` (about 04:42 UTC), `address-stop`, `address-flat-number` (about 04:49 UTC) | understood text: `NW1 9ZZ`, taken for `TW1 9ZZ`; `Canary Wharf Underground Station`, a bus stop without a `naptanId`; `Flat 1, 35 Wellington Street`, taken for another house (only the first leg of one journey) |
+| `address-other-postcode` (about 04:42 UTC), `address-stop`, `address-flat-number` (about 04:49 UTC) | understood text: `NW1 9ZZ`, taken for `TW1 9ZZ`; `Canary Wharf Underground Station`, a bus stop without a `naptanId`; `Flat 1, 35 Wellington Street`, taken for another house, as is `Flat 1 Trinity House, 35 Wellington Street` (only the first leg of one journey) |
 | `address-streets`, `address-named-place` | options for `35 Wellington Street`, in two boroughs, and for `British Museum`, with its bus stop |
 | `address-no-options`, `address-street-only` | `197 Mare Street`, which TfL does not find, and `Mare Street` |
 | `address-unknown`, `address-weak`, `address-blank-name` | `xj9kq`, `blorptang` and `SW1A`: no options, weak ones, and one named `, ` |

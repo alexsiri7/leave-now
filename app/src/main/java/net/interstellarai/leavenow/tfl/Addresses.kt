@@ -38,11 +38,24 @@ internal fun isSamePostcode(one: String, other: String) =
 
 private val number = Regex("\\b\\d+[A-Z]?\\b", RegexOption.IGNORE_CASE)
 
-/** Also the first of a range, such as `96-98 Euston Road`. */
+/** Also the others of a range, such as `96-98 Euston Road` or, once cleaned for the path, `96/98 Euston Road`. */
 private val numberBeforeName =
-    Regex("${number.pattern}(?=(\\s*[-–]\\s*${number.pattern})?\\s+\\w*[A-Z])", RegexOption.IGNORE_CASE)
+    Regex("${number.pattern}(?=([\\s\\-–&]+${number.pattern})*\\s+\\w*[A-Z])", RegexOption.IGNORE_CASE)
 
-/** Those that can be the house's. A flat's usually has no name after it, as in `Flat 2, 96 Euston Road`. */
+private val numberedFlat = Regex(
+    ",?\\s*\\b(flat|apartment|apt|unit|room|suite|studio|block|floor|level)s?\\.?\\s+" +
+        "${number.pattern}([-–]${number.pattern})?",
+    RegexOption.IGNORE_CASE,
+)
+
+/** Keeps a flat's number that can only be the house's, as in `Top Flat 96 Euston Road`. */
+internal fun withoutFlat(address: String): String {
+    val rest = address.replace(numberedFlat, "")
+    val hasOnlyFlatNumbers = !number.containsMatchIn(rest)
+    return if (hasOnlyFlatNumbers && numberBeforeName.containsMatchIn(address)) address else rest
+}
+
+/** Those that can be the house's, for an [address] without its flat. */
 internal fun houseNumbers(address: String): List<MatchResult> =
     numberBeforeName.findAll(address).toList().ifEmpty { number.findAll(address).toList() }
 

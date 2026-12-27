@@ -405,19 +405,48 @@ class TflClientTest {
     }
 
     @Test
+    fun `a stop that TfL understands has the ID of its group or station, not of one stop or platform`() = runBlocking {
+        // It has both a naptanId and an individualStopId.
+        val station = "Dorking Railway Station"
+        assertEquals("400G4408240B", lookingUp(station to "address-elsewhere").searchAddresses(station).single().stopId)
+
+        val platform = fixture("address-stop").replace("490000038G", "9100LIVSTLL0")
+        val results = TflClient(MockEngine { respondJson(platform) }).searchAddresses("Liverpool Street")
+        assertEquals("910GLIVSTLL", results.single().stopId)
+    }
+
+    @Test
     fun `a house that TfL finds without a postcode is kept, whatever other numbers are typed`() = runBlocking {
-        for (text in listOf("70 Whitehall", "70-72 Whitehall", "70 Whitehall, Flat 2, London")) {
-            assertEquals(text, listOf(whitehall), lookingUp(text to "address-house").searchAddresses(text))
+        val texts = listOf(
+            "70 Whitehall",
+            "70-72 Whitehall",
+            "70/72 Whitehall",
+            "70 & 72 Whitehall",
+            "70 Whitehall, Flat 2, London",
+            "Flat 2 70 Whitehall",
+            "Top Flat 70 Whitehall",
+        )
+        for (text in texts) {
+            val sent = text.replace('/', ' ')
+            assertEquals(text, listOf(whitehall), lookingUp(sent to "address-house").searchAddresses(text))
         }
     }
 
     @Test
     fun `a place that has only the flat's number is not taken for the house`() = runBlocking {
         // TfL takes it for Wellington House, Greenberry Street 1.
-        val text = "Flat 1, 35 Wellington Street"
-        val tfl = lookingUp(text to "address-flat-number", "Wellington Street" to "address-streets")
+        val texts = listOf(
+            "Flat 1, 35 Wellington Street",
+            "Flat 1, 35, Wellington Street",
+            "Flat 1 Trinity House, 35 Wellington Street",
+            "Units 1-3, 35 Wellington Street",
+            "Flat 1, Wellington Street",
+        )
+        for (text in texts) {
+            val tfl = lookingUp(text to "address-flat-number", "Wellington Street" to "address-streets")
 
-        assertEquals("Greenwich (London), WELLINGTON STREET", tfl.searchAddresses(text).first().name)
+            assertEquals(text, "Greenwich (London), WELLINGTON STREET", tfl.searchAddresses(text).first().name)
+        }
     }
 
     @Test
@@ -426,12 +455,17 @@ class TflClientTest {
         val house = "197 Mare Street" to "address-no-options"
         val withPostcode = "Flat 2, 197 Mare Street, E8 3QE" to "address-no-options"
         val flatAfter = "197 Mare Street, Flat 2, London"
+        val flatAfterWithoutComma = "197 Mare Street Flat 2 London"
         val searches = mapOf(
             "197 Mare Street" to lookingUp(house, street),
             "197, Mare Street" to lookingUp("197, Mare Street" to "address-no-options", street),
             flatAfter to lookingUp(
                 flatAfter to "address-no-options",
-                "Mare Street, Flat 2, London" to "address-street-only",
+                "Mare Street, London" to "address-street-only",
+            ),
+            flatAfterWithoutComma to lookingUp(
+                flatAfterWithoutComma to "address-no-options",
+                "Mare Street London" to "address-street-only",
             ),
             "Flat 2, 197 Mare Street, E8 3QE" to lookingUp("E8 3QE" to "address-blank-name", withPostcode, street),
         )
