@@ -1,0 +1,65 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationResult, Tfl.Api.Presentation.Entities",
+  "toLocationDisambiguation": {
+    "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Disambiguation, Tfl.Api.Presentation.Entities",
+    "matchStatus": "identified"
+  },
+  "fromLocationDisambiguation": {
+    "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Disambiguation, Tfl.Api.Presentation.Entities",
+    "disambiguationOptions": [
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": "1003794",
+        "uri": "/journey/journeyresults/1003794/to/51.5080,-0.1281?mode=bus,tube,dlr,overground,elizabeth-line,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490G00003794",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1003794",
+          "stopType": "stop",
+          "url": "/StopPoint/490G00003794",
+          "commonName": "Holborn, British Museum",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "lat": 51.518720001153,
+          "lon": -0.124939512496
+        },
+        "matchQuality": 1000
+      },
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": "51.518812611254,-0.126232952841",
+        "uri": "/journey/journeyresults/51.518812611254,-0.126232952841/to/51.5080,-0.1281?mode=bus,tube,dlr,overground,elizabeth-line,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities",
+          "url": "/Place/",
+          "commonName": "London Borough of Camden, British Museum",
+          "placeType": "PointOfInterest",
+          "additionalProperties": [],
+          "lat": 51.518812611254,
+          "lon": -0.126232952841
+        },
+        "matchQuality": 1000
+      },
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": "51.51985849669,-0.126968389381",
+        "uri": "/journey/journeyresults/51.51985849669,-0.126968389381/to/51.5080,-0.1281?mode=bus,tube,dlr,overground,elizabeth-line,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities",
+          "url": "/Place/",
+          "commonName": "London Borough of Camden, British Museum Cafe",
+          "placeType": "PointOfInterest",
+          "additionalProperties": [],
+          "lat": 51.51985849669,
+          "lon": -0.126968389381
+        },
+        "matchQuality": 974
+      }
+    ],
+    "matchStatus": "list"
+  },
+  "recommendedMaxAgeMinutes": 1440
+}

@@ -1,0 +1,44 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationResult, Tfl.Api.Presentation.Entities",
+  "toLocationDisambiguation": {
+    "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Disambiguation, Tfl.Api.Presentation.Entities",
+    "matchStatus": "identified"
+  },
+  "fromLocationDisambiguation": {
+    "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Disambiguation, Tfl.Api.Presentation.Entities",
+    "disambiguationOptions": [
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": "1500000001",
+        "uri": "/journey/journeyresults/1500000001/to/51.508000,-0.128100?mode=bus,tube,overground,elizabeth-line,dlr,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities",
+          "url": "/Place/",
+          "commonName": "Greenwich (London), WELLINGTON STREET",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "lat": 51.489273096745,
+          "lon": 0.065376712034
+        },
+        "matchQuality": 1000
+      },
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": "1500000488",
+        "uri": "/journey/journeyresults/1500000488/to/51.508000,-0.128100?mode=bus,tube,overground,elizabeth-line,dlr,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities",
+          "url": "/Place/",
+          "commonName": "Westminster (London), WELLINGTON STREET",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "lat": 51.512043612714,
+          "lon": -0.120760455206
+        },
+        "matchQuality": 985
+      }
+    ],
+    "matchStatus": "list"
+  },
+  "recommendedMaxAgeMinutes": 1440
+}

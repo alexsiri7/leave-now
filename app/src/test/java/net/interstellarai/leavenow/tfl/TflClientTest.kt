@@ -323,6 +323,105 @@ class TflClientTest {
         assertEquals("Flat 1  50   Bank    2", segments.last())
     }
 
+    /** Answers each start of a journey with its fixture, and fails on any other. */
+    private fun lookingUp(vararg answers: Pair<String, String>) = TflClient(
+        MockEngine {
+            requests += it.url
+            val fixture = answers.toMap().getValue(it.url.segments[2])
+            val body = fixture(fixture)
+            val status = when {
+                fixture == "journey-none" -> HttpStatusCode.NotFound
+                "DisambiguationResult" in body -> HttpStatusCode.MultipleChoices
+                else -> HttpStatusCode.OK
+            }
+            respond(body, status)
+        },
+    )
+
+    private val dockside = AddressResult("E16 2QU", Coordinates(51.507702214761, 0.047260053679), null)
+
+    @Test
+    fun `a postcode is looked up as the start of a journey to a fixed place`() = runBlocking {
+        val results = lookingUp("E16 2QU" to "address-elsewhere-postcode").searchAddresses(" E16 2QU ")
+
+        assertEquals(listOf(dockside), results)
+        val url = requests.single()
+        assertEquals("/Journey/JourneyResults/E16%202QU/to/51.508000,-0.128100", url.encodedPath)
+        assertEquals("bus,tube,overground,elizabeth-line,dlr,walking", url.parameters["mode"])
+    }
+
+    @Test
+    fun `a full address is the house when that is near its postcode, and otherwise the postcode`() = runBlocking {
+        val whitehall = "70 Whitehall, London SW1A 2AS"
+        assertEquals(
+            listOf(
+                AddressResult("70 WHITEHALL, Westminster (London)", Coordinates(51.503648705683, -0.126638916691), null),
+            ),
+            lookingUp("SW1A 2AS" to "address-postcode", whitehall to "address-house").searchAddresses(whitehall),
+        )
+
+        // TfL takes this one for Dorking Railway Station.
+        val road = "1000 Dockside Road, London E16 2QU"
+        assertEquals(
+            listOf(dockside),
+            lookingUp("E16 2QU" to "address-elsewhere-postcode", road to "address-elsewhere").searchAddresses(road),
+        )
+    }
+
+    @Test
+    fun `a street in two boroughs gives both, and a named place its stop too`() = runBlocking {
+        assertEquals(
+            listOf(
+                AddressResult("Greenwich (London), WELLINGTON STREET", Coordinates(51.489273096745, 0.065376712034), null),
+                AddressResult("Westminster (London), WELLINGTON STREET", Coordinates(51.512043612714, -0.120760455206), null),
+            ),
+            lookingUp("35 Wellington Street" to "address-streets").searchAddresses("35 Wellington Street"),
+        )
+        assertEquals(
+            listOf(
+                "Holborn, British Museum" to "490G00003794",
+                "London Borough of Camden, British Museum" to null,
+                "London Borough of Camden, British Museum Cafe" to null,
+            ),
+            lookingUp("British Museum" to "address-named-place").searchAddresses("British Museum")
+                .map { it.name to it.stopId },
+        )
+    }
+
+    @Test
+    fun `a house that TfL does not find gives its street`() = runBlocking {
+        val street = "Mare Street" to "address-street-only"
+        val house = "197 Mare Street" to "address-no-options"
+        val withPostcode = "Flat 2, 197 Mare Street, E8 3QE" to "address-no-options"
+        val searches = mapOf(
+            "197 Mare Street" to lookingUp(house, street),
+            "Flat 2, 197 Mare Street, E8 3QE" to lookingUp("E8 3QE" to "address-blank-name", withPostcode, street),
+        )
+
+        for ((text, tfl) in searches) {
+            assertEquals(text, "Hackney (London), MARE STREET", tfl.searchAddresses(text).first().name)
+        }
+    }
+
+    @Test
+    fun `text that names no place finds nothing, which is not a failure`() = runBlocking {
+        for (fixture in listOf("address-unknown", "address-weak", "address-blank-name", "journey-none")) {
+            assertEquals(fixture, emptyList<AddressResult>(), lookingUp("xj9kq" to fixture).searchAddresses("xj9kq"))
+        }
+
+        requests.clear()
+        assertEquals(emptyList<AddressResult>(), lookingUp().searchAddresses(" ./.. "))
+        assertEquals(emptyList<Url>(), requests)
+    }
+
+    @Test
+    fun `an address that could not be looked up is a failure`() {
+        val tfl = TflClient(MockEngine { respond("", HttpStatusCode.InternalServerError) })
+
+        val error = assertThrows(TflException::class.java) { runBlocking { tfl.searchAddresses("Mare Street") } }
+        assertEquals(TflFailure.ServerError, error.failure)
+    }
+
     @Test
     fun `a rail leg without a station ID gets it from its platform`() = runBlocking {
         val answer = TflClient(respondingWith("journey-no-naptan-id")).journeys("A", "B") as JourneyAnswer.Planned

@@ -1,0 +1,29 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationResult, Tfl.Api.Presentation.Entities",
+  "toLocationDisambiguation": {
+    "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Disambiguation, Tfl.Api.Presentation.Entities",
+    "matchStatus": "identified"
+  },
+  "fromLocationDisambiguation": {
+    "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Disambiguation, Tfl.Api.Presentation.Entities",
+    "disambiguationOptions": [
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": ",%20",
+        "uri": "/journey/journeyresults/,/to/51.508000,-0.128100?mode=bus,tube,overground,elizabeth-line,dlr,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities",
+          "url": "/Place/",
+          "commonName": ", ",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "lat": 51.49984025512,
+          "lon": -0.12466273168
+        },
+        "matchQuality": 954
+      }
+    ],
+    "matchStatus": "list"
+  },
+  "recommendedMaxAgeMinutes": 1440
+}

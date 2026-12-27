@@ -1,0 +1,65 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationResult, Tfl.Api.Presentation.Entities",
+  "toLocationDisambiguation": {
+    "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Disambiguation, Tfl.Api.Presentation.Entities",
+    "matchStatus": "identified"
+  },
+  "fromLocationDisambiguation": {
+    "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Disambiguation, Tfl.Api.Presentation.Entities",
+    "disambiguationOptions": [
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": "51.544146842748,-0.055101973114",
+        "uri": "/journey/journeyresults/51.544146842748,-0.055101973114/to/51.508000,-0.128100?mode=bus,tube,overground,elizabeth-line,dlr,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities",
+          "url": "/Place/",
+          "commonName": "Hackney (London), MARE STREET",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "lat": 51.544146842748,
+          "lon": -0.055101973114
+        },
+        "matchQuality": 1000
+      },
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": "51.541177422333,-0.055531423637",
+        "uri": "/journey/journeyresults/51.541177422333,-0.055531423637/to/51.508000,-0.128100?mode=bus,tube,overground,elizabeth-line,dlr,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities",
+          "url": "/Place/",
+          "commonName": "London Borough of Hackney, Mare Street Studios",
+          "placeType": "PointOfInterest",
+          "additionalProperties": [],
+          "lat": 51.541177422333,
+          "lon": -0.055531423637
+        },
+        "matchQuality": 962
+      },
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": "1010151",
+        "uri": "/journey/journeyresults/1010151/to/51.508000,-0.128100?mode=bus,tube,overground,elizabeth-line,dlr,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490G00010151",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1010151",
+          "stopType": "stop",
+          "url": "/StopPoint/490G00010151",
+          "commonName": "Hackney (London), Mare Street / Narrow Way",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "lat": 51.549520926951,
+          "lon": -0.055435302578
+        },
+        "matchQuality": 952
+      }
+    ],
+    "matchStatus": "list"
+  },
+  "recommendedMaxAgeMinutes": 1440
+}

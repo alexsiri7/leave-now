@@ -239,10 +239,22 @@ internal data class DisambiguationResult(
     }
 
     @Serializable
-    data class Option(val parameterValue: String, val place: NamedPlace)
+    data class Option(
+        val parameterValue: String,
+        val place: NamedPlace,
+        /** Up to 1000. */
+        val matchQuality: Int = 0,
+    )
 
     @Serializable
-    data class NamedPlace(val commonName: String)
+    data class NamedPlace(
+        val commonName: String,
+        val naptanId: String? = null,
+        val lat: Double? = null,
+        val lon: Double? = null,
+    ) {
+        val coordinates get() = if (lat != null && lon != null) Coordinates(lat, lon) else null
+    }
 
     fun toAnswer() =
         JourneyAnswer.Ambiguous(fromLocationDisambiguation?.matches(), toLocationDisambiguation?.matches())

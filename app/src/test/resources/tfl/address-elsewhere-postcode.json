@@ -1,0 +1,58 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.ItineraryResult, Tfl.Api.Presentation.Entities",
+  "journeys": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Journey, Tfl.Api.Presentation.Entities",
+      "startDateTime": "2026-12-27T04:50:00",
+      "duration": 68,
+      "arrivalDateTime": "2026-12-27T05:58:00",
+      "legs": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Leg, Tfl.Api.Presentation.Entities",
+          "duration": 13,
+          "instruction": {
+            "$type": "Tfl.Api.Presentation.Entities.Instruction, Tfl.Api.Presentation.Entities",
+            "summary": "Walk to Connaught Bridge",
+            "detailed": "Walk to Connaught Bridge"
+          },
+          "departureTime": "2026-12-27T04:50:00",
+          "arrivalTime": "2026-12-27T05:03:00",
+          "departurePoint": {
+            "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+            "platformName": "",
+            "icsCode": "99999997",
+            "commonName": "E16 2QU",
+            "placeType": "StopPoint",
+            "additionalProperties": [],
+            "lat": 51.507702214761,
+            "lon": 0.047260053679
+          },
+          "arrivalPoint": {
+            "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+            "naptanId": "490G00007877",
+            "platformName": "",
+            "stopLetter": "M",
+            "icsCode": "1007877",
+            "individualStopId": "490007877W",
+            "commonName": "Connaught Bridge",
+            "placeType": "StopPoint",
+            "additionalProperties": [],
+            "lat": 51.504516633108,
+            "lon": 0.040676153843
+          },
+          "mode": {
+            "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+            "id": "walking",
+            "name": "walking",
+            "type": "Mode",
+            "routeType": "Unknown",
+            "status": "Unknown",
+            "motType": "100",
+            "network": ""
+          },
+          "distance": 891.0
+        }
+      ]
+    }
+  ]
+}
