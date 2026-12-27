@@ -61,6 +61,25 @@ class SavedPlacesTest {
 
     @Test
     @ExpectedToFail("#99")
+    fun aNameThatIsTaken() {
+        planner.pick("To")
+        planner.tryToAddPlace("work", Address.MOCK_LANE)
+        phone.expectWords(PlannerWords.nameIsTaken)
+        reopenPlanner()
+
+        planner.pick("To")
+        val names = phone.expect("Home and Work") {
+            phone.nodes().flatMap { it.words }.takeIf { "Home" in it && "Work" in it }
+        }
+        assertEquals("Places named Work", listOf("Work"), names.filter { it.equals("Work", ignoreCase = true) })
+        phone.goBack()
+        phone.find(By.text("Plan"))
+        // Expects to be asked for the address, so fails when Work got the one above.
+        planner.setPlaceAsEnd("Work", Address.SAMPLE_STREET)
+    }
+
+    @Test
+    @ExpectedToFail("#99")
     fun movingHouse() {
         planner.setPlaceAsEnd("Home", Address.EXAMPLE_ROAD)
         planner.pick("To")
