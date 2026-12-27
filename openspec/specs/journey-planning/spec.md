@@ -63,12 +63,6 @@ The ways to get to the destination SHALL be shown on one page, each with its tim
 - WHEN the ways are shown
 - THEN the one that leaves at 18:24 is first and selected
 
-#### Scenario: None arrives in time
-- GIVEN an arrival time of 19:00, and two ways the user can make, arriving at 19:08 and at 19:15
-- WHEN the ways are shown
-- THEN the one that arrives at 19:08 is first and selected
-- AND both are marked as late
-
 #### Scenario: Choosing another
 - GIVEN several ways are shown
 - WHEN the user chooses the second

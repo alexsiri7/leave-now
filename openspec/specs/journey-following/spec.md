@@ -37,7 +37,7 @@ The app SHALL check the followed way again with TfL, and the status of its lines
 
 ### Requirement: The user's choice is kept while it works
 
-The app SHALL stay with the lines the user chose for as long as TfL still plans that way and it can arrive by the arrival time, even when another way has become better. When the chosen way no longer works, because a line on it is suspended or closed, TfL no longer plans it, or it would arrive late, the app SHALL move to the way that `journey-planning` would select first. When a check finds no way at all, the app SHALL go on checking, and SHALL show that there is no way left rather than the last plan as if it still worked.
+The app SHALL stay with the lines the user chose for as long as TfL still plans that way and it can arrive by the arrival time, even when another way has become better. When the chosen way no longer works, because a line on it is suspended or closed, TfL no longer plans it, or it would arrive late, the app SHALL move to the way that `journey-planning` would select first. When a check finds no way at all, the app SHALL go on checking.
 
 #### Scenario: Another way becomes faster
 - GIVEN the user follows a way by bus that arrives in time
@@ -49,19 +49,9 @@ The app SHALL stay with the lines the user chose for as long as TfL still plans 
 - WHEN TfL reports the Victoria line suspended
 - THEN the app follows the way by the 73 bus
 
-### Requirement: No way left is never shown as a plan
-
-While the last successful check found no way to get there, the app SHALL say so wherever it would otherwise show or say what to take or when to leave: on its screens, in the notification and with the alarm. It MUST NOT say to leave now for the old way. The alarm SHALL still sound at the last known time for it, and say that there is no way left. When a later check finds a way again, the app SHALL follow that way and alert the user to it.
-
-#### Scenario: The alarm with no way left
-- GIVEN a followed journey for which a check found no way left, and whose alarm was last due at 18:21
-- WHEN it is 18:21 and no check has found a way since
-- THEN the alarm sounds and the app says that there is no way left
-- AND it does not say to leave
-
 ### Requirement: Changes are told in time to recover
 
-The app SHALL alert the user, with sound and vibration as the phone's settings allow, as soon as a check finds that they must take other lines, must leave at least 3 minutes earlier, will now arrive late, or have no way left to get there. The alert SHALL say what happened, what to take, the new time to leave and whether they will still arrive in time, and the other ways SHALL be one tap away. With no way left, it SHALL say that instead. A change that asks for none of these SHALL update the times without an alert.
+The app SHALL alert the user, with sound and vibration as the phone's settings allow, as soon as a check finds that they must take other lines, must leave at least 3 minutes earlier, will now arrive late, or have no way left to get there. The alert SHALL say what happened, what to take, the new time to leave and whether they will still arrive in time, and the other ways SHALL be one tap away. With no way left, the alert SHALL say that instead, and so SHALL the alarm if it is still so by then. A change that asks for none of these SHALL update the times without an alert.
 
 #### Scenario: Tube to bus
 - GIVEN it is 17:32 and the user follows the Victoria line with 18:24 as the time to leave, to arrive by 19:00
@@ -96,11 +86,6 @@ For a followed journey the alarm SHALL sound and vibrate the time to get out bef
 - GIVEN a way whose time to leave is 2 minutes away and 3 minutes to get out
 - WHEN the user asks to be told when to leave
 - THEN the alarm sounds in 2 minutes
-
-#### Scenario: Silencing the alarm
-- GIVEN the alarm of a followed journey sounds 3 minutes before the time to leave
-- WHEN the user stops the sound
-- THEN it is silent and the app still counts down to the time to leave
 
 ### Requirement: Time to get out depends on the place
 

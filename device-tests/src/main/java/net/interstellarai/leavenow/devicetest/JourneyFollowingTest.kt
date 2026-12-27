@@ -92,9 +92,12 @@ class JourneyFollowingTest {
     }
 
     /** One that says all of [words]. */
-    private fun expectAlert(vararg words: Pattern) =
-        phone.expect("an alert that matches ${words.toList()}", CHECKED_WITHIN_MILLIS) {
-            phone.alerts.find { alert -> words.all { it.matcher(alert).matches() } }
+    private fun expectAlert(vararg words: Pattern) = expectAlert { words.toList() }
+
+    /** One that says all of [words], which are worked out at each look, as minutes from now change while waiting. */
+    private fun expectAlert(words: () -> List<Pattern>) =
+        phone.expect("an alert that matches ${words()}", CHECKED_WITHIN_MILLIS) {
+            phone.alerts.find { alert -> words().all { it.matcher(alert).matches() } }
         }
 
     /** For an app in the background. In front, one that alerts by mistake may not show it. */
@@ -209,7 +212,7 @@ class JourneyFollowingTest {
         val bus = followTubeUntilSuspended()
         phone.goHome()
 
-        expectAlert(containing("73"), leavingAt(bus.leaveAt!!), TripWords.stillInTime)
+        expectAlert { listOf(containing("73"), leavingAt(bus.leaveAt!!), TripWords.stillInTime) }
     }
 
     @Test

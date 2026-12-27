@@ -118,8 +118,9 @@ internal class FakeTfl(private val settings: ContentResolver) {
             val (line, millis) = bus.split("@")
             bus(stopId, "LTZ100$index", line, Instant.fromEpochMilliseconds(millis.toLong()))
         }
-        val others = if (setting("ways") == null) listOf(onlyBus(stopId)) else emptyList()
-        return (buses ?: others).joinToString(prefix = "[", postfix = "]")
+        // Built only when needed, because a test that sets `buses` need not set this one.
+        val shown = buses ?: if (setting("ways") == null) listOf(onlyBus(stopId)) else emptyList()
+        return shown.joinToString(prefix = "[", postfix = "]")
     }
 
     private fun onlyBus(stopId: String): String {

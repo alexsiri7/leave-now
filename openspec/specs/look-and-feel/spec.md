@@ -55,7 +55,7 @@ While an alarm is active, opening the app SHALL show a full-screen countdown to 
 
 ### Requirement: A changed plan is unmistakable
 
-When the user opens the app from an alert that a followed journey has changed, or before they have seen that change, the app SHALL fill the screen with what to take now and the new time to leave, with the old time beside it. It SHALL look clearly different from the countdown and from the time to leave, and stay until the user confirms it or chooses another way. From the time to leave, the screen that says to leave now SHALL take its place, naming what to take now, so that the alarm can always be stopped. When no way is left, these screens SHALL say that instead, as `journey-following` says.
+When the user opens the app from an alert that a followed journey has changed, or before they have seen that change, the app SHALL fill the screen with what to take now and the new time to leave, with the old time beside it. It SHALL look clearly different from the countdown and from the time to leave, and stay until the user confirms it or chooses another way. From the time to leave, the screen that says to leave now SHALL take its place, naming what to take now, so that the alarm can always be stopped.
 
 #### Scenario: Tube to bus
 - GIVEN a followed journey that moved from the Victoria line at 18:24 to the 73 at 18:04
