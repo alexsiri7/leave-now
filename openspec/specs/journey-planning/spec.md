@@ -2,18 +2,80 @@
 
 ## Purpose
 
-For trips that do not start at a saved stop, TfL's planner leaves out departures it assumes the user cannot reach. The app plans the journey with TfL and then judges it again with the user's own walk time, so earlier departures come back into view. The user can start from or go to any address, now or at a time they choose.
+The user wants to get to a place, often by a time. The app asks for those two first, assumes here and now for the rest, and shows different ways to get there so that the user can choose one. TfL's planner leaves out departures it assumes the user cannot reach, so the app judges its journeys again with the user's own walk time, and earlier departures come back into view.
 
 ## Requirements
 
-### Requirement: Plan a journey between two places
+### Requirement: Where to and by when come first
 
-The user SHALL be able to plan a journey between two places in London, by Tube, bus, Overground, Elizabeth line and DLR, and see each option's legs, times and arrival.
+Opening the app with no alarm active and no journey followed SHALL show one screen that asks where the user wants to get to and by when. It SHALL offer a search and the saved places, and the time SHALL be as soon as possible until the user sets one. Settling the destination SHALL plan the journey at once from the current location, with no further step.
 
-#### Scenario: Planning a trip
-- GIVEN a start and an end in London
-- WHEN the user plans the journey
-- THEN the options are listed with their legs and arrival times
+#### Scenario: Going home now
+- GIVEN Home is set and location is allowed
+- WHEN the user opens the app and chooses Home
+- THEN the ways to get from the current location to Home, leaving now, are shown
+
+#### Scenario: Being somewhere by a time
+- GIVEN a saved place named "Studio" and location allowed
+- WHEN the user opens the app, sets the time to 19:00 today and chooses Studio
+- THEN the ways that arrive at Studio by 19:00 are shown
+
+#### Scenario: Location refused
+- GIVEN location permission is refused
+- WHEN the user chooses a destination
+- THEN the app keeps it and asks only where the journey starts
+
+### Requirement: An address from another app
+
+The app SHALL be offered by Android when the user opens a location from another app, and for text the user has selected. A place received so SHALL become the destination of a journey from the current location, as soon as possible. Its text SHALL be searched for at once, because opening it asks for that. When a position comes with it, the position SHALL be used without a search. When the search leaves no doubt which place is meant, the ways to get there SHALL be shown directly; otherwise the user SHALL choose among the results. When nothing is found, the search SHALL open with the text in it.
+
+#### Scenario: Location of a calendar event
+- GIVEN an address with its full postcode, for which TfL gives one match that agrees with that postcode
+- WHEN the user opens it from another app with Leave Now
+- THEN the ways to get there from the current location, leaving now, are shown
+
+#### Scenario: More than one match
+- GIVEN an address without a postcode, for which TfL gives streets in two boroughs
+- WHEN the user opens it from another app with Leave Now
+- THEN both are listed, and choosing one shows the ways to get there
+
+#### Scenario: Not an address
+- GIVEN the text "Meeting room 3", for which TfL knows nothing
+- WHEN the user opens it from another app with Leave Now
+- THEN the search is shown with "Meeting room 3" in it, and says that nothing was found
+
+### Requirement: Choose a way to get there
+
+The ways to get to the destination SHALL be shown on one page, each with its time to leave, its arrival and its legs, by Tube, bus, Overground, Elizabeth line, DLR or on foot. When TfL can plan them, they SHALL include a way by bus alone and a way by rail, even when TfL does not rank them among its first. Journeys that take the same lines in the same order SHALL be shown as one way. The first SHALL be selected until the user chooses another: with an arrival time, the one that lets the user leave last and still arrive by it; otherwise, the one that arrives first. If only some ways could be looked up, the app SHALL show those and say that others may be missing.
+
+#### Scenario: Comparing Tube and bus
+- GIVEN TfL ranks three Tube journeys first, and can also plan one by bus alone
+- WHEN the ways are shown
+- THEN the bus is among them with its own time to leave and arrival
+
+#### Scenario: The same lines twice
+- GIVEN TfL gives two journeys by the Victoria line alone, 4 minutes apart
+- WHEN the ways are shown
+- THEN the Victoria line is shown as one way
+
+#### Scenario: The best for an arrival time
+- GIVEN an arrival time of 19:00, a way that leaves at 18:24 and arrives at 18:50, and one that leaves at 18:04 and arrives at 18:55
+- WHEN the ways are shown
+- THEN the one that leaves at 18:24 is first and selected
+
+#### Scenario: Choosing another
+- GIVEN several ways are shown
+- WHEN the user chooses the second
+- THEN it is selected, and the journey that can be followed from this page is that one
+
+### Requirement: Change the journey where its ways are shown
+
+The page with the ways SHALL show the start, the destination and the time they were planned for. The user SHALL be able to change each of them there, and the app SHALL then plan again without being asked to.
+
+#### Scenario: Starting from somewhere else
+- GIVEN the ways from the current location to Work
+- WHEN the user changes the start to Home
+- THEN the ways from Home to Work are shown, for the same time
 
 ### Requirement: Search finds addresses and stops
 
@@ -43,22 +105,22 @@ When choosing the start or end of a journey, one search SHALL find stops and sta
 
 ### Requirement: Choose when to travel
 
-The user SHALL be able to plan a journey that leaves now, leaves at a chosen date and time, or arrives by one. Leaving now SHALL be the default for every new journey. A chosen time SHALL be London time, whatever the phone's time zone. The app MUST NOT plan for a time that has passed, and SHALL say so instead. The results SHALL show which time they were planned for, and the user SHALL be able to change it there and plan again with the same start and end.
+The user SHALL be able to plan a journey that leaves now, leaves at a chosen date and time, or arrives by one. Leaving now, to arrive as soon as possible, SHALL be the default for every new journey. A chosen time SHALL be London time, whatever the phone's time zone. The app MUST NOT plan for a time that has passed, and SHALL say so instead. The results SHALL show which time they were planned for, and the user SHALL be able to change it there and plan again with the same start and end.
 
 #### Scenario: Arriving by a time
 - GIVEN a start, an end and an arrival time of 09:00 tomorrow
-- WHEN the user plans the journey
+- WHEN the journey is planned
 - THEN TfL is asked for journeys that arrive by 09:00 tomorrow
 - AND the results say that they are for arriving by 09:00 tomorrow
 
 #### Scenario: Leaving later
 - GIVEN a start, an end and a leave time of 18:30 today, which has not passed
-- WHEN the user plans the journey
+- WHEN the journey is planned
 - THEN TfL is asked for journeys that leave at 18:30 today
 
 #### Scenario: The time has passed
 - GIVEN results for leaving at 18:30 today
-- WHEN the user plans again at 18:31
+- WHEN the journey is planned again at 18:31
 - THEN the app says that the time has passed and lets the user choose another
 
 #### Scenario: Phone in another time zone
