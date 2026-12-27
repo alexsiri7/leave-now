@@ -1,0 +1,58 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.ItineraryResult, Tfl.Api.Presentation.Entities",
+  "journeys": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Journey, Tfl.Api.Presentation.Entities",
+      "startDateTime": "2026-12-27T08:15:00",
+      "duration": 193,
+      "arrivalDateTime": "2026-12-27T11:28:00",
+      "legs": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Leg, Tfl.Api.Presentation.Entities",
+          "duration": 1,
+          "instruction": {
+            "$type": "Tfl.Api.Presentation.Entities.Instruction, Tfl.Api.Presentation.Entities",
+            "summary": "465 bus to Dorking Station",
+            "detailed": "465 bus towards Dorking"
+          },
+          "departureTime": "2026-12-27T08:15:00",
+          "arrivalTime": "2026-12-27T08:16:00",
+          "departurePoint": {
+            "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+            "naptanId": "400G4408240B",
+            "platformName": "B",
+            "stopLetter": "B",
+            "icsCode": "1000387",
+            "individualStopId": "40004408240A",
+            "commonName": "Dorking Railway Station",
+            "placeType": "StopPoint",
+            "additionalProperties": [],
+            "lat": 51.240233241704004,
+            "lon": -0.325336163889
+          },
+          "arrivalPoint": {
+            "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+            "platformName": "2",
+            "icsCode": "1006117",
+            "commonName": "Dorking Station",
+            "placeType": "StopPoint",
+            "additionalProperties": [],
+            "lat": 51.240821503175,
+            "lon": -0.32434060862
+          },
+          "mode": {
+            "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+            "id": "bus",
+            "name": "bus",
+            "type": "Mode",
+            "routeType": "Unknown",
+            "status": "Unknown",
+            "motType": "3",
+            "network": "tfl"
+          },
+          "distance": 3.0
+        }
+      ]
+    }
+  ]
+}

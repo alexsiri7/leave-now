@@ -138,6 +138,40 @@ Search returns `200` with an empty `matches` when nothing is found. `?modes=` li
 - The line is `routeOptions[].lineIdentifier.id`.
 - Coordinates are turned into the nearest street address in `commonName`. Do not log it.
 
+### Looking up an address
+
+TfL has no address search that we know of, but the planner finds addresses, postcodes and named places when they are one end of a journey. `searchAddresses` in `TflClient` sends the text as the start and a fixed public place, Trafalgar Square (`51.508000,-0.128100`), as the end, never the user's position. Tried without a key on 2026-12-27, 04:21 to 04:32 UTC, with about 140 requests, all for public buildings, streets and made-up text:
+
+| Text | TfL's own answer |
+| --- | --- |
+| A full postcode alone | Understood for 33 of 34, in any case, with or without the space. The miss was `EC3N 1JY` |
+| House number, street and postcode (27 tried) | The house: 12. Only the street: 1. A stop or station 0.2 to 0.9 km off: 3. **Miles away: 3**, such as Dorking Railway Station for `1000 Dockside Road, London E16 2QU`. Nothing: 8, one of them as a `404` |
+| House number and street, no postcode (38 tried) | The house: 12. The street, or streets of that name: 6. A stop or another street: 8, such as Tonsley Street in Wandsworth for `160 Tooley Street`. Nothing: 12 |
+| A street alone | Always found. For one in several boroughs, an option for each, 20 options at most |
+| A named place | The place, the stop of that name and lesser matches. Small typos still work |
+| Text it does not know | No options, or weak ones. **A few still give a place as if understood**, such as `zzzzzz` |
+
+- **Understood text gives `200` with journeys.** The place is the `departurePoint` of the first leg of the first journey, with `commonName`, `lat` and `lon`. The answer can be 260 kB.
+- **Otherwise it is `300`**, with the places in `fromLocationDisambiguation.disambiguationOptions[].place`. For unknown text `matchStatus` is `notidentified`, or `list` with an empty list.
+- Among the options, a stop or station has a `naptanId`. In a `200` it can have only an `individualStopId`, such as `490000038G` for `Canary Wharf Underground Station`. A stop search gave the same ID for the two single stops and two groups compared (about 04:47 UTC), but it does not list every such place. Streets, addresses and postcodes have neither, although their `placeType` can be `StopPoint` too.
+- **A house is placed at or near its postcode**, 0 to 83 m from it in the answers seen.
+- **`matchQuality`** goes up to 1000. Typos got 810 to 996, a real place with extra words 685, and text that names no place at most 495.
+- Some starts of a postcode (`SW1A`) give one option named `, `. Others give streets: 20 for `NW1`.
+- **A postcode TfL does not know can give another one as if understood**: `NW1 9ZZ` gave `TW1 9ZZ`, in Twickenham, and `N1 9ZZ` gave `EN1 9ZZ`. Most give the option named `, `. Compare the name with what was asked for.
+- `404` means that no journey could be planned. One address got it (`222 Upper Street, London N1 1XR`).
+- With `mode=walking` alone, understood text more than 2 to 3 km from the other end is `404`, which loses the place. Ask for all the modes.
+- Most answers took 1 to 3 seconds, a few 8 to 13.
+
+What `searchAddresses` does about it, with 1 to 3 requests:
+
+- When the text holds a postcode, it asks for that as well and keeps only matches within 150 m of it. The right houses were at most 83 m away, and the nearest wrong match 189 m. When none is left, the result is the postcode. **When TfL does not know the postcode, or gives another one, the matches are not checked**. This located all 27 full addresses: 12 as the house, 14 as the postcode and 1 as the street.
+- When TfL gives at most one match and that does not have the house number, it asks for the street without it. For `197 Mare Street Flat 2 London` that is `Mare Street London`.
+- The number of a flat, unit, floor or the like does not count as the house's: for `Flat 1, 35 Wellington Street` TfL gave `Wellington House (Greenberry Street 1)` (about 04:49 UTC), where only the flat's number agrees. It does count when it is the only number and a name follows it, because TfL gave `96 EUSTON ROAD` for `Top Flat 96 Euston Road` (about 05:05 UTC). So for `Flat 1 Trinity House` a match with a 1 in its name is kept.
+- A `404` counts as nothing found.
+- It leaves out matches with a `matchQuality` below 500, and those without a letter or digit in the name.
+
+**Without a postcode, an address often gives only its street**, and the street's one point can be far along a long road. Some give another place: `1 Brixton Hill` gives 1 Brixton Hill Place, and `100 London Road, Morden` gives stops near that road.
+
 ## Routes
 
 `/Line/{id}/Route/Sequence/all?serviceTypes=Regular` tells where a line's trains or buses call, in both directions (2026-12-24). It returned exactly the routes of `inbound` and `outbound` together for all 17 lines tried. It is needed because neither `direction` nor the destination says enough: DLR trains from Canary Wharf to Bank and to Stratford are both `inbound`, and Northern line trains to Morden go by two branches.
@@ -209,6 +243,8 @@ With a key, TfL publishes [500 requests a minute](https://api-portal.tfl.gov.uk/
 
 **A wrong key also gives `429`**, with the plain text `Invalid app_key is provided.` and no `retry-after`. Backing off will never fix that, so tell the two apart by the header and show the user that the key is wrong.
 
+After repeated refusals, `429` can also come with an HTML page or plain text and a longer `retry-after`: 51 seconds was seen, and a request sent 55 seconds later was refused too (2026-12-27).
+
 Other errors: an unknown stop or line is `404` with a JSON body holding `message`. Error bodies are not always JSON, so read the status code before parsing.
 
 ## Fixtures
@@ -240,6 +276,11 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `journey-paths` (2026-12-26, about 19:20 UTC) | a journey by two lines, with the map path of every leg (walking steps, obstacles, `path.stopPoints`, `lines`, `stopMessages`, `searchCriteria` and `journeyVector` removed) |
 | `journey-disambiguation` | the `300` answer to free text |
 | `journey-none` (2026-12-24, 08:19 UTC) | the `404` answer when there is no journey |
+| `address-postcode`, `address-house`, `address-elsewhere-postcode`, `address-elsewhere` (2026-12-27, about 04:30 UTC, like all `address-*`) | understood text: `SW1A 2AS` and `70 Whitehall` with it; `E16 2QU` and `1000 Dockside Road` with it, which TfL takes for a station in Dorking (only the first leg of one journey) |
+| `address-other-postcode` (about 04:42 UTC), `address-stop`, `address-flat-number` (about 04:49 UTC) | understood text: `NW1 9ZZ`, taken for `TW1 9ZZ`; `Canary Wharf Underground Station`, a bus stop without a `naptanId`; `Flat 1, 35 Wellington Street`, taken for another house, as is `Flat 1 Trinity House, 35 Wellington Street` (only the first leg of one journey) |
+| `address-streets`, `address-named-place` | options for `35 Wellington Street`, in two boroughs, and for `British Museum`, with its bus stop |
+| `address-no-options`, `address-street-only` | `197 Mare Street`, which TfL does not find, and `Mare Street` |
+| `address-unknown`, `address-weak`, `address-blank-name` | `xj9kq`, `blorptang` and `SW1A`: no options, weak ones, and one named `, ` |
 | `journey-no-naptan-id` (2026-12-24, 08:26 UTC) | a rail leg that names only its platform |
 | `route-sequence-northern-inbound`, `route-sequence-dlr-inbound`, `route-sequence-elizabeth-inbound`, `route-sequence-mildmay-outbound` (2026-12-24, about 08:25 UTC) | where a line's trains call |
 | `route-sequence-metropolitan` (2026-12-24, 22:00 UTC) | the same, in both directions |

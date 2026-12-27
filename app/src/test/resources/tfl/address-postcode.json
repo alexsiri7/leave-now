@@ -1,0 +1,58 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.ItineraryResult, Tfl.Api.Presentation.Entities",
+  "journeys": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Journey, Tfl.Api.Presentation.Entities",
+      "startDateTime": "2026-12-27T04:26:00",
+      "duration": 5,
+      "arrivalDateTime": "2026-12-27T04:31:00",
+      "legs": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Leg, Tfl.Api.Presentation.Entities",
+          "duration": 1,
+          "instruction": {
+            "$type": "Tfl.Api.Presentation.Entities.Instruction, Tfl.Api.Presentation.Entities",
+            "summary": "Walk to Horse Guards Parade",
+            "detailed": "Walk to Horse Guards Parade"
+          },
+          "departureTime": "2026-12-27T04:26:00",
+          "arrivalTime": "2026-12-27T04:27:00",
+          "departurePoint": {
+            "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+            "platformName": "",
+            "icsCode": "99999997",
+            "commonName": "SW1A 2AS",
+            "placeType": "StopPoint",
+            "additionalProperties": [],
+            "lat": 51.503648705683,
+            "lon": -0.126638916691
+          },
+          "arrivalPoint": {
+            "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+            "naptanId": "490G00008376",
+            "platformName": "",
+            "stopLetter": "->N",
+            "icsCode": "1008376",
+            "individualStopId": "490008376N",
+            "commonName": "Horse Guards Parade",
+            "placeType": "StopPoint",
+            "additionalProperties": [],
+            "lat": 51.5040496544,
+            "lon": -0.126406335518
+          },
+          "mode": {
+            "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+            "id": "walking",
+            "name": "walking",
+            "type": "Mode",
+            "routeType": "Unknown",
+            "status": "Unknown",
+            "motType": "100",
+            "network": ""
+          },
+          "distance": 43.0
+        }
+      ]
+    }
+  ]
+}

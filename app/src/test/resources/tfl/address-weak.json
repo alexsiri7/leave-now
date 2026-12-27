@@ -1,0 +1,65 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationResult, Tfl.Api.Presentation.Entities",
+  "toLocationDisambiguation": {
+    "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Disambiguation, Tfl.Api.Presentation.Entities",
+    "matchStatus": "identified"
+  },
+  "fromLocationDisambiguation": {
+    "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Disambiguation, Tfl.Api.Presentation.Entities",
+    "disambiguationOptions": [
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": "51.481398995331,-0.187146128431",
+        "uri": "/journey/journeyresults/51.481398995331,-0.187146128431/to/51.508000,-0.128100?mode=bus,tube,overground,elizabeth-line,dlr,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities",
+          "url": "/Place/",
+          "commonName": "Royal Borough of Kensington and Chelsea, Blore House",
+          "placeType": "PointOfInterest",
+          "additionalProperties": [],
+          "lat": 51.481398995331,
+          "lon": -0.18714612843099998
+        },
+        "matchQuality": 495
+      },
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": "51.473988685754,-0.134938920212",
+        "uri": "/journey/journeyresults/51.473988685754,-0.134938920212/to/51.508000,-0.128100?mode=bus,tube,overground,elizabeth-line,dlr,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities",
+          "url": "/Place/",
+          "commonName": "Wandsworth, BLORE CLOSE",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "lat": 51.473988685754,
+          "lon": -0.134938920212
+        },
+        "matchQuality": 495
+      },
+      {
+        "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.DisambiguationOption, Tfl.Api.Presentation.Entities",
+        "parameterValue": "1016690",
+        "uri": "/journey/journeyresults/1016690/to/51.508000,-0.128100?mode=bus,tube,overground,elizabeth-line,dlr,walking",
+        "place": {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490G00016690",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1016690",
+          "stopType": "stop",
+          "url": "/StopPoint/490G00016690",
+          "commonName": "Clapham North, Blore Close",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "lat": 51.473775866302,
+          "lon": -0.13399722694299998
+        },
+        "matchQuality": 488
+      }
+    ],
+    "matchStatus": "list"
+  },
+  "recommendedMaxAgeMinutes": 1440
+}

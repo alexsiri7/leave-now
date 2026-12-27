@@ -1,0 +1,58 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.ItineraryResult, Tfl.Api.Presentation.Entities",
+  "journeys": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Journey, Tfl.Api.Presentation.Entities",
+      "startDateTime": "2026-12-27T04:41:00",
+      "duration": 57,
+      "arrivalDateTime": "2026-12-27T05:38:00",
+      "legs": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Leg, Tfl.Api.Presentation.Entities",
+          "duration": 3,
+          "instruction": {
+            "$type": "Tfl.Api.Presentation.Entities.Instruction, Tfl.Api.Presentation.Entities",
+            "summary": "Walk to Lebanon Court",
+            "detailed": "Walk to Lebanon Court"
+          },
+          "departureTime": "2026-12-27T04:41:00",
+          "arrivalTime": "2026-12-27T04:44:00",
+          "departurePoint": {
+            "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+            "platformName": "",
+            "icsCode": "99999997",
+            "commonName": "TW1 9ZZ",
+            "placeType": "StopPoint",
+            "additionalProperties": [],
+            "lat": 51.448360934111996,
+            "lon": -0.325633604644
+          },
+          "arrivalPoint": {
+            "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+            "naptanId": "490G00009053",
+            "platformName": "",
+            "stopLetter": "S",
+            "icsCode": "1009053",
+            "individualStopId": "490009053E",
+            "commonName": "Lebanon Court",
+            "placeType": "StopPoint",
+            "additionalProperties": [],
+            "lat": 51.449176382756,
+            "lon": -0.32354578769099995
+          },
+          "mode": {
+            "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+            "id": "walking",
+            "name": "walking",
+            "type": "Mode",
+            "routeType": "Unknown",
+            "status": "Unknown",
+            "motType": "100",
+            "network": ""
+          },
+          "distance": 186.0
+        }
+      ]
+    }
+  ]
+}
