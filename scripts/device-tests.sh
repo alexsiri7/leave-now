@@ -3,8 +3,12 @@
 # set and clear a lock-screen PIN, so the phone must have none, reset its choice of keyboards, replace its colour
 # correction with greyscale and turn that off, change its time zone and clock format for a while, and leave its light
 # theme on and airplane mode off.
-# Usage: scripts/device-tests.sh
+# Usage: scripts/device-tests.sh [all]
+# Without `all`, only one trip through the app and what an emulator alone can show: that the alarm sounds after the
+# app's process is killed, and after a restart. CI runs those. The rest belongs in Robolectric tests (see README.md).
 set -euo pipefail
+scope=${1:-few}
+[[ $scope == few || $scope == all ]] || { echo "Usage: $0 [all]" && exit 2; }
 cd "$(dirname "$0")/.."
 
 adb=${ANDROID_HOME:?}/platform-tools/adb
@@ -74,15 +78,20 @@ wake_up
 # shellcheck disable=SC2016 # Expanded on the phone.
 phone 'for keyboard in $(ime list -s); do ime disable "$keyboard"; done'
 
-run 25m AlarmTest
-run 10m WalkRecordingTest
-run 25m MapsTest
-run 20m LookAndFeelTest
-run 20m OnDeviceDataTest
-run 60m JourneyPlanningTest
-run 25m SavedPlacesTest
-# Most of these wait for the app to check a journey again, which can take it 5 minutes.
-run 120m JourneyFollowingTest
+if [ "$scope" = all ]; then
+  run 25m AlarmTest
+  run 10m WalkRecordingTest
+  run 25m MapsTest
+  run 20m LookAndFeelTest
+  run 20m OnDeviceDataTest
+  run 60m JourneyPlanningTest
+  run 25m SavedPlacesTest
+  # Most of these wait for the app to check a journey again, which can take it 5 minutes.
+  run 120m JourneyFollowingTest
+else
+  run 10m JourneyPlanningTest#goingHomeNow
+  run 10m AlarmTest#soundsWithTheRingerSilentAfterTheProcessIsKilled
+fi
 
 echo "A journey must still be followed after a restart"
 run 10m BeforeReboot#followJourney
@@ -100,4 +109,4 @@ phone locksettings set-pin "$pin"
 restart
 wait_until 300 alarm_sounds
 is_locked
-echo "All device tests passed"
+echo "The device tests passed ($scope)"
