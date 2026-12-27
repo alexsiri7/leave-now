@@ -3,8 +3,8 @@ package net.interstellarai.leavenow.journey
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.Journey
-import net.interstellarai.leavenow.tfl.PlaceMatch
 import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.TflFailure
 
@@ -26,8 +26,25 @@ enum class End { From, To }
 sealed interface Place {
     data object CurrentLocation : Place
 
-    /** [query] is what TfL's planner is asked for: coordinates, or the text to look up as an address or a place. */
-    data class Named(val name: String, val query: String) : Place
+    data class Named(val name: String, val coordinates: Coordinates) : Place
+}
+
+/** One search, of stops and of addresses. Each is null until TfL answers. */
+data class PlaceSearch(
+    val stops: Lookup<StopSearchResult>? = null,
+    private val addressesFound: Lookup<AddressResult>? = null,
+) {
+    /** Without those that are the same place as one of the [stops]. */
+    val addresses: Lookup<AddressResult>? = if (stops is Lookup.Found && addressesFound is Lookup.Found) {
+        Lookup.Found(addressesFound.results.filterNot { address -> stops.results.any(address::isSamePlaceAs) })
+    } else {
+        addressesFound
+    }
+}
+
+sealed interface Lookup<out T> {
+    data class Found<T>(val results: List<T>) : Lookup<T>
+    data class Failed(val failure: TflFailure) : Lookup<Nothing>
 }
 
 sealed interface Screen {
@@ -52,9 +69,6 @@ sealed interface Screen {
             data object LocationRefused : Status
             data object LocationUnavailable : Status
             data object NoJourney : Status
-
-            /** TfL knows nothing like the place at this end. */
-            data class UnknownPlace(val end: End) : Status
             data class Failed(val failure: TflFailure) : Status
         }
     }
@@ -63,20 +77,9 @@ sealed interface Screen {
         override val parent: Endpoints,
         val end: End,
         val query: String = "",
-        val status: Status = Status.Idle,
-    ) : Screen {
-        sealed interface Status {
-            data object Idle : Status
-            data object Loading : Status
-            data class Failed(val failure: TflFailure) : Status
-
-            /** What each result stands for as a [Place]. Empty when nothing matched. */
-            data class Results(val places: List<Pair<StopSearchResult, Place>>) : Status
-        }
-    }
-
-    /** TfL found several places for what is at [end]. */
-    data class PickMatch(override val parent: Endpoints, val end: End, val matches: List<PlaceMatch>) : Screen
+        /** Null until the user searches. */
+        val search: PlaceSearch? = null,
+    ) : Screen
 
     data class Results(
         override val parent: Endpoints,

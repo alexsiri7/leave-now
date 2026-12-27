@@ -123,8 +123,8 @@ Search returns `200` with an empty `matches` when nothing is found. `?modes=` li
 
 `/Journey/JourneyResults/{from}/to/{to}` accepts station and stop IDs, `lat,lon`, and `icsId` values from search.
 
-- **`HUB…` IDs do not work here.** They are read as free text and give the answer below. Coordinates work, as does the `icsId`. Starting from an ID usually leaves out the first walk, while coordinates gave one, with its distance, every time (2026-12-24).
-- **Free text usually gives `300`**, with a `DisambiguationResult` instead of journeys. Offer its `disambiguationOptions` and repeat the request with the chosen `parameterValue`.
+- **`HUB…` IDs do not work here.** They are read as free text, which usually gives `300`. Coordinates work, as does the `icsId`. The app sends only coordinates. Starting from an ID usually leaves out the first walk, while coordinates gave one, with its distance, every time (2026-12-24).
+- **Coordinates that TfL cannot place give `300`**, with a `DisambiguationResult` instead of journeys and nothing to choose from, as for `0.0,0.0`. Others far from London, such as in Paris, gave `404` (2026-12-27, about 06:00 UTC).
 - **No journey is `404`** with a JSON body, also when both ends are the same place (2026-12-24).
 - **`:`, `<`, `>`, `*` or `%` in a place gives `500`**, even when encoded. An encoded `/` gives `404`, and so does `+`, as in `Bar+Block` (2026-12-24).
 - **Times have no zone** (`2026-12-22T07:21:00`), unlike Arrivals, which uses UTC with `Z`. They are London local time: the first Victoria line train from King's Cross is at 05:29 for a date in July and one in January alike (2026-12-24). UTC would give 04:29 in July. When the clocks go back, 01:00 to 02:00 comes twice and nothing says which is meant; the app reads it as the first.
@@ -153,7 +153,10 @@ TfL has no address search that we know of, but the planner finds addresses, post
 
 - **Understood text gives `200` with journeys.** The place is the `departurePoint` of the first leg of the first journey, with `commonName`, `lat` and `lon`. The answer can be 260 kB.
 - **Otherwise it is `300`**, with the places in `fromLocationDisambiguation.disambiguationOptions[].place`. For unknown text `matchStatus` is `notidentified`, or `list` with an empty list.
-- Among the options, a stop or station has a `naptanId`. In a `200` it can have only an `individualStopId`, such as `490000038G` for `Canary Wharf Underground Station`. A stop search gave the same ID for the two single stops and two groups compared (about 04:47 UTC), but it does not list every such place. Streets, addresses and postcodes have neither, although their `placeType` can be `StopPoint` too.
+- **`commonName` holds the borough or district too.** Among options it comes first: `City of Westminster, Buckingham Palace`. In a `200` it comes last after a street or an address in capitals, `96 EUSTON ROAD, Camden Town (London)`, and first otherwise. Postcodes have none, and nor did any stop in a `200`.
+- **`icsCode` tells a stop from the rest.** In a `200`, `99999997` stands for a house, street, place or postcode, and among the options those have no `icsCode`. Any other code is a stop. Two stops (`Wood Green High Road`, `London Bridge Borough High St`) had a code but neither a `naptanId` nor an `individualStopId`. `placeType` can be `StopPoint` for a street too, but `PointOfInterest` is always a named place.
+- **The same place in a stop search has that code as its `icsId`.** This held for every result that shared a stop ID, over 15 texts (about 06:00 UTC). It also matched where the IDs differ: Victoria (`HUBVIC` and `4900000248S`), Heathrow Terminal 5 and Canary Wharf station. All stops of an interchange have the same code, so a station matches its bus stops, up to 237 m away.
+- Streets and addresses are in capitals, and named places are not. With the kind and the borough, no two results of one answer looked the same.
 - **A house is placed at or near its postcode**, 0 to 83 m from it in the answers seen.
 - **`matchQuality`** goes up to 1000. Typos got 810 to 996, a real place with extra words 685, and text that names no place at most 495.
 - Some starts of a postcode (`SW1A`) give one option named `, `. Others give streets: 20 for `NW1`.
@@ -274,7 +277,6 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `journey-stop-to-stop`, `journey-coordinates`, `journey-bus` | journeys (map paths, walking steps, obstacles and the `lines` list removed) |
 | `journey-walk` (2026-12-26, 13:52 UTC) | a walk between coordinates, with its map path (walking steps, obstacles, `lines`, `searchCriteria` and `journeyVector` removed) |
 | `journey-paths` (2026-12-26, about 19:20 UTC) | a journey by two lines, with the map path of every leg (walking steps, obstacles, `path.stopPoints`, `lines`, `stopMessages`, `searchCriteria` and `journeyVector` removed) |
-| `journey-disambiguation` | the `300` answer to free text |
 | `journey-none` (2026-12-24, 08:19 UTC) | the `404` answer when there is no journey |
 | `address-postcode`, `address-house`, `address-elsewhere-postcode`, `address-elsewhere` (2026-12-27, about 04:30 UTC, like all `address-*`) | understood text: `SW1A 2AS` and `70 Whitehall` with it; `E16 2QU` and `1000 Dockside Road` with it, which TfL takes for a station in Dorking (only the first leg of one journey) |
 | `address-other-postcode` (about 04:42 UTC), `address-stop`, `address-flat-number` (about 04:49 UTC) | understood text: `NW1 9ZZ`, taken for `TW1 9ZZ`; `Canary Wharf Underground Station`, a bus stop without a `naptanId`; `Flat 1, 35 Wellington Street`, taken for another house, as is `Flat 1 Trinity House, 35 Wellington Street` (only the first leg of one journey) |

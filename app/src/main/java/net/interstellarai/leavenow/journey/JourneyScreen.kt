@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -54,7 +56,6 @@ import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.location.Coordinates
-import net.interstellarai.leavenow.location.toQuery
 import net.interstellarai.leavenow.map.LondonMap
 import net.interstellarai.leavenow.map.cameraAround
 import net.interstellarai.leavenow.stops.Failure
@@ -69,6 +70,7 @@ import net.interstellarai.leavenow.stops.clockTime
 import net.interstellarai.leavenow.stops.details
 import net.interstellarai.leavenow.stops.label
 import net.interstellarai.leavenow.stops.whyNoTime
+import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.LineStatus
@@ -103,7 +105,6 @@ fun JourneyScreen(
         when (val screen = state.screen) {
             is Screen.Endpoints -> Endpoints(screen, viewModel, onOpenSettings)
             is Screen.PickPlace -> PickPlace(screen, state.savedStops, viewModel)
-            is Screen.PickMatch -> PickMatch(screen, viewModel)
             is Screen.Results -> Results(screen, state.options(screen), viewModel, onOpenSettings, onStartAlarm)
             null -> Unit
         }
@@ -128,14 +129,6 @@ private fun Endpoints(screen: Screen.Endpoints, viewModel: JourneyViewModel, onO
             }
             Screen.Endpoints.Status.LocationUnavailable -> Text(stringResource(R.string.journey_location_unavailable))
             Screen.Endpoints.Status.NoJourney -> Text(stringResource(R.string.journey_none))
-            is Screen.Endpoints.Status.UnknownPlace -> Text(
-                stringResource(
-                    when (status.end) {
-                        End.From -> R.string.journey_unknown_from
-                        End.To -> R.string.journey_unknown_to
-                    },
-                ),
-            )
             is Screen.Endpoints.Status.Failed -> {
                 Failure(status.failure)
                 if (status.failure == TflFailure.InvalidKey) SettingsButton(onOpenSettings)
@@ -169,63 +162,89 @@ private fun label(place: Place?) = when (place) {
 }
 
 @Composable
-private fun PickPlace(screen: Screen.PickPlace, savedStops: List<SavedStop>, viewModel: JourneyViewModel) {
+private fun ColumnScope.PickPlace(screen: Screen.PickPlace, savedStops: List<SavedStop>, viewModel: JourneyViewModel) {
     val title = when (screen.end) {
         End.From -> R.string.journey_from
         End.To -> R.string.journey_to
     }
+    val keyboard = LocalSoftwareKeyboardController.current
     TitleWithBack(stringResource(title), viewModel::back)
     SearchField(
         screen.query,
         viewModel::changeQuery,
         stringResource(R.string.journey_search_label),
-        viewModel::search,
+        onSearch = {
+            // With large text it leaves no room for the results.
+            keyboard?.hide()
+            viewModel.search()
+        },
     )
-    val typed = screen.query.trim()
-    LazyColumn {
-        if (typed.isNotEmpty()) {
+    val search = screen.search
+    LazyColumn(Modifier.weight(1f, fill = false)) {
+        if (search == null) {
             item {
-                StopRow(stringResource(R.string.journey_use_text, typed), emptyList()) {
-                    viewModel.choosePlace(Place.Named(typed, typed))
+                StopRow(stringResource(R.string.journey_current_location), emptyList()) {
+                    viewModel.choosePlace(Place.CurrentLocation)
                 }
             }
-        }
-        when (val status = screen.status) {
-            Screen.PickPlace.Status.Idle -> {
-                item {
-                    StopRow(stringResource(R.string.journey_current_location), emptyList()) {
-                        viewModel.choosePlace(Place.CurrentLocation)
-                    }
-                }
-                items(savedStops) { stop ->
-                    StopRow(stop.name, listOf(stringResource(stop.mode.label))) {
-                        val query = Coordinates(stop.latitude, stop.longitude).toQuery()
-                        viewModel.choosePlace(Place.Named(stop.name, query))
-                    }
+            items(savedStops) { stop ->
+                StopRow(stop.name, listOf(stringResource(stop.mode.label))) {
+                    viewModel.choosePlace(Place.Named(stop.name, Coordinates(stop.latitude, stop.longitude)))
                 }
             }
-            Screen.PickPlace.Status.Loading -> item { CircularProgressIndicator() }
-            is Screen.PickPlace.Status.Failed -> item { Failure(status.failure) }
-            is Screen.PickPlace.Status.Results -> {
-                if (status.places.isEmpty()) item { Text(stringResource(R.string.search_no_matches)) }
-                items(status.places) { (result, place) ->
-                    StopRow(result.name, result.details()) { viewModel.choosePlace(place) }
+        } else if (search.stops != null) {
+            // Not before the stops, which would push them down.
+            items(search.stops.found()) { stop ->
+                StopRow(stop.name, stop.details()) {
+                    stop.coordinates?.let { viewModel.choosePlace(Place.Named(stop.name, it)) }
+                }
+            }
+            items(search.addresses.found()) { address ->
+                StopRow(address.name, address.details()) {
+                    viewModel.choosePlace(Place.Named(address.name, address.coordinates))
                 }
             }
         }
     }
+    // Below the list and not in it, where a long one would hide what is missing.
+    if (search != null) SearchStatus(search)
 }
 
+private fun <T> Lookup<T>?.found(): List<T> = (this as? Lookup.Found)?.results.orEmpty()
+
+private val Lookup<*>.isEmpty get() = this is Lookup.Found && results.isEmpty()
+
 @Composable
-private fun PickMatch(screen: Screen.PickMatch, viewModel: JourneyViewModel) {
-    val title = when (screen.end) {
-        End.From -> R.string.journey_which_from
-        End.To -> R.string.journey_which_to
+private fun AddressResult.details(): List<String> {
+    val label = when (val kind = kind) {
+        is AddressResult.Kind.Stop -> kind.modes.map { stringResource(it.label) }.joinToString()
+            .ifEmpty { stringResource(R.string.place_stop) }
+        AddressResult.Kind.Postcode -> stringResource(R.string.place_postcode)
+        AddressResult.Kind.Address -> stringResource(R.string.place_address)
+        AddressResult.Kind.Street -> stringResource(R.string.place_street)
+        AddressResult.Kind.Place -> stringResource(R.string.place_other)
     }
-    TitleWithBack(stringResource(title), viewModel::back)
-    LazyColumn {
-        items(screen.matches) { match -> StopRow(match.name, emptyList()) { viewModel.chooseMatch(match) } }
+    return listOfNotNull(label, locality)
+}
+
+/** What the search has not found, or not yet. */
+@Composable
+private fun SearchStatus(search: PlaceSearch) {
+    val stops = search.stops
+    val addresses = search.addresses
+    if (stops is Lookup.Failed && addresses is Lookup.Failed) return Failure(stops.failure)
+    if (stops is Lookup.Failed) {
+        Text(stringResource(R.string.search_stops_failed))
+        Failure(stops.failure)
+        if (addresses?.isEmpty == true) Text(stringResource(R.string.search_no_addresses))
     }
+    if (stops != null && addresses is Lookup.Failed) {
+        if (stops.isEmpty) Text(stringResource(R.string.search_no_matches))
+        Text(stringResource(R.string.search_addresses_failed))
+        Failure(addresses.failure)
+    }
+    if (stops?.isEmpty == true && addresses?.isEmpty == true) Text(stringResource(R.string.search_nothing_found))
+    if (stops == null || addresses == null) CircularProgressIndicator()
 }
 
 @Composable

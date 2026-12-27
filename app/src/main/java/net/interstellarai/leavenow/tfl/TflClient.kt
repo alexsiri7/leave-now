@@ -36,6 +36,8 @@ data class StopSearchResult(
     val modes: List<TransportMode>,
     val towards: String?,
     val coordinates: Coordinates? = null,
+    /** TfL's planner gives all the stops of an interchange the same one. Null when TfL gives none. */
+    val icsCode: String? = null,
 )
 
 /**
@@ -155,28 +157,14 @@ class TflClient(
         TransportMode.BUS, TransportMode.TUBE, TransportMode.OVERGROUND -> lineNames(id, mode)
     }.map { (lineId, name) -> Line(mode, name, lineId) }
 
-    /** Each end is `lat,lon`, the query of a [PlaceMatch], or the name of a place. */
-    suspend fun journeys(from: String, to: String): JourneyAnswer {
-        val places = listOf(from, to).map { it.asPlace() }
-        val (fromUnknown, toUnknown) = places.map { place -> place.none(Char::isLetterOrDigit) }
-        if (fromUnknown || toUnknown) {
-            return JourneyAnswer.Ambiguous(
-                from = if (fromUnknown) emptyList() else null,
-                to = if (toUnknown) emptyList() else null,
-            )
-        }
-        return send(
-            request = { journeyUrl(places[0], places[1], JOURNEY_MODES) },
-            alsoAccepted = setOf(HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound),
-        ) { response ->
-            when (response.status) {
-                HttpStatusCode.NotFound -> JourneyAnswer.None
-                HttpStatusCode.MultipleChoices ->
-                    tflJson.decodeFromString<DisambiguationResult>(response.text()).toAnswer()
-                else -> JourneyAnswer.Planned(
-                    tflJson.decodeFromString<ItineraryResult>(response.text()).journeys.map { it.toJourney() },
-                )
-            }
+    /** Empty when TfL finds none, or cannot place an end. */
+    suspend fun journeys(from: Coordinates, to: Coordinates): List<Journey> = send(
+        request = { journeyUrl(from.toQuery(), to.toQuery(), JOURNEY_MODES) },
+        alsoAccepted = setOf(HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound),
+    ) { response ->
+        when (response.status) {
+            HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound -> emptyList()
+            else -> tflJson.decodeFromString<ItineraryResult>(response.text()).journeys.map { it.toJourney() }
         }
     }
 
@@ -356,12 +344,17 @@ internal data class MatchedStop(
     val towards: String? = null,
     val lat: Double? = null,
     val lon: Double? = null,
+    val icsId: String? = null,
 )
 
 internal fun MatchedStop.toSearchResult() = StopSearchResult(
     id,
     name,
-    TransportMode.entries.filter { it.tflId in modes },
+    modes.toTransportModes(),
     towards,
     if (lat != null && lon != null) Coordinates(lat, lon) else null,
+    icsId,
 )
+
+/** Those that the app covers, from TfL's own mode IDs, in [TransportMode] order. */
+internal fun List<String>.toTransportModes() = TransportMode.entries.filter { it.tflId in this }

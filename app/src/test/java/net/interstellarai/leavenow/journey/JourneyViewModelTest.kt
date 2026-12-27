@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
+import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflFailure
@@ -111,7 +112,7 @@ class JourneyViewModelTest {
         runCurrent()
     }
 
-    private val tower = Place.Named("Tower", "Tower of London")
+    private val tower = Place.Named("Tower", Coordinates(51.5078, -0.078))
     private val JourneyViewModel.screen get() = state.value.screen
     private val JourneyViewModel.status get() = (screen as Screen.Endpoints).status
 
@@ -119,7 +120,7 @@ class JourneyViewModelTest {
     fun `plans from the current location, read once`() = runTest(main) {
         val journey = planned(Place.CurrentLocation, tower)
 
-        assertEquals("/Journey/JourneyResults/51.519270,0.000950/to/Tower%20of%20London", requests.single().encodedPath)
+        assertEquals("/Journey/JourneyResults/51.519270,0.000950/to/51.507800,-0.078000", requests.single().encodedPath)
         assertEquals(1, locationReadings)
         assertEquals(3, journey.state.value.options(journey.screen as Screen.Results).size)
     }
@@ -137,39 +138,10 @@ class JourneyViewModelTest {
     }
 
     @Test
-    fun `the user picks what an unclear place means, one end at a time, and it is planned again`() = runTest(main) {
-        val found = answer
-        answer = { url ->
-            val (from, to) = url.segments[2] to url.segments[4]
-            val unclear = fixture("journey-disambiguation")
-            when {
-                from == "Trafalgar" -> respond(unclear, HttpStatusCode.MultipleChoices)
-                to == "Tower of London" -> respond(
-                    unclear.replace("fromLocationDisambiguation", "understood"),
-                    HttpStatusCode.MultipleChoices,
-                )
-                else -> found(url)
-            }
-        }
-        val journey = planned(Place.Named("Trafalgar", "Trafalgar"), tower)
-
-        for (end in End.entries) {
-            val picking = journey.screen as Screen.PickMatch
-            assertEquals(end, picking.end)
-            journey.chooseMatch(picking.matches.first())
-            runCurrent()
-        }
-
-        assertTrue(journey.screen is Screen.Results)
-        assertEquals("/Journey/JourneyResults/1013767/to/51.507824960105,-0.077962229757", requests.last().encodedPath)
-    }
-
-    @Test
-    fun `no journey, an unknown place and a failure are each reported where the user can change the places`() =
+    fun `no journey and a failure are each reported where the user can change the places`() =
         runTest(main) {
             answer = { respondError(HttpStatusCode.NotFound) }
             assertEquals(Screen.Endpoints.Status.NoJourney, planned(tower, tower).status)
-            assertEquals(Screen.Endpoints.Status.UnknownPlace(End.To), planned(tower, Place.Named("?", "?")).status)
             answer = { respondError(HttpStatusCode.BadGateway) }
             assertEquals(Screen.Endpoints.Status.Failed(TflFailure.ServerError), planned(tower, tower).status)
         }
@@ -481,22 +453,77 @@ class JourneyViewModelTest {
     @Test
     fun `a stop with nothing loaded yet is not complete`() = assertFalse(Screen.Results.Live().isComplete)
 
-    @Test
-    fun `a stop found by searching is planned to by its coordinates`() = runTest(main) {
+    /** Its [stops] and [addresses] are answers, or null for a failure. */
+    private fun TestScope.searched(text: String, stops: String?, addresses: String?): JourneyViewModel {
         val found = answer
-        answer = { if ("/Search" in it.encodedPath) respondJson(fixture("search-covent-garden")) else found(it) }
-        val journey = viewModel()
-        journey.choose(tower, tower)
-        journey.pickPlace(End.To)
-        journey.changeQuery("Covent Garden")
-        journey.search()
-        runCurrent()
+        answer = { url ->
+            fun answerWith(body: String?, status: HttpStatusCode) =
+                if (body == null) respondError(HttpStatusCode.BadGateway) else respond(body, status)
+            when {
+                "/Search" in url.encodedPath -> answerWith(stops, HttpStatusCode.OK)
+                text in url.segments -> answerWith(addresses, HttpStatusCode.MultipleChoices)
+                else -> found(url)
+            }
+        }
+        return viewModel().also {
+            it.choose(tower, tower)
+            it.pickPlace(End.To)
+            it.changeQuery(text)
+            it.search()
+            runCurrent()
+        }
+    }
 
-        val (_, place) = ((journey.screen as Screen.PickPlace).status as Screen.PickPlace.Status.Results).places.first()
-        journey.choosePlace(place)
+    private val JourneyViewModel.search get() = (screen as Screen.PickPlace).search!!
+
+    private fun <T> Lookup<T>?.results() = (this as Lookup.Found).results
+
+    /** The museum's bus stop, by another ID than the one that TfL's planner gives it. */
+    private val museumStop = """{"matches":[{"id":"490003794O","icsId":"1003794","name":"British Museum",
+        "modes":["bus"],"lat":51.5187,"lon":-0.1249}]}"""
+
+    private val failed = Lookup.Failed(TflFailure.ServerError)
+
+    @Test
+    fun `a search lists a stop once, and a place beside it that is no stop`() = runTest(main) {
+        val search = searched("British Museum", museumStop, fixture("address-named-place")).search
+
+        assertEquals(listOf("490003794O"), search.stops.results().map { it.id })
+        assertEquals(listOf("British Museum", "British Museum Cafe"), search.addresses.results().map { it.name })
+        assertTrue(search.addresses.results().all { it.kind == AddressResult.Kind.Place })
+    }
+
+    @Test
+    fun `a stop that has no coordinates, and so cannot be chosen, does not hide its address`() = runTest(main) {
+        val unplaced = museumStop.replace(""","lat":51.5187,"lon":-0.1249""", "")
+        val search = searched("British Museum", unplaced, fixture("address-named-place")).search
+
+        assertEquals(0, search.stops.results().size)
+        assertEquals(3, search.addresses.results().size)
+    }
+
+    @Test
+    fun `when one lookup fails, the other's results stay`() = runTest(main) {
+        val withoutAddresses = searched("British Museum", museumStop, addresses = null).search
+        assertEquals(1, withoutAddresses.stops.results().size)
+        assertEquals(failed, withoutAddresses.addresses)
+
+        val withoutStops = searched("British Museum", stops = null, fixture("address-named-place")).search
+        assertEquals(failed, withoutStops.stops)
+        assertEquals(3, withoutStops.addresses.results().size)
+    }
+
+    @Test
+    fun `a chosen address is planned to by its coordinates, in one request`() = runTest(main) {
+        val journey = searched("35 Wellington Street", """{"matches":[]}""", fixture("address-streets"))
+        val address = journey.search.addresses.results().last()
+        requests.clear()
+
+        journey.choosePlace(Place.Named(address.name, address.coordinates))
         journey.plan()
         runCurrent()
 
-        assertEquals("51.513093,-0.124436", requests.last().segments.last())
+        assertEquals("51.512044,-0.120760", requests.single().segments.last())
+        assertTrue(journey.screen is Screen.Results)
     }
 }

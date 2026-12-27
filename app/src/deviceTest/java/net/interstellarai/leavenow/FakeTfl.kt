@@ -36,11 +36,11 @@ private val searched = stops.map { it to "bus" } + listOf(canaryWharf to "dlr", 
 private class Address(val text: String, val name: String, val at: Coordinates)
 
 private val addresses = listOf(
-    Address("12 Example Rd", "Camden, 12 Example Road", Coordinates(51.5402, -0.1431)),
-    Address("34 Sample St", "Hackney, 34 Sample Street", Coordinates(51.5457, -0.0553)),
-    Address("56 Mock Ln", "Lambeth, 56 Mock Lane", Coordinates(51.4613, -0.1157)),
-    Address("Example Hill", "Camden, Example Hill", Coordinates(51.5511, -0.1325)),
-    Address("Example Hill", "Croydon, Example Hill", Coordinates(51.3727, -0.0994)),
+    Address("12 Example Rd", "Camden, 12 EXAMPLE ROAD", Coordinates(51.5402, -0.1431)),
+    Address("34 Sample St", "Hackney, 34 SAMPLE STREET", Coordinates(51.5457, -0.0553)),
+    Address("56 Mock Ln", "Lambeth, 56 MOCK LANE", Coordinates(51.4613, -0.1157)),
+    Address("Example Hill", "Camden, EXAMPLE HILL", Coordinates(51.5511, -0.1325)),
+    Address("Example Hill", "Croydon, EXAMPLE HILL", Coordinates(51.3727, -0.0994)),
 )
 
 /** The DLR's path goes by way of here, so that it differs from a straight line. */

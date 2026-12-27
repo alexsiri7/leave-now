@@ -126,14 +126,9 @@
     <string name="journey_plan_again">Plan again</string>
     <string name="journey_current_location">Current location</string>
     <string name="journey_search_label">Stop, station, address or place</string>
-    <string name="journey_use_text">Use “%s” as an address or place</string>
-    <string name="journey_which_from">Which start do you mean?</string>
-    <string name="journey_which_to">Which destination do you mean?</string>
     <string name="journey_location_refused">Precise location is not allowed. Allow it in Settings, or choose another place.</string>
     <string name="journey_location_unavailable">This phone gave no location. Turn location on and try again, or choose another place.</string>
     <string name="journey_none">TfL found no journey.</string>
-    <string name="journey_unknown_from">TfL does not know the start. Choose another place.</string>
-    <string name="journey_unknown_to">TfL does not know the destination. Choose another place.</string>
     <string name="journey_map">Map of the journey to %s</string>
     <string name="journey_change_ends">Change start or destination</string>
     <string name="journey_time_range">%1$s – %2$s</string>
@@ -150,6 +145,15 @@
     <string name="search_label">Stop or station name</string>
     <string name="search">Search</string>
     <string name="search_no_matches">No stops found.</string>
+    <string name="search_no_addresses">No addresses or places found.</string>
+    <string name="search_nothing_found">Nothing found.</string>
+    <string name="search_stops_failed">Stops could not be looked up.</string>
+    <string name="search_addresses_failed">Addresses could not be looked up.</string>
+    <string name="place_stop">Stop or station</string>
+    <string name="place_postcode">Postcode</string>
+    <string name="place_address">Address</string>
+    <string name="place_street">Street</string>
+    <string name="place_other">Place</string>
     <string name="towards">Towards %s</string>
 
     <string name="choose_none">This has no bus, Tube, Overground, Elizabeth line or DLR stop to save.</string>
