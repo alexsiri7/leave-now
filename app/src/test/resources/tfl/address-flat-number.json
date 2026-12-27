@@ -1,0 +1,58 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.ItineraryResult, Tfl.Api.Presentation.Entities",
+  "journeys": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Journey, Tfl.Api.Presentation.Entities",
+      "startDateTime": "2026-12-27T04:49:00",
+      "duration": 32,
+      "arrivalDateTime": "2026-12-27T05:21:00",
+      "legs": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.JourneyPlanner.Leg, Tfl.Api.Presentation.Entities",
+          "duration": 5,
+          "instruction": {
+            "$type": "Tfl.Api.Presentation.Entities.Instruction, Tfl.Api.Presentation.Entities",
+            "summary": "Walk to Lord's Cricket Ground",
+            "detailed": "Walk to Lord's Cricket Ground"
+          },
+          "departureTime": "2026-12-27T04:49:00",
+          "arrivalTime": "2026-12-27T04:54:00",
+          "departurePoint": {
+            "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+            "platformName": "",
+            "icsCode": "99999997",
+            "commonName": "Westminster (London), Wellington House (Greenberry Street 1)",
+            "placeType": "StopPoint",
+            "additionalProperties": [],
+            "lat": 51.532451299296994,
+            "lon": -0.168754219063
+          },
+          "arrivalPoint": {
+            "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+            "naptanId": "490G00009359",
+            "platformName": "K",
+            "stopLetter": "K",
+            "icsCode": "1009359",
+            "individualStopId": "490009359S",
+            "commonName": "Lord's Cricket Ground",
+            "placeType": "StopPoint",
+            "additionalProperties": [],
+            "lat": 51.53067686373,
+            "lon": -0.16971930887
+          },
+          "mode": {
+            "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+            "id": "walking",
+            "name": "walking",
+            "type": "Mode",
+            "routeType": "Unknown",
+            "status": "Unknown",
+            "motType": "100",
+            "network": ""
+          },
+          "distance": 318.0
+        }
+      ]
+    }
+  ]
+}

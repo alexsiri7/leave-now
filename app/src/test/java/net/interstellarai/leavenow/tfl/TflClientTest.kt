@@ -339,6 +339,8 @@ class TflClientTest {
     )
 
     private val dockside = AddressResult("E16 2QU", Coordinates(51.507702214761, 0.047260053679), null)
+    private val whitehall =
+        AddressResult("70 WHITEHALL, Westminster (London)", Coordinates(51.503648705683, -0.126638916691), null)
 
     @Test
     fun `a postcode is looked up as the start of a journey to a fixed place`() = runBlocking {
@@ -351,21 +353,28 @@ class TflClientTest {
     }
 
     @Test
+    fun `a postcode that TfL takes for another one counts as unknown`() = runBlocking {
+        val postcode = "NW1 9ZZ" to "address-other-postcode"
+        assertEquals(emptyList<AddressResult>(), lookingUp(postcode).searchAddresses("NW1 9ZZ"))
+
+        val address = "70 Whitehall, London NW1 9ZZ"
+        assertEquals(listOf(whitehall), lookingUp(postcode, address to "address-house").searchAddresses(address))
+    }
+
+    @Test
     fun `a full address is the house when that is near its postcode, and otherwise the postcode`() = runBlocking {
-        val whitehall = "70 Whitehall, London SW1A 2AS"
+        val house = "70 Whitehall, London SW1A 2AS"
         assertEquals(
-            listOf(
-                AddressResult("70 WHITEHALL, Westminster (London)", Coordinates(51.503648705683, -0.126638916691), null),
-            ),
-            lookingUp("SW1A 2AS" to "address-postcode", whitehall to "address-house").searchAddresses(whitehall),
+            listOf(whitehall),
+            lookingUp("SW1A 2AS" to "address-postcode", house to "address-house").searchAddresses(house),
         )
 
         // TfL takes this one for Dorking Railway Station.
-        val road = "1000 Dockside Road, London E16 2QU"
-        assertEquals(
-            listOf(dockside),
-            lookingUp("E16 2QU" to "address-elsewhere-postcode", road to "address-elsewhere").searchAddresses(road),
-        )
+        for (postcode in listOf("E16 2QU", "e162qu")) {
+            val road = "1000 Dockside Road, London $postcode"
+            val tfl = lookingUp(postcode to "address-elsewhere-postcode", road to "address-elsewhere")
+            assertEquals(road, listOf(dockside), tfl.searchAddresses(road))
+        }
     }
 
     @Test
@@ -389,12 +398,41 @@ class TflClientTest {
     }
 
     @Test
+    fun `a stop that TfL understands has its own ID when TfL gives no group`() = runBlocking {
+        val text = "Canary Wharf Underground Station"
+
+        assertEquals("490000038G", lookingUp(text to "address-stop").searchAddresses(text).single().stopId)
+    }
+
+    @Test
+    fun `a house that TfL finds without a postcode is kept, whatever other numbers are typed`() = runBlocking {
+        for (text in listOf("70 Whitehall", "70-72 Whitehall", "70 Whitehall, Flat 2, London")) {
+            assertEquals(text, listOf(whitehall), lookingUp(text to "address-house").searchAddresses(text))
+        }
+    }
+
+    @Test
+    fun `a place that has only the flat's number is not taken for the house`() = runBlocking {
+        // TfL takes it for Wellington House, Greenberry Street 1.
+        val text = "Flat 1, 35 Wellington Street"
+        val tfl = lookingUp(text to "address-flat-number", "Wellington Street" to "address-streets")
+
+        assertEquals("Greenwich (London), WELLINGTON STREET", tfl.searchAddresses(text).first().name)
+    }
+
+    @Test
     fun `a house that TfL does not find gives its street`() = runBlocking {
         val street = "Mare Street" to "address-street-only"
         val house = "197 Mare Street" to "address-no-options"
         val withPostcode = "Flat 2, 197 Mare Street, E8 3QE" to "address-no-options"
+        val flatAfter = "197 Mare Street, Flat 2, London"
         val searches = mapOf(
             "197 Mare Street" to lookingUp(house, street),
+            "197, Mare Street" to lookingUp("197, Mare Street" to "address-no-options", street),
+            flatAfter to lookingUp(
+                flatAfter to "address-no-options",
+                "Mare Street, Flat 2, London" to "address-street-only",
+            ),
             "Flat 2, 197 Mare Street, E8 3QE" to lookingUp("E8 3QE" to "address-blank-name", withPostcode, street),
         )
 

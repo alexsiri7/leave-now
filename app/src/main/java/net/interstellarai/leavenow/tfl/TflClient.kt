@@ -88,17 +88,22 @@ class TflClient(
             parameter("modes", TransportMode.entries.joinToString(",") { it.tflId })
         }
 
-    /** The places that [text] can mean, by address, postcode or name, best first. Empty when TfL knows none. */
+    /**
+     * The places that [text] can mean, by address, postcode or name, best first. Empty when TfL knows none, or can
+     * plan no journey from it.
+     *
+     * With a postcode that TfL knows, they are near it. Otherwise nothing checks where they are.
+     */
     suspend fun searchAddresses(text: String): List<AddressResult> {
         val place = text.asPlace()
         if (place.none(Char::isLetterOrDigit)) return emptyList()
         val code = postcode.find(place) ?: return addressesOrStreet(place)
-        val there = addresses(code.value).firstOrNull()
+        val there = addresses(code.value).firstOrNull { isSamePostcode(it.name, code.value) }
         val address = place.removeRange(code.range).trim(' ', ',')
         return when {
             address.none(Char::isLetterOrDigit) -> listOfNotNull(there)
             there == null -> addressesOrStreet(place, address)
-            // TfL can take a full address for a station miles away, but hardly ever gets a postcode wrong.
+            // TfL can take a full address for a station miles away.
             else -> addresses(place)
                 .filter { it.coordinates.straightLineMetresTo(there.coordinates) <= NEAR_POSTCODE_METRES }
                 .ifEmpty { listOf(there) }
@@ -108,11 +113,10 @@ class TflClient(
     /** The street of [address], which is [place] without its postcode, when TfL does not find the house number. */
     private suspend fun addressesOrStreet(place: String, address: String = place): List<AddressResult> {
         val matches = addresses(place)
-        // The last one, because a flat's number comes before the house's.
-        val number = houseNumber.findAll(address).lastOrNull() ?: return matches
-        val street = address.substring(number.range.last + 1).trim(' ', ',')
-        val hasNumber = Regex("\\b${number.value}\\b", RegexOption.IGNORE_CASE)
-        if (matches.size > 1 || street.none(Char::isLetter) || matches.any { hasNumber in it.name }) return matches
+        val numbers = houseNumbers(address)
+        if (numbers.isEmpty() || matches.size > 1 || matches.any { it.hasAnyNumberOf(numbers) }) return matches
+        val street = address.substring(numbers.last().range.last + 1).trim(' ', ',')
+        if (street.none(Char::isLetter)) return matches
         return addresses(street).ifEmpty { matches }
     }
 

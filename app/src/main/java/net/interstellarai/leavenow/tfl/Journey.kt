@@ -161,6 +161,9 @@ internal data class PlannedLeg(
     ) {
         val coordinates get() = if (lat != null && lon != null) Coordinates(lat, lon) else null
 
+        /** The station or group of stops, or else the single stop. Null when it is neither. */
+        val stopId get() = naptanId ?: individualStopId?.let { stationOfPlatform(it) ?: it }
+
         fun toStop(mode: TransportMode?) = Stop(
             // For a bus, naptanId can be the group of stops. For a train, individualStopId is a platform.
             ids = when (mode) {
@@ -241,20 +244,10 @@ internal data class DisambiguationResult(
     @Serializable
     data class Option(
         val parameterValue: String,
-        val place: NamedPlace,
+        val place: PlannedLeg.LegPoint,
         /** Up to 1000. */
         val matchQuality: Int = 0,
     )
-
-    @Serializable
-    data class NamedPlace(
-        val commonName: String,
-        val naptanId: String? = null,
-        val lat: Double? = null,
-        val lon: Double? = null,
-    ) {
-        val coordinates get() = if (lat != null && lon != null) Coordinates(lat, lon) else null
-    }
 
     fun toAnswer() =
         JourneyAnswer.Ambiguous(fromLocationDisambiguation?.matches(), toLocationDisambiguation?.matches())
