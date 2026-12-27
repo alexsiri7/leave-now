@@ -505,10 +505,6 @@ class Phone {
         tapDescription(button)
     }
 
-    fun tapDescriptionIfShown(description: String) {
-        findAll(By.desc(description)).firstOrNull()?.click()
-    }
-
     private fun tapDescription(description: String) = find(By.desc(description)).click()
 
     /** Of the first departure on an open stop. A screen reader also hears when that means leaving. */

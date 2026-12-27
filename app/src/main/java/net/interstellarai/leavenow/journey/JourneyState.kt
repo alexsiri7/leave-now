@@ -4,6 +4,7 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.SavedPlace
+import net.interstellarai.leavenow.stops.SavedPlaces
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
@@ -24,6 +25,8 @@ data class JourneyState(
     val savedPlaces: List<SavedPlace>? = null,
     /** Whether the database that holds them could not be unlocked. */
     val savedPlacesLocked: Boolean = false,
+    /** As in [SavedPlaces.timesToGetOut]. Read with [savedPlaces]. */
+    val timesToGetOut: Map<String, Int> = emptyMap(),
     /** Null until read. */
     val settings: Settings? = null,
     val screen: Screen = Screen.GetTo(),
@@ -83,7 +86,9 @@ data class TimeForm(
 internal val enteredDate = DateTimeFormatter.ofPattern("d/M/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 private val enteredTime = DateTimeFormatter.ofPattern("H:mm", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 
-internal fun SavedPlace.toPlace() = Place.Named(name, Coordinates(latitude, longitude))
+internal val SavedPlace.coordinates get() = Coordinates(latitude, longitude)
+
+internal fun SavedPlace.toPlace() = Place.Named(name, coordinates)
 
 /** One search, of stops and of addresses. Each is null until TfL answers. */
 data class PlaceSearch(

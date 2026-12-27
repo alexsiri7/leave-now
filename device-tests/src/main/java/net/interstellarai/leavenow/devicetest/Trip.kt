@@ -22,9 +22,6 @@ object TripWords {
     const val TELL_ME = "Tell me when to leave"
     const val GOT_IT = "Got it"
 
-    /** The description of a button. */
-    const val LESS_TIME_TO_GET_OUT = "Less time to get out"
-
     /** The title of the search for the address of a saved place. */
     val addressOf: Pattern = Pattern.compile("Address of .*")
     val startHere: Pattern = Pattern.compile("(?i)(from )?current location")

@@ -22,9 +22,9 @@ import java.io.File
  * written only while [isEncrypted].
  */
 @Database(
-    entities = [SavedStop::class, SavedPlace::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    entities = [SavedStop::class, SavedPlace::class, TimeToGetOut::class],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class LeaveNowDatabase : RoomDatabase() {
     abstract fun savedStops(): SavedStopDao

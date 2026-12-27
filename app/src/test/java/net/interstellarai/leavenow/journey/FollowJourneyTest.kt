@@ -2,6 +2,7 @@ package net.interstellarai.leavenow.journey
 
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.stops.EVERYWHERE_ELSE
 import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.tfl.ChosenTime
@@ -26,16 +27,66 @@ class FollowJourneyTest {
     private val home = SavedPlace(FixedPlace.HOME.id, "Home", "12 EXAMPLE ROAD", 51.5362, -0.1033)
     private val work = SavedPlace(FixedPlace.WORK.id, "Work", "34 SAMPLE STREET", 51.5140, -0.1390)
 
-    @Test
-    fun `the time to get out is 3 minutes from the saved place Home and 10 from anywhere else`() {
-        val places = listOf(work, home)
-        assertEquals(3.minutes, timeToGetOut(home.toPlace(), places))
+    private fun minutesToGetOut(
+        from: Place,
+        position: Coordinates? = null,
+        places: List<SavedPlace>? = listOf(work, home),
+        changed: Map<String, Int> = emptyMap(),
+    ): Int {
+        val results = Screen.Results(Trip(from, to = Place.CurrentLocation), emptyList(), now, position = position)
+        return JourneyState(savedPlaces = places, timesToGetOut = changed).minutesToGetOut(results)
+    }
 
-        val sameName = Place.Named("Home", Coordinates(51.4613, -0.1157))
-        for (elsewhere in listOf(work.toPlace(), Place.CurrentLocation, sameName)) {
-            assertEquals("$elsewhere", 10.minutes, timeToGetOut(elsewhere, places))
+    /** From the current location, [degrees] north of Home. A ten thousandth is 11.1 metres. */
+    private fun minutesNorthOfHome(degrees: Double) =
+        minutesToGetOut(Place.CurrentLocation, Coordinates(home.latitude + degrees, home.longitude))
+
+    @Test
+    fun `the current location is at a saved place within 150 metres of it`() {
+        assertEquals("40 m", 3, minutesNorthOfHome(0.00036))
+        assertEquals("140 m", 3, minutesNorthOfHome(0.00126))
+        assertEquals("160 m", 10, minutesNorthOfHome(0.00144))
+        assertEquals("several kilometres", 10, minutesNorthOfHome(0.04))
+    }
+
+    @Test
+    fun `the current location is at the nearer of two saved places`() {
+        val cafe = SavedPlace("1", "Café", "56 MOCK LANE", home.latitude + 0.0010, home.longitude)
+        fun minutes(north: Double) = minutesToGetOut(
+            Place.CurrentLocation, Coordinates(home.latitude + north, home.longitude), listOf(cafe, home),
+        )
+
+        assertEquals(3, minutes(north = 0.0004))
+        assertEquals(10, minutes(north = 0.0006))
+    }
+
+    @Test
+    fun `a chosen start is a saved place only at its exact position`() {
+        val position = home.toPlace().coordinates
+        assertEquals(3, minutesToGetOut(home.toPlace()))
+        assertEquals(3, minutesToGetOut(Place.Named("12 EXAMPLE ROAD", position)))
+        assertEquals(10, minutesToGetOut(work.toPlace()))
+        assertEquals(10, minutesToGetOut(Place.Named("Home", position.copy(latitude = position.latitude + 0.00036))))
+        assertEquals("not read yet", 10, minutesToGetOut(home.toPlace(), places = null))
+    }
+
+    @Test
+    fun `a chosen start is told by its name from a saved place at the same position`() {
+        val neighbour = home.copy(id = "1", name = "Neighbour")
+        for (places in listOf(listOf(home, neighbour), listOf(neighbour, home))) {
+            assertEquals(3, minutesToGetOut(home.toPlace(), places = places))
+            assertEquals(10, minutesToGetOut(neighbour.toPlace(), places = places))
         }
-        assertEquals(10.minutes, timeToGetOut(home.toPlace(), savedPlaces = null))
+    }
+
+    @Test
+    fun `a changed time counts for its own start alone`() {
+        val far = Coordinates(51.4613, -0.1157)
+        fun minutes(changed: Map<String, Int>) =
+            listOf(home.toPlace(), work.toPlace(), Place.CurrentLocation).map { minutesToGetOut(it, far, changed = changed) }
+
+        assertEquals(listOf(3, 5, 10), minutes(mapOf(work.id to 5)))
+        assertEquals(listOf(3, 10, 0), minutes(mapOf(EVERYWHERE_ELSE to 0)))
     }
 
     private val walk = JourneyLeg.Walk("Walk to King's Cross", 525.0, 15.minutes)

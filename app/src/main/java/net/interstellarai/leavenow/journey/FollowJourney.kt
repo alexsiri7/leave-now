@@ -1,20 +1,35 @@
 package net.interstellarai.leavenow.journey
 
 import net.interstellarai.leavenow.alarm.FollowedJourney
-import net.interstellarai.leavenow.stops.FixedPlace
-import net.interstellarai.leavenow.stops.SavedPlace
-import net.interstellarai.leavenow.stops.fixed
+import net.interstellarai.leavenow.stops.EVERYWHERE_ELSE
+import net.interstellarai.leavenow.stops.defaultMinutesToGetOut
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-/** From hearing the alarm to being out of the door. [savedPlaces] is null until read. */
-internal fun timeToGetOut(from: Place, savedPlaces: List<SavedPlace>?): Duration {
-    val home = savedPlaces?.find { it.fixed == FixedPlace.HOME }
-    return if (home != null && from == home.toPlace()) 3.minutes else 10.minutes
+/** How far the current location can be from a saved place that the user is at. */
+private const val AT_PLACE_METRES = 150.0
+
+/** The ID of the saved place where the journey starts, or [EVERYWHERE_ELSE]. Worked out here, so nothing is sent. */
+internal fun JourneyState.startId(results: Screen.Results): String {
+    val places = savedPlaces.orEmpty()
+    val start = when (val from = results.trip.from) {
+        Place.CurrentLocation -> results.position?.let { here ->
+            places.minByOrNull { here.straightLineMetresTo(it.coordinates) }
+                ?.takeIf { here.straightLineMetresTo(it.coordinates) <= AT_PLACE_METRES }
+        }
+        // Two places can share a position, such as two flats of one postcode.
+        is Place.Named -> places.find { it.toPlace() == from } ?: places.find { it.coordinates == from.coordinates }
+    }
+    return start?.id ?: EVERYWHERE_ELSE
+}
+
+/** From hearing the alarm to being out of the door. */
+internal fun JourneyState.minutesToGetOut(results: Screen.Results): Int {
+    val start = startId(results)
+    return timesToGetOut[start] ?: defaultMinutesToGetOut(start)
 }
 
 /**

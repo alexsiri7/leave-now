@@ -146,6 +146,9 @@
     <string name="journey_today">today</string>
     <string name="journey_tomorrow">tomorrow</string>
     <string name="journey_tell_me">Tell me when to leave</string>
+    <string name="journey_time_to_get_out">%d min to get out</string>
+    <string name="journey_less_time_to_get_out">Less time to get out</string>
+    <string name="journey_more_time_to_get_out">More time to get out</string>
     <string name="journey_plan_again">Plan again</string>
     <string name="journey_current_location">Current location</string>
     <string name="journey_search_label">Stop, station, address or place</string>

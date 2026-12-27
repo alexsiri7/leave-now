@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -67,7 +68,9 @@ class JourneyViewModel(
         viewModelScope.launch { savedStops.collect { latest -> mutableState.update { it.copy(savedStops = latest) } } }
         viewModelScope.launch {
             try {
-                savedPlaces.all.collect { latest -> mutableState.update { it.copy(savedPlaces = latest) } }
+                combine(savedPlaces.all, savedPlaces.timesToGetOut, ::Pair).collect { (places, times) ->
+                    mutableState.update { it.copy(savedPlaces = places, timesToGetOut = times) }
+                }
             } catch (e: DatabaseLockedException) {
                 Log.w("JourneyViewModel", "Saved places cannot be unlocked", e)
                 mutableState.update { it.copy(savedPlacesLocked = true) }
@@ -245,6 +248,14 @@ class JourneyViewModel(
     }
 
     fun select(index: Int) = updateScreen<Results> { it.copy(selected = index) }
+
+    /** For the start of the journey that is shown, now and later. */
+    fun changeTimeToGetOut(byMinutes: Int) {
+        val current = state.value
+        val start = current.startId(current.screen as? Results ?: return)
+        // Not in place of the one before, because each tap counts.
+        viewModelScope.launch { savedPlaces.changeTimeToGetOut(start, byMinutes) }
+    }
 
     /** Without a journey to show, the user stays where they chose, and can choose again. */
     private fun plan(trip: Trip) {

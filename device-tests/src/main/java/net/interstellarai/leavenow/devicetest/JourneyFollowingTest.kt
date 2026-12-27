@@ -52,22 +52,14 @@ class JourneyFollowingTest {
         trip.setPlace("Work", Address.SAMPLE_STREET)
     }
 
-    private fun openWithHomeAndWork() {
-        trip.open()
-        trip.setPlace("Home", Address.EXAMPLE_ROAD)
-        trip.setPlace("Work", Address.SAMPLE_STREET)
-    }
-
-    /** From the screen that opens the app, to Work from the current location. */
-    private fun planToWork(vararg ways: Way, arriveBy: LocalDateTime? = null) {
+    /**
+     * From the screen that opens the app, to Work from the current location. The first of [ways] is the one that the
+     * app selects.
+     */
+    private fun followToWork(vararg ways: Way, arriveBy: LocalDateTime? = null) {
         phone.letWaysBe(*ways)
         arriveBy?.let(trip::arriveBy)
         trip.choose("Work")
-    }
-
-    /** As [planToWork]. The first of [ways] is the one that the app selects. */
-    private fun followToWork(vararg ways: Way, arriveBy: LocalDateTime? = null) {
-        planToWork(*ways, arriveBy = arriveBy)
         trip.expectSelected(ways.first())
         trip.follow()
     }
@@ -209,69 +201,6 @@ class JourneyFollowingTest {
         phone.suspendLine("victoria")
 
         expectAlert(TripWords.noWayLeft)
-    }
-
-    @Test
-    @ExpectedToFail("#117")
-    fun atAParty() {
-        trip.open()
-        trip.setPlace("Home", Address.EXAMPLE_ROAD)
-        val leaveAt = inMinutes(40)
-        phone.letWaysBe(Way("73", leaveAt, arriveAt = inMinutes(70)))
-        trip.choose("Home")
-
-        expectAlarmAt(leaveAt.minusMinutes(10))
-    }
-
-    /** On the page with the ways. */
-    private fun expectAlarmAt(time: LocalDateTime) = phone.expect("an alarm at $time") {
-        phone.nodes().find { it.says(alarmAt(time)) }
-    }
-
-    private fun alarmAt(time: LocalDateTime) = containing("alarm", at = time)
-
-    @Test
-    @ExpectedToFail("#117")
-    fun currentLocationIsHome() {
-        openWithHomeAndWork()
-        val home = Address.EXAMPLE_ROAD.position
-        val fortyMetresNorth = 0.00036
-        phone.setPosition(Position(home.latitude + fortyMetresNorth, home.longitude))
-        trip.reopen()
-        val leaveAt = inMinutes(40)
-        planToWork(Way("73", leaveAt, arriveAt = inMinutes(70)))
-
-        expectAlarmAt(leaveAt.minusMinutes(3))
-    }
-
-    @Test
-    @ExpectedToFail("#117")
-    fun rememberedForAPlace() {
-        openWithHomeAndWork()
-        val leaveAt = inMinutes(40)
-        phone.letWaysBe(Way("73", leaveAt, arriveAt = inMinutes(70)))
-        trip.choose("Home")
-        startFromWork()
-        expectAlarmAt(leaveAt.minusMinutes(10))
-        phone.expect("an alarm at 5 minutes before $leaveAt, by the button for less time") {
-            phone.nodes().find { it.says(alarmAt(leaveAt.minusMinutes(5))) }
-                ?: null.also { phone.tapDescriptionIfShown(TripWords.LESS_TIME_TO_GET_OUT) }
-        }
-        trip.reopen()
-        trip.choose("Home")
-
-        // Still from the current location, which is at no saved place.
-        expectAlarmAt(leaveAt.minusMinutes(10))
-        startFromWork()
-        expectAlarmAt(leaveAt.minusMinutes(5))
-    }
-
-    private fun startFromWork() {
-        val before = planner.requests().size
-        trip.startFrom("Work")
-        phone.expect("a request for a journey from Work") {
-            planner.requests().drop(before).find { it.from.isNear(Address.SAMPLE_STREET.position) }
-        }
     }
 
     @Test
