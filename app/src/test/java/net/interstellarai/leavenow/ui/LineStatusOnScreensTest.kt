@@ -72,7 +72,7 @@ class LineStatusOnScreensTest {
         listOf("Victoria"), "Brixton", emptyList(), Clock.System.now() + 7.minutes, lineIds = listOf("victoria"),
     )
 
-    private val disrupted = LineStatuses({ ids -> ids.associateWith { listOf(Disruption(severe, reason)) } })
+    private val disrupted = LineStatuses({ ids -> ids.associateWith { listOf(Disruption(severe, details)) } })
     private val failing = LineStatuses({ throw TflException(TflFailure.Unreachable) })
 
     private fun string(id: Int) = RuntimeEnvironment.getApplication().getString(id)
@@ -131,12 +131,14 @@ class LineStatusOnScreensTest {
         }.keys
     }
 
+    private val details get() = string(R.string.line_status_show_all)
+
     private fun assertShows(texts: Set<String>, vararg expected: String) =
         assertTrue("$texts", texts.containsAll(expected.toList()))
 
     @Test
-    fun `a board shows severe delays with TfL's reason`() =
-        assertShows(board(disrupted, listOf(train)), "Brixton", severe, reason)
+    fun `a board shows severe delays, with TfL's reason behind a tap`() =
+        assertShows(board(disrupted, listOf(train)), "Brixton", severe, details)
 
     @Test
     fun `a board says that line status is unavailable when the status request fails`() =
@@ -144,7 +146,7 @@ class LineStatusOnScreensTest {
 
     @Test
     fun `a board without departures shows the disruption of a line that serves the stop`() =
-        assertShows(board(disrupted, emptyList()), string(R.string.board_empty), "Victoria", severe, reason)
+        assertShows(board(disrupted, emptyList()), string(R.string.board_empty), "Victoria", severe, details)
 
     @Test
     fun `a board says that status is unavailable for other lines when the lines at the stop cannot be read`() {
@@ -153,7 +155,7 @@ class LineStatusOnScreensTest {
     }
 
     @Test
-    fun `journeys show severe delays with TfL's reason`() = assertShows(journeys(disrupted), severe, reason)
+    fun `journeys show severe delays, with TfL's reason behind a tap`() = assertShows(journeys(disrupted), severe, details)
 
     @Test
     fun `journeys say that line status is unavailable when the status request fails`() =
