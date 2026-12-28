@@ -159,6 +159,7 @@ class JourneyViewModelTest {
             requests.oneJourney().encodedPath,
         )
         assertEquals(requestsToPlan, requests.map { it.parameters["mode"] }.distinct().size)
+        assertTrue(requests.any { it.parameters["mode"] == "walking" })
         assertEquals(1, locationReadings)
         assertEquals(3, journey.state.value.options(journey.results).size)
         assertNull(journey.status)

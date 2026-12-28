@@ -140,7 +140,7 @@ Search returns `200` with an empty `matches` when nothing is found. `?modes=` li
 - **`path.lineString` of a leg is a string that holds JSON**: `"[[51.53247, -0.11993],[51.53246, -0.11993],…]"`, latitude first. It starts at the nearest street, which was up to 97 m from the position asked for.
 - **Give a saved stop's coordinates for its walk, not its ID.** With an ID, TfL picks another part of the interchange: the path ended up to 274 m from the stop, and in 19 of 20 cases the distance was shorter, by up to 355 m. With coordinates it ended within 12 m every time (10 stops of all five modes, each from two sides, 2026-12-26).
 - **National Rail appears by default.** Pass `mode=tube,bus,overground,elizabeth-line,dlr,walking` to leave it out.
-- **TfL can fill its answer with one kind of transport.** From King's Cross to Canary Wharf by 09:00, all modes gave three journeys by rail, though there was one by the 214 and the 135. From the British Museum to Tower Bridge, all modes gave three by bus, though there was one by the Central and District lines. So the app asks three times at once: with all modes, with `mode=bus,walking` and with `mode=tube,overground,elizabeth-line,dlr,walking`. Tried between 8 pairs of public places, for now and for arriving by 09:00 on 2027-01-05 (2026-12-27, 23:20 to 23:23 UTC):
+- **TfL can fill its answer with one kind of transport.** From King's Cross to Canary Wharf by 09:00, all modes gave three journeys by rail, though there was one by the 214 and the 135. From the British Museum to Tower Bridge, all modes gave three by bus, though there was one by the Central and District lines. So the app asks with all modes, with `mode=bus,walking` and with `mode=tube,overground,elizabeth-line,dlr,walking`, and since 2026-12-28 with `mode=walking` too, all at once. Tried between 8 pairs of public places, for now and for arriving by 09:00 on 2027-01-05 (2026-12-27, 23:20 to 23:23 UTC):
   - Bus alone and rail alone gave only those modes, or a walk alone.
   - All modes are needed as well. Amersham to New Addington takes both rail and bus, and was `404` for either alone.
   - `404` for one kind means that there is none by it.
@@ -202,7 +202,7 @@ What `searchAddresses` does about it, with 1 to 3 requests:
 - A bus route lists single stops (`490000129D`), not groups.
 - The largest answer seen was 666 kB, for the N9 bus.
 
-What a leg's earlier departures cannot tell, from TfL's data:
+What the departures listed for a leg, and how often they come, cannot tell from TfL's data:
 
 - **Tube, bus and DLR departures have no timetabled time**, so TfL's own choice can appear as an earlier departure once its live time moves forward.
 - A bus that ends before the end of its route can still count.
@@ -213,9 +213,9 @@ What a leg's earlier departures cannot tell, from TfL's data:
   - Just after 22:25 it can miss trains that call, up to three when they are on time.
   - Just before 06:55 it can miss a train that calls and runs a few minutes late: the 06:51 from 2 minutes late.
   - It can miss one running over 10 minutes late when trains are sparse.
-  - A train that runs past can be highlighted when it is more than 2 minutes early around 06:55, or more than 10 minutes late around 22:25.
+  - A train that runs past can be listed when it is more than 2 minutes early around 06:55, or more than 10 minutes late around 22:25.
   - On Saturday and Sunday mornings the same happens at about 06:50 and 07:50.
-  - **With a `Daily` answer it misses many more trains that call**, mostly before 07:50, just after 22:25 and after midnight. Against the weekly timetable, that was 16 of 57 on Monday to Thursday, 33 of 75 on Friday, 39 of 80 on Saturday and 18 of 44 on Sunday. The app can then say that there is no earlier departure, and keeps the answer until it restarts. No train that runs past was let through when on time. It is not known which of the two answers matches the trains that run, nor whether `Daily` comes on ordinary days.
+  - **With a `Daily` answer it misses many more trains that call**, mostly before 07:50, just after 22:25 and after midnight. Against the weekly timetable, that was 16 of 57 on Monday to Thursday, 33 of 75 on Friday, 39 of 80 on Saturday and 18 of 44 on Sunday. The app then leaves those out, and keeps the answer until it restarts. No train that runs past was let through when on time. It is not known which of the two answers matches the trains that run, nor whether `Daily` comes on ordinary days.
 
 ## Timetable
 
@@ -259,9 +259,9 @@ retry-after: 15
 
 The limit is a rolling window: requests began to succeed again as older ones aged out. The count includes every endpoint. A board refreshed every 30 seconds uses 2 requests a minute per stop and line. The status of all the lines on screen adds one every 2 minutes, and one whenever a new line appears. Opening a Tube, bus or Overground stop asks for its lines, once while the app runs. The first opening of an Overground stop can send that request twice, because its departures need the lines too and load at the same time. The screen of saved stops shows all of them, so it sends only while fewer than 30 requests went out in the last minute, whoever sent them. That leaves 20 for an alarm, an open board, searches and journeys, which never wait.
 
-Planning a journey sends three requests. When it leaves now, the page with its ways then asks for the departures from each stop where one starts, which were at most 4 stops and so 8 requests a minute, or more for an Overground stop with several lines. It asks once for the routes of each line, of which there were at most 11, and once for their status. That comes to about 23 requests in the first minute (from the answers of 2026-12-27 above).
+Planning a journey sends four requests. When it leaves now, it is planned again every minute while the page is open, and the page with its ways then asks for the departures from each stop where one starts, which were at most 4 stops and so 8 requests a minute, or more for an Overground stop with several lines. It asks once for the routes of each line, of which there were at most 11, and once for their status. That comes to about 24 requests in the first minute (from the answers of 2026-12-27 above).
 
-A followed journey is checked every 5 to 10 minutes from 2 hours before the time to leave. After its live departure drops, or comes to make the user late, it is checked again as often as an alarm refreshes, every 30 seconds to 2 minutes, until TfL has answered a check. That holds after a `429` too, whose `retry-after` a check does not wait for. A check sends the three requests of planning, one for the status of the lines and one for the departures from the first stop. When the way no longer works it plans once more, and may ask for the status of new lines and for the departures from another stop, so it sends about 10 at most. The first check from a new position can plan once more too, for the time to leave from there. For a train it also asks for the routes of its lines, once while the app runs. Once a live departure is followed, its stop is asked as for an alarm.
+A followed journey is checked every 5 to 10 minutes from 2 hours before the time to leave. After its live departure drops, or comes to make the user late, it is checked again as often as an alarm refreshes, every 30 seconds to 2 minutes, until TfL has answered a check. That holds after a `429` too, whose `retry-after` a check does not wait for. A check sends the four requests of planning, one for the status of the lines and one for the departures from the first stop. When the way no longer works it plans once more, and may ask for the status of new lines and for the departures from another stop, so it sends about 12 at most. The first check from a new position can plan once more too, for the time to leave from there. For a train it also asks for the routes of its lines, once while the app runs. Once a live departure is followed, its stop is asked as for an alarm.
 
 With a key, TfL publishes [500 requests a minute](https://api-portal.tfl.gov.uk/faq). This was not tested.
 

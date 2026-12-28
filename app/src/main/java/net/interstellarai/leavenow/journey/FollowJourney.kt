@@ -7,7 +7,6 @@ import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -48,12 +47,12 @@ internal fun JourneyOption.toFollow(
     val tracked = departure?.let { (this as? JourneyOption.Transit)?.alarmFor(it, now) ?: return null }
     if (tracked == null && !canLeave(chosen, now)) return null
     val leaveAt = tracked?.leaveAt ?: leaveAt
-    val delay = departure?.let { (this as JourneyOption.Transit).delayWith(it) } ?: Duration.ZERO
+    val way = if (departure == null) this else (this as JourneyOption.Transit).startingWith(departure)
     return FollowedJourney(
         startedAt = now,
         destination,
         leaveAt,
-        arrivesAt + delay,
+        way.arrivesAt,
         alarmAt = leaveAt - timeToGetOut,
         walkSeconds,
         followedRides(),
@@ -65,23 +64,10 @@ internal fun JourneyOption.toFollow(
             chosen,
             timeToGetOut.inWholeSeconds.toInt(),
         ),
-        planned = planned().laterBy(delay, departure?.scheduledTime),
+        planned = way.planned(),
         checkedAt = results.plannedAt,
         tracked = tracked,
-        steps = steps().map { it.copy(startsAt = it.startsAt + delay, endsAt = it.endsAt + delay) },
-    )
-}
-
-/** TfL gives few journeys at a time, from the time asked for, so that is a little before the departure's own. */
-private val ASKED_BEFORE = 5.minutes
-
-/** The plan for a departure of the same line that comes this [delay] later. */
-private fun FollowedJourney.Planned.laterBy(delay: Duration, timetabledAt: Instant?): FollowedJourney.Planned {
-    if (delay == Duration.ZERO) return this
-    return FollowedJourney.Planned(
-        startsAt + (delay - ASKED_BEFORE).coerceAtLeast(Duration.ZERO),
-        arrivesAt + delay,
-        ride?.let { FollowedJourney.PlannedRide(timetabledAt ?: (it.timetabledAt + delay), it.departsAt + delay) },
+        steps = way.steps(),
     )
 }
 

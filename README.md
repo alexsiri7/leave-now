@@ -21,6 +21,8 @@ CI runs the same. `:device-tests` still holds older tests of most scenarios, whi
 
 Among those, a test marked `@ExpectedToFail` covers a scenario in `openspec/specs/` that the issue it names has yet to build. The change that builds it removes the test, or only the mark when CI runs it: a marked test that passes fails the run. So does an app that crashes, a timeout, or a step of the setup that breaks. Anything else that keeps the app from showing what the test expects counts as not built yet, so the log gives the reason for each.
 
+A unit test in `app/src/test` can carry the same mark, from `trip/ExpectedToFail.kt`. While its assertion fails it is skipped, with the reason in the test report; once it passes, the run fails until the change that built it removes the mark. `trip/OnTheWay.kt` is where that change connects its code to the tests.
+
 ## Dependencies
 
 Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them.
