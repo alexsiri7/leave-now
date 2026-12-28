@@ -10,6 +10,8 @@ data class AddressResult(
     val locality: String?,
     val kind: Kind,
     val coordinates: Coordinates,
+    /** Whether it is where the full postcode in the searched text is. False too when nothing could check that. */
+    val isAtPostcode: Boolean = false,
 ) {
     sealed interface Kind {
         /** [icsCode] as in [StopSearchResult]. TfL does not always name the [service], which is then empty. */

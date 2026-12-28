@@ -369,7 +369,7 @@ class TflClientTest {
     fun `a postcode is looked up as the start of a journey to a fixed place`() = runBlocking {
         val results = lookingUp("E16 2QU" to "address-elsewhere-postcode").searchAddresses(" E16 2QU ")
 
-        assertEquals(listOf(dockside), results)
+        assertEquals(listOf(dockside.copy(isAtPostcode = true)), results)
         val url = requests.single()
         assertEquals("/Journey/JourneyResults/E16%202QU/to/51.508000,-0.128100", url.encodedPath)
         assertEquals("bus,tube,overground,elizabeth-line,dlr,walking", url.parameters["mode"])
@@ -388,7 +388,7 @@ class TflClientTest {
     fun `a full address is the house when that is near its postcode, and otherwise the postcode`() = runBlocking {
         val house = "70 Whitehall, London SW1A 2AS"
         assertEquals(
-            listOf(whitehall),
+            listOf(whitehall.copy(isAtPostcode = true)),
             lookingUp("SW1A 2AS" to "address-postcode", house to "address-house").searchAddresses(house),
         )
 
@@ -396,8 +396,19 @@ class TflClientTest {
         for (postcode in listOf("E16 2QU", "e162qu")) {
             val road = "1000 Dockside Road, London $postcode"
             val tfl = lookingUp(postcode to "address-elsewhere-postcode", road to "address-elsewhere")
-            assertEquals(road, listOf(dockside), tfl.searchAddresses(road))
+            assertEquals(road, listOf(dockside.copy(isAtPostcode = true)), tfl.searchAddresses(road))
         }
+    }
+
+    @Test
+    fun `a text with two postcodes does not say at which of them the place is`() = runBlocking {
+        val moved = "70 Whitehall, London SW1A 2AS, was at E16 2QU"
+        val tfl = lookingUp("SW1A 2AS" to "address-postcode", moved to "address-house")
+        assertEquals(listOf(whitehall), tfl.searchAddresses(moved))
+
+        val twice = "70 Whitehall SW1A 2AS, London sw1a2as"
+        val same = lookingUp("SW1A 2AS" to "address-postcode", twice to "address-house")
+        assertEquals(listOf(whitehall.copy(isAtPostcode = true)), same.searchAddresses(twice))
     }
 
     @Test

@@ -1,11 +1,25 @@
 package net.interstellarai.leavenow
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.alarm.ReadableAlarmApplication
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
+import net.interstellarai.leavenow.stops.StopsViewModel
 import net.interstellarai.leavenow.ui.ShownTexts
+import net.interstellarai.leavenow.ui.entered
 import net.interstellarai.leavenow.ui.leaveAtText
+import net.interstellarai.leavenow.ui.press
+import net.interstellarai.leavenow.ui.text
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -13,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
@@ -31,8 +46,81 @@ class MainActivityTest {
         val journey = journeyLeavingIn(129.minutes, now)
         runBlocking { app.alarms.start(journey) }
 
-        val texts = shown.textsOf(MainActivity::class.java).keys
+        val texts = shown.nodesOf(MainActivity::class.java).texts()
         val expected = listOf(app.leaveAtText(journey.leaveAt, now), "Work", app.getString(R.string.alarm_stop_following))
         assertTrue("$texts", texts.containsAll(expected))
+    }
+
+    private fun List<SemanticsNode>.texts() = mapNotNull { it.text }
+
+    private val gym = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=51.5,-0.1(The+Gym)"))
+    private val toGym = app.getString(R.string.journey_to_place, "The Gym")
+
+    /** Without the permission for a location, so the app asks where to start. */
+    @Test
+    fun `an address that arrives while a followed journey fills the screen is shown, and the journey goes on`() {
+        runBlocking { app.alarms.start(journeyLeavingIn(129.minutes, Clock.System.now())) }
+        val stopFollowing = app.getString(R.string.alarm_stop_following)
+        assertTrue(stopFollowing in shown.nodesOf(MainActivity::class.java).texts())
+
+        val texts = shown.nodesAfter(gym).texts()
+        assertTrue("$texts", texts.containsAll(listOf(toGym, "Work")))
+        assertFalse("$texts", stopFollowing in texts)
+        assertTrue(app.alarms.isStored)
+    }
+
+    @Test
+    fun `an address that arrives while the alarm sounds leaves the button that stops it on the screen`() {
+        runBlocking { app.alarms.start(journeyLeavingIn(0.minutes, Clock.System.now())) }
+        assertTrue(app.alarms.current.value!!.isSounding)
+        shown.nodesOf(MainActivity::class.java)
+
+        val texts = shown.nodesAfter(gym).texts()
+        assertTrue("$texts", app.getString(R.string.alarm_stop_alarm) in texts)
+        assertFalse("$texts", toGym in texts)
+    }
+
+    private val selected = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+        .putExtra(Intent.EXTRA_PROCESS_TEXT, "Meeting room 3")
+
+    @Test
+    fun `selected text that the user has cleared does not come back when Android recreates the screen`() {
+        val nodes = shown.nodesOf(MainActivity::class.java, selected)
+        assertEquals(listOf("Meeting room 3"), nodes.entered())
+
+        nodes.firstNotNullOf { it.config.getOrNull(SemanticsActions.SetText) }.action!!(AnnotatedString(""))
+        assertEquals(listOf(""), shown.nodesAfterRecreating().entered())
+    }
+
+    @Test
+    fun `selected text does not come back when the user returns to the app from the recent apps`() {
+        val again = Intent(selected).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        assertEquals(listOf(""), shown.nodesOf(MainActivity::class.java, again).entered())
+    }
+
+    @Test
+    fun `an address that arrives closes My stops`() {
+        shown.nodesOf(MainActivity::class.java)
+        // By its search, because the map that it opens on cannot load here.
+        ViewModelProvider(shown.opened)[StopsViewModel::class.java].openSearch()
+        assertTrue(app.getString(R.string.search_stops) in shown.nodesAfter(Duration.ZERO).texts())
+
+        val texts = shown.nodesAfter(gym).texts()
+        assertTrue("$texts", toGym in texts)
+    }
+
+    @Test
+    fun `an address that arrives closes the settings`() {
+        val settings = app.getString(R.string.settings_title)
+        shown.nodesOf(MainActivity::class.java)
+            .single { it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf(settings) }.press()
+        // They are read on another thread, which the main looper's own clock does not wait for.
+        val isOpen = (1..200).any {
+            Thread.sleep(5)
+            settings in shown.nodesAfter(Duration.ZERO).texts()
+        }
+        assertTrue(isOpen)
+
+        assertTrue(toGym in shown.nodesAfter(gym).texts())
     }
 }

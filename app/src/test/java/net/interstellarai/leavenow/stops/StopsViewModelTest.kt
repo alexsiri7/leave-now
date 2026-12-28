@@ -438,6 +438,23 @@ class StopsViewModelTest {
     }
 
     @Test
+    fun `closing abandons the request in flight, so that its answer opens nothing`() {
+        val request = HangingRequest()
+        engine = MockEngine {
+            if (it.url.encodedPath != "/StopPoint/Search") request.hang()
+            respondJson(fixture("search-canary-wharf"))
+        }
+        restart()
+        openResult("HUBCAW")
+        request.awaitStarted()
+
+        act { close() }
+
+        request.awaitCancelled()
+        assertNull(viewModel.state.value.screen)
+    }
+
+    @Test
     fun `going back abandons the option being opened`() {
         val lookup = HangingRequest()
         restart { dao ->

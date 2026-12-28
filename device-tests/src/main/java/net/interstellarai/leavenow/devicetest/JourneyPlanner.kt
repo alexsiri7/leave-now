@@ -57,9 +57,6 @@ class Address(val typed: String, shown: String, val position: Position) {
         val EXAMPLE_ROAD = Address("12 Example Rd", "12 Example Road", Position(51.5402, -0.1431))
         val SAMPLE_STREET = Address("34 Sample St", "34 Sample Street", Position(51.5457, -0.0553))
         val MOCK_LANE = Address("56 Mock Ln", "56 Mock Lane", Position(51.4613, -0.1157))
-
-        /** TfL knows one in Camden by this name too. */
-        val MOCK_HILL_IN_CROYDON = Address("Mock Hill", "Croydon", Position(51.3801, -0.0912))
     }
 }
 
