@@ -7,6 +7,7 @@ import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -32,26 +33,27 @@ internal fun JourneyState.minutesToGetOut(results: Screen.Results): Int =
     timesToGetOut[startId(results)] ?: DEFAULT_MINUTES_TO_GET_OUT
 
 /**
- * This way of [results] as one to follow, with the [sooner] departure in place of TfL's first if there is one. Null when
- * the user can no longer leave for it.
+ * This way of [results] as one to follow, with [departure] in place of the one that TfL chose if it is given. Null when the
+ * user can no longer leave for it.
  */
 internal fun JourneyOption.toFollow(
     results: Screen.Results,
     destination: String,
     timeToGetOut: Duration,
     now: Instant,
-    sooner: Departure? = null,
+    departure: Departure? = null,
 ): FollowedJourney? {
     val chosen = results.plannedFor
     val trip = results.trip
-    val tracked = sooner?.let { (this as? JourneyOption.Transit)?.alarmFor(it, now) ?: return null }
+    val tracked = departure?.let { (this as? JourneyOption.Transit)?.alarmFor(it, now) ?: return null }
     if (tracked == null && !canLeave(chosen, now)) return null
     val leaveAt = tracked?.leaveAt ?: leaveAt
+    val delay = departure?.let { (this as JourneyOption.Transit).delayWith(it) } ?: Duration.ZERO
     return FollowedJourney(
         startedAt = now,
         destination,
         leaveAt,
-        arrivesAt,
+        arrivesAt + delay,
         alarmAt = leaveAt - timeToGetOut,
         walkSeconds,
         followedRides(),
@@ -63,10 +65,23 @@ internal fun JourneyOption.toFollow(
             chosen,
             timeToGetOut.inWholeSeconds.toInt(),
         ),
-        planned = planned(),
+        planned = planned().laterBy(delay, departure?.scheduledTime),
         checkedAt = results.plannedAt,
         tracked = tracked,
-        steps = steps(),
+        steps = steps().map { it.copy(startsAt = it.startsAt + delay, endsAt = it.endsAt + delay) },
+    )
+}
+
+/** TfL gives few journeys at a time, from the time asked for, so that is a little before the departure's own. */
+private val ASKED_BEFORE = 5.minutes
+
+/** The plan for a departure of the same line that comes this [delay] later. */
+private fun FollowedJourney.Planned.laterBy(delay: Duration, timetabledAt: Instant?): FollowedJourney.Planned {
+    if (delay == Duration.ZERO) return this
+    return FollowedJourney.Planned(
+        startsAt + (delay - ASKED_BEFORE).coerceAtLeast(Duration.ZERO),
+        arrivesAt + delay,
+        ride?.let { FollowedJourney.PlannedRide(timetabledAt ?: (it.timetabledAt + delay), it.departsAt + delay) },
     )
 }
 

@@ -162,7 +162,6 @@
     <string name="journey_location_unavailable">This phone gave no location. Turn location on and try again, or choose another place.</string>
     <string name="journey_none">TfL found no journey.</string>
     <string name="journey_map">Map of the journey to %s</string>
-    <string name="journey_choose_way">Choose a way</string>
     <string name="journey_from_place">From %s</string>
     <string name="journey_ways_missing">Some ways could not be looked up, so others may be missing.</string>
     <string name="journey_change_trip">Change start, destination or time</string>
@@ -201,9 +200,16 @@
     <string name="journey_cannot_catch">You cannot catch this if you leave at %s.</string>
     <string name="journey_late">Arrives late.</string>
     <string name="journey_all_gone">It is too late to leave for any of these. Looking for new ones.</string>
-    <string name="journey_sooner">Sooner ones you can catch</string>
+    <string name="journey_filter_all">All</string>
+    <string name="journey_filter_bus">Bus only</string>
+    <string name="journey_filter_train">Train only</string>
+    <string name="journey_filter_none">There is no way like this. Choose All to see the others.</string>
+    <string name="journey_next">Next ones you can catch</string>
+    <string name="journey_next_at">Next at %s</string>
+    <string name="journey_every">About every %d min</string>
+    <string name="journey_there_by">There by about %s</string>
     <string name="journey_comes_at">Comes at %s</string>
-    <string name="journey_no_earlier">This is the next one that you can catch.</string>
+    <string name="journey_next_none">TfL lists no others that you can catch yet.</string>
 
     <string name="place_not_set">Not set</string>
     <string name="place_add">Add a place</string>

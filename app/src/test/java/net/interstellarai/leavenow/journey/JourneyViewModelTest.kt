@@ -134,8 +134,8 @@ class JourneyViewModelTest {
     private val JourneyViewModel.status get() = state.value.status
     private val JourneyViewModel.results get() = screen as Screen.Results
 
-    /** Planning a journey once takes three requests: for all modes, for bus alone and for rail alone. */
-    private val requestsToPlan = 3
+    /** Planning a journey once takes four requests: for all modes, for bus, for rail and on foot, each alone. */
+    private val requestsToPlan = 4
 
     /** What the [requestsToPlan] have in common. */
     private fun List<Url>.oneJourney(): Url {

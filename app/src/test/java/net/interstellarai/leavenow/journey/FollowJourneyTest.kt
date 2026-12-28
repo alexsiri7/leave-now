@@ -228,4 +228,24 @@ class FollowJourneyTest {
         assertEquals(listOf("mildmay", "Southern to Kent"), followed.takenLines)
         assertNull(option.toFollow(results(), "Work", 3.minutes, now + 5.minutes, sooner))
     }
+
+    @Test
+    fun `a departure after TfL's is followed with every time as much later, and its alarm before leaving`() {
+        val later = Departure(
+            listOf("Mildmay"), "Victoria", emptyList(), now + 28.minutes,
+            scheduledTime = now + 28.minutes, destinationNaptanId = "B", lineIds = listOf("mildmay"),
+        )
+        val routes = mapOf("mildmay" to listOf(LineRoute("", stops.take(2))))
+        val option = Journey(now, now + 40.minutes, listOf(walk) + byTrain().legs)
+            .judgedWith(briskSettings, emptyList(), LiveDepartures(listOf(later), routes, now))
+        val followed = option.toFollow(results(), "Work", 3.minutes, now, later)!!.start(now)!!
+
+        assertEquals(now + 22.minutes, followed.leaveAt)
+        assertEquals(now + 19.minutes, followed.alarmAt)
+        assertEquals(now + 56.minutes, followed.arrivesAt)
+        assertEquals(now + 28.minutes, followed.planned?.ride?.timetabledAt)
+        assertEquals(now + 11.minutes, followed.planned?.startsAt)
+        assertEquals(listOf(22, 28, 41).map { now + it.minutes }, followed.stepsNow().map { it.startsAt })
+        assertEquals(followed.arrivesAt, followed.stepsNow().last().endsAt)
+    }
 }

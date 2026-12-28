@@ -42,6 +42,8 @@ class AlarmNotificationsTest {
         assertTrue(shown(fresh, warnings).isEmpty())
         assertTrue("5 min old" in shown(fresh.copy(predictionAge = 5.minutes), warnings))
 
+        assertTrue("less than 1 min old" in shown(fresh.copy(predictionAge = 45.seconds), warnings))
+
         val mayBeLate = shown(fresh.copy(mayBeLate = true), warnings)
         assertTrue(mayBeLate.isNotEmpty())
         val both = shown(fresh.copy(predictionAge = 5.minutes, mayBeLate = true), warnings)

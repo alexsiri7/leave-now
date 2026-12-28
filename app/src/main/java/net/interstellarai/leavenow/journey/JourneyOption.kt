@@ -100,6 +100,33 @@ sealed interface JourneyOption {
             .filter { isServed(it) && !isTflChoice(it) }
             .sortedBy { it.time }
 
+        /**
+         * Every departure that the user can catch, soonest first: the [earlier] ones, TfL's own, and those of the same
+         * line after it.
+         */
+        fun departures(now: Instant): List<Departure> = live?.departures.orEmpty()
+            .filter { it.status == Departure.Status.Expected && isCatchable(it.time - now) }
+            .filter { it.time < tflDepartsAt || ride.service?.lineId in it.lineIds }
+            .filter(::isServed)
+            .sortedBy { it.time }
+
+        /** How often the line comes, on average. Null when too few are listed to tell. */
+        fun everyMinutes(): Int? {
+            val times = live?.departures.orEmpty()
+                .filter { it.status == Departure.Status.Expected && ride.service?.lineId in it.lineIds && isServed(it) }
+                .map { it.time }.sorted()
+            if (times.size < 3) return null
+            val average = (times.last() - times.first()) / (times.size - 1)
+            return (average + 30.seconds).inWholeMinutes.toInt().coerceAtLeast(1)
+        }
+
+        /** How much later than TfL's plan the journey goes when it starts with [departure]. */
+        fun delayWith(departure: Departure): Duration =
+            if (isTflChoice(departure)) Duration.ZERO else (departure.time - ride.departsAt).coerceAtLeast(Duration.ZERO)
+
+        /** An estimate, because other connections can come at other intervals. */
+        fun arrivesWith(departure: Departure): Instant = planned().arrivesWithRide(departure.time)
+
         /** The lines whose routes tell which departures are [earlier] ones, the leg's own first. */
         fun linesToLookUp(now: Instant): Set<String> {
             val service = ride.service ?: return emptySet()
@@ -114,9 +141,9 @@ sealed interface JourneyOption {
             return ride.timetableStart(live?.routes?.get(PICCADILLY).orEmpty())
         }
 
-        /** Null once [departure] is no longer one of the [earlier] ones. */
+        /** Null once [departure] is no longer one of the [departures]. */
         fun alarmFor(departure: Departure, now: Instant): AlarmSession? {
-            if (departure !in earlier(now)) return null
+            if (departure !in departures(now)) return null
             val stop = ride.boardingStop ?: return null
             return AlarmSession(
                 startedAt = now,
@@ -242,6 +269,20 @@ internal fun bestFirst(chosen: ChosenTime?, now: Instant): Comparator<JourneyOpt
         // Among those in time, how early they arrive does not count.
         .thenBy { if (it.isInTime(chosen)) null else it.arrivesAt }
         .thenByDescending { it.leaveAt }
+
+/** Which ways the user wants to see. */
+enum class WayFilter { All, Walk, Bus, Train }
+
+/** Whether it is a way of this kind. One with both buses and trains is only among all of them. */
+internal fun WayFilter.shows(option: JourneyOption): Boolean {
+    val isBus = option.legs.filterIsInstance<Ride>().map { it.line?.mode == TransportMode.BUS }
+    return when (this) {
+        WayFilter.All -> true
+        WayFilter.Walk -> isBus.isEmpty()
+        WayFilter.Bus -> isBus.isNotEmpty() && isBus.all { it }
+        WayFilter.Train -> isBus.isNotEmpty() && isBus.none { it }
+    }
+}
 
 /** Whether there is still a departure to leave for: TfL's own, or one before it. */
 private fun JourneyOption.isStillOpen(chosen: ChosenTime?, now: Instant): Boolean =

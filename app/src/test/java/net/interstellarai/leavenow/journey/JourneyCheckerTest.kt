@@ -132,9 +132,9 @@ class JourneyCheckerTest {
         wait(1.minutes)
 
         // Two minutes before the user has to leave, as TfL planned it.
-        assertEquals(List(3) { listOf("Departing", "20261222", "0758") }, asked.map { it.time() })
+        assertEquals(List(4) { listOf("Departing", "20261222", "0758") }, asked.map { it.time() })
         assertTrue(asked.all { "51.497500,-0.104000" in it.segments && "51.514000,-0.139000" in it.segments })
-        assertEquals(3, asked.map { it.parameters["mode"] }.distinct().size)
+        assertEquals(4, asked.map { it.parameters["mode"] }.distinct().size)
         val others = requests.map { it.second.encodedPath }.filterNot { "/Journey/" in it }
         assertEquals(listOf("/Line/73/Status", "/StopPoint/STOP/Arrivals"), others)
         assertEquals(followed.leaveAt, alarms.journey.leaveAt)
@@ -149,12 +149,12 @@ class JourneyCheckerTest {
         val alarms = alarmsWithChecks()
         alarms.start(followed.withGoal(arriveBy = followed.arrivesAt))
         wait(1.minutes)
-        assertEquals(List(3) { listOf("Arriving", "20261222", "0830") }, asked.map { it.time() })
+        assertEquals(List(4) { listOf("Arriving", "20261222", "0830") }, asked.map { it.time() })
 
         requests.clear()
         suspended = setOf("73")
         wait(5.minutes)
-        assertEquals(List(3) { listOf(null, null, null) }, asked.drop(3).map { it.time() })
+        assertEquals(List(4) { listOf(null, null, null) }, asked.drop(4).map { it.time() })
         assertTrue(alarms.journey.noWay)
     }
 
@@ -227,7 +227,7 @@ class JourneyCheckerTest {
         alarms.start(followed.copy(goal = followed.goal!!.copy(chosen = chosen)))
         wait(1.minutes)
 
-        assertEquals(List(3) { listOf("Departing", "20261222", "0750") }, asked.drop(3).map { it.time() })
+        assertEquals(List(4) { listOf("Departing", "20261222", "0750") }, asked.drop(4).map { it.time() })
     }
 
     @Test

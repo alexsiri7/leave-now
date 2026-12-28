@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.journey
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -558,7 +560,9 @@ private fun Results(
             viewModel.showResults()
         }
     }
-    val ways = options.waysAt(screen.plannedFor, now)
+    var filter by rememberSaveable { mutableStateOf(WayFilter.All) }
+    val allWays = options.waysAt(screen.plannedFor, now)
+    val ways = allWays.filter(filter::shows)
     val selected = screen.selectedOf(ways)
     val statuses by viewModel.statuses.collectAsState()
     val destination = label(screen.trip.to)
@@ -588,7 +592,9 @@ private fun Results(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             itemVerticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Title(stringResource(R.string.journey_choose_way))
+                            TextButton({ viewModel.pickPlace(End.From) }) {
+                                Text(stringResource(R.string.journey_from_place, label(screen.trip.from)))
+                            }
                             TextButton({
                                 // It could cover what planning says.
                                 keyboard?.hide()
@@ -597,9 +603,7 @@ private fun Results(
                                 Text(stringResource(R.string.journey_plan_again))
                             }
                         }
-                        TextButton({ viewModel.pickPlace(End.From) }) {
-                            Text(stringResource(R.string.journey_from_place, label(screen.trip.from)))
-                        }
+                        Filters(filter) { filter = it }
                         if (choosingTime) {
                             TimeChooser(screen.trip.time, viewModel)
                             TextButton({
@@ -614,10 +618,11 @@ private fun Results(
                             Text(stringResource(R.string.journey_ways_missing))
                             Status(PlanningStatus.Failed(screen.missing), onOpenSettings)
                         }
+                        if (ways.isEmpty()) {
+                            val why = if (allWays.isEmpty()) R.string.journey_all_gone else R.string.journey_filter_none
+                            Text(stringResource(why))
+                        }
                     }
-                }
-                if (ways.isEmpty() && options.isNotEmpty() && status == null) {
-                    item { Text(stringResource(R.string.journey_all_gone)) }
                 }
                 items(ways, key = { it.takenLines.joinToString("\n") }) { way ->
                     OptionCard(
@@ -628,9 +633,9 @@ private fun Results(
                         now,
                         onSelect = { viewModel.select(way) },
                         onOpenSettings,
-                        onFollowSooner = { departure ->
+                        onFollow = { departure ->
                             way.toFollow(
-                                screen, destination, minutesToGetOut.minutes, Clock.System.now(), sooner = departure,
+                                screen, destination, minutesToGetOut.minutes, Clock.System.now(), departure,
                             )?.let(onStartAlarm)
                         },
                         screen.plannedFor,
@@ -655,6 +660,23 @@ private fun Results(
                 ) { Text(stringResource(R.string.journey_tell_me)) }
             }
         }
+    }
+}
+
+/** On one line, which scrolls when it is too long, to leave room for the ways. */
+@Composable
+private fun Filters(chosen: WayFilter, onChoose: (WayFilter) -> Unit) = Row(
+    Modifier.horizontalScroll(rememberScrollState()),
+    Arrangement.spacedBy(8.dp),
+) {
+    for (filter in WayFilter.entries) {
+        val label = when (filter) {
+            WayFilter.All -> R.string.journey_filter_all
+            WayFilter.Walk -> R.string.walk
+            WayFilter.Bus -> R.string.journey_filter_bus
+            WayFilter.Train -> R.string.journey_filter_train
+        }
+        FilterChip(filter == chosen, { onChoose(filter) }, { Text(stringResource(label)) })
     }
 }
 
@@ -770,7 +792,7 @@ internal fun OptionCard(
     now: Instant,
     onSelect: () -> Unit,
     onOpenSettings: () -> Unit,
-    onFollowSooner: (Departure) -> Unit,
+    onFollow: (Departure) -> Unit,
     chosen: ChosenTime? = null,
     timeToGetOut: @Composable () -> Unit = {},
 ) {
@@ -808,7 +830,7 @@ internal fun OptionCard(
             }
             LineStatusNotices(option.lines(now), statuses)
             if (option is JourneyOption.Transit && live != null) {
-                EarlierDepartures(option, live, now, onOpenSettings, onFollowSooner)
+                NextDepartures(option, isSelected, live, now, onOpenSettings, onFollow)
             }
         }
     }
@@ -902,34 +924,48 @@ private fun Leg(leg: JourneyLeg, zone: ZoneId?) = when (leg) {
     }
 }
 
+/** As many as the user is likely to choose from. */
+private const val DEPARTURES_SHOWN = 5
+
+/** Those that the user can choose from when the way [isSelected], and else only when they come. */
 @Composable
-private fun EarlierDepartures(
+private fun NextDepartures(
     option: JourneyOption.Transit,
+    isSelected: Boolean,
     live: Screen.Results.Live,
     now: Instant,
     onOpenSettings: () -> Unit,
-    onFollowSooner: (Departure) -> Unit,
+    onFollow: (Departure) -> Unit,
 ) {
-    val earlier = option.earlier(now)
-    if (earlier.isNotEmpty()) {
-        Text(stringResource(R.string.journey_sooner), style = MaterialTheme.typography.titleMedium)
+    val departures = option.departures(now).take(DEPARTURES_SHOWN)
+    Column {
+        if (departures.isNotEmpty()) {
+            if (isSelected) {
+                Text(stringResource(R.string.journey_next), style = MaterialTheme.typography.titleMedium)
+            } else {
+                val times = departures.map { clockTime(it.time) }
+                Text(stringResource(R.string.journey_next_at, times.joinToString()))
+            }
+            option.everyMinutes()?.let { Text(stringResource(R.string.journey_every, it)) }
+        } else if (live.isComplete) {
+            Text(stringResource(R.string.journey_next_none))
+        }
     }
-    for (departure in earlier) {
-        val alarm = option.alarmFor(departure, now) ?: continue
-        SideBySide(
-            Modifier.fillMaxWidth(),
-            start = { EarlierDeparture(departure, alarm.mode) },
-            end = {
-                LeaveInButton(alarm.leaveIn(now).inWholeMinutes) { onFollowSooner(departure) }
-            },
-        )
+    if (isSelected) {
+        for (departure in departures) {
+            val alarm = option.alarmFor(departure, now) ?: continue
+            SideBySide(
+                Modifier.fillMaxWidth(),
+                start = { NextDeparture(departure, alarm.mode, option.arrivesWith(departure)) },
+                end = { LeaveInButton(alarm.leaveIn(now).inWholeMinutes) { onFollow(departure) } },
+            )
+        }
     }
-    if (live.isComplete && earlier.isEmpty()) Text(stringResource(R.string.journey_no_earlier))
     Column { Freshness(live.loaded?.at, live.failure, now, onOpenSettings) }
 }
 
 @Composable
-private fun EarlierDeparture(departure: Departure, mode: TransportMode) =
+private fun NextDeparture(departure: Departure, mode: TransportMode, arrivesAt: Instant) =
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LineBadges(departure.lines, mode) {
             Text(
@@ -941,6 +977,11 @@ private fun EarlierDeparture(departure: Departure, mode: TransportMode) =
         val destination = departure.destination ?: stringResource(R.string.board_destination_unknown)
         Text(
             (listOf(destination) + departure.platforms).joinToString(" · "),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            stringResource(R.string.journey_there_by, clockTime(arrivesAt)),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )

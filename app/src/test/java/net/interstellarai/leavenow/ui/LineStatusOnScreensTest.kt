@@ -143,6 +143,10 @@ class LineStatusOnScreensTest {
         assertShows(board(disrupted, listOf(train)), "Brixton", severe, details)
 
     @Test
+    fun `a board gives the walk and the buffer in minutes`() =
+        assertShows(board(disrupted, listOf(train)), "Walk time 4 min, plus 1 min buffer.")
+
+    @Test
     fun `a board says that line status is unavailable when the status request fails`() =
         assertShows(board(failing, listOf(train)), "Brixton", string(R.string.line_status_unavailable))
 

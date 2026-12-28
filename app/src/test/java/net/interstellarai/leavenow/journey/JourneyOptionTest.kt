@@ -686,4 +686,32 @@ class JourneyOptionTest {
         assertEquals(first, ways.waysAt(chosen = null, at("18:10")).first())
         assertEquals(next, ways.waysAt(chosen = null, at("18:12")).first())
     }
+
+    @Test
+    fun `the next departures are those of the line after TfL's too, with how often they come`() {
+        val buses = listOf(3.minutes, 12.minutes, 20.minutes, 29.minutes).map { bus(it) }
+        val option = journey.transit(*buses.toTypedArray(), bus(25.minutes, line = "390"))
+
+        assertEquals(buses.drop(1), option.departures(now))
+        assertEquals(9, option.everyMinutes())
+        assertNull(journey.transit(*buses.take(2).toTypedArray()).everyMinutes())
+        assertEquals(listOf(30, 38, 47).map { now + it.minutes }, buses.drop(1).map(option::arrivesWith))
+        assertEquals(now + 23.minutes, option.alarmFor(buses.last(), now)?.leaveAt)
+    }
+
+    @Test
+    fun `ways can be on foot, by bus only or by train only, and one that mixes them is only among all`() {
+        val tube = ride.copy(line = Line(TransportMode.TUBE, "Victoria", "victoria"))
+        fun by(vararg legs: JourneyLeg) = journey(*legs).judgedWith(briskSettings, emptyList(), live = null)
+        val shownBy = mapOf(
+            by(walk("Walk", 525.0)) to WayFilter.Walk,
+            by(ride) to WayFilter.Bus,
+            // National Rail has no line.
+            by(tube, ride.copy(line = null)) to WayFilter.Train,
+            by(tube, ride) to null,
+        )
+        for ((way, filter) in shownBy) {
+            assertEquals(listOfNotNull(WayFilter.All, filter), WayFilter.entries.filter { it.shows(way) })
+        }
+    }
 }

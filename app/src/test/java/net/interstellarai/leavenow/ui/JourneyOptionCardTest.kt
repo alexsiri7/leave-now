@@ -65,8 +65,8 @@ class JourneyOptionCardTest {
         val option = Journey(now, ride.arrivesAt, listOf(walk, ride)).judgedWith(briskSettings, emptyList(), live)
         val nodes = shown.nodes {
             OptionCard(
-                option, isSelected = false, Screen.Results.Live(live), statuses = emptyMap(), now,
-                onSelect = {}, onOpenSettings = {}, onFollowSooner = { followed += it },
+                option, isSelected = true, Screen.Results.Live(live), statuses = emptyMap(), now,
+                onSelect = {}, onOpenSettings = {}, onFollow = { followed += it },
             )
         }
         nodes.mapNotNull { it.config.getOrNull(SemanticsActions.OnClick) }.forEach { it.action!!() }
@@ -74,10 +74,10 @@ class JourneyOptionCardTest {
     }
 
     @Test
-    fun `an option says when to leave, and when a sooner departure comes, which one tap follows`() {
+    fun `an option says when to leave, and when the next departure comes, which one tap follows`() {
         val texts = shownWithBuses(tfls = 12.minutes, earlier = 8.minutes)
 
-        val expected = listOf("Leave in 6 min", "Sooner ones you can catch", "Victoria · Stop D", "Leave in 2", "Walk 5 min")
+        val expected = listOf("Leave in 6 min", "Next ones you can catch", "Victoria · Stop D", "Leave in 2", "Walk 5 min", "Updated just now")
         assertTrue("$texts", texts.containsAll(expected))
         assertTrue("$texts", texts.any { it.startsWith("Comes at ") } && texts.none { "TfL" in it })
         assertEquals(listOf(listOf("73")), followed.map { it.lines })
@@ -117,10 +117,10 @@ class JourneyOptionCardTest {
     }
 
     @Test
-    fun `with TfL's train late, the times follow its live time, and a train before it is a sooner one`() {
+    fun `with TfL's train late, the times follow its live time, and a train before it is among the next ones`() {
         val texts = shownWithTrains(tfls = 17.minutes, Departure.Status.Expected, other = 14.minutes)
 
-        assertTrue("$texts", texts.containsAll(listOf("Leave in 11 min", "Sooner ones you can catch")))
+        assertTrue("$texts", texts.containsAll(listOf("Leave in 11 min", "Next ones you can catch")))
         assertTrue("$texts", texts.any { it.startsWith("Planned arrival") })
         assertTrue("$texts", texts.any(clockTime::matches))
         assertTrue("$texts", texts.none { " – " in it })
@@ -172,7 +172,7 @@ class JourneyOptionCardTest {
             return shown {
                 OptionCard(
                     option, isSelected = true, live = null, statuses = emptyMap(), Instant.parse(now),
-                    onSelect = {}, onOpenSettings = {}, onFollowSooner = {}, chosen,
+                    onSelect = {}, onOpenSettings = {}, onFollow = {}, chosen,
                 )
             }.keys.toList()
         } finally {
