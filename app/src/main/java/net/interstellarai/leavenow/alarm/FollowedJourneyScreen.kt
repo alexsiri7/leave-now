@@ -16,11 +16,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -43,10 +45,25 @@ import kotlin.time.Instant
 
 /** Fills the window with the followed journey until the user goes back to the rest of the app. */
 @Composable
-fun FollowedJourneyScreen(journey: FollowedJourney, alarm: AlarmViewModel) {
+fun FollowedJourneyScreen(journey: FollowedJourney, alarm: AlarmViewModel, onOtherWays: () -> Unit = {}) {
     val mayBeLate by alarm.mayBeLate.collectAsState()
+    val now by currentTime()
     BackHandler(onBack = alarm::leaveScreen)
-    FollowedJourneyScreen(journey, mayBeLate, alarm::leaveScreen, alarm::silence, alarm::end, alarm::changeTimeToGetOut)
+    val change = journey.changeToConfirm
+    if (change != null && !journey.isTimeToLeave(now)) {
+        ChangedPlanScreen(
+            journey,
+            change,
+            now,
+            mayBeLate,
+            onBack = alarm::leaveScreen,
+            onSilence = alarm::silence,
+            onConfirm = { alarm.confirmChange(journey, change) },
+            onOtherWays,
+        )
+    } else {
+        FollowedJourneyScreen(journey, mayBeLate, alarm::leaveScreen, alarm::silence, alarm::end, alarm::changeTimeToGetOut)
+    }
 }
 
 @Composable
@@ -61,6 +78,23 @@ internal fun FollowedJourneyScreen(
     val now by currentTime()
     val isTimeToLeave = journey.isTimeToLeave(now)
     val colors = MaterialTheme.colorScheme
+    JourneyWindow(
+        color = if (isTimeToLeave) colors.primary else colors.surface,
+        onBack,
+        details = { modifier -> Details(journey, mayBeLate, now, onChangeTimeToGetOut, modifier) },
+        end = { End(journey, isTimeToLeave, onSilence, onEnd) },
+    )
+}
+
+/** The back button, [details] in the height that is left, and [end] below it, which is told whether the window is low. */
+@Composable
+internal fun JourneyWindow(
+    color: Color,
+    onBack: () -> Unit,
+    details: @Composable (Modifier) -> Unit,
+    end: @Composable (isLow: Boolean) -> Unit,
+    contentColor: Color = contentColorFor(color),
+) {
     val back = @Composable {
         RoundMapButton(
             painterResource(R.drawable.ic_back),
@@ -69,8 +103,7 @@ internal fun FollowedJourneyScreen(
             Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
-    val details = @Composable { modifier: Modifier -> Details(journey, mayBeLate, now, onChangeTimeToGetOut, modifier) }
-    Surface(Modifier.fillMaxSize(), color = if (isTimeToLeave) colors.primary else colors.surface) {
+    Surface(Modifier.fillMaxSize(), color = color, contentColor = contentColor) {
         BoxWithConstraints(Modifier.safeDrawingPadding()) {
             // A small window, as on a split screen, has no height to spare for the button.
             val isLow = maxHeight < 360.dp
@@ -84,7 +117,7 @@ internal fun FollowedJourneyScreen(
                     back()
                     details(Modifier.weight(1f))
                 }
-                End(journey, isTimeToLeave, onSilence, onEnd)
+                end(isLow)
             }
         }
     }
@@ -104,6 +137,14 @@ private fun Details(
     val width = (if (isWide) maxWidth / 2 else maxWidth) - 40.dp
     val whenToLeave = @Composable {
         TimeToLeave(journey, now, width, room)
+        // The user may not have seen the change before it was time to leave.
+        if (journey.isTimeToLeave(now) && !journey.noWay && journey.change?.isToOtherLines == true) {
+            Text(
+                journey.takeInstead(LocalResources.current),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        }
         WhenAlarmSounds(journey, now, onChangeTimeToGetOut)
         // The first step says it too.
         if (!journey.noWay && journey.steps.isEmpty()) WalkLabel(journey.walkSeconds)
@@ -164,9 +205,9 @@ private fun Step(step: FollowedJourney.Step, destination: String) = Row(
     Text(stringResource(R.string.board_minutes, (step.endsAt - step.startsAt + 30.seconds).inWholeMinutes))
 }
 
-/** Or when it did. Nothing while it sounds, or once it is time to leave. */
+/** Or when it did. Nothing while it sounds, or once it is time to leave. Without [onChange] it cannot be changed here. */
 @Composable
-private fun WhenAlarmSounds(journey: FollowedJourney, now: Instant, onChange: (byMinutes: Int) -> Unit) {
+internal fun WhenAlarmSounds(journey: FollowedJourney, now: Instant, onChange: ((byMinutes: Int) -> Unit)?) {
     val soundsAt = journey.soundsAt
     if (soundsAt == null) {
         if (!journey.isSounding && !journey.isTimeToLeave(now)) {
@@ -178,7 +219,7 @@ private fun WhenAlarmSounds(journey: FollowedJourney, now: Instant, onChange: (b
         return
     }
     val minutes = journey.minutesToGetOut
-    if (minutes == null) {
+    if (minutes == null || onChange == null) {
         Text(LocalContext.current.alarmAt(soundsAt), style = MaterialTheme.typography.titleMedium)
     } else {
         AlarmTime(

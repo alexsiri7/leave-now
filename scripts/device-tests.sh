@@ -86,8 +86,6 @@ if [ "$scope" = all ]; then
   run 20m OnDeviceDataTest
   run 60m JourneyPlanningTest
   run 25m SavedPlacesTest
-  # Most of these wait for the app to check a journey again, which can take it 5 minutes.
-  run 120m JourneyFollowingTest
 else
   run 10m JourneyPlanningTest#goingHomeNow
   run 10m AlarmTest#soundsWithTheRingerSilentAfterTheProcessIsKilled

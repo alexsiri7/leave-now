@@ -13,15 +13,10 @@ data class ChangeAlert(val title: String, val text: String)
 
 /** Null while there is no change to tell. */
 internal fun FollowedJourney.changeAlert(context: Context, now: Instant): ChangeAlert? {
-    val change = change ?: return null
+    val change = changeToConfirm ?: return null
     val resources = context.resources
     val title = when (change.kind) {
-        Change.Kind.TakeOther ->
-            if (rides.isEmpty()) {
-                resources.getString(R.string.change_walk)
-            } else {
-                resources.getString(R.string.change_take_other, wayNames)
-            }
+        Change.Kind.TakeOther -> takeInstead(resources)
         Change.Kind.LeaveEarlier -> resources.getString(R.string.change_leave_earlier)
         Change.Kind.ArriveLate -> resources.getString(R.string.change_arrive_late)
         Change.Kind.NoWay -> noWayTitle(resources)
@@ -34,6 +29,9 @@ internal fun FollowedJourney.changeAlert(context: Context, now: Instant): Change
     return ChangeAlert(title, (toDo + change.cause.text(resources)).joinToString(" · "))
 }
 
+internal fun FollowedJourney.takeInstead(resources: Resources): String =
+    if (rides.isEmpty()) resources.getString(R.string.change_walk) else resources.getString(R.string.change_take_other, wayNames)
+
 private fun Context.newTimeToLeave(journey: FollowedJourney, change: Change, now: Instant): String {
     val (time, before) = listOf(journey.leaveAt, change.leaveAtBefore).map { clockTime(it, london) }
     return when {
@@ -43,13 +41,13 @@ private fun Context.newTimeToLeave(journey: FollowedJourney, change: Change, now
     }
 }
 
-private fun Context.arrivalInTime(journey: FollowedJourney): String {
+internal fun Context.arrivalInTime(journey: FollowedJourney): String {
     val arriveBy = journey.arriveBy
     if (arriveBy == null || journey.isLate) return plannedArrival(journey)
     return getString(R.string.change_still_in_time, clockTime(journey.arrivesAt, london), clockTime(arriveBy, london))
 }
 
-private fun Cause.text(resources: Resources): String {
+internal fun Cause.text(resources: Resources): String {
     val what = what.ifEmpty { resources.getString(R.string.walk) }
     return when (kind) {
         Cause.Kind.Stopped -> resources.getString(R.string.cause_stopped, what, status)

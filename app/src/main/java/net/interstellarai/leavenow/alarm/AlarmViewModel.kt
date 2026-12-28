@@ -90,6 +90,11 @@ class AlarmViewModel(
         viewModelScope.launch { alarms.silence() }
     }
 
+    /** Of the followed [journey], as the user has [seen] it. */
+    fun confirmChange(journey: FollowedJourney, seen: Change) {
+        viewModelScope.launch { alarms.changeJourney(journey.startedAt) { it.confirmed(seen) } }
+    }
+
     /** How long before leaving the alarm of the followed journey sounds. */
     fun changeTimeToGetOut(byMinutes: Int) {
         viewModelScope.launch { alarms.changeTimeToGetOut(byMinutes) }

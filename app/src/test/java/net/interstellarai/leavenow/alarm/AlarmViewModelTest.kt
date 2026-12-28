@@ -73,6 +73,20 @@ class AlarmViewModelTest {
     }
 
     @Test
+    fun `a confirmed change stays confirmed for a later process, with the rest of the journey as it was`() = runTest {
+        val cipher = testCipher()
+        val alarms = alarms(cipher)
+        val change = Change(Change.Kind.TakeOther, Cause(Cause.Kind.Late, "Victoria"), alarmStart + 60.minutes)
+        alarms.start(journeyLeavingIn(40.minutes).copy(change = change))
+        val changed = alarms.current.value as FollowedJourney
+        viewModel(alarms).confirmChange(changed, change)
+
+        val later = alarms(cipher)
+        later.restore()
+        assertEquals(changed.copy(change = null), later.current.value)
+    }
+
+    @Test
     fun `a dismissed request does not start later`() {
         val viewModel = viewModel(alarms())
         missing = setOf(AlarmPermission.ExactAlarms)

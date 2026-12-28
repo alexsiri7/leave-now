@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
                 when (val filling = shownAlarm?.takeIf { it.fillsScreen(left) }) {
                     null -> RestOfApp(shownAlarm)
                     is AlarmSession -> AlarmScreen(filling, alarm, alarmWalk)
-                    is FollowedJourney -> FollowedJourneyScreen(filling, alarm)
+                    is FollowedJourney -> FollowedJourneyScreen(filling, alarm) { lifecycleScope.launch { openOtherWays() } }
                 }
                 AlarmProblem(alarm)
             }

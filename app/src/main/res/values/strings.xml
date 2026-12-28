@@ -180,6 +180,8 @@
     <string name="journey_still_checking">Still checking with TfL.</string>
     <string name="journey_other_ways">Other ways</string>
     <string name="change_take_other">Take the %s instead</string>
+    <string name="change_take">Take the %s</string>
+    <string name="change_got_it">Got it</string>
     <string name="change_walk">Walk instead</string>
     <string name="change_leave_earlier">Leave earlier</string>
     <string name="change_arrive_late">You will arrive late</string>

@@ -17,7 +17,7 @@ import kotlin.math.abs
 /**
  * One test for each scenario of "The position is sent only for a walk or a journey", "An address is sent only for a
  * search or a journey" and "Saved places are stored encrypted" in `openspec/specs/on-device-data/spec.md`, by its name,
- * but for "Following ends", which is in [JourneyFollowingTest].
+ * but for "Following ends", which is in the unit tests of `:app`.
  */
 class OnDeviceDataTest {
     @get:Rule
