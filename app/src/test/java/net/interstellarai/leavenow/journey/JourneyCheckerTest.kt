@@ -29,6 +29,7 @@ import net.interstellarai.leavenow.alarm.withGoal
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TransportMode
@@ -94,7 +95,9 @@ class JourneyCheckerTest {
             "statusSeverityDescription": "Suspended"}]}"""
     }
 
-    private fun TestScope.alarmsWithChecks(): Alarms {
+    private fun TestScope.alarmsWithChecks(
+        alarms: Alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now }),
+    ): Alarms {
         val engine = MockEngine(
             MockEngineConfig().apply {
                 dispatcher = StandardTestDispatcher(testScheduler)
@@ -116,7 +119,6 @@ class JourneyCheckerTest {
             },
         )
         val checker = JourneyChecker(TflClient(engine), flowOf(briskSettings), { savedStops }, { now })
-        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
         backgroundScope.launch { keepChecking(alarms, checker::check, moved) { now } }
         return alarms
     }
@@ -311,14 +313,100 @@ class JourneyCheckerTest {
         assertEquals(followed.goal!!.start, alarms.journey.goal?.start)
         assertTrue(alarms.journey.lastCheckFailed)
         assertEquals(alarmStart, alarms.journey.staleSince(now))
-        assertTrue(fromThere.isNotEmpty())
+        assertEquals(3, fromThere.size)
 
         fails = { false }
         requests.clear()
-        wait(10.minutes)
+        wait(9.minutes)
+        assertEquals(0, requests.size)
+
+        wait(1.minutes)
         assertEquals(3, fromThere.size)
         assertEquals(there, alarms.journey.goal?.start)
         assertNull(alarms.journey.staleSince(now))
+    }
+
+    @Test
+    fun `an early move into the last two hours reads line statuses`() = runTest {
+        suspended = setOf("victoria")
+        val alarms = alarmsWithChecks()
+        val leaves = alarmStart + 130.minutes
+        journeysFor = { url ->
+            if ("51.515500,-0.104000" in url.segments) {
+                if (url.parameters["timeIs"] == null) journeys(leaves - 35.minutes, "14")
+                else journeys(leaves - 30.minutes, "victoria", "tube")
+            } else {
+                journeys(leaves)
+            }
+        }
+        alarms.start(journeyLeavingIn(leaves - now, now).withGoal().run { copy(rides = followed.rides) })
+        wait(1.minutes)
+
+        moveThere(alarms)
+        wait(5.seconds)
+        assertEquals(listOf("14"), alarms.journey.takenLines)
+        assertEquals(leaves - 35.minutes, alarms.journey.leaveAt)
+        assertTrue(requests.any { "/Status" in it.second.encodedPath })
+    }
+
+    @Test
+    fun `an early move just before the two-hour window still reads statuses at two hours before leaving`() = runTest {
+        val alarms = alarmsWithChecks()
+        val leaves = alarmStart + 125.minutes
+        journeysFor = { journeys(leaves) }
+        alarms.start(journeyLeavingIn(leaves - now, now).withGoal().run { copy(rides = followed.rides) })
+        wait(1.minutes)
+        assertTrue(requests.isEmpty())
+
+        moveThere(alarms)
+        wait(5.seconds)
+        assertEquals(there, alarms.journey.goal?.start)
+        assertTrue(requests.none { "/Status" in it.second.encodedPath })
+
+        wait(4.minutes)
+        val firstStatus = requests.firstOrNull { "/Status" in it.second.encodedPath }?.first
+        assertEquals(300L, firstStatus)
+    }
+
+    @Test
+    fun `opening the app before the stored journey is restored still checks from the new position`() = runTest {
+        val cipher = testCipher()
+        val first = Alarms(alarmStore(folder.root, cipher), journeyStore(folder.root, cipher), { true }, { now })
+        assertTrue(first.start(followed))
+        val restored = alarmsWithChecks(
+            Alarms(alarmStore(folder.root, cipher), journeyStore(folder.root, cipher), { true }, { now }),
+        )
+        backgroundScope.launch { moveThere(restored) }
+        runCurrent()
+        assertNull(restored.current.value)
+        assertTrue(requests.isEmpty())
+
+        restored.restore()
+        wait(5.seconds)
+        assertEquals(3, fromThere.size)
+        assertEquals(there, restored.journey.goal?.start)
+    }
+
+    @Test
+    fun `returning near the start drops a pending new position`() = runTest {
+        val alarms = alarmsWithChecks()
+        plannedLater = 200.minutes
+        alarms.start(followed.copy(leaveAt = planned, alarmAt = planned - 3.minutes))
+        wait(1.minutes)
+
+        fails = { true }
+        moveThere(alarms)
+        wait(5.seconds)
+        assertEquals(3, fromThere.size)
+        assertEquals(followed.goal!!.start, alarms.journey.goal?.start)
+
+        findWhetherMoved(alarms, { LocationResult.Found(followed.goal.start) }, moved)
+        fails = { false }
+        requests.clear()
+        wait(10.minutes)
+        assertTrue(fromThere.isEmpty())
+        assertEquals(3, asked.size)
+        assertTrue(asked.all { "51.497500,-0.104000" in it.segments })
     }
 
     @Test

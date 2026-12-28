@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import net.interstellarai.leavenow.alarm.Alarms
@@ -47,29 +46,37 @@ internal class JourneyChecker(
     suspend fun check(followed: FollowedJourney): Found {
         val goal = checkNotNull(followed.goal) { "Nothing to check" }
         val journeys = ways(goal, followed.timeToFindAgain(goal))
+        val inWindowInitially = followed.leaveAt - now() <= CHECKED_FROM
+        val followedLines = followed.rides.mapNotNull { it.lineId }
+        var askedStatuses = emptySet<String>()
+        suspend fun readDisruptions(lines: Set<String>): Map<String, List<Disruption>> {
+            val unread = lines - askedStatuses
+            if (unread.isEmpty()) return emptyMap()
+            askedStatuses += unread
+            return tfl.disruptions(unread)
+        }
         var answers = Answers(
             settings.first(),
             savedStops(),
             journeys,
-            disruptions = disruptions(followed, journeys.lineIds() + followed.rides.mapNotNull { it.lineId }),
+            disruptions = if (inWindowInitially) readDisruptions(journeys.lineIds() + followedLines) else emptyMap(),
         )
         while (true) {
             val decision = decide(followed, answers, now())
-            answers = when (val missing = decision.missing) {
-                null -> return decision.found
-                Decision.Missing.Soonest -> {
-                    val soonest = ways(goal, goal.chosen?.takeIf(::isAhead))
-                    val unread = soonest.lineIds() - answers.disruptions.keys
-                    answers.copy(soonest = soonest, disruptions = answers.disruptions + disruptions(followed, unread))
+            // Skip statuses only while hours away, because what stops a line now may be over by then.
+            val inWindow = inWindowInitially || decision.found.way?.let { it.leaveAt - now() <= CHECKED_FROM } == true
+            val allLines = (answers.journeys + answers.soonest.orEmpty()).lineIds() + followedLines
+            val unread = if (inWindow) allLines - askedStatuses else emptySet()
+            answers = when {
+                unread.isNotEmpty() -> answers.copy(disruptions = answers.disruptions + readDisruptions(unread))
+                else -> when (val missing = decision.missing) {
+                    null -> return decision.found
+                    Decision.Missing.Soonest -> answers.copy(soonest = ways(goal, goal.chosen?.takeIf(::isAhead)))
+                    is Decision.Missing.Live -> answers.copy(live = answers.live + (missing.stop to live(missing.stop, answers)))
                 }
-                is Decision.Missing.Live -> answers.copy(live = answers.live + (missing.stop to live(missing.stop, answers)))
             }
         }
     }
-
-    /** Not of one that is hours away, because what stops a line now may be over by then. */
-    private suspend fun disruptions(followed: FollowedJourney, lines: Set<String>): Map<String, List<Disruption>> =
-        if (followed.leaveAt - now() > CHECKED_FROM) emptyMap() else tfl.disruptions(lines)
 
     /** Asking for now would not do: TfL walks at another pace, so it can leave out the followed departure. */
     private fun FollowedJourney.timeToFindAgain(goal: FollowedJourney.Goal): ChosenTime {
@@ -128,7 +135,7 @@ internal suspend fun findWhetherMoved(
 internal suspend fun keepChecking(
     alarms: Alarms,
     check: suspend (FollowedJourney) -> Found,
-    moved: Flow<Moved?> = flowOf(null),
+    moved: Flow<Moved?>,
     now: () -> Instant = Clock.System::now,
 ) = alarms.current
     .map { alarm -> (alarm as? FollowedJourney)?.takeIf { it.goal != null }?.startedAt }
