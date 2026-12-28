@@ -19,7 +19,10 @@ private const val MISSED_ID = 3
 internal const val DROPPED_ID = 4
 internal const val CHANGED_ID = 5
 
-/** Only the alerts of a drop and of a change make a sound of their own, as the phone's settings allow. The alarm is left to [AlarmSound], so that nothing sounds twice. */
+/**
+ * Only the alerts of a drop and of a change make a sound of their own, as the phone's settings allow. The alarm is left
+ * to [AlarmSound], so that nothing sounds twice.
+ */
 class AlarmNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
