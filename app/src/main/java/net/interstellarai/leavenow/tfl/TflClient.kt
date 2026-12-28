@@ -171,7 +171,7 @@ class TflClient(
     suspend fun vehicleCalls(vehicleId: String): List<VehicleCall> =
         fetch<List<Prediction>, _>({ rows -> rows.map { VehicleCall(it.naptanId, it.lineId, it.expectedArrival) } }) {
             // Like a stop's ID, this comes from a response.
-            if (!VEHICLE_ID.matches(vehicleId)) throw TflException(TflFailure.Unexpected)
+            if (!STOP_OR_VEHICLE_ID.matches(vehicleId)) throw TflException(TflFailure.Unexpected)
             url { appendPathSegments("Vehicle", vehicleId, "Arrivals") }
         }
 
@@ -253,7 +253,7 @@ class TflClient(
 
     /** The trains from one station towards another, also those that do not call there. Empty when TfL has none. */
     suspend fun timetable(lineId: String, from: String, to: String): Timetable {
-        if (!LINE_ID.matches(lineId) || !STOP_ID.matches(from) || !STOP_ID.matches(to)) {
+        if (!LINE_ID.matches(lineId) || !STOP_OR_VEHICLE_ID.matches(from) || !STOP_OR_VEHICLE_ID.matches(to)) {
             throw TflException(TflFailure.Unexpected)
         }
         val key = listOf(lineId, from, to)
@@ -295,7 +295,7 @@ class TflClient(
 
     private fun HttpRequestBuilder.stopPointUrl(id: String, vararg endpoint: String) {
         // The ID comes from a response, and "../" in it would send the key to another endpoint.
-        if (!STOP_ID.matches(id)) throw TflException(TflFailure.Unexpected)
+        if (!STOP_OR_VEHICLE_ID.matches(id)) throw TflException(TflFailure.Unexpected)
         url { appendPathSegments("StopPoint", id, *endpoint, encodeSlash = true) }
     }
 
@@ -353,8 +353,7 @@ private suspend fun HttpResponse.text(): String {
 private const val ELIZABETH_LINE_ID = "elizabeth"
 private const val ELIZABETH_LINE_NAME = "Elizabeth line"
 
-private val STOP_ID = Regex("[A-Za-z0-9]+")
-private val VEHICLE_ID = Regex("[A-Za-z0-9]+")
+private val STOP_OR_VEHICLE_ID = Regex("[A-Za-z0-9]+")
 private val LINE_ID = Regex("[A-Za-z0-9-]+")
 
 /** TfL answers 500 to some of these in a path, even when encoded. The others could change the path itself. */
