@@ -2,7 +2,9 @@ package net.interstellarai.leavenow.ui
 
 import android.content.Intent
 import android.os.Looper
+import android.view.View
 import android.view.ViewGroup
+import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -68,6 +70,15 @@ class ShownTexts : ExternalResource() {
         return controller.get().shownNodes()
     }
 
+    /** As [nodesAfter], with the dialogs over the screen too. */
+    fun nodesOfAllWindows(): List<SemanticsNode> {
+        settle()
+        val roots = WindowInspector.getGlobalWindowViews().flatMap { it.composed() }
+        // A window that has just opened is not laid out before it is drawn.
+        roots.forEach { it.measureAndLayoutForTest() }
+        return roots.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+    }
+
     /** Everything on the screen that is open already, once [intent] has reached it. */
     fun nodesAfter(intent: Intent): List<SemanticsNode> {
         activity!!.newIntent(intent)
@@ -84,6 +95,12 @@ class ShownTexts : ExternalResource() {
 private fun ComponentActivity.shownNodes(): List<SemanticsNode> {
     val composeView = findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
     return (composeView.getChildAt(0) as RootForTest).semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
+}
+
+private fun View.composed(): List<RootForTest> = when (this) {
+    is RootForTest -> listOf(this)
+    is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).composed() }
+    else -> emptyList()
 }
 
 private fun List<SemanticsNode>.byText(): Map<String, SemanticsNode> =

@@ -1,6 +1,8 @@
 package net.interstellarai.leavenow.alarm
 
 import android.app.Application
+import android.graphics.Canvas
+import androidx.core.graphics.createBitmap
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.ui.ShownTexts
 import org.junit.Assert.assertEquals
@@ -50,6 +52,23 @@ class AlarmScreenTest {
         assertShows(texts, string(R.string.alarm_leave_now), string(R.string.alarm_to_spare_under_a_minute))
         val ends = listOf(R.string.alarm_stop_alarm, R.string.alarm_cancel, R.string.alarm_stop).map { string(it) }
         assertEquals(listOf(string(R.string.alarm_stop_alarm)), ends.filter { it in texts })
+    }
+
+    private fun pixels(session: AlarmSession): IntArray {
+        texts(session)
+        val window = shown.opened.window.decorView
+        val picture = createBitmap(window.width, window.height).also { window.draw(Canvas(it)) }
+        return IntArray(picture.width * picture.height)
+            .also { picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height) }
+    }
+
+    @Test
+    fun `from the time to leave, the screen looks clearly different from the countdown`() {
+        val countdown = pixels(alarmDueIn(6.minutes, now))
+        val due = pixels(alarmDueIn(30.seconds, now - 30.seconds).tick(now))
+
+        val changed = countdown.indices.count { countdown[it] != due[it] } / countdown.size.toDouble()
+        assertTrue("$changed", changed >= 0.3)
     }
 
     @Test

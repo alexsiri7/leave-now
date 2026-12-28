@@ -2,6 +2,8 @@ package net.interstellarai.leavenow.map
 
 import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.ui.LineColours
 import org.junit.Assert.assertEquals
@@ -82,6 +84,18 @@ class MapContentTest {
             features.map { it.geometry()!!.type() },
         )
         assertEquals(0, namesGeoJson(listOf(unnamed), lines, position = bank).features()!!.size)
+    }
+
+    @Test
+    fun `lines of different looks are dashed differently in both styles`() {
+        for (colours in listOf(lightMap, darkMap)) {
+            val layers = Json.parseToJsonElement(mapStyle(colours)).jsonObject["layers"]!!.jsonArray.map { it.jsonObject }
+            val dashes = MapLine.Look.entries.map { look ->
+                val filter = Json.parseToJsonElement("""["==", ["get", "look"], "$look"]""")
+                layers.single { it["filter"] == filter }["paint"]!!.jsonObject["line-dasharray"]
+            }
+            assertEquals("$dashes", 3, dashes.distinct().size)
+        }
     }
 
     @Test
