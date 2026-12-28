@@ -175,7 +175,8 @@ class FollowJourneyOnScreenTest {
     @Test
     fun `the alarm is 3 minutes before the time to leave, and more time elsewhere does not count at Home`() {
         val nodes = ways()
-        val selected = nodes.single { it.config.getOrNull(SemanticsProperties.Selected) == true }
+        val selected = nodes.filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
+            .single { it.config[SemanticsProperties.Selected] }
         assertEquals("7:42", selected.texts().single { it.startsWith("Leave tomorrow at ") }.clockTime())
         assertEquals("7:39", nodes.alarmAt())
         assertTrue(nodes.any { it.text == "3 min before leaving" })

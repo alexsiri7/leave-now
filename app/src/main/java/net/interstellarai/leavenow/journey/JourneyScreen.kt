@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.journey
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -591,7 +592,9 @@ private fun Results(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             itemVerticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Title(stringResource(R.string.journey_choose_way))
+                            TextButton({ viewModel.pickPlace(End.From) }) {
+                                Text(stringResource(R.string.journey_from_place, label(screen.trip.from)))
+                            }
                             TextButton({
                                 // It could cover what planning says.
                                 keyboard?.hide()
@@ -600,9 +603,7 @@ private fun Results(
                                 Text(stringResource(R.string.journey_plan_again))
                             }
                         }
-                        TextButton({ viewModel.pickPlace(End.From) }) {
-                            Text(stringResource(R.string.journey_from_place, label(screen.trip.from)))
-                        }
+                        Filters(filter) { filter = it }
                         if (choosingTime) {
                             TimeChooser(screen.trip.time, viewModel)
                             TextButton({
@@ -619,7 +620,6 @@ private fun Results(
                         }
                     }
                 }
-                item { Filters(filter) { filter = it } }
                 if (ways.isEmpty() && options.isNotEmpty() && status == null) {
                     val why = if (allWays.isEmpty()) R.string.journey_all_gone else R.string.journey_filter_none
                     item { Text(stringResource(why)) }
@@ -663,8 +663,12 @@ private fun Results(
     }
 }
 
+/** On one line, which scrolls when it is too long, to leave room for the ways. */
 @Composable
-private fun Filters(chosen: WayFilter, onChoose: (WayFilter) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Filters(chosen: WayFilter, onChoose: (WayFilter) -> Unit) = Row(
+    Modifier.horizontalScroll(rememberScrollState()),
+    Arrangement.spacedBy(8.dp),
+) {
     for (filter in WayFilter.entries) {
         val label = when (filter) {
             WayFilter.All -> R.string.journey_filter_all

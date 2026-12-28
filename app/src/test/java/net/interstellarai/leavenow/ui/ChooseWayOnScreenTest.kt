@@ -310,8 +310,9 @@ class ChooseWayOnScreenTest {
         assertEquals(listOf("73"), (followed.single() as FollowedJourney).rides.map { it.name })
 
         byBus.press("Walk")
-        val onFoot = shown.nodesAfter(Duration.ZERO)
+        val onFoot = shown.nodesAfter(Duration.ofSeconds(1))
         assertTrue(onFoot.cards().isEmpty())
-        assertTrue(onFoot.any { it.text == context.getString(R.string.journey_filter_none) })
+        val texts = onFoot.mapNotNull { it.text }
+        assertTrue("$texts", context.getString(R.string.journey_filter_none) in texts)
     }
 }

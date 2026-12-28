@@ -162,7 +162,6 @@
     <string name="journey_location_unavailable">This phone gave no location. Turn location on and try again, or choose another place.</string>
     <string name="journey_none">TfL found no journey.</string>
     <string name="journey_map">Map of the journey to %s</string>
-    <string name="journey_choose_way">Choose a way</string>
     <string name="journey_from_place">From %s</string>
     <string name="journey_ways_missing">Some ways could not be looked up, so others may be missing.</string>
     <string name="journey_change_trip">Change start, destination or time</string>

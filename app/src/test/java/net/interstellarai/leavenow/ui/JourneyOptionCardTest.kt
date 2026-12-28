@@ -77,7 +77,7 @@ class JourneyOptionCardTest {
     fun `an option says when to leave, and when the next departure comes, which one tap follows`() {
         val texts = shownWithBuses(tfls = 12.minutes, earlier = 8.minutes)
 
-        val expected = listOf("Leave in 6 min", "Next ones you can catch", "Victoria · Stop D", "Leave in 2", "Walk 5 min")
+        val expected = listOf("Leave in 6 min", "Next ones you can catch", "Victoria · Stop D", "Leave in 2", "Walk 5 min", "Updated just now")
         assertTrue("$texts", texts.containsAll(expected))
         assertTrue("$texts", texts.any { it.startsWith("Comes at ") } && texts.none { "TfL" in it })
         assertEquals(listOf(listOf("73")), followed.map { it.lines })
