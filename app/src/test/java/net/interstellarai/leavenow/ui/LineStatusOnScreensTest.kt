@@ -72,7 +72,7 @@ class LineStatusOnScreensTest {
         listOf("Victoria"), "Brixton", emptyList(), Clock.System.now() + 7.minutes, lineIds = listOf("victoria"),
     )
 
-    private val disrupted = LineStatuses({ ids -> ids.associateWith { listOf(Disruption(severe, details)) } })
+    private val disrupted = LineStatuses({ ids -> ids.associateWith { listOf(Disruption(severe, reason)) } })
     private val failing = LineStatuses({ throw TflException(TflFailure.Unreachable) })
 
     private fun string(id: Int) = RuntimeEnvironment.getApplication().getString(id)
@@ -111,7 +111,9 @@ class LineStatusOnScreensTest {
         val engine = MockEngine(
             MockEngineConfig().apply {
                 dispatcher = Dispatchers.Main
-                addHandler { respondJson(if ("/Journey/" in it.url.encodedPath) fixture("journey-coordinates") else "[]") }
+                // Ahead, because the ways that it is too late for are not shown.
+                val journeys = fixture("journey-coordinates").replace(Regex("""\b20\d\d-"""), "2096-")
+                addHandler { respondJson(if ("/Journey/" in it.url.encodedPath) journeys else "[]") }
             },
         )
         val journey = JourneyViewModel(
