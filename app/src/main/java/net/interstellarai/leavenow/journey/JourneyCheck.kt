@@ -6,6 +6,7 @@ import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.FollowedJourney.Drop
 import net.interstellarai.leavenow.alarm.FollowedJourney.Ghost
 import net.interstellarai.leavenow.alarm.Found
+import net.interstellarai.leavenow.alarm.findFollowed
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ChosenTime
@@ -64,6 +65,7 @@ private class JourneyCheck(
         val ride = (option as? JourneyOption.Transit)?.ride
         val stop = ride?.boardingStop
         val isFollowedWay = option.takenLines == followed.takenLines
+        val isFollowedRide = isFollowedWay && ride != null && ride.timetabledAt == followed.planned?.ride?.timetabledAt
         val runs = option.takenLines.none { it in stopped }
         val isGhost get() = ghosts.any { it.ride == ride?.timetabledAt && isLineOf(it.drop) }
 
@@ -78,7 +80,17 @@ private class JourneyCheck(
         val works = option.canLeave(chosen, now) &&
             (chosen?.kind != ChosenTime.Kind.ArriveBy || option.isInTime(chosen))
         val canBeMade = option.canBeMade(chosen, now)
+
+        /** Not another departure, that comes in place of the followed one that dropped. */
+        val isOwn get() = planned.isFollowedRide && (!planned.isGhost || live == null || live.isBackAfterDrop)
     }
+
+    /** Whether it is the departure that the user followed until it dropped. */
+    private val AlarmSession.isBackAfterDrop: Boolean
+        get() {
+            val dropped = this@JourneyCheck.followed.tracked?.takeIf { it.drop != null } ?: return false
+            return listOf(followed.departure).findFollowed(dropped.followed.departure, dropped.mode) != null
+        }
 
     private val planned = answers.journeys.map { judged(it, chosen) } +
         // A walk is then not timed back from a chosen arrival.
@@ -121,6 +133,8 @@ private class JourneyCheck(
         val before = followed.planned?.ride ?: return@run null
         planned.filter { it.isFollowedWay && it.stop?.naptanId == session.naptanId }
             .minByOrNull { (it.ride!!.timetabledAt - before.timetabledAt).absoluteValue }
+            // Another ride only stands in for its own while the user can catch it, which a longer walk can prevent.
+            ?.takeIf { it.isFollowedRide || it.with(session).option.canLeave(chosen, now) }
     }
 
     private val candidates = planned.filter { it.runs }.mapNotNull(::withLive)
@@ -128,12 +142,22 @@ private class JourneyCheck(
     fun decide(): Decision {
         val working = candidates.filter { it.planned.isFollowedWay && it.works }
         // A live departure is worth more than a later one that is only planned.
-        val followedWay = working.find { it.isFollowed } ?: working.best()
-        val best = followedWay ?: candidates.filter { it.canBeMade }.best()
+        val followedWay = working.find { it.isFollowed } ?: bestOfFollowedWay(working)
+        val best = followedWay ?: candidates.filter { it.canBeMade }.best(chosen)
         return Decision(Found(best?.toWay(), cause(works = followedWay != null), ghosts), missing(best, followedWay))
     }
 
-    private fun List<Candidate>.best() = minWithOrNull(compareBy(bestFirst(chosen, now)) { it.option })
+    /**
+     * The followed ride can have to be left for before the chosen time, as after a longer walk from a new start or when
+     * it runs early. That time then no longer rules out this ride, nor a later one that arrives before it.
+     */
+    private fun bestOfFollowedWay(working: List<Candidate>): Candidate? {
+        val own = working.find { it.isOwn && !it.canBeMade } ?: return working.best(chosen)
+        return working.filter { it.canBeMade || it.planned.ride!!.timetabledAt >= own.planned.ride!!.timetabledAt }
+            .best(chosen = null)
+    }
+
+    private fun List<Candidate>.best(chosen: ChosenTime?) = minWithOrNull(compareBy(bestFirst(chosen, now)) { it.option })
 
     private fun missing(best: Candidate?, followedWay: Candidate?): Decision.Missing? {
         // Only live departures tell whether another comes in place of the one that dropped.

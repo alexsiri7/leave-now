@@ -152,7 +152,7 @@ class ChangedPlanScreenTest {
     fun `an earlier time or a late arrival by the same lines says what to take too`() {
         val known = movedToBus.copy(change = null)
         val earlier = show(known.leavingEarlier())
-        assertShows(earlier, "73 leaves earlier", "Take the 73")
+        assertShows(earlier, "73: you need to leave earlier", "Take the 73")
         assertShows(earlier, "Leave at ${clock(known.leaveAt - 5.minutes)}, not at ${clock(known.leaveAt)}")
 
         val lateArrival = tube.arrivesAt + 14.minutes
@@ -246,10 +246,10 @@ class ChangedPlanScreenTest {
         val late = Cause(Cause.Kind.Late, "73")
         val both = known.found(byBus(arrivesAt = lateArrival), late)
             .found(byBus(leaveAt, lateArrival), Cause(Cause.Kind.Moved, "73"))
-        assertShows(show(both), late.text(app.resources), "73 leaves earlier")
+        assertShows(show(both), late.text(app.resources), "73: you need to leave earlier")
 
         val texts = show(both.found(byBus(leaveAt)))
-        assertShows(texts, "73 leaves earlier")
+        assertShows(texts, "73: you need to leave earlier")
         assertNull(texts[late.text(app.resources)])
     }
 
@@ -291,7 +291,7 @@ class ChangedPlanScreenTest {
 
         val inTime = both.found(byBus(leaveAt))
         assertEquals(true, inTime.change?.isTold)
-        assertShows(show(inTime), "73 leaves earlier", "Leave at ${clock(leaveAt)}, not at ${clock(known.leaveAt)}")
+        assertShows(show(inTime), "73: you need to leave earlier", "Leave at ${clock(leaveAt)}, not at ${clock(known.leaveAt)}")
     }
 
     @Test

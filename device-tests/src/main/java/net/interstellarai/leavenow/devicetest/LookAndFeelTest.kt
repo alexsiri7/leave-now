@@ -18,8 +18,8 @@ import kotlin.math.min
 
 /**
  * One test for each scenario of `openspec/specs/look-and-feel/spec.md`, by its name, but for those about a followed
- * journey, which are in [JourneyFollowingTest]. Buses come 50 seconds after the
- * minute that a test names, so that the app, which rounds down, shows that minute for long enough.
+ * journey, which are unit tests in `:app`. Buses come 50 seconds after the minute that a test names, so that the app,
+ * which rounds down, shows that minute for long enough.
  */
 class LookAndFeelTest {
     @get:Rule

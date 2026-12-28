@@ -10,6 +10,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.Found
+import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ChosenTime
@@ -32,14 +33,19 @@ internal class JourneyChecker(
     private val now: () -> Instant = Clock.System::now,
 ) {
     /**
-     * Only once TfL has answered everything, because a part of it cannot tell that a way is gone.
+     * From where the user has moved to, if they have. Only once TfL has answered everything, because a part of it cannot
+     * tell that a way is gone.
      *
      * @throws TflException when TfL has not.
      * @throws IOException when the settings could not be read.
      */
-    suspend fun check(followed: FollowedJourney): Found {
+    suspend fun check(journey: FollowedJourney): Found {
+        val followed = journey.fromNewStart()
         val goal = checkNotNull(followed.goal) { "Nothing to check" }
-        val journeys = ways(goal, followed.timeToFindAgain(goal))
+        val time = followed.timeToFindAgain(goal)
+        val planned = ways(goal, time)
+        val timeFromNewStart = if (journey.moved != null) followed.timeToFindRideAgain(planned) else null
+        val journeys = if (timeFromNewStart in listOf(null, time)) planned else ways(goal, timeFromNewStart)
         var answers = Answers(
             settings.first(),
             savedStops(),
@@ -65,6 +71,17 @@ internal class JourneyChecker(
         val arrival = goal.chosen?.takeIf { it.kind == ChosenTime.Kind.ArriveBy }
         val startsAt = checkNotNull(planned) { "Not planned" }.startsAt
         return arrival ?: ChosenTime(ChosenTime.Kind.LeaveAt, startsAt.toLondonTime())
+    }
+
+    /**
+     * To catch the followed ride after the walk that these [ways] from another start begin with. Null when there is no
+     * such time: for an arrival it does not matter, and none of them may be the followed way.
+     */
+    private fun FollowedJourney.timeToFindRideAgain(ways: List<Journey>): ChosenTime? {
+        val departsAt = planned?.ride?.departsAt.takeIf { goal?.chosen?.kind != ChosenTime.Kind.ArriveBy } ?: return null
+        val toRide = ways.filter { it.takenLines == takenLines }
+            .mapNotNull { way -> way.firstRide?.let { it.departsAt - way.startsAt } }
+        return toRide.maxOrNull()?.let { ChosenTime(ChosenTime.Kind.LeaveAt, (departsAt - it).toLondonTime()) }
     }
 
     private fun isAhead(chosen: ChosenTime) = chosen.kind == ChosenTime.Kind.LeaveAt && !chosen.hasPassed(now())
@@ -94,24 +111,27 @@ internal class JourneyChecker(
 }
 
 /**
- * Checks whichever journey is followed when that is due, until cancelled. Ending the journey cancels a check under way,
- * and none goes on after the time to leave.
+ * Checks whichever journey is followed when that is due, until cancelled. A check under way is cancelled when the journey
+ * ends or the user turns out to have moved, and none goes on after the time to leave.
  */
 internal suspend fun keepChecking(
     alarms: Alarms,
     check: suspend (FollowedJourney) -> Found,
     now: () -> Instant = Clock.System::now,
 ) = alarms.current
-    .map { alarm -> (alarm as? FollowedJourney)?.takeIf { it.goal != null }?.startedAt }
+    .map { alarm -> (alarm as? FollowedJourney)?.takeIf { it.goal != null }?.let { it.startedAt to it.moved } }
     .distinctUntilChanged()
-    .collectLatest { startedAt ->
-        while (startedAt != null) {
+    .collectLatest { checked ->
+        while (checked != null) {
             val journey = alarms.current.value as? FollowedJourney ?: break
             val began = now()
             if (journey.isTimeToLeave(began)) break
             if (journey.nextCheckAt(began)?.let { it <= began } == true) {
                 val change = withTimeoutOrNull(journey.leaveAt - began) { changeAfter(check, journey, began, now) }
-                change?.let { alarms.changeJourney(startedAt, it) }
+                if (change != null) {
+                    // The user can have moved just as the answer came.
+                    alarms.changeJourney(journey.startedAt) { if (it.moved == journey.moved) change(it) else it }
+                }
             }
             delay(1.seconds)
         }
@@ -124,9 +144,23 @@ private suspend fun changeAfter(
     now: () -> Instant,
 ): (FollowedJourney) -> FollowedJourney = try {
     val found = check(journey);
-    { it.checked(found, began, now()) }
+    { it.fromNewStart().checked(found, began, now()) }
 } catch (_: TflException) {
     { it.checkFailed(began) }
 } catch (_: IOException) { // The settings, which hold the TfL key, could not be read.
     { it.checkFailed(began) }
+}
+
+/** Call it as the user opens the app, and cancel it as they leave, because it reads the location. */
+internal suspend fun noteWhereUserIs(
+    alarms: Alarms,
+    readLocation: suspend () -> LocationResult,
+    now: () -> Instant = Clock.System::now,
+) {
+    if (!alarms.followsJourney) return
+    // This process may have yet to read it.
+    val journey = alarms.current.first { it != null } as? FollowedJourney ?: return
+    if (!journey.startsWhereUserIs) return
+    val here = (readLocation() as? LocationResult.Found)?.coordinates ?: return
+    alarms.changeJourney(journey.startedAt) { it.openedAt(here, now()) }
 }

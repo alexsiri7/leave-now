@@ -18,17 +18,25 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.Cause
+import net.interstellarai.leavenow.alarm.Change
 import net.interstellarai.leavenow.alarm.FollowedJourney
+import net.interstellarai.leavenow.alarm.Found
+import net.interstellarai.leavenow.alarm.alarmDueIn
 import net.interstellarai.leavenow.alarm.alarmStart
 import net.interstellarai.leavenow.alarm.alarmStore
+import net.interstellarai.leavenow.alarm.droppedAlarmDueIn
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
 import net.interstellarai.leavenow.alarm.journeyStore
 import net.interstellarai.leavenow.alarm.withGoal
+import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.respondJson
+import net.interstellarai.leavenow.tfl.toLondonInstant
 import net.interstellarai.leavenow.tfl.toLondonTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +48,8 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -58,7 +68,7 @@ class JourneyCheckerTest {
     private val asked get() = requests.map { it.second }.filter { "/Journey/" in it.encodedPath }
     private var suspended = emptySet<String>()
     private var savedStops = emptyList<SavedStop>()
-    private var journeysFor: (Url) -> String = { journeys(planned) }
+    private var journeysFor: (Url) -> String = { journeysToLeaveFor(planned) }
     private var arrivals = "[]"
     private val planned by lazy { followed.leaveAt + plannedLater }
     private var plannedLater = Duration.ZERO
@@ -68,26 +78,16 @@ class JourneyCheckerTest {
     private val followed = journeyLeavingIn(40.minutes).withGoal()
         .run { copy(rides = listOf(rides.single().copy(lineId = "73"))) }
 
-    /** A walk of 4 minutes at the user's pace, unless TfL starts [atStop], and by default the bus that [followed] is for. */
-    private fun journeys(leaveAt: Instant, line: String = "73", mode: String = "bus", atStop: Boolean = false): String {
-        val departs = (leaveAt + 5.minutes).toLondonTime()
-        val arrives = departs.plusMinutes(25)
-        val start = departs.minusMinutes(7)
-        fun point(id: String) = """{"commonName": "$id", "naptanId": "$id", "individualStopId": "$id"}"""
-        val walk = """{"mode": {"id": "walking"}, "instruction": {"summary": "Walk"}, "distance": ${240 * 1.75},
-             "departureTime": "$start", "arrivalTime": "$departs",
-             "departurePoint": ${point("HERE")}, "arrivalPoint": ${point("STOP")}},""".takeUnless { atStop }.orEmpty()
-        return """{"journeys": [{"startDateTime": "$start", "arrivalDateTime": "$arrives", "legs": [$walk
-            {"mode": {"id": "$mode"}, "instruction": {"summary": "$line"},
-             "routeOptions": [{"lineIdentifier": {"id": "$line", "name": "$line"}}],
-             "departureTime": "$departs", "arrivalTime": "$arrives",
-             "departurePoint": ${point("STOP")}, "arrivalPoint": ${point("END")}}]}]}"""
-    }
-
     private fun statuses(lines: List<String>) = lines.joinToString(prefix = "[", postfix = "]") {
         """{"id": "$it", "lineStatuses": [{"statusSeverity": ${if (it in suspended) 2 else 10},
             "statusSeverityDescription": "Suspended"}]}"""
     }
+
+    private val cipher = testCipher()
+
+    /** As in a new process, with what an earlier one stored. */
+    private fun TestScope.newAlarms() =
+        Alarms(alarmStore(folder.root, cipher), journeyStore(folder.root, cipher), { true }, { now })
 
     private fun TestScope.alarmsWithChecks(): Alarms {
         val engine = MockEngine(
@@ -111,7 +111,7 @@ class JourneyCheckerTest {
             },
         )
         val checker = JourneyChecker(TflClient(engine), flowOf(briskSettings), { savedStops }, { now })
-        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
+        val alarms = newAlarms()
         backgroundScope.launch { keepChecking(alarms, checker::check) { now } }
         return alarms
     }
@@ -180,7 +180,7 @@ class JourneyCheckerTest {
 
     @Test
     fun `a train is followed live, by where the trains of its line call`() = runTest {
-        journeysFor = { journeys(planned, "victoria", "tube") }
+        journeysFor = { journeysToLeaveFor(planned, "victoria", "tube") }
         fun train(vehicle: String, to: String, time: Instant) = """{"lineId": "victoria", "lineName": "Victoria",
             "naptanId": "STOP", "vehicleId": "$vehicle", "towards": "$to", "destinationNaptanId": "$to",
             "expectedArrival": "$time"}"""
@@ -198,7 +198,7 @@ class JourneyCheckerTest {
 
     @Test
     fun `a followed line that is suspended is reported so, also once TfL plans without it`() = runTest {
-        journeysFor = { journeys(planned, "14") }
+        journeysFor = { journeysToLeaveFor(planned, "14") }
         suspended = setOf("73")
         val alarms = alarmsWithChecks()
         alarms.start(followed)
@@ -210,7 +210,7 @@ class JourneyCheckerTest {
 
     @Test
     fun `a suspended line that TfL plans only for as soon as possible is not taken`() = runTest {
-        journeysFor = { if (it.parameters["timeIs"] == null) journeys(planned, "14") else journeys(planned) }
+        journeysFor = { if (it.parameters["timeIs"] == null) journeysToLeaveFor(planned, "14") else journeysToLeaveFor(planned) }
         suspended = setOf("73", "14")
         val alarms = alarmsWithChecks()
         alarms.start(followed.withGoal(arriveBy = followed.arrivesAt))
@@ -221,7 +221,7 @@ class JourneyCheckerTest {
 
     @Test
     fun `with a time to leave at still ahead, the other ways are for that time`() = runTest {
-        journeysFor = { journeys(planned, "14") }
+        journeysFor = { journeysToLeaveFor(planned, "14") }
         val chosen = ChosenTime(ChosenTime.Kind.LeaveAt, (followed.leaveAt - 10.minutes).toLondonTime())
         val alarms = alarmsWithChecks()
         alarms.start(followed.copy(goal = followed.goal!!.copy(chosen = chosen)))
@@ -232,7 +232,7 @@ class JourneyCheckerTest {
 
     @Test
     fun `the exact walk to a saved stop counts in a check too`() = runTest {
-        journeysFor = { journeys(planned, atStop = true) }
+        journeysFor = { journeysToLeaveFor(planned, atStop = true) }
         savedStops = listOf(SavedStop("STOP", "Stop", 51.4975, -0.104, TransportMode.BUS, exactWalkSeconds = 600, 0))
         val alarms = alarmsWithChecks()
         alarms.start(followed)
@@ -281,5 +281,343 @@ class JourneyCheckerTest {
         hold!!.complete(Unit)
         wait(1.minutes)
         assertEquals(sent, requests.size)
+    }
+
+    /** 2 kilometres north of where [followed] starts. */
+    private val elsewhere = Coordinates(51.5155, -0.104)
+    private var here: LocationResult = LocationResult.Found(elsewhere)
+    private var readings = 0
+    private val askedFromElsewhere get() = asked.filter { "51.515500,-0.104000" in it.segments }
+    private val muchLater = journeyLeavingIn(300.minutes).withGoal().copy(rides = followed.rides)
+
+    /** One check asks for journeys by each of the 4 sets of modes. */
+    private val checks get() = requests.filter { "/Journey/" in it.second.encodedPath }.map { it.first }.distinct()
+
+    private suspend fun TestScope.openApp(alarms: Alarms) = noteWhereUserIs(alarms, { here.also { readings++ } }) { now }
+
+    @Test
+    fun `opened elsewhere, it is checked from there at once, however far ahead, and then as usual`() = runTest {
+        plannedLater = 280.minutes
+        val alarms = alarmsWithChecks()
+        alarms.start(muchLater)
+        wait(1.minutes)
+        assertEquals("not due", emptyList<Url>(), asked)
+
+        openApp(alarms)
+        wait(2.seconds)
+        assertEquals(4, askedFromElsewhere.size)
+        assertEquals(elsewhere, alarms.journey.goal?.start)
+        assertEquals(planned, alarms.journey.leaveAt)
+        assertNull(alarms.journey.moved)
+
+        // From then until 2 hours before the new time to leave, which is 320 minutes after the start.
+        wait(198.minutes)
+        assertEquals(4, asked.size)
+        wait(2.minutes)
+        assertEquals(8, askedFromElsewhere.size)
+        assertEquals(1, readings)
+    }
+
+    @Test
+    fun `a check from elsewhere that fails keeps the start and the plan, and is made again without a reading`() = runTest {
+        plannedLater = 280.minutes
+        val alarms = alarmsWithChecks()
+        alarms.start(muchLater)
+        wait(1.minutes)
+        val before = alarms.journey
+        fails = { true }
+        openApp(alarms)
+        wait(21.minutes)
+
+        assertEquals(3, checks.size)
+        assertEquals(listOf(10.minutes, 10.minutes), checks.zipWithNext { a, b -> (b - a).seconds })
+        assertEquals(asked, askedFromElsewhere)
+        assertEquals(before.goal, alarms.journey.goal)
+        assertEquals(before.leaveAt, alarms.journey.leaveAt)
+        assertEquals(alarmStart, alarms.journey.staleSince(now))
+
+        fails = { false }
+        wait(10.minutes)
+        assertEquals(elsewhere, alarms.journey.goal?.start)
+        assertEquals(planned, alarms.journey.leaveAt)
+        assertEquals(1, readings)
+    }
+
+    @Test
+    fun `with no way from elsewhere it goes on checking, however far ahead`() = runTest {
+        journeysFor = { """{"journeys": []}""" }
+        val alarms = alarmsWithChecks()
+        alarms.start(muchLater)
+        openApp(alarms)
+        wait(21.minutes)
+
+        assertTrue(alarms.journey.noWay)
+        assertEquals(elsewhere, alarms.journey.goal?.start)
+        assertEquals(listOf(0L, 600L, 1200L), checks)
+    }
+
+    @Test
+    fun `a check under way from the old start gives way to one from elsewhere`() = runTest {
+        val alarms = alarmsWithChecks()
+        val fromOldStart = CompletableDeferred<Unit>().also { hold = it }
+        alarms.start(followed)
+        wait(1.seconds)
+        assertEquals("under way", 4, asked.size)
+
+        hold = null
+        plannedLater = 20.minutes
+        openApp(alarms)
+        wait(2.seconds)
+        assertEquals("without waiting for the old one", elsewhere, alarms.journey.goal?.start)
+        fromOldStart.complete(Unit)
+        wait(2.seconds)
+        assertEquals(elsewhere, alarms.journey.goal?.start)
+        assertEquals(planned, alarms.journey.leaveAt)
+        assertEquals(4, askedFromElsewhere.size)
+        assertEquals(8, asked.size)
+    }
+
+    @Test
+    fun `an answer for the old start that comes as the user turns out to have moved changes nothing`() = runTest {
+        val alarms = newAlarms()
+        alarms.start(followed)
+        val checkedFrom = mutableListOf<Coordinates?>()
+        backgroundScope.launch {
+            keepChecking(alarms, { journey ->
+                checkedFrom += journey.fromNewStart().goal?.start
+                // Without giving [keepChecking] a chance to cancel this check.
+                if (checkedFrom.size == 1) alarms.changeJourney(journey.startedAt) { it.openedAt(elsewhere, now) }
+                Found(way = null, Cause(Cause.Kind.NotPlanned, "73"), emptyList())
+            }) { now }
+        }
+        runCurrent()
+        assertEquals(listOf(followed.goal?.start, elsewhere), checkedFrom)
+        assertEquals(elsewhere, alarms.journey.goal?.start)
+    }
+
+    private fun bus(vehicle: String, at: Instant) = """{"lineId": "73", "lineName": "73", "naptanId": "STOP",
+        "vehicleId": "$vehicle", "towards": "END", "destinationName": "END", "expectedArrival": "$at"}"""
+
+    /** TfL's answer with the buses that leave at these times. */
+    private fun busesAt(times: List<Instant>, walkMinutes: Int = 4) = times.joinToString(prefix = """{"journeys": [""", postfix = "]}") {
+        journeysToLeaveFor(it - 5.minutes, walkMinutes = walkMinutes).substringAfter("[").substringBeforeLast("]")
+    }
+
+    /** [followed], with its bus live at 08:05 and TfL's plan for it as given. */
+    private fun followedLive(plannedAt: Instant) = alarmDueIn(40.minutes).copy(naptanId = "STOP").let {
+        followed.copy(
+            tracked = it,
+            planned = FollowedJourney.Planned(
+                plannedAt - 12.minutes, plannedAt + 25.minutes, FollowedJourney.PlannedRide(plannedAt, plannedAt),
+            ),
+        )
+    }
+
+    @Test
+    fun `a later departure that the user picked is kept from elsewhere, also when TfL plans a sooner one`() = runTest {
+        val departs = followed.leaveAt + 5.minutes
+        arrivals = listOf(bus("sooner", departs - 4.minutes), bus("LTZ1505", departs)).toString()
+        journeysFor = { busesAt(listOf(departs - 4.minutes, departs)) }
+        val alarms = alarmsWithChecks()
+        alarms.start(followedLive(plannedAt = departs))
+        openApp(alarms)
+        wait(2.seconds)
+
+        assertEquals(elsewhere, alarms.journey.goal?.start)
+        assertEquals("LTZ1505", alarms.journey.tracked?.followed?.departure?.vehicleId)
+        assertEquals(followed.leaveAt, alarms.journey.leaveAt)
+        assertNull(alarms.journey.change)
+    }
+
+    @Test
+    fun `a bus that runs far behind its plan is kept from elsewhere`() = runTest {
+        val departs = followed.leaveAt + 5.minutes
+        arrivals = listOf(bus("LTZ1505", departs)).toString()
+        journeysFor = { busesAt(listOf(departs - 12.minutes)) }
+        val alarms = alarmsWithChecks()
+        alarms.start(followedLive(plannedAt = departs - 12.minutes))
+        openApp(alarms)
+        wait(2.seconds)
+
+        assertEquals(elsewhere, alarms.journey.goal?.start)
+        assertEquals("LTZ1505", alarms.journey.tracked?.followed?.departure?.vehicleId)
+        assertEquals(followed.leaveAt, alarms.journey.leaveAt)
+        assertNull(alarms.journey.change)
+    }
+
+    /** With a bus at 08:05 and every [every] before and after, of which TfL plans the first 3 after the time asked for. */
+    private fun plansBusesEvery(every: Duration, walkMinutes: Int) {
+        journeysFor = { url ->
+            val (date, time) = url.time().drop(1).map { checkNotNull(it) }
+            val asked = LocalDateTime.parse(date + time, DateTimeFormatter.ofPattern("yyyyMMddHHmm")).toLondonInstant()
+            val buses = (-20..20).map { followed.leaveAt + 5.minutes + every * it }
+            busesAt(buses.filter { it - (walkMinutes + 3).minutes >= asked }.take(3), walkMinutes)
+        }
+    }
+
+    @Test
+    fun `the same bus is left for earlier when the walk from elsewhere is longer, whatever time was chosen`() = runTest {
+        plansBusesEvery(30.minutes, walkMinutes = 30)
+        for (chosen in listOf(null, ChosenTime(ChosenTime.Kind.LeaveAt, followed.leaveAt.toLondonTime()))) {
+            val alarms = alarmsWithChecks()
+            alarms.start(followed.copy(goal = followed.goal!!.copy(chosen = chosen)))
+            openApp(alarms)
+            wait(2.seconds)
+            assertEquals(followed.leaveAt - 26.minutes, alarms.journey.leaveAt)
+            assertEquals(followed.arrivesAt, alarms.journey.arrivesAt)
+            assertEquals(Change.Kind.LeaveEarlier, alarms.journey.change?.kind)
+
+            wait(6.minutes)
+            assertEquals("still so in the next check", followed.leaveAt - 26.minutes, alarms.journey.leaveAt)
+            alarms.end()
+        }
+    }
+
+    @Test
+    fun `the same bus is left for later when the walk from elsewhere is shorter`() = runTest {
+        plansBusesEvery(5.minutes, walkMinutes = 4)
+        val alarms = alarmsWithChecks()
+        alarms.start(
+            followed.copy(
+                leaveAt = followed.leaveAt - 26.minutes,
+                planned = followed.planned!!.copy(startsAt = followed.leaveAt - 28.minutes),
+            ),
+        )
+        openApp(alarms)
+        wait(2.seconds)
+        assertEquals(followed.leaveAt, alarms.journey.leaveAt)
+        assertEquals(followed.arrivesAt, alarms.journey.arrivesAt)
+    }
+
+    @Test
+    fun `a followed bus that runs early and is out of reach from elsewhere is not left for at its planned time`() = runTest {
+        val departs = followed.leaveAt + 5.minutes
+        arrivals = listOf(bus("LTZ1505", departs)).toString()
+        journeysFor = { busesAt(listOf(departs + 3.minutes, departs + 30.minutes), walkMinutes = 45) }
+        val alarms = alarmsWithChecks()
+        alarms.start(followedLive(plannedAt = departs + 3.minutes))
+        openApp(alarms)
+        wait(2.seconds)
+
+        assertEquals(departs + 30.minutes - 46.minutes, alarms.journey.leaveAt)
+    }
+
+    @Test
+    fun `a journey to arrive by a time is asked for by that time from elsewhere too`() = runTest {
+        journeysFor = { journeysToLeaveFor(planned, walkMinutes = 30) }
+        val alarms = alarmsWithChecks()
+        alarms.start(followed.withGoal(arriveBy = followed.arrivesAt))
+        openApp(alarms)
+        wait(2.seconds)
+
+        assertEquals(setOf("Arriving"), askedFromElsewhere.map { it.parameters["timeIs"] }.toSet())
+    }
+
+    @Test
+    fun `the time asked for from elsewhere is for the walk of the followed way, not of another`() = runTest {
+        val departs = followed.leaveAt + 5.minutes
+        fun way(line: String, walkMinutes: Int) = journeysToLeaveFor(departs - 5.minutes, line, walkMinutes = walkMinutes)
+            .substringAfter("[").substringBeforeLast("]")
+        journeysFor = { """{"journeys": [${way("73", 10)}, ${way("14", 30)}]}""" }
+        val alarms = alarmsWithChecks()
+        alarms.start(followed)
+        openApp(alarms)
+        wait(2.seconds)
+
+        val toStop = 13.minutes // TfL's own time for the walk of 10.
+        val expected = (departs - toStop).toLondonTime().format(DateTimeFormatter.ofPattern("HHmm"))
+        assertEquals(expected, askedFromElsewhere.last().parameters["time"])
+    }
+
+    @Test
+    fun `without a move, a check plans once, also for a picked later departure`() = runTest {
+        val alarms = alarmsWithChecks()
+        // Asked for from a little before its own start.
+        alarms.start(followed.copy(planned = followed.planned!!.run { copy(startsAt = startsAt - 5.minutes) }))
+        wait(2.seconds)
+        assertEquals(4, asked.size)
+    }
+
+    @Test
+    fun `a bus that dropped before the move is not taken again from elsewhere`() = runTest {
+        val alarms = alarmsWithChecks()
+        alarms.start(followed.copy(tracked = droppedAlarmDueIn(40.minutes).copy(naptanId = "STOP")))
+        val drop = checkNotNull(alarms.journey.newlyDropped)
+        openApp(alarms)
+        wait(2.seconds)
+
+        assertEquals(elsewhere, alarms.journey.goal?.start)
+        assertEquals(listOf(drop), alarms.journey.ghosts.map { it.drop })
+        assertTrue(alarms.journey.noWay)
+    }
+
+    @Test
+    fun `opened elsewhere in a new process, it is checked from there once that has read the journey`() = runTest {
+        newAlarms().start(followed)
+        val alarms = alarmsWithChecks()
+        backgroundScope.launch { openApp(alarms) }
+        runCurrent()
+        assertNull(alarms.current.value)
+
+        alarms.restore()
+        wait(2.seconds)
+        assertEquals(elsewhere, alarms.journey.goal?.start)
+    }
+
+    @Test
+    fun `the live bus that was followed from the old start gives way to the next one that can be reached`() = runTest {
+        val first = alarmDueIn(10.minutes)
+        val next = alarmStart + 24.minutes
+        arrivals = listOf(bus("LTZ1505", first.followed.departure.time), bus("next", next)).toString()
+        val alarms = alarmsWithChecks()
+        // The stop is 4 minutes away from the old start, and 20 from the new one.
+        journeysFor = { url ->
+            if ("51.515500,-0.104000" in url.segments) {
+                journeysToLeaveFor(next - 5.minutes, walkMinutes = 20)
+            } else {
+                journeysToLeaveFor(alarmStart + 10.minutes)
+            }
+        }
+        val followedLive = journeyLeavingIn(10.minutes).withGoal()
+            .copy(rides = followed.rides, tracked = first.copy(naptanId = "STOP"))
+        alarms.start(followedLive)
+        wait(2.seconds)
+        assertEquals("LTZ1505", alarms.journey.tracked?.followed?.departure?.vehicleId)
+
+        openApp(alarms)
+        wait(2.seconds)
+        assertFalse(alarms.journey.noWay)
+        assertEquals("next", alarms.journey.tracked?.followed?.departure?.vehicleId)
+        assertEquals(next - 21.minutes, alarms.journey.leaveAt)
+    }
+
+    @Test
+    fun `the location is read only for a journey from the current location whose alarm has yet to sound`() = runTest {
+        val alarms = alarmsWithChecks()
+        openApp(alarms)
+        alarms.start(alarmDueIn(40.minutes))
+        openApp(alarms)
+        alarms.start(followed.copy(goal = followed.goal!!.copy(startName = "Home")))
+        openApp(alarms)
+        alarms.start(followed)
+        wait(37.minutes)
+        alarms.tick()
+        assertTrue(alarms.journey.isSounding)
+        openApp(alarms)
+        assertEquals(0, readings)
+    }
+
+    @Test
+    fun `without a location it is checked from where it was planned`() = runTest {
+        val alarms = alarmsWithChecks()
+        alarms.start(followed)
+        wait(1.minutes)
+        val before = alarms.journey
+        for (none in listOf(LocationResult.Refused, LocationResult.Unavailable)) {
+            here = none
+            openApp(alarms)
+            assertEquals(before, alarms.journey)
+        }
+        assertEquals(2, readings)
     }
 }

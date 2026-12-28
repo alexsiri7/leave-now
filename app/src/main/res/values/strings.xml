@@ -190,7 +190,7 @@
     <string name="cause_not_planned">TfL no longer plans the way by %s</string>
     <string name="cause_late">%s would arrive late</string>
     <string name="cause_missed">You can no longer catch %s</string>
-    <string name="cause_moved">%s leaves earlier</string>
+    <string name="cause_moved">%s: you need to leave earlier</string>
     <string name="journey_walk">Walk %d min</string>
     <string name="journey_starts_at_stop">Starts at %1$s, so only %2$d min is counted for getting to the departure.</string>
     <string name="journey_ride">%1$s to %2$s: %3$s</string>
@@ -297,7 +297,7 @@
     <string name="key_not_stored">Nothing was saved, because this phone could not encrypt the key. Try again, or clear the key to save the rest.</string>
 
     <string name="location_title">Location</string>
-    <string name="location_allowed">Precise location is allowed. It is read only while you use the app, to show where you are on the map, when a distance to a stop is needed or a journey starts or ends where you are. TfL gets it only for the walk to a stop that is open or has an active alarm, and for a journey from or to where you are, and again while you follow such a journey.</string>
+    <string name="location_allowed">Precise location is allowed. It is read only while you use the app, to show where you are on the map, when a distance to a stop is needed, when a journey starts or ends where you are, or when you open the app while you follow a journey from where you were. TfL gets it only for the walk to a stop that is open or has an active alarm, and for a journey from or to where you are, and again while you follow such a journey.</string>
     <string name="location_missing">Precise location is not allowed. Without it, only stops with an exact walk time can be judged, and a journey cannot start or end where you are.</string>
     <string name="location_allow">Allow location</string>
     <string name="location_open_settings">Open Android settings</string>

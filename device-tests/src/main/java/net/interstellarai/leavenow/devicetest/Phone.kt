@@ -334,15 +334,6 @@ class Phone {
 
     fun scrollToTop() = waitFor("the list to be at its top") { !scroll(Direction.UP) }
 
-    /** What each thing on the screen says that is marked as the chosen one. */
-    fun chosen(): List<List<String>> {
-        // Android has one mark for a tab and another for a radio button.
-        val areas = listOf(By.pkg(APP).checked(true), By.pkg(APP).selected(true))
-            .flatMap { marked -> read(marked) { it.visibleBounds } }
-        val nodes = nodes()
-        return areas.map { area -> nodes.filter { area.contains(it.bounds) }.flatMap { it.words } }
-    }
-
     /**
      * Fails its assertion when [look] keeps finding nothing. What it finds, it finds again a while later, because
      * a map moves and lines change while the app is still loading.

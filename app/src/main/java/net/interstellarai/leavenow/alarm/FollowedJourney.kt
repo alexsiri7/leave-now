@@ -53,7 +53,13 @@ data class FollowedJourney(
     val change: Change? = null,
     /** As TfL plans them. Empty for one that an earlier version of the app stored. See [stepsNow]. */
     val steps: List<Step> = emptyList(),
+    /** Until a check from there has answered. Not stored, because the user's next opening of the app finds it again. */
+    @Transient
+    val moved: Moved? = null,
 ) : Alarm {
+    /** Where the user was as they opened the app, too far from the [Goal.start]. */
+    data class Moved(val to: Coordinates, val at: Instant)
+
     /** [mode] is null when TfL names no line, and [name] is then its description of the ride. */
     @Serializable
     data class Ride(val name: String, val mode: TransportMode?, val lineId: String? = null) {
@@ -202,11 +208,31 @@ data class FollowedJourney(
     fun needsAwake(now: Instant): Boolean = sound != Sound.Waiting || alarmAt - now < 1.minutes ||
         tracked?.isActive == true || nextCheckAt(now)?.let { it - now < 1.seconds } == true
 
+    /** Whether it is from the current location, and its alarm has yet to sound. */
+    val startsWhereUserIs: Boolean get() = goal != null && goal.startName == null && sound == Sound.Waiting
+
+    /** As the user opens the app [here]. */
+    fun openedAt(here: Coordinates, now: Instant): FollowedJourney {
+        val start = goal?.start?.takeIf { startsWhereUserIs } ?: return this
+        return copy(moved = Moved(here, now).takeIf { start.straightLineMetresTo(here) > MOVED_METRES })
+    }
+
+    /** As from where the user has [moved] to. The rest is as from the old start until it is [checked]. */
+    fun fromNewStart(): FollowedJourney {
+        val start = moved?.to ?: return this
+        return copy(goal = goal?.copy(start = start), moved = null)
+    }
+
     /** Of the way with TfL. Null when there is nothing to check, as from the time to leave. */
     fun nextCheckAt(now: Instant): Instant? {
         if (goal == null || isTimeToLeave(now)) return null
-        val first = leaveAt - CHECKED_FROM
-        val last = triedAt ?: return first
+        val first = when {
+            moved != null -> moved.at
+            // The time to leave is then that of a way that is gone.
+            noWay -> Instant.DISTANT_PAST
+            else -> leaveAt - CHECKED_FROM
+        }
+        val last = triedAt?.takeIf { moved == null || it >= moved.at } ?: return first
         val interval = tracked?.takeIf { needsOtherWay }?.refreshInterval(now)
             // So that no gap reaches further than the shorter one into the last hour.
             ?: (leaveAt - last - LAST_STRETCH).coerceIn(CHECKED_EVERY_AT_LAST, CHECKED_EVERY)
@@ -363,6 +389,7 @@ data class FollowedJourney(
     }
 }
 
+private const val MOVED_METRES = 200.0
 private val CHECKED_FROM = 2.hours
 private val LAST_STRETCH = 1.hours
 private val CHECKED_EVERY = 10.minutes

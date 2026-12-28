@@ -255,7 +255,12 @@ internal fun JourneyOption.marks(chosen: ChosenTime, now: Instant): List<Mark> =
 
 /** What makes two journeys the same way: the lines of every ride, in order. Empty for a walk. */
 internal val JourneyOption.takenLines: List<String>
-    get() = followedRides().map { it.taken }
+    get() = legs.takenLines
+
+internal val Journey.takenLines: List<String>
+    get() = legs.takenLines
+
+private val List<JourneyLeg>.takenLines get() = filterIsInstance<Ride>().map { it.followed().taken }
 
 /** Whether it can also be left for later than its [JourneyOption.leaveAt], and then arrives as much later. */
 internal fun JourneyOption.leavesAnyTime(chosen: ChosenTime?) = this is JourneyOption.WalkOnly && chosen == null
