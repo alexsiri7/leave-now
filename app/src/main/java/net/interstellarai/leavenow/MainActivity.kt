@@ -36,10 +36,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.alarm.ACTION_OTHER_WAYS
 import net.interstellarai.leavenow.alarm.Alarm
+import net.interstellarai.leavenow.alarm.ActiveTrip
 import net.interstellarai.leavenow.alarm.AlarmBar
 import net.interstellarai.leavenow.alarm.AlarmProblem
 import net.interstellarai.leavenow.alarm.AlarmScreen
-import net.interstellarai.leavenow.alarm.AlarmService
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.AlarmViewModel
 import net.interstellarai.leavenow.alarm.AlarmWalkViewModel
@@ -47,7 +47,9 @@ import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
 import net.interstellarai.leavenow.alarm.TripMapViewModel
 import net.interstellarai.leavenow.alarm.fillsScreen
+import net.interstellarai.leavenow.alarm.TripScreen
 import net.interstellarai.leavenow.alarm.missingAlarmPermissions
+import net.interstellarai.leavenow.alarm.resumeStored
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
 import net.interstellarai.leavenow.journey.receivedPlace
@@ -131,7 +133,7 @@ class MainActivity : ComponentActivity() {
 
     private val alarm: AlarmViewModel by viewModels {
         viewModelFactory {
-            initializer { AlarmViewModel(app.alarms, app::missingAlarmPermissions) { AlarmService.start(app) } }
+            initializer { AlarmViewModel(app.alarms, app::missingAlarmPermissions) { resumeStored(app) } }
         }
     }
 
@@ -161,14 +163,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Takes up an alarm that is stored but not running, such as after the app was force-stopped. */
-    override fun onStart() {
-        super.onStart()
-        if (app.alarms.isStored) AlarmService.start(this)
-    }
-
+    /**
+     * Takes up what is stored but not running, such as after the app was force-stopped. Also after Android's question
+     * about the location, which a running trip can then read.
+     */
     override fun onResume() {
         super.onResume()
+        resumeStored(this)
         app.appUpdate.check(this)
     }
 
@@ -227,6 +228,10 @@ class MainActivity : ComponentActivity() {
                     is AlarmSession -> AlarmScreen(filling, alarm, alarmWalk)
                     is FollowedJourney ->
                         FollowedJourneyScreen(filling, alarm, tripMap) { lifecycleScope.launch { openOtherWays() } }
+                    is ActiveTrip -> {
+                        val fix by app.tripPosition.collectAsState()
+                        TripScreen(filling, alarm, tripMap, fix)
+                    }
                 }
                 AlarmProblem(alarm)
             }

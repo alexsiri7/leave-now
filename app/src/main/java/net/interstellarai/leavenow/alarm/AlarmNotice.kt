@@ -6,11 +6,13 @@ import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.leaveAtText
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** What the notifications of an alarm say. */
+/** What the notifications of an alarm or a trip say. */
 data class AlarmNotice(
     val title: String,
     val text: String,
@@ -38,7 +40,28 @@ fun Alarm.notice(context: Context, now: Instant, mayBeLate: Boolean): AlarmNotic
         isTimeToLeave(now),
         soundStopsAlone = true,
     )
+    is ActiveTrip -> AlarmNotice(
+        stepTitle(context.resources),
+        context.getString(R.string.trip_to_arriving, destination, context.clockTime(expectedArrival, london)),
+        warnings = null,
+        isTimeToLeave = false,
+        soundStopsAlone = false,
+    )
 }
+
+/** What to do now. */
+internal fun ActiveTrip.stepTitle(resources: Resources): String {
+    val ride = step.ride
+    val to = step.to ?: destination
+    return if (ride == null) {
+        val minutes = (step.endsAt - step.startsAt).inWholeMinutesRounded
+        resources.getString(R.string.trip_walk_to, to, minutes)
+    } else {
+        resources.getString(R.string.trip_ride_off_at, ride.name, to)
+    }
+}
+
+internal val Duration.inWholeMinutesRounded: Long get() = (this + 30.seconds).inWholeMinutes
 
 fun Countdown.notice(resources: Resources) = AlarmNotice(
     title(resources),

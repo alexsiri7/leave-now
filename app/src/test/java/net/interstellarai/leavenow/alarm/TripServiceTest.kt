@@ -1,0 +1,140 @@
+package net.interstellarai.leavenow.alarm
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respondError
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.runBlocking
+import net.interstellarai.leavenow.LeaveNowApplication
+import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.location.Fix
+import net.interstellarai.leavenow.storage.testCipher
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import java.time.Duration
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+
+class TripApplication : LeaveNowApplication() {
+    private val cipher = testCipher()
+    val fixes = MutableSharedFlow<Fix>(replay = 1)
+
+    public override fun alarmCipher() = cipher
+    override fun positions() = fixes
+    override fun httpEngine() = MockEngine { respondError(HttpStatusCode.ServiceUnavailable) }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TripApplication::class)
+class TripServiceTest {
+    private val app = ApplicationProvider.getApplicationContext<TripApplication>()
+    private val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
+    private val shownStep
+        get() = notifications.getNotification(TripNotifications.TRIP_ID)?.extras?.getCharSequence(Notification.EXTRA_TITLE)
+
+    private fun allowLocation() = shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    /** As an earlier process left it. */
+    private fun store(trip: ActiveTrip) = runBlocking {
+        tripStore(app.createDeviceProtectedStorageContext().noBackupFilesDir, app.alarmCipher()).write(trip)
+    }
+
+    private fun service(): ServiceController<TripService> =
+        Robolectric.buildService(TripService::class.java, Intent()).create().startCommand(0, 1)
+
+    /** The trip is read on another thread, which the main looper's own clock does not wait for. */
+    private fun waitUntil(condition: () -> Boolean) {
+        repeat(200) {
+            if (condition()) return
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            Thread.sleep(5)
+        }
+        throw AssertionError("Waited in vain")
+    }
+
+    private fun ServiceController<TripService>.tap(label: Int) {
+        val action = notifications.getNotification(TripNotifications.TRIP_ID).actions.single { it.title == app.getString(label) }
+        get().onStartCommand(shadowOf(action.actionIntent).savedIntent, 0, 2)
+    }
+
+    @Test
+    fun `a trip of a killed process goes on, and its notification moves it on and ends it`() {
+        allowLocation()
+        store(tripByBus(Clock.System.now()))
+        val service = service()
+        waitUntil { shownStep == "Walk to Angel, 5 min" }
+        assertTrue(app.tripWakeLock.isHeld)
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION, service.get().foregroundServiceType)
+
+        service.tap(R.string.trip_next_step)
+        waitUntil { shownStep == "73, off at Victoria" }
+
+        service.tap(R.string.trip_end)
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        service.destroy()
+        assertFalse(app.alarms.isStored)
+        assertFalse(app.tripWakeLock.isHeld)
+    }
+
+    @Test
+    fun `the step follows the position, and arriving ends the trip and forgets the position`() {
+        allowLocation()
+        store(tripByBus(Clock.System.now()))
+        val service = service()
+        waitUntil { app.alarms.current.value != null }
+        app.fixes.tryEmit(Fix(metresAlong(0), Clock.System.now()))
+        waitUntil { shownStep == "73, off at Victoria" }
+        assertTrue(app.tripPosition.value != null)
+
+        app.fixes.tryEmit(Fix(metresAlong(2_000), Clock.System.now()))
+        waitUntil { shownStep == "Walk to Work, 4 min" }
+        app.fixes.tryEmit(Fix(metresAlong(2_400), Clock.System.now()))
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        service.destroy()
+        assertFalse(app.alarms.isStored)
+        assertNull(app.tripPosition.value)
+    }
+
+    @Test
+    fun `without precise location nothing is read, and the trip goes by the times`() {
+        store(tripByBus(Clock.System.now() - 8.minutes))
+        app.fixes.tryEmit(Fix(metresAlong(-400), Clock.System.now()))
+        val service = service()
+        waitUntil { shownStep == "73, off at Victoria" }
+
+        assertNull(app.tripPosition.value)
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE, service.get().foregroundServiceType)
+        service.destroy()
+    }
+
+    @Test
+    fun `a journey that takes the place of the trip stops its service, and the alarm's own runs without ending a trip`() {
+        store(tripByBus(Clock.System.now()))
+        val alarmService = Robolectric.buildService(AlarmService::class.java, AlarmService.endIntent(app)).create().startCommand(0, 1)
+        waitUntil { shadowOf(alarmService.get()).isStoppedBySelf }
+        alarmService.destroy()
+        assertTrue(app.alarms.followsTrip)
+
+        val service = service()
+        runBlocking { app.alarms.start(journeyLeavingIn(40.minutes, Clock.System.now())) }
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        service.destroy()
+        assertTrue(app.alarms.followsJourney)
+    }
+}

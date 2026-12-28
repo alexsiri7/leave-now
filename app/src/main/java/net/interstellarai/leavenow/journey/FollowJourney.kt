@@ -1,12 +1,15 @@
 package net.interstellarai.leavenow.journey
 
+import net.interstellarai.leavenow.alarm.ActiveTrip
 import net.interstellarai.leavenow.alarm.FollowedJourney
+import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.stops.DEFAULT_MINUTES_TO_GET_OUT
 import net.interstellarai.leavenow.stops.EVERYWHERE_ELSE
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -96,6 +99,29 @@ internal fun JourneyOption.steps(): List<FollowedJourney.Step> {
         step
     }
 }
+
+/** To start at once. [at] is where the [destination] is. */
+internal fun JourneyOption.toTrip(destination: String, at: Coordinates, startsAtUser: Boolean, now: Instant): ActiveTrip {
+    val steps = steps()
+    // Of a way for later, only how long each part takes counts. A departure soon is one to wait for.
+    val early = (steps.first().startsAt - now).takeIf { it > WAITS_AT_MOST } ?: Duration.ZERO
+    return ActiveTrip(
+        startedAt = now,
+        destination,
+        end = at,
+        steps = steps.map { it.copy(startsAt = it.startsAt - early, endsAt = it.endsAt - early) },
+        startsAtUser,
+    )
+}
+
+internal fun JourneyOption.toTrip(results: Screen.Results, destination: String, now: Instant): ActiveTrip = toTrip(
+    destination,
+    results.trip.to.coordinates(results.position),
+    startsAtUser = results.trip.from == Place.CurrentLocation,
+    now,
+)
+
+private val WAITS_AT_MOST = 1.hours
 
 /** For an option without live departures. */
 internal fun JourneyOption.planned() = FollowedJourney.Planned(

@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.alarm
 import android.app.Application
 import kotlinx.coroutines.test.runTest
 import net.interstellarai.leavenow.alarm.AlarmSession.State
+import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.storage.testCipher
@@ -36,7 +37,7 @@ class AlarmsTest {
 
     /** Each call stands for a new process. */
     private fun alarms(cipher: StorageCipher = this.cipher) =
-        Alarms(alarmStore(folder.root, cipher), journeyStore(folder.root, cipher), ::setSystemAlarm, { now })
+        Alarms(alarmStore(folder.root, cipher), journeyStore(folder.root, cipher), tripStore(folder.root, cipher), ::setSystemAlarm, { now })
 
     private fun setSystemAlarm(at: Instant?): Boolean {
         systemAlarm = at.takeIf { systemAlarmAllowed }
@@ -264,7 +265,7 @@ class AlarmsTest {
     }
 
     @Test
-    fun `stopping the sound before the time to leave keeps the journey, without another alarm, and after it ends it`() =
+    fun `stopping the sound keeps the journey, without another alarm, also from the time to leave`() =
         runTest {
             val alarms = alarms()
             alarms.start(journeyLeavingIn(7.minutes))
@@ -277,11 +278,42 @@ class AlarmsTest {
             alarms.tick()
             assertFalse(alarms.current.value!!.isSounding)
             assertNull(systemAlarm)
-
-            alarms.silence()
-            assertNull(alarms.current.value)
-            assertFalse(alarms.isStored)
         }
+
+    @Test
+    fun `the sound of an alarm at the time to leave can be stopped without ending the journey`() = runTest {
+        val alarms = alarms()
+        alarms.start(journeyLeavingIn(7.minutes, timeToGetOut = 0.minutes))
+        now += 7.minutes
+        alarms.tick()
+        assertTrue(alarms.current.value!!.isSounding)
+
+        alarms.silence()
+        assertEquals(FollowedJourney.Sound.Stopped, (alarms.current.value as FollowedJourney).sound)
+        assertTrue(alarms.isStored)
+    }
+
+    @Test
+    fun `a trip takes the place of a journey, without an alarm, and a later process takes it up at the same step`() = runTest {
+        val alarms = alarms()
+        alarms.start(journeyLeavingIn(40.minutes))
+        alarms.start(tripByBus())
+        assertNull(systemAlarm)
+        assertEquals(listOf("trip"), folder.root.list()?.toList())
+
+        alarms.changeTrip(alarmStart) { it.next(now) }
+        val later = alarms().apply { restore() }
+        assertEquals(1, (later.current.value as ActiveTrip).current)
+    }
+
+    @Test
+    fun `a trip is gone once the user has arrived`() = runTest {
+        val alarms = alarms()
+        alarms.start(tripByBus().copy(current = 2))
+        alarms.changeTrip(alarmStart) { it.at(Fix(metresAlong(2_400), now), now) }
+        assertNull(alarms.current.value)
+        assertFalse(alarms.isStored)
+    }
 
     @Test
     fun `a journey ends by itself 5 minutes after the time to leave, and not before`() = runTest {

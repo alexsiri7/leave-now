@@ -27,6 +27,7 @@ import net.interstellarai.leavenow.alarm.alarmStore
 import net.interstellarai.leavenow.alarm.droppedAlarmDueIn
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
 import net.interstellarai.leavenow.alarm.journeyStore
+import net.interstellarai.leavenow.alarm.tripStore
 import net.interstellarai.leavenow.alarm.withGoal
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
@@ -87,7 +88,7 @@ class JourneyCheckerTest {
 
     /** As in a new process, with what an earlier one stored. */
     private fun TestScope.newAlarms() =
-        Alarms(alarmStore(folder.root, cipher), journeyStore(folder.root, cipher), { true }, { now })
+        Alarms(alarmStore(folder.root, cipher), journeyStore(folder.root, cipher), tripStore(folder.root, cipher), { true }, { now })
 
     private fun TestScope.alarmsWithChecks(): Alarms {
         val engine = MockEngine(

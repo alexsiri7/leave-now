@@ -46,7 +46,7 @@ class AlarmTrackerTest {
     private val requests = mutableListOf<Long>()
 
     private fun TestScope.tracked(): Alarms {
-        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
+        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), tripStore(folder.root), { true }, { now })
         backgroundScope.launch {
             track(alarms, { _, _ ->
                 requests += currentTime / 1000
@@ -137,7 +137,7 @@ class AlarmTrackerTest {
     @Test
     fun `the requests of an alarm go only to TfL over HTTPS`() = runBlocking {
         val engine = MockEngine { respondJson(fixture("arrivals-bus")) }
-        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { alarmStart })
+        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), tripStore(folder.root), { true }, { alarmStart })
         alarms.start(alarmDueIn(6.minutes))
 
         val tracking = launch { track(alarms, TflClient(engine)::departures) { alarmStart } }

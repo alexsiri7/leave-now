@@ -15,9 +15,11 @@ import net.interstellarai.leavenow.alarm.Cause
 import net.interstellarai.leavenow.alarm.Change
 import net.interstellarai.leavenow.alarm.ChangedPlanScreen
 import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
+import net.interstellarai.leavenow.alarm.TripScreen
 import net.interstellarai.leavenow.alarm.alarmDueIn
 import net.interstellarai.leavenow.alarm.droppedAlarmDueIn
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
+import net.interstellarai.leavenow.alarm.tripByBus
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.stops.BoardState
@@ -146,6 +148,19 @@ class LargeTextTest {
     @Config(qualifiers = "w320dp-h240dp-xhdpi")
     fun `a tiny window shows when to leave for a journey above the button, also with large text`() =
         assertShowsJourneyTitleAboveButton()
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun `a small phone shows the current step of a trip above the button, also with large text`() {
+        for (fontScale in listOf(1f, 2f)) {
+            val texts = shown(fontScale) {
+                CompositionLocalProvider(LocalInspectionMode provides true) {
+                    TripScreen(tripByBus(Clock.System.now()), fix = null, calls = null, {}, {}, {}, {})
+                }
+            }
+            assertTitleAboveButton("at $fontScale", texts.getValue("Walk to Angel, 5 min"), texts.getValue(string(R.string.trip_end)))
+        }
+    }
 
     private fun changedPlan(fontScale: Float): Map<String, SemanticsNode> {
         val now = Clock.System.now()

@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -43,7 +44,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Both must run before the phone is first unlocked after a restart. -->
+        <!-- This and the receiver must run before the phone is first unlocked after a restart. -->
         <service
             android:name=".alarm.AlarmService"
             android:directBootAware="true"
@@ -52,6 +53,14 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Counts down to when the user must leave for a departure or a journey they chose, following the departure's live prediction and checking the journey with TfL, alerts them when the journey changes, and sounds an alarm then." />
+        </service>
+        <service
+            android:name=".alarm.TripService"
+            android:exported="false"
+            android:foregroundServiceType="location|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Goes on showing the current step of a trip that the user started, by its expected times, while Android does not let the app read the location." />
         </service>
         <receiver
             android:name=".alarm.AlarmReceiver"

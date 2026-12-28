@@ -16,6 +16,7 @@ import io.ktor.client.engine.mock.MockEngineConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.alarm.ActiveTrip
 import net.interstellarai.leavenow.alarm.AlarmViewModel
 import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.FollowedJourney
@@ -23,6 +24,7 @@ import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
 import net.interstellarai.leavenow.alarm.alarmStore
 import net.interstellarai.leavenow.alarm.emptyTripMap
 import net.interstellarai.leavenow.alarm.journeyStore
+import net.interstellarai.leavenow.alarm.tripStore
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.End
 import net.interstellarai.leavenow.journey.JourneyState
@@ -76,10 +78,11 @@ class FollowJourneyOnScreenTest {
     val folder = TemporaryFolder()
 
     private val tellMe = RuntimeEnvironment.getApplication().getString(R.string.journey_tell_me)
+    private val startTrip = RuntimeEnvironment.getApplication().getString(R.string.trip_start)
     private val atLeaving = RuntimeEnvironment.getApplication().getString(R.string.journey_alarm_at_leaving)
     private val less = "Less time to get out"
     private val more = "More time to get out"
-    private val alarms by lazy { Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }) }
+    private val alarms by lazy { Alarms(alarmStore(folder.root), journeyStore(folder.root), tripStore(folder.root), { true }) }
     private val alarm by lazy { AlarmViewModel(alarms, { emptySet() }, {}) }
 
     private val home = SavedPlace(FixedPlace.HOME.id, "Home", "12 EXAMPLE ROAD", 51.5362, -0.1033)
@@ -153,6 +156,20 @@ class FollowJourneyOnScreenTest {
         assertTrue("$texts", texts.containsAll(listOf(timeToLeave, "14", "Work")))
         assertTrue("$texts", texts.any { it.startsWith("Off at ") } && texts.any { it.startsWith("Walk to ") })
         assertTrue("$texts", texts.any { it.startsWith("Alarm at ") })
+    }
+
+    @Test
+    fun `the way that the user selected starts at once as a trip, from its first step and without an alarm`() {
+        val chosen = ways().single { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton && "14" in it.texts() }
+        chosen.press()
+        ways().single { it.text == startTrip }.press()
+
+        val trip = alarms.current.value as ActiveTrip
+        assertEquals(listOf("14"), trip.steps.mapNotNull { it.ride?.name })
+        assertEquals(0, trip.current)
+        assertEquals(null, trip.soundsAt)
+        // It is planned for tomorrow, but the user is off now.
+        assertTrue("${trip.expectedArrival}", trip.expectedArrival - Clock.System.now() in 5.minutes..90.minutes)
     }
 
     private fun startFrom(place: Place) {
@@ -286,7 +303,7 @@ class FollowJourneyOnScreenTest {
     @Config(qualifiers = "w320dp-h568dp-xhdpi")
     fun `on a small phone the button leaves room for the first way`() {
         val nodes = ways()
-        for (text in listOf(tellMe, "Piccadilly")) {
+        for (text in listOf(tellMe, startTrip, "Piccadilly")) {
             val found = nodes.filter { it.text == text }
             val isShown = found.any { it.boundsInRoot.height > 0 && it.boundsInRoot.size == it.size.toSize() }
             val places = nodes.filter { it.text != null }.map { it.text to it.boundsInRoot }

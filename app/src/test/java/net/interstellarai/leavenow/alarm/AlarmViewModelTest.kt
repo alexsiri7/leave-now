@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import net.interstellarai.leavenow.alarm.AlarmViewModel.Active
 import net.interstellarai.leavenow.alarm.AlarmViewModel.Problem
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.testCipher
@@ -44,7 +45,7 @@ class AlarmViewModelTest {
     fun resetMain() = Dispatchers.resetMain()
 
     private fun alarms(cipher: StorageCipher = testCipher()) =
-        Alarms(alarmStore(folder.root, cipher), journeyStore(folder.root, cipher), { true }, { now })
+        Alarms(alarmStore(folder.root, cipher), journeyStore(folder.root, cipher), tripStore(folder.root, cipher), { true }, { now })
 
     private fun viewModel(alarms: Alarms) = AlarmViewModel(alarms, { missing }, { serviceStarts++ })
 
@@ -117,7 +118,7 @@ class AlarmViewModelTest {
         val viewModel = viewModel(alarms(StorageCipher { throw KeyStoreException() }))
         viewModel.start(session)
 
-        assertEquals(Problem.NotStored, viewModel.problem.value)
+        assertEquals(Problem.NotStored(session), viewModel.problem.value)
         assertNull(viewModel.current.value)
         assertEquals(0, serviceStarts)
     }
@@ -172,18 +173,18 @@ class AlarmViewModelTest {
         get() = when (val alarm = current.value) {
             is AlarmSession -> alarm.leaveAt
             is FollowedJourney -> alarm.leaveAt
-            null -> null
+            is ActiveTrip, null -> null
         }
 
     @Test
     fun `following a journey asks before it replaces an alarm or a journey, and only agreeing replaces it`() {
-        for ((active, isJourney) in listOf(session to false, journeyLeavingIn(20.minutes) to true)) {
+        for ((active, replaced) in listOf(session to Active.Departure, journeyLeavingIn(20.minutes) to Active.Journey)) {
             val viewModel = viewModel(alarms())
             viewModel.start(active)
             val before = viewModel.current.value
 
             viewModel.start(journey)
-            assertEquals(Problem.WouldReplace(journey, isJourney), viewModel.problem.value)
+            assertEquals(Problem.WouldReplace(journey, replaced), viewModel.problem.value)
             viewModel.dismissProblem()
             viewModel.replace()
             assertEquals(before, viewModel.current.value)
@@ -201,7 +202,7 @@ class AlarmViewModelTest {
         val viewModel = viewModel(alarms())
         viewModel.start(journey)
         viewModel.start(session)
-        assertEquals(Problem.WouldReplace(session, replacesJourney = true), viewModel.problem.value)
+        assertEquals(Problem.WouldReplace(session, Active.Journey), viewModel.problem.value)
         assertEquals(journey.leaveAt, viewModel.leaveAt)
 
         viewModel.replace()
@@ -212,12 +213,43 @@ class AlarmViewModelTest {
     }
 
     @Test
+    fun `a trip asks before it replaces a journey, unless it goes on with that one, and anything asks before it replaces a trip`() {
+        val viewModel = viewModel(alarms())
+        val trip = tripByBus()
+        viewModel.start(journey)
+        viewModel.start(trip)
+        assertEquals(Problem.WouldReplace(trip, Active.Journey), viewModel.problem.value)
+
+        viewModel.dismissProblem()
+        viewModel.goOn(trip)
+        assertNull(viewModel.problem.value)
+        assertEquals(trip, viewModel.current.value)
+        for (other in listOf(session, journey, trip)) {
+            viewModel.start(other)
+            assertEquals(Problem.WouldReplace(other, Active.Trip), viewModel.problem.value)
+        }
+    }
+
+    @Test
+    fun `a trip needs notifications, and not exact alarms`() {
+        val viewModel = viewModel(alarms())
+        val trip = tripByBus()
+        missing = AlarmPermission.entries.toSet()
+        viewModel.start(trip)
+        assertEquals(Problem.NotAllowed(trip, setOf(AlarmPermission.Notifications)), viewModel.problem.value)
+
+        missing = setOf(AlarmPermission.ExactAlarms)
+        viewModel.checkPermissions()
+        assertEquals(trip, viewModel.current.value)
+    }
+
+    @Test
     fun `a journey that has yet to be read is not replaced without asking`() {
         viewModel(alarms()).start(journey)
 
         val later = viewModel(alarms())
         later.start(session)
-        assertEquals(Problem.WouldReplace(session, replacesJourney = true), later.problem.value)
+        assertEquals(Problem.WouldReplace(session, Active.Journey), later.problem.value)
     }
 
     @Test

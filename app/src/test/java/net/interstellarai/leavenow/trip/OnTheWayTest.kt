@@ -98,7 +98,6 @@ class OnTheWayTest {
     )
 
     @Test
-    @ExpectedToFail("#135")
     fun `leaving right now`() {
         val trip = startTrip(homeByBus, at("08:01"), routes)
 
@@ -108,13 +107,12 @@ class OnTheWayTest {
     }
 
     @Test
-    @ExpectedToFail("#135")
     fun `from being told to leave`() {
         val results = Screen.Results(
             Trip(Place.CurrentLocation, Place.Named("Home", home)), emptyList(), at("07:50"), position = start,
         )
         val followed = homeByBus.toFollow(results, "Home", 3.minutes, at("07:50"))!!.start(at("07:50"))!!
-        val stopped = followed.tick(followed.alarmAt).silenced(followed.alarmAt)!!.tick(followed.leaveAt)
+        val stopped = followed.tick(followed.alarmAt).silenced().tick(followed.leaveAt)
         check(stopped.isTimeToLeave(followed.leaveAt))
 
         val trip = startTrip(stopped, followed.leaveAt)
@@ -124,7 +122,6 @@ class OnTheWayTest {
     }
 
     @Test
-    @ExpectedToFail("#135")
     fun `on the bus`() {
         val trip = startTrip(homeByBus, at("08:01"), routes)
         trip.update(at("08:09"), metresAlong(0))
@@ -137,7 +134,6 @@ class OnTheWayTest {
     }
 
     @Test
-    @ExpectedToFail("#135")
     fun underground() {
         val trip = startTrip(homeByTube, at("08:31"), routes)
         trip.update(at("08:40"), position = null)
@@ -145,7 +141,6 @@ class OnTheWayTest {
     }
 
     @Test
-    @ExpectedToFail("#135")
     fun arriving() {
         val trip = startTrip(homeByBus, at("08:01"), routes)
         trip.update(at("08:09"), metresAlong(0))

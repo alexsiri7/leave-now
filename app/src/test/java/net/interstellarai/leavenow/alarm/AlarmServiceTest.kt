@@ -294,6 +294,7 @@ class AlarmServiceTest {
         val earlierProcess = Alarms(
             alarmStore(directory, (app as ReadableAlarmApplication).alarmCipher()),
             journeyStore(directory, app.alarmCipher()),
+            tripStore(directory, app.alarmCipher()),
             { true },
         )
         runBlocking { earlierProcess.start(session) }
