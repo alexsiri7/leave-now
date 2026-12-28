@@ -43,6 +43,7 @@ import net.interstellarai.leavenow.alarm.fillsScreen
 import net.interstellarai.leavenow.alarm.missingAlarmPermissions
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
+import net.interstellarai.leavenow.journey.receivedPlace
 import net.interstellarai.leavenow.settings.SettingsScreen
 import net.interstellarai.leavenow.settings.SettingsViewModel
 import net.interstellarai.leavenow.stops.BoardViewModel
@@ -159,10 +160,23 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         alarm.openScreen()
+        openPlaceFrom(intent)
+    }
+
+    private fun openPlaceFrom(intent: Intent) {
+        val received = intent.receivedPlace() ?: return
+        settings.back()
+        stops.close()
+        // The user needs the button that stops the sound.
+        if (alarm.current.value?.isSounding != true) alarm.leaveScreen()
+        journey.open(received)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not again when Android recreates the screen, or the user returns to it from the recent apps.
+        val isFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !isFromHistory) openPlaceFrom(intent)
         enableEdgeToEdge()
         setContent {
             LeaveNowTheme {

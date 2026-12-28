@@ -31,6 +31,7 @@ import net.interstellarai.leavenow.stops.SaveResult
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedPlaces
 import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.LineStatus
@@ -106,7 +107,24 @@ class JourneyViewModel(
         updateScreen<Searching> { it.with(query = query) }
     }
 
-    fun search() {
+    /** From another app: plans the way there from here, now, or searches for it when it could be more than one place. */
+    fun open(received: ReceivedPlace) = when (received) {
+        is ReceivedPlace.Text -> {
+            show(GetTo(query = received.text))
+            search(goIfCertain = true)
+        }
+        is ReceivedPlace.Position -> {
+            val (name, coordinates) = received
+            // Listed, so that the user can choose it again when it could not be planned.
+            val place = AddressResult(name, locality = null, AddressResult.Kind.Place, coordinates)
+            show(GetTo(query = name, search = PlaceSearch(Lookup.Found(emptyList()), Lookup.Found(listOf(place)))))
+            choosePlace(Place.Named(name, coordinates))
+        }
+    }
+
+    fun search() = search(goIfCertain = false)
+
+    private fun search(goIfCertain: Boolean) {
         val query = (state.value.screen as? Searching)?.query?.trim()
         if (query.isNullOrEmpty()) return
         dropPlanning()
@@ -122,8 +140,18 @@ class JourneyViewModel(
             launch {
                 val addresses = lookup { tfl.searchAddresses(query) }
                 updateSearch { it.copy(addressesFound = addresses) }
+                val only = addresses.found().singleOrNull()
+                if (goIfCertain && only?.isAtPostcode == true && isUntouched(query)) {
+                    choosePlace(Place.Named(only.name, only.coordinates))
+                }
             }
         }
+    }
+
+    /** Whether the user has done nothing yet since the search for [query] opened. */
+    private fun isUntouched(query: String): Boolean {
+        val (screen, status) = state.value.let { it.screen to it.status }
+        return screen is GetTo && screen.query == query && screen.time == TimeForm() && status == null
     }
 
     private suspend fun <T> lookup(find: suspend () -> List<T>): Lookup<T> = try {

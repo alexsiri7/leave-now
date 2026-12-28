@@ -9,6 +9,7 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -787,6 +788,118 @@ class JourneyViewModelTest {
 
         assertEquals("51.512044,-0.120760", requests.oneJourney().segments.last())
         assertTrue(journey.screen is Screen.Results)
+    }
+
+    private val house = "70 Whitehall, London SW1A 2AS"
+    private val whitehall = "51.503649,-0.126639"
+
+    /** TfL finds [house] at its postcode, once [isAnswered]. */
+    private fun answerWithHouse(isAnswered: CompletableDeferred<Unit> = CompletableDeferred(Unit)) {
+        val found = answer
+        answer = { url ->
+            when {
+                "/Search" in url.encodedPath -> respondJson("""{"matches":[]}""")
+                "SW1A 2AS" in url.segments -> respondJson(fixture("address-postcode"))
+                house in url.segments -> {
+                    isAnswered.await()
+                    respondJson(fixture("address-house"))
+                }
+                else -> found(url)
+            }
+        }
+    }
+
+    @Test
+    fun `a position from another app is planned to without a search, whatever was on the screen`() = runTest(main) {
+        val journey = plannedFor(ChosenTime.Kind.ArriveBy, "09:00")
+        requests.clear()
+        journey.open(ReceivedPlace.Position("Tower", tower.coordinates))
+        runCurrent()
+
+        assertEquals(Trip(to = tower), journey.results.trip)
+        val asked = requests.oneJourney()
+        assertEquals("51.507800,-0.078000", asked.segments.last())
+        assertEquals(listOf(null, null, null), asked.timeAskedFor())
+    }
+
+    @Test
+    fun `a position from another app can be chosen again when planning fails`() = runTest(main) {
+        val found = answer
+        answer = { respondError(HttpStatusCode.BadGateway) }
+        val journey = viewModel()
+        journey.open(ReceivedPlace.Position("Tower", tower.coordinates))
+        runCurrent()
+        assertEquals(PlanningStatus.Failed(TflFailure.ServerError), journey.status)
+        val listed = journey.search.addresses.results().single()
+        assertEquals("Tower" to tower.coordinates, listed.name to listed.coordinates)
+
+        answer = found
+        journey.choosePlace(Place.Named(listed.name, listed.coordinates))
+        runCurrent()
+        assertEquals(tower, journey.results.trip.to)
+    }
+
+    @Test
+    fun `the one match for an address from another app is only listed when no postcode confirms it`() = runTest(main) {
+        answer = { url ->
+            respondJson(if ("/Search" in url.encodedPath) """{"matches":[]}""" else fixture("address-house"))
+        }
+        val journey = viewModel()
+        journey.open(ReceivedPlace.Text("70 Whitehall, London"))
+        runCurrent()
+
+        assertEquals(listOf("70 WHITEHALL"), journey.search.addresses.results().map { it.name })
+        assertNull(journey.status)
+        assertEquals(0, locationReadings)
+    }
+
+    @Test
+    fun `an address that the user types is listed and not planned to, even when its postcode confirms it`() =
+        runTest(main) {
+            answerWithHouse()
+            val journey = viewModel()
+            journey.searchFor(house)
+            runCurrent()
+
+            assertEquals(1, journey.search.addresses.results().size)
+            assertEquals(0, locationReadings)
+        }
+
+    @Test
+    fun `a late answer for an address from another app does not undo what the user has done since`() = runTest(main) {
+        val found = answer
+        val actions = mapOf<(JourneyViewModel) -> Unit, Place?>(
+            { journey: JourneyViewModel -> journey.changeQuery("70 Whitehall") } to null,
+            { journey: JourneyViewModel -> journey.chooseTimeKind(ChosenTime.Kind.ArriveBy) } to null,
+            { journey: JourneyViewModel -> journey.choosePlace(tower) } to tower,
+        )
+        for ((act, destination) in actions) {
+            val isAnswered = CompletableDeferred<Unit>()
+            answer = found
+            answerWithHouse(isAnswered)
+            val journey = viewModel()
+            journey.open(ReceivedPlace.Text(house))
+            runCurrent()
+            act(journey)
+            isAnswered.complete(Unit)
+            runCurrent()
+
+            assertEquals(destination, (journey.screen as? Screen.Results)?.trip?.to)
+            assertTrue(requests.none { whitehall in it.segments })
+        }
+    }
+
+    @Test
+    fun `without a location, an address from another app stays the destination`() = runTest(main) {
+        location = LocationResult.Refused
+        answerWithHouse()
+        val journey = viewModel()
+        journey.open(ReceivedPlace.Text(house))
+        runCurrent()
+
+        val asking = journey.screen as Screen.PickPlace
+        assertEquals(End.From to PlanningStatus.LocationRefused, asking.end to asking.locationProblem)
+        assertEquals("70 WHITEHALL", (asking.trip.to as Place.Named).name)
     }
 
     /** At 07:25, for [time] today. */

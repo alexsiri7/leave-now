@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.ui
 
+import android.content.Intent
 import android.os.Looper
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -56,13 +57,25 @@ class ShownTexts : ExternalResource() {
         return activity!!.get().shownNodes()
     }
 
-    /** The texts that [opened] shows, as [invoke] gives them. */
-    fun textsOf(opened: Class<out ComponentActivity>): Map<String, SemanticsNode> {
+    /** Everything that [opened] shows when [intent] opens it. */
+    fun nodesOf(opened: Class<out ComponentActivity>, intent: Intent? = null): List<SemanticsNode> {
         activity?.close()
-        val controller = Robolectric.buildActivity(opened).also { activity = it }
+        val controller = Robolectric.buildActivity(opened, intent).also { activity = it }
         controller.setup()
         settle()
-        return controller.get().shownNodes().byText()
+        return controller.get().shownNodes()
+    }
+
+    /** Everything on the screen that is open already, once [intent] has reached it. */
+    fun nodesAfter(intent: Intent): List<SemanticsNode> {
+        activity!!.newIntent(intent)
+        return nodesAfter(Duration.ZERO)
+    }
+
+    /** Everything on the screen that is open already, once Android has made it again, such as for a rotation. */
+    fun nodesAfterRecreating(): List<SemanticsNode> {
+        activity!!.recreate()
+        return nodesAfter(Duration.ZERO)
     }
 }
 
@@ -73,6 +86,10 @@ private fun ComponentActivity.shownNodes(): List<SemanticsNode> {
 
 private fun List<SemanticsNode>.byText(): Map<String, SemanticsNode> =
     mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.let { it.single().text to node } }.toMap()
+
+/** What the text fields among them hold. */
+internal fun List<SemanticsNode>.entered(): List<String> =
+    mapNotNull { it.config.getOrNull(SemanticsProperties.EditableText)?.text }
 
 internal val SemanticsNode.text get() = config.getOrNull(SemanticsProperties.Text)?.single()?.text
 
