@@ -20,7 +20,6 @@ object TripWords {
     const val MY_STOPS = "My stops"
     const val AS_SOON_AS_I_CAN = "As soon as I can"
     const val TELL_ME = "Tell me when to leave"
-    const val GOT_IT = "Got it"
 
     /** The title of the search for the address of a saved place. */
     val addressOf: Pattern = Pattern.compile("Address of .*")
@@ -29,7 +28,6 @@ object TripWords {
 
     /** Not the app's own name, "Leave Now", which Android writes above a notification. */
     val followed: Pattern = Pattern.compile("(?s).*\\b[Ll]eave\\b(?! Now\\b).*")
-    val stillInTime: Pattern = Pattern.compile("(?is).*\\b(in|on) time\\b.*")
 }
 
 private val clock = DateTimeFormatter.ofPattern("HH:mm")

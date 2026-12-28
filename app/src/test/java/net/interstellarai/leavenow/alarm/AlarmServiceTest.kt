@@ -549,6 +549,22 @@ class AlarmServiceTest {
 
     @Test
     @Config(application = ReadableAlarmApplication::class)
+    fun `confirming a change takes its alert away, and a later change alerts again`() {
+        store(changed(Change.Kind.TakeOther))
+        val service = service(Intent())
+        waitUntil { journey?.change?.isTold == true && changeAlert != null }
+        val startedAt = journey!!.startedAt
+        val seen = journey!!.change!!
+        change { changeJourney(startedAt) { it.confirmed(seen) } }
+        waitUntil { changeAlert == null }
+
+        change { changeJourney(startedAt) { it.copy(change = Change(Change.Kind.ArriveLate, seen.cause, it.leaveAt)) } }
+        waitUntil { changeAlert?.title == "You will arrive late" }
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
     fun `the alert that still shows takes new times, without alerting again`() {
         store(changed(Change.Kind.TakeOther))
         val service = service(Intent())

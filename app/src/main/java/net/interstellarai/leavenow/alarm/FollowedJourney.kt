@@ -46,7 +46,7 @@ data class FollowedJourney(
     val noWay: Boolean = false,
     /** Null until it starts. */
     val told: Told? = null,
-    /** The last one that the user had to be alerted to, while it holds. */
+    /** The last one that the user had to be alerted to, while it holds and until they confirm it. */
     val change: Change? = null,
     /** As TfL plans them. Empty for one that an earlier version of the app stored. See [stepsNow]. */
     val steps: List<Step> = emptyList(),
@@ -262,6 +262,10 @@ data class FollowedJourney(
         val kind = Change.Kind.LeaveEarlier.takeIf { !noWay && moved.leavesMuchEarlier }
         return moved.telling(kind, Cause(Cause.Kind.Moved, wayNames))
     }
+
+    /** As the user confirms the change they have [seen]. One that came since stays. */
+    fun confirmed(seen: Change): FollowedJourney =
+        if (change?.copy(isTold = seen.isTold) == seen) copy(change = null) else this
 
     fun checkFailed(began: Instant): FollowedJourney = copy(triedAt = began)
 

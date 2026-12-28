@@ -1,0 +1,201 @@
+package net.interstellarai.leavenow.alarm
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.ui.semantics.SemanticsNode
+import kotlinx.coroutines.runBlocking
+import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.alarm.FollowedJourney.Ride
+import net.interstellarai.leavenow.alarm.FollowedJourney.Sound
+import net.interstellarai.leavenow.alarm.FollowedJourney.Step
+import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.tfl.london
+import net.interstellarai.leavenow.ui.ShownTexts
+import net.interstellarai.leavenow.ui.clockTime
+import net.interstellarai.leavenow.ui.press
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+/** "Tube to bus" of `openspec/specs/look-and-feel/spec.md`, and the rest of its requirement. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, qualifiers = "w360dp-h800dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ChangedPlanScreenTest {
+    @get:Rule
+    val shown = ShownTexts()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val now = Clock.System.now()
+    private val app get() = RuntimeEnvironment.getApplication()
+    private val alarms by lazy { Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now }) }
+    private val alarm by lazy { AlarmViewModel(alarms, { emptySet() }, {}) }
+    private val current get() = alarms.current.value as FollowedJourney
+
+    private val gotIt = app.getString(R.string.change_got_it)
+    private val stop = app.getString(R.string.alarm_stop_alarm)
+    private val buttons = listOf(
+        gotIt,
+        app.getString(R.string.journey_other_ways),
+        stop,
+        app.getString(R.string.alarm_stop_following),
+        app.getString(R.string.alarm_done),
+    )
+
+    private fun clock(time: Instant) = app.clockTime(time, london)
+
+    private val suspended = Cause(Cause.Kind.Stopped, "Victoria", "Suspended")
+
+    /** By the Victoria line, to leave in 52 minutes and to arrive by 6 minutes after it does. */
+    private val tube = journeyLeavingIn(52.minutes, now).copy(rides = listOf(Ride("Victoria", TransportMode.TUBE, "victoria")))
+        .let { it.withGoal(arriveBy = it.arrivesAt + 6.minutes) }.start(now)!!
+
+    private val bus = Ride("73", TransportMode.BUS, "73")
+
+    /** To leave 20 minutes earlier than [tube], and to arrive a minute later. */
+    private fun byBus(leaveAt: Instant = tube.leaveAt - 20.minutes, arrivesAt: Instant = tube.arrivesAt + 1.minutes): Found.Way {
+        val rideAt = leaveAt + 4.minutes
+        return Found.Way(
+            listOf(bus),
+            walkSeconds = 240,
+            leaveAt,
+            FollowedJourney.Planned(leaveAt, arrivesAt, FollowedJourney.PlannedRide(rideAt, rideAt)),
+            tracked = null,
+            steps = listOf(
+                Step(null, leaveAt, rideAt, null, "A"),
+                Step(bus, rideAt, arrivesAt - 5.minutes, "A", "B"),
+                Step(null, arrivesAt - 5.minutes, arrivesAt, null, null),
+            ),
+        )
+    }
+
+    private fun FollowedJourney.found(way: Found.Way?, cause: Cause = suspended) = checked(Found(way, cause, emptyList()), now, now)
+
+    private val movedToBus = tube.found(byBus())
+
+    private fun show(journey: FollowedJourney): Map<String, SemanticsNode> = shown { FollowedJourneyScreen(journey, alarm) }
+
+    private fun follow(journey: FollowedJourney) = runBlocking {
+        alarms.start(tube)
+        alarms.changeJourney(tube.startedAt) { journey }
+    }
+
+    private fun assertShows(texts: Map<String, SemanticsNode>, vararg expected: String) =
+        assertTrue("${texts.keys}", texts.keys.containsAll(expected.toList()))
+
+    private fun assertButtons(texts: Map<String, SemanticsNode>, vararg expected: String) =
+        assertEquals(expected.toList(), buttons.filter { it in texts })
+
+    @Test
+    fun `Tube to bus fills the screen with what to take and when to leave, until the user confirms it`() {
+        follow(movedToBus)
+        val (old, new) = clock(tube.leaveAt) to clock(tube.leaveAt - 20.minutes)
+
+        val texts = show(current)
+        assertShows(texts, "Victoria: Suspended", "Take the 73 instead", "Leave at $new, not at $old", "73")
+        val arrival = "Planned arrival ${clock(tube.arrivesAt + 1.minutes)}, still in time for ${clock(tube.arrivesAt + 6.minutes)}"
+        assertShows(texts, arrival, "Alarm at ${clock(tube.leaveAt - 23.minutes)}")
+        assertButtons(texts, gotIt, app.getString(R.string.journey_other_ways))
+
+        texts.getValue(gotIt).press()
+        val countdown = show(current)
+        assertShows(countdown, "Leave in 32 min", "73")
+        assertButtons(countdown, app.getString(R.string.alarm_stop_following))
+    }
+
+    private fun picture(journey: FollowedJourney): Bitmap {
+        show(journey)
+        val view = shown.opened.window.decorView
+        return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+    }
+
+    /** Of a sample of the pixels. */
+    private fun shareThatDiffers(one: Bitmap, other: Bitmap): Double {
+        val differs = (0 until one.width step 4).flatMap { x ->
+            (0 until one.height step 4).map { y -> one.getPixel(x, y) != other.getPixel(x, y) }
+        }
+        return differs.count { it }.toDouble() / differs.size
+    }
+
+    private fun assertLooksDifferent() {
+        val changed = picture(movedToBus)
+        val unchanged = movedToBus.copy(change = null)
+        val leaveNow = unchanged.copy(leaveAt = now - 1.minutes)
+        for (other in listOf(unchanged, leaveNow)) {
+            val share = shareThatDiffers(changed, picture(other))
+            assertTrue("$share", share >= 0.3)
+        }
+    }
+
+    @Test
+    fun `it looks clearly different from the countdown and from the time to leave`() = assertLooksDifferent()
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-night-xhdpi")
+    fun `it looks clearly different in the dark theme too`() = assertLooksDifferent()
+
+    @Test
+    fun `an earlier time or a late arrival by the same lines says what to take too`() {
+        val known = movedToBus.copy(change = null)
+        val earlier = show(known.found(byBus(leaveAt = known.leaveAt - 5.minutes), Cause(Cause.Kind.Moved, "73")))
+        assertShows(earlier, "73 leaves earlier", "Take the 73")
+        assertShows(earlier, "Leave at ${clock(known.leaveAt - 5.minutes)}, not at ${clock(known.leaveAt)}")
+
+        val lateArrival = tube.arrivesAt + 14.minutes
+        val late = show(known.found(byBus(arrivesAt = lateArrival), Cause(Cause.Kind.Late, "73")))
+        assertShows(late, "Take the 73", "Leave at ${clock(known.leaveAt)}", "Planned arrival ${clock(lateArrival)}, 8 min late")
+    }
+
+    @Test
+    fun `no way left says so, without a time to leave`() {
+        val texts = show(tube.found(null))
+
+        assertShows(texts, "Victoria: Suspended", "No way left to get to Work", app.getString(R.string.journey_still_checking))
+        assertTrue("${texts.keys}", texts.keys.none { it.startsWith("Leave ") })
+    }
+
+    @Test
+    fun `a walk all the way says so`() {
+        val walk = byBus().copy(rides = emptyList(), steps = listOf(Step(null, tube.leaveAt, tube.arrivesAt, null, null)))
+
+        assertShows(show(tube.found(walk)), "Walk instead")
+    }
+
+    @Test
+    fun `while the alarm sounds its only button stops that, and the change stays`() {
+        follow(movedToBus.copy(sound = Sound.Sounding))
+
+        val texts = show(current)
+        assertShows(texts, "Take the 73 instead")
+        assertButtons(texts, stop)
+
+        texts.getValue(stop).press()
+        assertEquals(Sound.Stopped, current.sound)
+        val silent = show(current)
+        assertShows(silent, "Take the 73 instead")
+        assertButtons(silent, gotIt, app.getString(R.string.journey_other_ways))
+    }
+
+    @Test
+    fun `from the time to leave it says to leave now and what to take, with the button that stops the alarm`() {
+        val texts = show(movedToBus.copy(leaveAt = now - 1.minutes, sound = Sound.Sounding))
+
+        assertShows(texts, app.getString(R.string.alarm_leave_now), "Take the 73 instead")
+        assertButtons(texts, stop)
+        assertFalse(gotIt in texts)
+    }
+}

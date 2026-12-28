@@ -27,6 +27,10 @@ private val midGrey = Color(0xFFE8ECF3)
 internal val mutedInk = Color(0xFF566078)
 private val darkGreen = Color(0xFF08734A)
 
+/** Behind a changed plan, in the light and in the dark theme. `onSurface` is readable on both. */
+internal val amber = Color(0xFFFFB82E)
+internal val darkAmber = Color(0xFF6B4300)
+
 /** Time to leave and buttons are in `primary`, a disruption in `tertiary`. */
 private val lightColors = lightColorScheme(
     primary = darkGreen,
