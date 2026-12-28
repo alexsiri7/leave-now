@@ -904,11 +904,14 @@ private fun EarlierDepartures(
     onStartAlarm: (AlarmSession) -> Unit,
 ) {
     val earlier = option.earlier(now)
+    if (earlier.isNotEmpty()) {
+        Text(stringResource(R.string.journey_sooner), style = MaterialTheme.typography.titleMedium)
+    }
     for (departure in earlier) {
         val alarm = option.alarmFor(departure, now) ?: continue
         SideBySide(
             Modifier.fillMaxWidth(),
-            start = { EarlierDeparture(departure, alarm.mode, option.tflDepartsAt - departure.time) },
+            start = { EarlierDeparture(departure, alarm.mode) },
             end = {
                 LeaveInButton(alarm.leaveIn(now).inWholeMinutes) {
                     option.alarmFor(departure, Clock.System.now())?.let(onStartAlarm)
@@ -921,15 +924,11 @@ private fun EarlierDepartures(
 }
 
 @Composable
-private fun EarlierDeparture(departure: Departure, mode: TransportMode, earlierBy: Duration) =
+private fun EarlierDeparture(departure: Departure, mode: TransportMode) =
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LineBadges(departure.lines, mode) {
             Text(
-                if (earlierBy < 1.minutes) {
-                    stringResource(R.string.journey_under_a_minute_earlier)
-                } else {
-                    stringResource(R.string.journey_minutes_earlier, earlierBy.inWholeMinutes)
-                },
+                stringResource(R.string.journey_comes_at, clockTime(departure.time)),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge,
             )

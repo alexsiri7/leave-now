@@ -75,11 +75,12 @@ class JourneyOptionCardTest {
     }
 
     @Test
-    fun `an option says when to leave, and how much earlier than TfL's choice another departure is, with one alarm`() {
+    fun `an option says when to leave, and when a sooner departure comes, with one alarm`() {
         val texts = shownWithBuses(tfls = 12.minutes, earlier = 8.minutes)
 
-        val expected = listOf("Leave in 6 min", "4 min earlier than TfL", "Victoria · Stop D", "Leave in 2")
+        val expected = listOf("Leave in 6 min", "Sooner ones you can catch", "Victoria · Stop D", "Leave in 2")
         assertTrue("$texts", texts.containsAll(expected))
+        assertTrue("$texts", texts.any { it.startsWith("Comes at ") } && texts.none { "TfL" in it })
         assertEquals(listOf(listOf("73")), alarms.map { it.followed.departure.lines })
     }
 
@@ -117,10 +118,10 @@ class JourneyOptionCardTest {
     }
 
     @Test
-    fun `with TfL's train late, the times and how much earlier another train is follow its live time`() {
+    fun `with TfL's train late, the times follow its live time, and a train before it is a sooner one`() {
         val texts = shownWithTrains(tfls = 17.minutes, Departure.Status.Expected, other = 14.minutes)
 
-        assertTrue("$texts", texts.containsAll(listOf("Leave in 11 min", "3 min earlier than TfL")))
+        assertTrue("$texts", texts.containsAll(listOf("Leave in 11 min", "Sooner ones you can catch")))
         assertTrue("$texts", texts.any { it.startsWith("Planned arrival") })
         assertTrue("$texts", texts.any(clockTime::matches))
         assertTrue("$texts", texts.none { " – " in it })

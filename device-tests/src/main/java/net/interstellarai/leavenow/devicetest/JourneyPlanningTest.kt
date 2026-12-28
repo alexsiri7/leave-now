@@ -244,7 +244,7 @@ class JourneyPlanningTest {
         phone.letBusesArrive("73" to 15 * 60)
         chooseEnds()
         // Otherwise a bus that the app would never highlight would pass for one that it rightly does not.
-        val highlight = containing("earlier than TfL")
+        val highlight = containing("Comes at")
         waitFor("an earlier departure") {
             phone.nodes().any { it.says(highlight) } || phone.scroll(Direction.DOWN, 0.5f).let { false }
         }

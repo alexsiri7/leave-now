@@ -168,7 +168,7 @@ The first walking leg of each option SHALL be shown with the user's own walk tim
 
 ### Requirement: Earlier catchable departures are highlighted
 
-For each option of a journey that leaves now, the app SHALL check live departures for the first transit leg and highlight any that leaves earlier than the one TfL chose and that the user can catch with their walk time and buffer. An alarm SHALL be available on it. For a journey with a chosen time the app MUST NOT highlight earlier departures or claim that there are none.
+For each option of a journey that leaves now, the app SHALL check live departures for the first transit leg and highlight any that leaves earlier than the one TfL chose and that the user can catch with their walk time and buffer. It SHALL be shown with the clock time it comes, and in words that need no knowledge of TfL's plan. An alarm SHALL be available on it. For a journey with a chosen time the app MUST NOT highlight earlier departures or claim that there are none.
 
 A departure on another line or route of the same mode SHALL count when it calls where the leg ends. A bus on another route counts only if it calls at the stop where TfL's leg ends.
 
