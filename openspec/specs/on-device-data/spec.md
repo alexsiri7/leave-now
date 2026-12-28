@@ -99,7 +99,7 @@ Saved places SHALL be stored encrypted in the same database as saved stops and e
 
 ### Requirement: Location only on demand
 
-The app SHALL read the phone's location only while the user is using the app, when it needs a distance or a walk to a stop, shows the user's position on a map, plans a journey that the user starts or ends at the current location, or checks whether the user has moved since following one from there, and MUST NOT request background location. If location is refused, saved stops with an exact walk time SHALL work fully.
+The app SHALL read the phone's location only while the user is using the app, when it needs a distance or a walk to a stop, shows the user's position on a map, plans a journey that the user starts or ends at the current location, or checks whether the user has moved since following one from there, or follows a trip that the user has started. During such a trip it MAY read the location while the phone's screen is off or another app is open, from when the user starts it until it ends, and SHALL show a notification for as long as it does. It MUST NOT request background location. If location is refused, saved stops with an exact walk time SHALL work fully.
 
 #### Scenario: Location refused
 - GIVEN location permission is refused and a saved stop has an exact walk time
@@ -108,7 +108,7 @@ The app SHALL read the phone's location only while the user is using the app, wh
 
 ### Requirement: The position is sent only for a walk or a journey
 
-The app SHALL send the user's position only to TfL, and only to get the walk to a stop that is open or has an active alarm, or to plan or follow a journey that starts or ends at the current location. Showing the screen that opens the app, or the saved stops and their map, MUST NOT send it. The app's own explanation of location SHALL say when TfL gets the position.
+The app SHALL send the user's position only to TfL, and only to get the walk to a stop that is open or has an active alarm, or to plan or follow a journey that starts or ends at the current location. Showing the screen that opens the app, or the saved stops and their map, MUST NOT send it. Following a trip on the way MUST NOT send it either: where the user is on the trip SHALL be worked out on the phone. The app's own explanation of location SHALL say when TfL gets the position.
 
 #### Scenario: Opening the app
 - GIVEN location is allowed, and stops and places are saved
