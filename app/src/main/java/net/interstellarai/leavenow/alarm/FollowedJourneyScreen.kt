@@ -259,10 +259,8 @@ private fun StopsAway(count: Int) = Text(
 @Composable
 private fun TripMap(journey: FollowedJourney, position: Coordinates?, bus: BusOnItsWay?, modifier: Modifier) {
     val colour = MaterialTheme.colorScheme.onSurface
-    val lines = remember(journey.steps, colour) { journey.steps.mapLines(walkColour = colour) }
-    val marks = remember(journey.steps, journey.goal, colour) {
-        journey.steps.marks(colour, startsAtPosition = journey.goal?.startName == null, endsAtPosition = false)
-    }
+    val lines = remember(journey, colour) { journey.mapLines(walkColour = colour) }
+    val marks = remember(journey, colour) { journey.marks(colour) }
     val way = journey.wayNames
     LondonMap(
         // Around the whole hop of the bus, so that it does not follow every move.

@@ -1,14 +1,21 @@
 package net.interstellarai.leavenow.journey
 
 import androidx.compose.ui.graphics.Color
+import net.interstellarai.leavenow.alarm.FollowedJourney
+import net.interstellarai.leavenow.alarm.alarmDueIn
+import net.interstellarai.leavenow.alarm.alarmStart
+import net.interstellarai.leavenow.alarm.journeyLeavingIn
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.map.MapLine
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
+import net.interstellarai.leavenow.tfl.JourneyLeg.Walk
+import net.interstellarai.leavenow.tfl.LegPath
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.ui.lineColours
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class JourneyMapTest {
@@ -32,6 +39,36 @@ class JourneyMapTest {
         val dlr = lineColours(TransportMode.DLR, "DLR").background
         assertEquals(listOf(walkColour, northern, dlr, walkColour), lines.map { it.colour })
         assertEquals(journey.legs.map { it.path?.points }, lines.map { it.path })
+    }
+
+    @Test
+    fun `every walk before the first ride is drawn`() {
+        val second = LegPath(listOf(Coordinates(51.53, -0.107), Coordinates(51.531, -0.106)), isTfls = true)
+        val walk = (journey.legs.first() as Walk).copy(path = second)
+        val legs = listOf(journey.legs.first(), walk) + journey.legs.drop(1)
+
+        val drawn = journey.copy(legs = legs).option().mapLines(walkColour).map { it.path }
+        assertEquals(legs.map { it.path?.points }, drawn)
+    }
+
+    @Test
+    fun `a followed journey is drawn in the colour of the line that the live departure is of`() {
+        fun colourOf(vararg liveLines: String): Color {
+            val ride = FollowedJourney.Ride("Circle", TransportMode.TUBE, "circle")
+            val session = alarmDueIn(6.minutes)
+            val departure = session.followed.departure.copy(lines = liveLines.toList(), lineIds = liveLines.map { it.lowercase() })
+            val path = LegPath(listOf(place.coordinates, Coordinates(51.6, -0.1)), isTfls = true)
+            return journeyLeavingIn(6.minutes).copy(
+                rides = listOf(ride),
+                tracked = session.copy(mode = TransportMode.TUBE, followed = session.followed.copy(departure = departure)),
+                steps = listOf(FollowedJourney.Step(ride, alarmStart, alarmStart + 20.minutes, "A", "B", listOf(path))),
+            ).mapLines(walkColour).single().colour
+        }
+
+        assertEquals(lineColours(TransportMode.TUBE, "Circle").background, colourOf("Circle"))
+        val district = lineColours(TransportMode.TUBE, "District").background
+        assertEquals(district, colourOf("District"))
+        assertEquals(district, colourOf("District", "Hammersmith & City"))
     }
 
     @Test

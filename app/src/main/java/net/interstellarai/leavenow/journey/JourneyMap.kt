@@ -8,8 +8,11 @@ import net.interstellarai.leavenow.ui.lineColours
 
 internal fun JourneyOption.mapLines(walkColour: Color): List<MapLine> = steps().mapLines(walkColour)
 
+/** As [JourneyOption.mapLines], with the first ride by the line of the live departure. */
+internal fun FollowedJourney.mapLines(walkColour: Color): List<MapLine> = stepsNow().mapLines(walkColour)
+
 /** One for each leg whose place is known. [walkColour] is also for a ride by no line that the app knows. */
-internal fun List<FollowedJourney.Step>.mapLines(walkColour: Color): List<MapLine> = flatMap { step ->
+private fun List<FollowedJourney.Step>.mapLines(walkColour: Color): List<MapLine> = flatMap { step ->
     val lineColour = step.ride?.let { ride -> ride.mode?.let { lineColours(it, ride.name).background } }
     step.paths.map { path ->
         val look = when {
@@ -28,11 +31,14 @@ internal fun Screen.Results.marks(option: JourneyOption, colour: Color): List<Ma
     endsAtPosition = trip.to == Place.CurrentLocation,
 )
 
+internal fun FollowedJourney.marks(colour: Color): List<MapMarker> =
+    steps.marks(colour, startsAtPosition = goal?.startName == null, endsAtPosition = false)
+
 /**
  * Where the user changes, starts and ends, except at their position, which the map shows already. A station's name is
  * on one marker only, because its platforms can be apart.
  */
-internal fun List<FollowedJourney.Step>.marks(
+private fun List<FollowedJourney.Step>.marks(
     colour: Color,
     startsAtPosition: Boolean,
     endsAtPosition: Boolean,

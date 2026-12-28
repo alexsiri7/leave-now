@@ -94,18 +94,9 @@ class TripMapViewModelTest {
     }
 
     @Test
-    fun `another bus, or none, removes the one before, and none is not asked for`() = runTest {
-        running { tripMap.keepBus("BUS1") }.cancelAndJoin()
-        calls = { throw TflException(TflFailure.Unreachable) }
-        running { tripMap.keepBus("BUS2") }.cancelAndJoin()
-        assertNull(bus)
-
-        calls = { listOf(call) }
-        running { tripMap.keepBus("BUS2") }.cancelAndJoin()
-        asked.clear()
+    fun `without a bus to wait for, nothing is asked`() = runTest {
         running { tripMap.keepBus(null) }
         pass(60)
-        assertNull(bus)
         assertEquals(emptyList<String>(), asked)
     }
 

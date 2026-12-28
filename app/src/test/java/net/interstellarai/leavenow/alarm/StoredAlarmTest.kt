@@ -97,6 +97,21 @@ class StoredAlarmTest {
     }
 
     @Test
+    fun `a step stored before it had paths is read, without any`() = runTest {
+        val stored = """{"startedAt":"2026-12-22T07:20:00Z","destination":"Work","leaveAt":"2026-12-22T08:00:00Z",
+            "arrivesAt":"2026-12-22T08:30:00Z","alarmAt":"2026-12-22T07:57:00Z","walkSeconds":240,
+            "rides":[{"name":"73","mode":"BUS"}],"steps":[{"ride":{"name":"73","mode":"BUS"},
+            "startsAt":"2026-12-22T08:05:00Z","endsAt":"2026-12-22T08:30:00Z","from":"Angel","to":null}]}"""
+        folder.root.resolve("followed_journey").writeBytes(cipher.encrypt(stored.encodeToByteArray()))
+
+        val journey = journeyLeavingIn(40.minutes)
+        val step = FollowedJourney.Step(
+            journey.rides.single(), alarmStart + 45.minutes, alarmStart + 70.minutes, "Angel", null, paths = emptyList(),
+        )
+        assertEquals(journey.copy(steps = listOf(step)), journeyStore(folder.root, cipher).read())
+    }
+
+    @Test
     fun `a journey as the version before stored it is read, sounds when due, and is not checked`() = runTest {
         val stored = """{"startedAt":"2026-12-22T07:20:00Z","destination":"Work","leaveAt":"2026-12-22T08:00:00Z",
             "arrivesAt":"2026-12-22T08:30:00Z","alarmAt":"2026-12-22T07:57:00Z","walkSeconds":240,

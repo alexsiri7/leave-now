@@ -23,7 +23,7 @@ import kotlin.time.Instant
 data class TripMapState(
     /** Null while that is not known, or not allowed. */
     val position: Coordinates? = null,
-    /** The last answer about the bus, however old. */
+    /** The last answer about a bus, however old. It can be about one that the user no longer waits for. */
     val bus: BusCalls? = null,
 )
 
@@ -52,9 +52,8 @@ class TripMapViewModel(
         }
     }
 
-    /** Asks about this bus until cancelled, and forgets any other. */
+    /** Asks about this bus until cancelled. */
     suspend fun keepBus(vehicleId: String?) {
-        mutableState.update { state -> state.copy(bus = state.bus?.takeIf { it.vehicleId == vehicleId }) }
         if (vehicleId == null) return
         keepRefreshing {
             waitForRoom(requestsInLastMinute)
