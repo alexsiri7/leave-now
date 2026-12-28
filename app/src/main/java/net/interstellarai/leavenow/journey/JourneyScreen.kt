@@ -619,7 +619,11 @@ private fun Results(
                             Status(PlanningStatus.Failed(screen.missing), onOpenSettings)
                         }
                         if (ways.isEmpty()) {
-                            val why = if (allWays.isEmpty()) R.string.journey_all_gone else R.string.journey_filter_none
+                            val why = when {
+                                allWays.isNotEmpty() -> R.string.journey_filter_none
+                                screen.plannedFor != null -> R.string.journey_all_gone
+                                else -> R.string.journey_all_gone_now
+                            }
                             Text(stringResource(why))
                         }
                     }
@@ -946,7 +950,7 @@ private fun NextDepartures(
                 val times = departures.map { clockTime(it.time) }
                 Text(stringResource(R.string.journey_next_at, times.joinToString()))
             }
-            option.everyMinutes()?.let { Text(stringResource(R.string.journey_every, it)) }
+            option.everyMinutes(now)?.let { Text(stringResource(R.string.journey_every, it)) }
         } else if (live.isComplete) {
             Text(stringResource(R.string.journey_next_none))
         }
@@ -956,7 +960,7 @@ private fun NextDepartures(
             val alarm = option.alarmFor(departure, now) ?: continue
             SideBySide(
                 Modifier.fillMaxWidth(),
-                start = { NextDeparture(departure, alarm.mode, option.arrivesWith(departure)) },
+                start = { NextDeparture(departure, alarm.mode, option.startingWith(departure).arrivesAt) },
                 end = { LeaveInButton(alarm.leaveIn(now).inWholeMinutes) { onFollow(departure) } },
             )
         }

@@ -248,4 +248,20 @@ class FollowJourneyTest {
         assertEquals(listOf(22, 28, 41).map { now + it.minutes }, followed.stepsNow().map { it.startsAt })
         assertEquals(followed.arrivesAt, followed.stepsNow().last().endsAt)
     }
+
+    @Test
+    fun `a later bus is followed as the ride that TfL is asked for again, and arrives when its row says`() {
+        val ride = (byTrain().legs.first() as JourneyLeg.Ride).copy(
+            scheduledDeparture = null, line = Line(TransportMode.BUS, "73", "73"),
+            service = JourneyLeg.Service(TransportMode.BUS, "73", null),
+        )
+        val later = Departure(listOf("73"), "Victoria", emptyList(), now + 21.minutes, lineIds = listOf("73"))
+        val option = Journey(now, now + 20.minutes, listOf(walk, ride))
+            .judgedWith(briskSettings, emptyList(), LiveDepartures(listOf(later), emptyMap(), now)) as JourneyOption.Transit
+        val followed = option.toFollow(results(), "Work", 3.minutes, now, later)!!
+
+        assertEquals(FollowedJourney.PlannedRide(later.time, later.time), followed.planned?.ride)
+        assertEquals(now + 29.minutes, followed.arrivesAt)
+        assertEquals(option.startingWith(later).arrivesAt, followed.arrivesAt)
+    }
 }

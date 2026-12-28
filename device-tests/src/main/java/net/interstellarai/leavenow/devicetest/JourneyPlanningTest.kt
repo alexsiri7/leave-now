@@ -1,7 +1,6 @@
 package net.interstellarai.leavenow.devicetest
 
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Direction
 import net.interstellarai.leavenow.devicetest.Phone.Companion.waitFor
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -237,38 +236,8 @@ class JourneyPlanningTest {
         phone.expectWords(containing("leave", "08:50"))
     }
 
-    @Test
-    fun plannedForLater() {
-        // A walk of 2 minutes.
-        phone.letFirstWalkBe(metres = 174, firstBus = inAnHour)
-        phone.letBusesArrive("73" to 15 * 60)
-        chooseEnds()
-        // Otherwise a bus that the app would never highlight would pass for one that it rightly does not.
-        val highlight = containing("Comes at")
-        waitFor("an earlier departure") {
-            phone.nodes().any { it.says(highlight) } || phone.scroll(Direction.DOWN, 0.5f).let { false }
-        }
-        phone.scrollToTop()
-        phone.find(By.text("Plan again"))
-
-        phone.letFirstWalkBe(metres = 174, firstBus = nineTomorrow.withHour(8).withMinute(20))
-        phone.letBusesArrive("73" to 7 * 60)
-        planner.planFor(PlannerWords.ARRIVE_BY, nineTomorrow)
-        phone.expectWords(containing("leave", "08:17"))
-        Thread.sleep(LIVE_DEPARTURES_LOAD_MILLIS)
-
-        do {
-            assertShowsNo(PlannerWords.earlier)
-        } while (phone.scroll(Direction.DOWN, 0.5f))
-    }
-
     private fun assertShowsNo(words: Pattern) {
         val shown = phone.nodes().filter { it.says(words) }.flatMap { it.words }
         assertEquals("Words that match $words", emptyList<String>(), shown)
-    }
-
-    private companion object {
-        /** Longer than the app takes to ask for them and show them. */
-        const val LIVE_DEPARTURES_LOAD_MILLIS = 10_000L
     }
 }

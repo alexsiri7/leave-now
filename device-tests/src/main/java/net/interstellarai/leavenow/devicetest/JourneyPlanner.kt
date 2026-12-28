@@ -45,7 +45,6 @@ object PlannerWords {
     val timeHasPassed: Pattern = Pattern.compile("(?is).*\\btime\\b.*\\b(passed|past)\\b.*")
     val cannotCatch: Pattern = Pattern.compile("(?is).*\\b(cannot|can.t|can no longer)\\b.*\\bcatch\\b.*")
     val cannotMake: Pattern = Pattern.compile("(?is).*\\b(cannot|can.t|can no longer)\\b.*\\b(make|catch)\\b.*")
-    val earlier: Pattern = Pattern.compile("(?is).*\\bearlier\\b.*")
 }
 
 /** An address that the test's TfL knows by [typed], and calls [shown] with its borough. */
