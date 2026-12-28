@@ -15,7 +15,7 @@ class AfterReboot {
     @Test
     fun journeyIsStillFollowed() {
         val leaveAt = phone.followedLeaveAt
-        val alarmAt = leaveAt.minusMinutes(10)
+        val alarmAt = leaveAt.minusMinutes(3)
         check(LocalDateTime.now(LONDON) < alarmAt) { "The phone took until after $alarmAt to restart" }
 
         // Before the app is opened, because that could set an alarm that the restart lost.

@@ -634,6 +634,7 @@ private fun Results(
                             TimeToGetOut(
                                 minutesToGetOut,
                                 followed.alarmAt,
+                                isBeforeLeaving = followed.alarmAt < followed.leaveAt,
                                 canChange = state.savedPlaces != null,
                                 viewModel::changeTimeToGetOut,
                             )
@@ -653,7 +654,14 @@ private fun Results(
 
 /** When the alarm would sound, between the buttons that change it. */
 @Composable
-private fun TimeToGetOut(minutes: Int, alarmAt: Instant, canChange: Boolean, onChange: (byMinutes: Int) -> Unit) = Row(
+private fun TimeToGetOut(
+    minutes: Int,
+    alarmAt: Instant,
+    /** False when it is at the time to leave, because less than [minutes] are left or they are 0. */
+    isBeforeLeaving: Boolean,
+    canChange: Boolean,
+    onChange: (byMinutes: Int) -> Unit,
+) = Row(
     Modifier.fillMaxWidth(),
     verticalAlignment = Alignment.CenterVertically,
 ) {
@@ -667,7 +675,11 @@ private fun TimeToGetOut(minutes: Int, alarmAt: Instant, canChange: Boolean, onC
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            stringResource(R.string.journey_time_to_get_out, minutes),
+            if (isBeforeLeaving) {
+                stringResource(R.string.journey_alarm_before_leaving, minutes)
+            } else {
+                stringResource(R.string.journey_alarm_at_leaving)
+            },
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
         )

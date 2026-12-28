@@ -86,7 +86,7 @@ class LeaveNowDatabaseTest {
         withDatabase {
             assertEquals(stops, it.savedStops().observeAll().first())
             assertEquals(places, it.savedPlaces().observeAll().first())
-            SavedPlaces(it.savedPlaces(), it::isEncrypted).changeTimeToGetOut("work", -5)
+            SavedPlaces(it.savedPlaces(), it::isEncrypted).changeTimeToGetOut("work", 2)
         }
         withDatabase {
             assertEquals(stops, it.savedStops().observeAll().first())
@@ -104,8 +104,8 @@ class LeaveNowDatabaseTest {
         places.changeTimeToGetOut(EVERYWHERE_ELSE, 1)
 
         places.save(home.copy(address = "34 SAMPLE STREET"))
-        assertEquals(mapOf("home" to 7, EVERYWHERE_ELSE to 11), places.timesToGetOut.first())
+        assertEquals(mapOf("home" to 7, EVERYWHERE_ELSE to 4), places.timesToGetOut.first())
         places.remove("home")
-        assertEquals(mapOf(EVERYWHERE_ELSE to 11), places.timesToGetOut.first())
+        assertEquals(mapOf(EVERYWHERE_ELSE to 4), places.timesToGetOut.first())
     }
 }

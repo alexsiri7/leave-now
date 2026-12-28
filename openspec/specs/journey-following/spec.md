@@ -87,18 +87,18 @@ For a followed journey the alarm SHALL sound and vibrate the time to get out bef
 - WHEN the user asks to be told when to leave
 - THEN the alarm sounds in 2 minutes
 
-### Requirement: Time to get out depends on the place
+### Requirement: The time to get out can be changed
 
-The time to get out SHALL default to 3 minutes when the journey starts at Home and to 10 minutes when it starts anywhere else. The user SHALL be able to change it where the way is chosen, from 0 to 60 minutes, and see the time of the alarm change with it. A change SHALL be remembered for the saved place where the journey starts, or for everywhere else when it starts at none. Whether the current location is at a saved place, within 150 metres of it, SHALL be worked out on the phone.
+The time to get out SHALL be 3 minutes until the user changes it. The user SHALL be able to change it where the way is chosen, from 0 to 60 minutes, and see the time of the alarm change with it. Beside that time the app SHALL say how long before the time to leave the alarm sounds, or that it sounds at the time to leave when it does. A change SHALL be remembered for the saved place where the journey starts, or for everywhere else when it starts at none. Whether the current location is at a saved place, within 150 metres of it, SHALL be worked out on the phone.
 
-#### Scenario: At a party
-- GIVEN Home is set and the user is several kilometres from every saved place
-- WHEN the user plans a journey from the current location
-- THEN the time to get out is 10 minutes
+#### Scenario: Wherever the journey starts
+- GIVEN the user has not changed the time to get out and is several kilometres from every saved place
+- WHEN the user plans a journey from the current location that leaves at 08:02
+- THEN the app says that the alarm is at 07:59, 3 minutes before leaving
 
-#### Scenario: Current location is home
-- GIVEN Home is set and the current location is 40 metres from it
-- WHEN the user plans a journey from the current location
+#### Scenario: Current location is a saved place
+- GIVEN the user changed the time to get out to 10 minutes away from every saved place, and not at Home
+- WHEN the user plans a journey from the current location, 40 metres from Home
 - THEN the time to get out is 3 minutes
 
 #### Scenario: Remembered for a place
