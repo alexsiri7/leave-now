@@ -113,4 +113,25 @@ class FollowedJourneyScreenTest {
         val journey = journeyLeavingIn(40.minutes, now).start(now)!!
         assertEquals(setOf("Leave in 40 min", "Work", "73"), shown { AlarmBar(journey, mayBeLate = false) {} }.keys)
     }
+
+    @Test
+    fun `with no way left it says so in place of the time to leave, and keeps the alarm and its button`() {
+        val journey = journeyLeavingIn(40.minutes, now).start(now)!!.copy(noWay = true)
+        val texts = texts(journey)
+
+        assertShows(texts, "No way left to get to Work", "Alarm at ${app.clockTime(journey.leaveAt - 3.minutes, london)}")
+        assertTrue("$texts", texts.none { it.startsWith("Leave") || it == "73" })
+        assertOneButton(stopFollowing, texts)
+        assertEquals(setOf("No way left to get to Work"), shown { AlarmBar(journey, mayBeLate = false) {} }.keys)
+    }
+
+    @Test
+    fun `it says how late the journey arrives, and how long ago it was checked when that fails`() {
+        val journey = journeyLeavingIn(40.minutes, now).let { it.withGoal(arriveBy = it.arrivesAt - 8.minutes) }
+            .copy(checkedAt = now - 12.minutes - 5.seconds, triedAt = now)
+        val late = "Planned arrival ${app.clockTime(journey.arrivesAt, london)}, 8 min late"
+
+        assertShows(texts(journey), late, "Last checked 12 min ago")
+        assertShows(shown { AlarmBar(journey, mayBeLate = false) {} }.keys, late, "Last checked 12 min ago")
+    }
 }

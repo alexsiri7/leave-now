@@ -114,9 +114,10 @@ class LargeTextTest {
             for ((leaveIn, titleStart, button) in listOf(
                 Triple(129.minutes, "Leave ", R.string.alarm_stop_following),
                 Triple(40.minutes, "Leave in ", R.string.alarm_stop_following),
+                Triple(39.minutes, "No way left", R.string.alarm_stop_following),
                 Triple(0.minutes, "Leave now", R.string.alarm_stop_alarm),
             )) {
-                val journey = journeyLeavingIn(leaveIn, now).start(now)!!
+                val journey = journeyLeavingIn(leaveIn, now).start(now)!!.copy(noWay = titleStart == "No way left")
                 val texts = shown(fontScale) {
                     FollowedJourneyScreen(journey, mayBeLate = leaveIn > Duration.ZERO, {}, {}, {})
                 }

@@ -109,6 +109,7 @@
     <string name="alarm_dropped_no_next">There is no other %s that you can catch.</string>
     <string name="alarm_follow_next">Follow next</string>
     <string name="alarm_channel_dropped">Departure dropped</string>
+    <string name="alarm_channel_changed">Journey changed</string>
     <string name="alarm_channel_countdown">Countdown</string>
     <string name="alarm_channel_alarm">Time to leave</string>
     <string name="alarm_not_set">That alarm is not set</string>
@@ -167,6 +168,23 @@
     <string name="journey_time_range">%1$s – %2$s</string>
     <string name="journey_times">Leave %1$s, arrive %2$s</string>
     <string name="journey_planned_arrival">Planned arrival %s</string>
+    <string name="journey_planned_arrival_late">Planned arrival %1$s, %2$d min late</string>
+    <string name="journey_checked_ago">Last checked %d min ago</string>
+    <string name="journey_checked_just_now">Last checked less than 1 min ago</string>
+    <string name="journey_no_way">No way left to get to %s</string>
+    <string name="journey_still_checking">Still checking with TfL.</string>
+    <string name="journey_other_ways">Other ways</string>
+    <string name="change_take_other">Take the %s instead</string>
+    <string name="change_walk">Walk instead</string>
+    <string name="change_leave_earlier">Leave earlier</string>
+    <string name="change_arrive_late">You will arrive late</string>
+    <string name="change_leave_at_instead">Leave at %1$s, not at %2$s</string>
+    <string name="change_still_in_time">Planned arrival %1$s, still in time for %2$s</string>
+    <string name="cause_stopped">%1$s: %2$s</string>
+    <string name="cause_not_planned">TfL no longer plans the way by %s</string>
+    <string name="cause_late">%s would arrive late</string>
+    <string name="cause_missed">You can no longer catch %s</string>
+    <string name="cause_moved">%s leaves earlier</string>
     <string name="journey_walk">Walk %d s</string>
     <string name="journey_starts_at_stop">Starts at %1$s, so only %2$d s is counted for getting to the departure.</string>
     <string name="journey_ride">%1$s to %2$s: %3$s</string>
@@ -264,7 +282,7 @@
     <string name="key_not_stored">Nothing was saved, because this phone could not encrypt the key. Try again, or clear the key to save the rest.</string>
 
     <string name="location_title">Location</string>
-    <string name="location_allowed">Precise location is allowed. It is read only while you use the app, to show where you are on the map, when a distance to a stop is needed or a journey starts or ends where you are. TfL gets it only for the walk to a stop that is open or has an active alarm, and for such a journey.</string>
+    <string name="location_allowed">Precise location is allowed. It is read only while you use the app, to show where you are on the map, when a distance to a stop is needed or a journey starts or ends where you are. TfL gets it only for the walk to a stop that is open or has an active alarm, and for a journey from or to where you are, and again while you follow such a journey.</string>
     <string name="location_missing">Precise location is not allowed. Without it, only stops with an exact walk time can be judged, and a journey cannot start or end where you are.</string>
     <string name="location_allow">Allow location</string>
     <string name="location_open_settings">Open Android settings</string>

@@ -146,4 +146,20 @@ class AlarmTrackerTest {
 
         assertEquals(listOf("https" to "api.tfl.gov.uk"), engine.requestHistory.map { it.url.protocol.name to it.url.host })
     }
+
+    @Test
+    fun `the live departure of a journey is refreshed like that of an alarm, and moves the journey, until the time to leave`() =
+        runTest {
+            val session = alarmDueIn(6.minutes)
+            answer = { listOf(session.arrivingLater(1.minutes)) }
+            val alarms = tracked()
+            alarms.start(journeyLeavingIn(6.minutes).withGoal().copy(tracked = session))
+            wait(10.seconds)
+            val journey = alarms.current.value as FollowedJourney
+            assertEquals(alarmStart + 7.minutes, journey.leaveAt)
+            assertEquals(alarmStart + 4.minutes, journey.soundsAt)
+
+            wait(20.minutes)
+            assertEquals(listOf(0L, 60L, 120L) + (180L..420L step 30).toList(), requests)
+        }
 }

@@ -54,6 +54,8 @@ data class AlarmSession(
 
     override val isSounding get() = !isActive
 
+    override val tracked get() = this
+
     /** Also once triggered. */
     val drop: State.Dropped?
         get() = when (state) {
@@ -90,8 +92,7 @@ data class AlarmSession(
     override fun tick(now: Instant): AlarmSession =
         if (isActive && leaveIn(now) <= Duration.ZERO) copy(state = State.Triggered(drop)) else this
 
-    /** [departures] is TfL's whole answer for the stop. */
-    fun refreshed(departures: List<Departure>, now: Instant): AlarmSession {
+    override fun refreshed(departures: List<Departure>, now: Instant): AlarmSession {
         if (!isActive) return this
         val seen = departures.findFollowed(followed.departure, mode)
         val refreshed = when (seen?.status) {
@@ -120,7 +121,7 @@ data class AlarmSession(
         return State.Dropped(next?.let { Sighting(it, now) })
     }
 
-    fun refreshFailed(now: Instant): AlarmSession =
+    override fun refreshFailed(now: Instant): AlarmSession =
         if (isActive) copy(lastRefreshFailed = true).tick(now) else this
 
     /**

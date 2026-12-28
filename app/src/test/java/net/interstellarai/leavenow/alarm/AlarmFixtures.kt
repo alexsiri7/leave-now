@@ -2,11 +2,14 @@ package net.interstellarai.leavenow.alarm
 
 import kotlinx.coroutines.Dispatchers
 import net.interstellarai.leavenow.alarm.AlarmSession.Sighting
+import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.storage.EncryptedFile
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.testCipher
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.tfl.toLondonTime
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -57,6 +60,23 @@ fun journeyLeavingIn(leaveIn: Duration, startedAt: Instant = alarmStart, timeToG
         walkSeconds = 240,
         rides = listOf(FollowedJourney.Ride("73", TransportMode.BUS)),
     )
+
+/** As one that the app can check, to arrive by [arriveBy] if given. */
+fun FollowedJourney.withGoal(timeToGetOut: Duration = 3.minutes, arriveBy: Instant? = null) = copy(
+    goal = FollowedJourney.Goal(
+        startName = null,
+        start = Coordinates(51.4975, -0.104),
+        end = Coordinates(51.5140, -0.1390),
+        arriveBy?.let { ChosenTime(ChosenTime.Kind.ArriveBy, it.toLondonTime()) },
+        timeToGetOut.inWholeSeconds.toInt(),
+    ),
+    planned = FollowedJourney.Planned(
+        startsAt = leaveAt - 2.minutes,
+        arrivesAt,
+        FollowedJourney.PlannedRide(leaveAt + 5.minutes, leaveAt + 5.minutes),
+    ),
+    checkedAt = startedAt,
+)
 
 /** What the tests of an alarm for a departure are about. */
 val Alarms.session get() = current.value as AlarmSession?

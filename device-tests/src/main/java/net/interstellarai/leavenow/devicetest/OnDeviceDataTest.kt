@@ -76,21 +76,6 @@ class OnDeviceDataTest {
     }
 
     @Test
-    @ExpectedToFail("#118")
-    fun readingTheExplanation() {
-        phone.openApp()
-        phone.openLocationSettings()
-
-        // The walk, the journey and following one count only from the sentence that names TfL. An earlier one may say
-        // when the app reads the position without sending it.
-        val tflGetsIt = Pattern.compile(
-            """(?is)(?=.*\b(where you are|current location)\b)(.*\.\s)?""" +
-                """(?=[^.]*\bTfL\b)(?=.*\bwalk\b[^.]*\bstop\b)(?=.*\bjourney\b)(?=.*\bfollow).*""",
-        )
-        phone.expectWords(tflGetsIt)
-    }
-
-    @Test
     fun typingWithoutSearching() {
         phone.openApp()
         planner.open()

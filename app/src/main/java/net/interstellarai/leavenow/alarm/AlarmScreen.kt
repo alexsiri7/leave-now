@@ -490,10 +490,16 @@ internal fun AlarmBar(alarm: Alarm, mayBeLate: Boolean, onOpen: () -> Unit) {
             alarm.title(LocalContext.current, now),
             onOpen,
             details = {
-                Text(alarm.destination, style = MaterialTheme.typography.bodyMedium)
-                if (mayBeLate) WarningLabel(stringResource(R.string.alarm_not_allowed), color = LocalContentColor.current)
+                val color = LocalContentColor.current
+                // The title names it already.
+                if (!alarm.noWay) Text(alarm.destination, style = MaterialTheme.typography.bodyMedium)
+                if (alarm.isLate && !alarm.noWay) {
+                    WarningLabel(LocalContext.current.plannedArrival(alarm), color = color)
+                }
+                alarm.checkAge(LocalResources.current, now)?.let { WarningLabel(it, color = color) }
+                if (mayBeLate) WarningLabel(stringResource(R.string.alarm_not_allowed), color = color)
             },
-            end = { Rides(alarm.rides) },
+            end = { Rides(if (alarm.noWay) emptyList() else alarm.rides) },
         )
     }
 }

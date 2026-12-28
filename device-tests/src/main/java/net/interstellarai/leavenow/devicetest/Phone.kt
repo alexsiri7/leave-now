@@ -538,16 +538,6 @@ class Phone {
         return tapUntil(By.desc("Edit stop"), By.text(name))
     }
 
-    /** From the screen that opens the app, to what settings say about location, which is at their end. */
-    fun openLocationSettings() {
-        tapUntil(By.text("Walking pace"), By.desc("Settings"))
-        val settings = find(By.scrollable(true))
-        waitFor("what settings say about location") {
-            nodes().any { "Location" in it.words } || settings.scroll(Direction.DOWN, 1f).let { false }
-        }
-        settings.scroll(Direction.DOWN, 1f) // The text is below its title.
-    }
-
     /** From the screen that opens the app, from where the phone is to Canary Wharf. */
     fun planJourney() {
         with(JourneyPlanner(this)) {

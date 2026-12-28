@@ -114,7 +114,12 @@ class FollowJourneyTest {
             .judgedWith(briskSettings, emptyList(), LiveDepartures(departures, mapOf("mildmay" to listOf(route)), now))
     }
 
-    private fun JourneyOption.followed(at: Instant = now) = toFollow("Work", 10.minutes, chosen = null, at)
+    /** To Work from the current location. */
+    private fun results(chosen: ChosenTime? = null) =
+        Screen.Results(Trip(to = work.toPlace()), emptyList(), now, chosen, position = Coordinates(51.4613, -0.1157))
+
+    private fun JourneyOption.followed(at: Instant = now, chosen: ChosenTime? = null) =
+        toFollow(results(chosen), "Work", 10.minutes, at)
 
     @Test
     fun `a way is followed with its times and its rides, one without a line by what TfL calls it`() {
@@ -125,7 +130,7 @@ class FollowJourneyTest {
         assertEquals("Work", followed.destination)
         assertEquals(10.minutes, followed.leaveAt - followed.alarmAt)
         val rides = listOf(
-            FollowedJourney.Ride("Mildmay", TransportMode.OVERGROUND),
+            FollowedJourney.Ride("Mildmay", TransportMode.OVERGROUND, "mildmay"),
             FollowedJourney.Ride("Southern to Kent", null),
         )
         assertEquals(rides, followed.rides)
@@ -156,9 +161,33 @@ class FollowJourneyTest {
     fun `a walk for a chosen time is refused once that has passed`() {
         val chosen = ChosenTime(ChosenTime.Kind.LeaveAt, LocalDateTime.parse("2026-12-22T07:20"))
         val option = walkOnly.judgedWith(briskSettings, emptyList(), live = null, chosen)
-        val followed = option.toFollow("Work", 10.minutes, chosen, now)!!
+        val followed = option.followed(chosen = chosen)!!
 
         assertNull(followed.start(now + 2.minutes))
-        assertNull(option.toFollow("Work", 10.minutes, chosen, now + 2.minutes))
+        assertNull(option.followed(at = now + 2.minutes, chosen))
+    }
+
+    @Test
+    fun `it keeps what it is for, to check it and to plan it again from where the user is then`() {
+        val chosen = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T09:05"))
+        val followed = byTrain().followed(chosen = chosen)!!
+
+        val goal = FollowedJourney.Goal(null, Coordinates(51.4613, -0.1157), work.toPlace().coordinates, chosen, 600)
+        assertEquals(goal, followed.goal)
+        assertEquals(now, followed.planned?.startsAt)
+        val again = followed.tripAgain(now + 5.minutes)!!
+        assertEquals(Trip(Place.CurrentLocation, work.toPlace(), again.time), again)
+        assertEquals(chosen, again.time.toChosenTime())
+    }
+
+    @Test
+    fun `a chosen time that has passed is planned again as soon as possible`() {
+        for (kind in ChosenTime.Kind.entries) {
+            val chosen = ChosenTime(kind, LocalDateTime.parse("2026-12-22T07:21"))
+            val followed = byTrain().followed(chosen = chosen)!!
+
+            assertEquals(chosen, followed.tripAgain(now)!!.time.toChosenTime())
+            assertEquals("$kind", TimeForm(), followed.tripAgain(now + 2.minutes)!!.time)
+        }
     }
 }

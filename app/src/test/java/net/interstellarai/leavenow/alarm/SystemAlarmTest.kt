@@ -15,6 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /** What brings the service back once the app's process has gone, through the receivers in the manifest. */
 @RunWith(RobolectricTestRunner::class)
@@ -68,5 +69,31 @@ class SystemAlarmTest {
             events.forEach { assertEquals(it, AlarmService::class.java.name, startedBy(it)?.component?.className) }
             file.delete()
         }
+    }
+
+    @Test
+    fun `the alarm for a check is beside the one that sounds, wakes an idle phone, and starts the service without sound`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        SystemAlarm(app).set(alarmStart + 30.minutes)
+        SystemAlarm(app).setCheck(alarmStart)
+        SystemAlarm(app).setCheck(alarmStart + 5.minutes)
+
+        val check = scheduled.single { it.alarmClockInfo == null }
+        assertEquals(2, scheduled.size)
+        assertEquals((alarmStart + 5.minutes).toEpochMilliseconds(), check.triggerAtMs)
+        assertTrue(check.isAllowWhileIdle)
+
+        val journey = app.createDeviceProtectedStorageContext().noBackupFilesDir.resolve("followed_journey")
+        journey.writeText("a journey")
+        shadowOf(app.getSystemService(AlarmManager::class.java)).fireAlarm(check)
+        shadowOf(Looper.getMainLooper()).idle()
+        val started = startedService
+        assertEquals(AlarmService::class.java.name, started?.component?.className)
+        assertNull(started?.action)
+        journey.delete()
+
+        SystemAlarm(app).setCheck(alarmStart)
+        SystemAlarm(app).setCheck(null)
+        assertEquals(alarmStart + 30.minutes, scheduled.single().alarmClockInfo?.triggerTime?.let(Instant::fromEpochMilliseconds))
     }
 }

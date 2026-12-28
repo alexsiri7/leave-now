@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Looper
 import android.os.VibratorManager
@@ -40,6 +41,7 @@ import java.time.Duration
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /** Robolectric has no Android Keystore. */
 class ReadableAlarmApplication : LeaveNowApplication() {
@@ -354,6 +356,23 @@ class AlarmServiceTest {
 
     @Test
     @Config(application = ReadableAlarmApplication::class)
+    fun `new times for a journey do not make its alarm sound for longer`() {
+        store(dueJourney())
+        val service = service(Intent())
+        waitUntil { vibrates }
+        repeat(7) {
+            val startedAt = journey!!.startedAt
+            change { changeJourney(startedAt) { it.copy(arrivesAt = it.arrivesAt + 1.minutes) } }
+            passes(seconds = 60)
+        }
+
+        assertFalse(vibrates)
+        assertEquals(FollowedJourney.Sound.Unanswered, journey?.sound)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
     fun `a followed journey lets the phone sleep, and its notification says all there is to know and cancels it`() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         val followed = journeyLeavingIn(50.minutes, startedAt = Clock.System.now())
@@ -428,6 +447,140 @@ class AlarmServiceTest {
         waitUntil { shadowOf(service.get()).isStoppedBySelf }
 
         assertNull(missedNotice)
+        service.destroy()
+    }
+
+    /** To arrive by 19 minutes after it did when it was chosen, and followed for 40 minutes now. */
+    private fun changed(kind: Change.Kind, change: FollowedJourney.() -> FollowedJourney = { this }): FollowedJourney {
+        val start = Clock.System.now() - 40.minutes
+        val chosen = journeyLeavingIn(92.minutes, start).let { it.withGoal(arriveBy = it.arrivesAt + 19.minutes) }
+        val before = chosen.start(start)!!
+        return before.copy(
+            leaveAt = before.leaveAt - 20.minutes,
+            checkedAt = Clock.System.now(),
+            triedAt = Clock.System.now(),
+            change = Change(kind, Cause(Cause.Kind.Stopped, "Victoria", "Suspended"), before.leaveAt),
+        ).change()
+    }
+
+    private val changeAlert get() = notification(CHANGED_ID)
+    private val Notification.text get() = extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+    private fun clock(time: Instant) = app.clockTime(time, london)
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `Tube to bus alerts with what to take, when to leave and that it is in time, as loud as the phone allows`() {
+        val journey = changed(Change.Kind.TakeOther)
+        store(journey)
+        val service = service(Intent())
+        waitUntil { changeAlert != null }
+        val alert = changeAlert!!
+
+        assertEquals("Take the 73 instead", alert.title)
+        assertTrue(alert.text, "Leave at ${clock(journey.leaveAt)}, not at ${clock(journey.leaveAt + 20.minutes)}" in alert.text)
+        assertTrue(alert.text, "in time for ${clock(journey.arriveBy!!)}" in alert.text)
+        assertTrue(alert.text, "Victoria: Suspended" in alert.text)
+        val channel = notificationManager.getNotificationChannel(alert.channelId)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertTrue(channel.shouldVibrate())
+        assertEquals(AudioAttributes.USAGE_NOTIFICATION, channel.audioAttributes.usage)
+        assertNotNull(channel.sound)
+        assertFalse("not the alarm", vibrates)
+
+        val opened = shadowOf(alert.button(R.string.journey_other_ways).actionIntent).savedIntent
+        assertEquals(ACTION_OTHER_WAYS, opened.action)
+        assertNull("no places in it", opened.extras)
+        service.destroy()
+        assertNull(changeAlert)
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `Too late to arrive in time alerts to leave now, and how late that is`() {
+        store(changed(Change.Kind.TakeOther) {
+            copy(leaveAt = Clock.System.now() + 50.seconds, arrivesAt = arriveBy!! + 8.minutes)
+        })
+        val service = service(Intent())
+        waitUntil { changeAlert != null }
+
+        assertTrue(changeAlert!!.text, changeAlert!!.text.startsWith("Leave now"))
+        assertTrue(changeAlert!!.text, "8 min late" in changeAlert!!.text)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `No way left is what the alert says, and the alarm too, which still sounds`() {
+        val noWay = "No way left to get to Work"
+        store(changed(Change.Kind.NoWay) { copy(noWay = true, alarmAt = Clock.System.now() - 1.seconds) })
+        val service = service(Intent().setAction(ACTION_ALARM_DUE))
+        waitUntil { changeAlert != null && vibrates && notification(SOUNDING_ID)?.title == noWay }
+
+        assertEquals(noWay, changeAlert!!.title)
+        assertEquals(noWay, notification(AlarmNotifications.COUNTDOWN_ID)!!.title)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `each change alerts once, also after the process is killed, and not again once it is dismissed`() {
+        store(changed(Change.Kind.TakeOther))
+        val service = service(Intent())
+        waitUntil { journey?.change?.isTold == true && changeAlert != null }
+        notificationManager.cancel(CHANGED_ID)
+        val startedAt = journey!!.startedAt
+        change { changeJourney(startedAt) { it.copy(arrivesAt = it.arrivesAt + 1.minutes) } }
+        passes(seconds = 3)
+        assertNull(changeAlert)
+
+        val later = Change(Change.Kind.ArriveLate, Cause(Cause.Kind.Late, "73"), journey!!.leaveAt)
+        change { changeJourney(startedAt) { it.copy(change = later) } }
+        waitUntil { changeAlert?.title == "You will arrive late" && journey?.change?.isTold == true }
+        service.destroy()
+
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
+        val stored = runBlocking { journeyStore(directory, (app as ReadableAlarmApplication).alarmCipher()).read() }
+        assertEquals(later.copy(isTold = true), stored?.change)
+        val next = service(Intent())
+        passes(seconds = 3)
+        assertNull(changeAlert)
+        next.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `the alert that still shows takes new times, without alerting again`() {
+        store(changed(Change.Kind.TakeOther))
+        val service = service(Intent())
+        waitUntil { journey?.change?.isTold == true && changeAlert != null }
+        val leaveAt = journey!!.leaveAt + 5.minutes
+        val startedAt = journey!!.startedAt
+        change { changeJourney(startedAt) { it.copy(leaveAt = leaveAt) } }
+
+        waitUntil { clock(leaveAt) in changeAlert!!.text }
+        assertTrue(changeAlert!!.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `No network keeps the time to leave and tells when the journey was last checked, and the phone sleeps again`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val now = Clock.System.now()
+        // As TfL's answers always fail here.
+        val followed = journeyLeavingIn(62.minutes, startedAt = now - 12.minutes).withGoal().start(now - 12.minutes)!!
+        store(followed)
+        val service = service(Intent())
+        waitUntil { journey?.lastCheckFailed == true && !app.alarmWakeLock.isHeld }
+
+        waitUntil {
+            val warnings = notification(AlarmNotifications.COUNTDOWN_ID)?.extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)
+            warnings?.toString() == "Last checked 12 min ago"
+        }
+        assertEquals(followed.leaveAt, journey?.leaveAt)
+        assertNull(changeAlert)
+        val check = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single { it.alarmClockInfo == null }
+        assertTrue(check.triggerAtMs - now.toEpochMilliseconds() in 299_000..310_000)
         service.destroy()
     }
 }

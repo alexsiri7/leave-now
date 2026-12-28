@@ -133,6 +133,8 @@ Search returns `200` with an empty `matches` when nothing is found. `?modes=` li
   - Arriving by 00:10 gave journeys that start at 23:35 the day before, with the right date on every leg.
   - It plans about a year ahead. 2027-12-18 was answered, but 2027-12-26 and later gave `500` with `An internal server error occurred.`
   - **It also plans for the past**: yesterday and a week ago gave `200`. A month ago gave `400`, `Date cannot be more than 7 days in the past.`
+- **A followed way can be found again by its own start.** Asking for `Departing` at a journey's `startDateTime` gave the same journeys as asking for now had (3 of 3), also just after that minute had passed. The same `Arriving` request gave the same answer three times within about 3 minutes. Asking for now later on can leave the way out, because TfL walks at its own pace (2026-12-28, 03:40 UTC).
+- **`departureTime` of a bus can hold some of its delay**, while `scheduledDepartureTime` does not: an N20 at 03:52 was timetabled for 03:48. Compared with the live departures, a planned bus that was listed came from 2 minutes early to 1 minute late. For the others, the nearest live bus of the line was 26 to 30 minutes before or 14 to 18 minutes after the plan, or there was none, so a planned bus that is not listed is not cancelled (15 night buses, same time).
 - **`duration` is minutes; `distance` is metres** on walking legs. On transit legs `distance` was a small number that is not the ride length.
 - **With `mode=walking` the answer is the walk alone**, one journey of one leg, with `distance` along the streets. It was 4 to 18 kB and took about 0.4 s (2026-12-26). Beyond about 2 to 3 km it is `404`, also with `maxWalkingMinutes=120`.
 - **`path.lineString` of a leg is a string that holds JSON**: `"[[51.53247, -0.11993],[51.53246, -0.11993],…]"`, latitude first. It starts at the nearest street, which was up to 97 m from the position asked for.
@@ -230,6 +232,8 @@ What a leg's earlier departures cannot tell, from TfL's data:
 
 `/Line/Mode/{modes}/Status` is the right endpoint. It returns every line with `lineStatuses`, each holding `statusSeverity`, `statusSeverityDescription` and, when service is not good, `reason`. `statusSeverity` 10 is Good Service. A line can have more than one status.
 
+**At night nearly every line has 20, `Service Closed`**, with a reason that says when it resumes, so that does not rule out its first train. The journey planner leaves out planned and part closures by itself: it went around the Waterloo & City line's `Planned Closure`, and gave `404` for a part of the District line that was closed (2026-12-28, 03:40 UTC).
+
 `/Line/Mode/{modes}/Disruption` does not return `lineStatuses`. It lists disruptions with a `description` and **no line ID**, only the line's name inside the text.
 
 Bus status works too, but is 580 kB for 676 routes. Ask for the routes on screen with `/Line/{ids}/Status`.
@@ -256,6 +260,8 @@ retry-after: 15
 The limit is a rolling window: requests began to succeed again as older ones aged out. The count includes every endpoint. A board refreshed every 30 seconds uses 2 requests a minute per stop and line. The status of all the lines on screen adds one every 2 minutes, and one whenever a new line appears. Opening a Tube, bus or Overground stop asks for its lines, once while the app runs. The first opening of an Overground stop can send that request twice, because its departures need the lines too and load at the same time. The screen of saved stops shows all of them, so it sends only while fewer than 30 requests went out in the last minute, whoever sent them. That leaves 20 for an alarm, an open board, searches and journeys, which never wait.
 
 Planning a journey sends three requests. When it leaves now, the page with its ways then asks for the departures from each stop where one starts, which were at most 4 stops and so 8 requests a minute, or more for an Overground stop with several lines. It asks once for the routes of each line, of which there were at most 11, and once for their status. That comes to about 23 requests in the first minute (from the answers of 2026-12-27 above).
+
+A followed journey is checked every 5 to 10 minutes from 2 hours before the time to leave. After its live departure drops, or comes to make the user late, it is checked again as often as an alarm refreshes, every 30 seconds to 2 minutes, until TfL has answered a check. That holds after a `429` too, whose `retry-after` a check does not wait for. A check sends the three requests of planning, one for the status of the lines and one for the departures from the first stop. When the way no longer works it plans once more, and may ask for the status of new lines and for the departures from another stop, so it sends about 10 at most. For a train it also asks for the routes of its lines, once while the app runs. Once a live departure is followed, its stop is asked as for an alarm.
 
 With a key, TfL publishes [500 requests a minute](https://api-portal.tfl.gov.uk/faq). This was not tested.
 

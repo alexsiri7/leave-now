@@ -569,7 +569,7 @@ private fun Results(
         if (status == PlanningStatus.TimeUnreadable || status == PlanningStatus.TimePassed) choosingTime = true
     }
     val minutesToGetOut = state.minutesToGetOut(screen)
-    fun toFollow(at: Instant) = selected?.toFollow(destination, minutesToGetOut.minutes, screen.plannedFor, at)
+    fun toFollow(at: Instant) = selected?.toFollow(screen, destination, minutesToGetOut.minutes, at)
     // Started, because less than the time to get out may be left.
     val followed = toFollow(now)?.start(now)
     val keyboard = LocalSoftwareKeyboardController.current
