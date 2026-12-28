@@ -11,6 +11,7 @@ import kotlin.time.Instant
 data class Journey(val startsAt: Instant, val arrivesAt: Instant, val legs: List<JourneyLeg>)
 
 /** Where a leg goes. The [points] are only its two ends when TfL gives no path that can be read. */
+@Serializable
 data class LegPath(val points: List<Coordinates>, val isTfls: Boolean)
 
 sealed interface JourneyLeg {
@@ -72,7 +73,7 @@ data class Stop(
     /** The one that live departures accept comes first. Empty when TfL gives none. */
     val ids: List<String>,
     val name: String,
-    /** Only for the ends of a leg. Null when TfL gives none. */
+    /** Null when TfL gives none. */
     val coordinates: Coordinates? = null,
 ) {
     fun isSamePlaceAs(other: Stop) = name == other.name || ids.any { it in other.ids }
@@ -242,12 +243,15 @@ internal data class RouteSequence(
     data class StopPointSequence(val stopPoint: List<NamedStop>)
 
     @Serializable
-    data class NamedStop(val id: String, val name: String)
+    data class NamedStop(val id: String, val name: String, val lat: Double? = null, val lon: Double? = null) {
+        fun toStop() =
+            Stop(listOf(id), stationName(name), if (lat != null && lon != null) Coordinates(lat, lon) else null)
+    }
 
     fun toRoutes(): List<LineRoute> {
-        val names = stopPointSequences.flatMap { it.stopPoint }.associate { it.id to stationName(it.name) }
+        val stops = stopPointSequences.flatMap { it.stopPoint }.associate { it.id to it.toStop() }
         return orderedLineRoutes.map { route ->
-            LineRoute(route.name.trim(), route.naptanIds.map { Stop(listOf(it), names[it] ?: it) })
+            LineRoute(route.name.trim(), route.naptanIds.map { stops[it] ?: Stop(listOf(it), it) })
         }
     }
 }

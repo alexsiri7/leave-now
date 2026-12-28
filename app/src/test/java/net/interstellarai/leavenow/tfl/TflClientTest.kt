@@ -113,7 +113,7 @@ class TflClientTest {
     @Test
     fun `an ID that could reach another endpoint fails without a request`() {
         val calls = TransportMode.entries.map<_, suspend TflClient.(String) -> Unit> { mode -> { departures(it, mode) } } +
-            { stopOptions(it) }
+            { stopOptions(it) } + { vehicleCalls(it) }
         for (id in listOf("../Line/victoria/Arrivals", "a/b")) {
             for (call in calls) {
                 val error = assertThrows(id, TflException::class.java) {
@@ -551,6 +551,22 @@ class TflClientTest {
         )
         assertThrows(TflException::class.java) { runBlocking { tfl.routes("../StopPoint") } }
         assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun `the stops of a route have their positions`() = runBlocking {
+        val first = TflClient(respondingWith("route-sequence-73")).routes("73").first().stops.first()
+
+        assertEquals(Coordinates(51.51567, -0.13905), first.coordinates)
+    }
+
+    @Test
+    fun `a bus is asked for by its vehicle, and its calls have the stop, the line and the time`() = runBlocking {
+        val calls = TflClient(respondingWith("vehicle-arrivals-73")).vehicleCalls("LTZ1536")
+
+        assertEquals("https://api.tfl.gov.uk/Vehicle/LTZ1536/Arrivals", requests.single().toString())
+        assertEquals(18, calls.size)
+        assertTrue(VehicleCall("490000007X", "73", Instant.parse("2026-12-28T19:57:01Z")) in calls)
     }
 
     @Test

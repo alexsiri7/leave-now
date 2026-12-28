@@ -167,6 +167,14 @@ class TflClient(
         }
     }.sortedBy { it.time }
 
+    /** When TfL expects a bus at its next stops, in no order. Empty when TfL lists it nowhere. */
+    suspend fun vehicleCalls(vehicleId: String): List<VehicleCall> =
+        fetch<List<Prediction>, _>({ rows -> rows.map { VehicleCall(it.naptanId, it.lineId, it.expectedArrival) } }) {
+            // Like a stop's ID, this comes from a response.
+            if (!VEHICLE_ID.matches(vehicleId)) throw TflException(TflFailure.Unexpected)
+            url { appendPathSegments("Vehicle", vehicleId, "Arrivals") }
+        }
+
     /** Every line of [mode] that serves the stop, also one without departures. */
     suspend fun lines(id: String, mode: TransportMode): List<Line> = when (mode) {
         TransportMode.DLR -> mapOf("dlr" to "DLR")
@@ -346,6 +354,7 @@ private const val ELIZABETH_LINE_ID = "elizabeth"
 private const val ELIZABETH_LINE_NAME = "Elizabeth line"
 
 private val STOP_ID = Regex("[A-Za-z0-9]+")
+private val VEHICLE_ID = Regex("[A-Za-z0-9]+")
 private val LINE_ID = Regex("[A-Za-z0-9-]+")
 
 /** TfL answers 500 to some of these in a path, even when encoded. The others could change the path itself. */

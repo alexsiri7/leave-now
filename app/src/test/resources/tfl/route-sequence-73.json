@@ -1,0 +1,489 @@
+{
+  "lineId": "73",
+  "lineName": "73",
+  "direction": "all",
+  "stopPointSequences": [
+    {
+      "stopPoint": [
+        {
+          "id": "490012837K",
+          "name": "Stoke Newington Common",
+          "lat": 51.56086,
+          "lon": -0.07032
+        },
+        {
+          "id": "490004452U",
+          "name": "Stoke Newington High Street",
+          "lat": 51.56065,
+          "lon": -0.07344
+        },
+        {
+          "id": "490014699V",
+          "name": "William Patten School",
+          "lat": 51.56205,
+          "lon": -0.07547
+        },
+        {
+          "id": "490004202W",
+          "name": "Abney Park",
+          "lat": 51.56218,
+          "lon": -0.07801
+        },
+        {
+          "id": "490012840W2",
+          "name": "Stoke Newington Town Hall",
+          "lat": 51.56118,
+          "lon": -0.08293
+        },
+        {
+          "id": "490004808S",
+          "name": "Barbauld Road",
+          "lat": 51.55893,
+          "lon": -0.08243
+        },
+        {
+          "id": "490005432S2",
+          "name": "Clissold Crescent",
+          "lat": 51.55637,
+          "lon": -0.08394
+        },
+        {
+          "id": "490019676NB",
+          "name": "Green Lanes",
+          "lat": 51.55248,
+          "lon": -0.08518
+        },
+        {
+          "id": "490015396S",
+          "name": "Newington Green",
+          "lat": 51.55164,
+          "lon": -0.08453
+        },
+        {
+          "id": "490003915S",
+          "name": "Beresford Road",
+          "lat": 51.5498,
+          "lon": -0.0869
+        },
+        {
+          "id": "490003569S2",
+          "name": "Balls Pond Road",
+          "lat": 51.5472,
+          "lon": -0.08663
+        },
+        {
+          "id": "490009688S",
+          "name": "Essex Road / Marquess Road",
+          "lat": 51.54557,
+          "lon": -0.08768
+        },
+        {
+          "id": "490010326S",
+          "name": "Northchurch Road",
+          "lat": 51.54351,
+          "lon": -0.09052
+        },
+        {
+          "id": "490001103S1",
+          "name": "Essex Road Station",
+          "lat": 51.54107,
+          "lon": -0.09493
+        },
+        {
+          "id": "490005816E",
+          "name": "Cross Street",
+          "lat": 51.53824,
+          "lon": -0.09935
+        },
+        {
+          "id": "490010709S",
+          "name": "Packington Street",
+          "lat": 51.53684,
+          "lon": -0.10109
+        },
+        {
+          "id": "490008515D",
+          "name": "Islington Green",
+          "lat": 51.53576,
+          "lon": -0.10317
+        },
+        {
+          "id": "490000007F",
+          "name": "Angel Station",
+          "lat": 51.53374,
+          "lon": -0.10546
+        },
+        {
+          "id": "490000007R",
+          "name": "Pentonville Road / Baron Street",
+          "lat": 51.53178,
+          "lon": -0.10776
+        },
+        {
+          "id": "490010928W",
+          "name": "Penton Street / Chapel Market",
+          "lat": 51.53164,
+          "lon": -0.11044
+        },
+        {
+          "id": "490005904W",
+          "name": "Penton Rise",
+          "lat": 51.53121,
+          "lon": -0.11531
+        },
+        {
+          "id": "490001172X",
+          "name": "King's Cross / Caledonian Road",
+          "lat": 51.53084,
+          "lon": -0.12052
+        },
+        {
+          "id": "490000129R",
+          "name": "King's Cross Station",
+          "lat": 51.53047,
+          "lon": -0.12169
+        },
+        {
+          "id": "490004722A",
+          "name": "St Pancras International Station",
+          "lat": 51.52946,
+          "lon": -0.12499
+        },
+        {
+          "id": "490009498W",
+          "name": "British Library",
+          "lat": 51.52818,
+          "lon": -0.12824
+        },
+        {
+          "id": "490000077H",
+          "name": "Euston Station",
+          "lat": 51.52651,
+          "lon": -0.13289
+        },
+        {
+          "id": "490000078P",
+          "name": "Euston Square Station",
+          "lat": 51.52569,
+          "lon": -0.13534
+        },
+        {
+          "id": "4900020147W",
+          "name": "University Coll Hosp / Warren St Stn",
+          "lat": 51.52522,
+          "lon": -0.13671
+        },
+        {
+          "id": "490002121ZT",
+          "name": "Capper Street",
+          "lat": 51.52257,
+          "lon": -0.13608
+        },
+        {
+          "id": "490005084Z",
+          "name": "Goodge Street Station",
+          "lat": 51.52059,
+          "lon": -0.13423
+        },
+        {
+          "id": "490002124ZZ",
+          "name": "Stephen Street",
+          "lat": 51.51807,
+          "lon": -0.13158
+        },
+        {
+          "id": "490000235YB",
+          "name": "Tottenham Court Road Station",
+          "lat": 51.51609,
+          "lon": -0.13407
+        },
+        {
+          "id": "490014214HE",
+          "name": "Wardour Street",
+          "lat": 51.51593,
+          "lon": -0.13542
+        },
+        {
+          "id": "490010689KB",
+          "name": "Oxford Circus Station  / Great Titchfiel",
+          "lat": 51.51547,
+          "lon": -0.13992
+        }
+      ]
+    },
+    {
+      "stopPoint": [
+        {
+          "id": "490010689OJ",
+          "name": "Oxford Circus Station  / Great Titchfiel",
+          "lat": 51.51567,
+          "lon": -0.13905
+        },
+        {
+          "id": "490000235V",
+          "name": "Tottenham Court Road Station",
+          "lat": 51.51638,
+          "lon": -0.13195
+        },
+        {
+          "id": "490000235C",
+          "name": "Tottenham Court Road Station",
+          "lat": 51.51769,
+          "lon": -0.13155
+        },
+        {
+          "id": "490000089A",
+          "name": "Goodge Street Station",
+          "lat": 51.52113,
+          "lon": -0.13505
+        },
+        {
+          "id": "490000252X",
+          "name": "Warren Street Station",
+          "lat": 51.52411,
+          "lon": -0.13765
+        },
+        {
+          "id": "490000078Q",
+          "name": "Euston Square Station",
+          "lat": 51.5256,
+          "lon": -0.13685
+        },
+        {
+          "id": "490000077D",
+          "name": "Euston Station",
+          "lat": 51.52772,
+          "lon": -0.13231
+        },
+        {
+          "id": "490015700C",
+          "name": "British Library",
+          "lat": 51.52903,
+          "lon": -0.12661
+        },
+        {
+          "id": "490000129E",
+          "name": "King's Cross Station",
+          "lat": 51.5305,
+          "lon": -0.12307
+        },
+        {
+          "id": "490001172K",
+          "name": "King's Cross Road",
+          "lat": 51.53111,
+          "lon": -0.11856
+        },
+        {
+          "id": "490005904E",
+          "name": "Penton Rise",
+          "lat": 51.53131,
+          "lon": -0.11577
+        },
+        {
+          "id": "490010928E",
+          "name": "Penton Street",
+          "lat": 51.53164,
+          "lon": -0.11175
+        },
+        {
+          "id": "490003650T",
+          "name": "Baron Street / Chapel Market",
+          "lat": 51.53228,
+          "lon": -0.10929
+        },
+        {
+          "id": "490014603U",
+          "name": "White Lion Street",
+          "lat": 51.53285,
+          "lon": -0.10717
+        },
+        {
+          "id": "490000007X",
+          "name": "Angel Station",
+          "lat": 51.53396,
+          "lon": -0.10558
+        },
+        {
+          "id": "490008515C",
+          "name": "Islington Green",
+          "lat": 51.53621,
+          "lon": -0.10243
+        },
+        {
+          "id": "490010709N",
+          "name": "Packington Street",
+          "lat": 51.53761,
+          "lon": -0.10031
+        },
+        {
+          "id": "490005816N2",
+          "name": "Cross Street",
+          "lat": 51.53831,
+          "lon": -0.09948
+        },
+        {
+          "id": "490001103N1",
+          "name": "Essex Road Station",
+          "lat": 51.54005,
+          "lon": -0.09694
+        },
+        {
+          "id": "490010326EE",
+          "name": "Northchurch Road",
+          "lat": 51.54247,
+          "lon": -0.09227
+        },
+        {
+          "id": "490010515N",
+          "name": "Ockendon Road",
+          "lat": 51.54454,
+          "lon": -0.08931
+        },
+        {
+          "id": "490003569N1",
+          "name": "Newington Green Road / Balls Pond Road",
+          "lat": 51.54704,
+          "lon": -0.08691
+        },
+        {
+          "id": "490003915N",
+          "name": "Beresford Road",
+          "lat": 51.54965,
+          "lon": -0.08716
+        },
+        {
+          "id": "490015396NK",
+          "name": "Newington Green",
+          "lat": 51.55169,
+          "lon": -0.08572
+        },
+        {
+          "id": "490005432S1",
+          "name": "Clissold Crescent",
+          "lat": 51.5565,
+          "lon": -0.08409
+        },
+        {
+          "id": "490003591N",
+          "name": "Barbauld Road",
+          "lat": 51.55836,
+          "lon": -0.08247
+        },
+        {
+          "id": "490003003N",
+          "name": "Stoke Newington Town Hall",
+          "lat": 51.56062,
+          "lon": -0.0835
+        },
+        {
+          "id": "490004202E",
+          "name": "Abney Park",
+          "lat": 51.56226,
+          "lon": -0.07828
+        },
+        {
+          "id": "490014699W",
+          "name": "William Patten School",
+          "lat": 51.56208,
+          "lon": -0.07458
+        },
+        {
+          "id": "490005312N",
+          "name": "Stoke Newington High St / Garnham Street",
+          "lat": 51.56233,
+          "lon": -0.07369
+        },
+        {
+          "id": "490010427D",
+          "name": "Northwold Road / Stoke Newington Common",
+          "lat": 51.56297,
+          "lon": -0.07187
+        },
+        {
+          "id": "490012837J",
+          "name": "Stoke Newington Common",
+          "lat": 51.56205,
+          "lon": -0.06855
+        }
+      ]
+    }
+  ],
+  "orderedLineRoutes": [
+    {
+      "name": "Oxford Circus Station  / Great Titchfiel &harr;  Stoke Newington Common",
+      "naptanIds": [
+        "490010689OJ",
+        "490000235V",
+        "490000235C",
+        "490000089A",
+        "490000252X",
+        "490000078Q",
+        "490000077D",
+        "490015700C",
+        "490000129E",
+        "490001172K",
+        "490005904E",
+        "490010928E",
+        "490003650T",
+        "490014603U",
+        "490000007X",
+        "490008515C",
+        "490010709N",
+        "490005816N2",
+        "490001103N1",
+        "490010326EE",
+        "490010515N",
+        "490003569N1",
+        "490003915N",
+        "490015396NK",
+        "490005432S1",
+        "490003591N",
+        "490003003N",
+        "490004202E",
+        "490014699W",
+        "490005312N",
+        "490010427D",
+        "490012837J"
+      ]
+    },
+    {
+      "name": "Stoke Newington Common &harr;  Oxford Circus Station  / Great Titchfiel",
+      "naptanIds": [
+        "490012837K",
+        "490004452U",
+        "490014699V",
+        "490004202W",
+        "490012840W2",
+        "490004808S",
+        "490005432S2",
+        "490019676NB",
+        "490015396S",
+        "490003915S",
+        "490003569S2",
+        "490009688S",
+        "490010326S",
+        "490001103S1",
+        "490005816E",
+        "490010709S",
+        "490008515D",
+        "490000007F",
+        "490000007R",
+        "490010928W",
+        "490005904W",
+        "490001172X",
+        "490000129R",
+        "490004722A",
+        "490009498W",
+        "490000077H",
+        "490000078P",
+        "4900020147W",
+        "490002121ZT",
+        "490005084Z",
+        "490002124ZZ",
+        "490000235YB",
+        "490014214HE",
+        "490010689KB"
+      ]
+    }
+  ]
+}
