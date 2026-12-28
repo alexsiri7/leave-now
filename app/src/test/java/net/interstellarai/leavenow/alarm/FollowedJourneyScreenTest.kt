@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.alarm
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.lifecycle.Lifecycle
@@ -233,9 +234,10 @@ class FollowedJourneyScreenTest {
         val alarm = AlarmViewModel(alarms, { emptySet() }, {})
         val steps = tripByBus(now).steps
         alarm.start(journeyLeavingIn(0.minutes, now).withGoal().copy(steps = steps))
-        fun page() = shown {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
-                FollowedJourneyScreen(alarms.current.value as FollowedJourney, alarm, emptyTripMap())
+        fun page(): Map<String, SemanticsNode> {
+            val journey = alarms.current.value as FollowedJourney
+            return shown {
+                CompositionLocalProvider(LocalInspectionMode provides true) { FollowedJourneyScreen(journey, alarm, emptyTripMap()) }
             }
         }
         assertTrue(app.getString(R.string.trip_start) !in page())

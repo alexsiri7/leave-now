@@ -48,9 +48,10 @@ class TripScreenTest {
     }
     private val alarm by lazy { AlarmViewModel(alarms, { emptySet() }, {}) }
 
-    private fun page(): List<SemanticsNode> = shown.nodes {
-        CompositionLocalProvider(LocalInspectionMode provides true) {
-            TripScreen(alarms.current.value as ActiveTrip, alarm, emptyTripMap(), fix = null)
+    private fun page(): List<SemanticsNode> {
+        val trip = alarms.current.value as ActiveTrip
+        return shown.nodes {
+            CompositionLocalProvider(LocalInspectionMode provides true) { TripScreen(trip, alarm, emptyTripMap(), fix = null) }
         }
     }
 

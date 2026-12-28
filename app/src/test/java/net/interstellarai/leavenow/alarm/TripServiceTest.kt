@@ -16,6 +16,7 @@ import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.storage.testCipher
+import net.interstellarai.leavenow.tfl.respondJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,6 +29,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
@@ -37,7 +39,15 @@ class TripApplication : LeaveNowApplication() {
 
     public override fun alarmCipher() = cipher
     override fun positions() = fixes
-    override fun httpEngine() = MockEngine { respondError(HttpStatusCode.ServiceUnavailable) }
+    /** By part of the path. Everything else is not available. */
+    var answers = emptyMap<String, String>()
+    val requests = CopyOnWriteArrayList<String>()
+
+    override fun httpEngine() = MockEngine { request ->
+        val url = request.url.toString().also(requests::add)
+        answers.entries.find { (path, _) -> path in url }?.let { respondJson(it.value) }
+            ?: respondError(HttpStatusCode.ServiceUnavailable)
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -121,6 +131,24 @@ class TripServiceTest {
         assertNull(app.tripPosition.value)
         assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE, service.get().foregroundServiceType)
         service.destroy()
+    }
+
+    @Test
+    fun `the next ride is looked up by its stop, and no request holds the position`() {
+        allowLocation()
+        val now = Clock.System.now()
+        app.answers = mapOf(
+            "Line/73/Route" to """{"orderedLineRoutes": [{"name": "73", "naptanIds": ["490000001A", "490000002V"]}],
+                "stopPointSequences": [{"stopPoint": [{"id": "490000001A", "name": "Angel"}, {"id": "490000002V", "name": "Victoria"}]}]}""",
+            "StopPoint/490000001A" to """[{"lineName": "73", "lineId": "73", "vehicleId": "LTZ1505", "expectedArrival": "${now + 9.minutes}"}]""",
+        )
+        store(tripByBus(now))
+        app.fixes.tryEmit(Fix(metresAlong(0), now))
+        val service = service()
+        waitUntil { (app.alarms.current.value as ActiveTrip?)?.live?.vehicleId == "LTZ1505" }
+        service.destroy()
+
+        assertTrue("${app.requests}", app.requests.none { "51.5" in it || "-0.1" in it })
     }
 
     @Test
