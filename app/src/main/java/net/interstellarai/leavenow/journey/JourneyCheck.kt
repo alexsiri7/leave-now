@@ -233,5 +233,6 @@ private class JourneyCheck(
         option.leaveAt,
         planned.option.planned(),
         live,
+        planned.option.steps(),
     )
 }

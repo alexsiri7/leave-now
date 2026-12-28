@@ -64,5 +64,6 @@ data class Found(
         val leaveAt: Instant,
         val planned: FollowedJourney.Planned,
         val tracked: AlarmSession?,
+        val steps: List<FollowedJourney.Step> = emptyList(),
     )
 }

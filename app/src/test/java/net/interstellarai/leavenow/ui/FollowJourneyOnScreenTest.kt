@@ -144,6 +144,8 @@ class FollowJourneyOnScreenTest {
         assertEquals(listOf("14"), followed.rides.map { it.name })
         val texts = shown { FollowedJourneyScreen(followed, alarm) }.keys
         assertTrue("$texts", texts.containsAll(listOf(timeToLeave, "14", "Work")))
+        assertTrue("$texts", texts.any { it.startsWith("Off at ") } && texts.any { it.startsWith("Walk to ") })
+        assertTrue("$texts", texts.any { it.startsWith("Alarm at ") })
     }
 
     private fun startFrom(place: Place) {

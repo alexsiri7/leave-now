@@ -41,12 +41,18 @@ Lines SHALL be shown as badges in TfL's colour for that line or mode, darkened o
 
 ### Requirement: The alarm fills the screen
 
-While an alarm is active, opening the app SHALL show a full-screen countdown to the time to leave, the departure and the walk. From the time to leave, it SHALL say to leave now and look clearly different from the countdown. The user SHALL be able to go to the rest of the app and back without ending the alarm. A followed journey SHALL be shown in the same way, with its destination and arrival; while its time to leave is more than an hour away, it shows the clock time instead of a countdown.
+While an alarm is active, opening the app SHALL show a full-screen countdown to the time to leave, the departure and the walk. From the time to leave, it SHALL say to leave now and look clearly different from the countdown. The user SHALL be able to go to the rest of the app and back without ending the alarm. A followed journey SHALL be shown in the same way, with its destination and arrival; while its time to leave is more than an hour away, it shows the clock time instead of a countdown. It SHALL also show when its alarm sounds, or did, and every step of the trip: each walk and ride with the clock time it starts, how long it takes, the line, and where to get on and off.
 
 #### Scenario: Time to leave
 - GIVEN an active alarm shown on the screen
 - WHEN the time to leave is reached
 - THEN the screen changes to say to leave now, with one button that stops the alarm
+
+#### Scenario: Knowing the trip
+- GIVEN a followed journey that leaves at 08:30 by the Weaver line and then the Victoria line, with its alarm at 08:27
+- WHEN the user opens the app at 08:20
+- THEN the screen shows 08:27 as the time of the alarm
+- AND the walk to the station, when each train leaves, where to change and the arrival
 
 #### Scenario: A journey later today
 - GIVEN a followed journey whose time to leave is 18:24

@@ -147,6 +147,10 @@
     <string name="journey_today">today</string>
     <string name="journey_tomorrow">tomorrow</string>
     <string name="journey_tell_me">Tell me when to leave</string>
+    <string name="journey_step_walk_to">Walk to %s</string>
+    <string name="journey_step_off">Off at %s</string>
+    <string name="journey_step_from">From %s</string>
+    <string name="journey_alarm_went_off">Alarm went off at %s</string>
     <string name="journey_alarm_before_leaving">%d min before leaving</string>
     <string name="journey_alarm_at_leaving">When it is time to leave</string>
     <string name="journey_less_time_to_get_out">Less time to get out</string>
