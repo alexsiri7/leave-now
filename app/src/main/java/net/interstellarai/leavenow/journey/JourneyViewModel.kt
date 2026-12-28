@@ -111,7 +111,7 @@ class JourneyViewModel(
     fun open(received: ReceivedPlace) = when (received) {
         is ReceivedPlace.Text -> {
             show(GetTo(query = received.text))
-            search(goIfCertain = true)
+            search(goIfCertain = !received.isCut)
         }
         is ReceivedPlace.Position -> {
             val (name, coordinates) = received

@@ -7,8 +7,8 @@ import java.net.URLDecoder
 
 /** A place from another app, which can hold anything. Do not log it. */
 sealed interface ReceivedPlace {
-    /** To search for. */
-    data class Text(val text: String) : ReceivedPlace
+    /** To search for. When it [isCut], what is missing could name another place. */
+    data class Text(val text: String, val isCut: Boolean = false) : ReceivedPlace
 
     data class Position(val name: String, val coordinates: Coordinates) : ReceivedPlace
 }
@@ -24,13 +24,14 @@ internal fun Intent.receivedPlace(): ReceivedPlace? = when (action) {
 private const val MAX_RECEIVED_LENGTH = 200
 
 /** Null when nothing is left. */
-internal fun receivedText(text: String): ReceivedPlace.Text? =
-    text.toOneLine().ifEmpty { null }?.let(ReceivedPlace::Text)
-
-private fun String.toOneLine() = trim().take(MAX_RECEIVED_LENGTH).lines()
-    .map { line -> line.replace(unprintable, " ").trim(' ', ',') }
-    .filter(String::isNotEmpty)
-    .joinToString()
+internal fun receivedText(text: String): ReceivedPlace.Text? {
+    val trimmed = text.trim()
+    val oneLine = trimmed.take(MAX_RECEIVED_LENGTH).lines()
+        .map { line -> line.replace(unprintable, " ").trim(' ', ',') }
+        .filter(String::isNotEmpty)
+        .joinToString()
+    return if (oneLine.isEmpty()) null else ReceivedPlace.Text(oneLine, isCut = trimmed.length > MAX_RECEIVED_LENGTH)
+}
 
 private val unprintable = Regex("[\\p{Cc}\\p{Cs}\\p{Z}]+")
 
@@ -40,13 +41,12 @@ internal fun receivedLocation(uri: String): ReceivedPlace? {
     val path = uri.drop("geo:".length).substringBefore('?')
     val query = uri.substringAfter('?', "").split('&').find { it.startsWith("q=") }?.drop(2)?.decoded().orEmpty()
     val pin = positionWithLabel.matchEntire(query.trim())
-    val label = receivedText(if (pin == null) query else pin.groupValues[3])?.text
+    val label = receivedText(if (pin == null) query else pin.groupValues[3])
     val position = pin?.let { position(it.groupValues[1], it.groupValues[2]) }
         ?: path.substringBefore(';').split(',').takeIf { it.size >= 2 }?.let { (lat, lon) -> position(lat, lon) }
     return when {
-        position != null -> ReceivedPlace.Position(label ?: position.toQuery().replace(",", ", "), position)
-        label != null -> ReceivedPlace.Text(label)
-        else -> null
+        position != null -> ReceivedPlace.Position(label?.text ?: position.toQuery().replace(",", ", "), position)
+        else -> label
     }
 }
 

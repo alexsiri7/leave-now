@@ -854,6 +854,44 @@ class JourneyViewModelTest {
     }
 
     @Test
+    fun `an address from another app is only listed when a second postcode in the text was cut off`() = runTest(main) {
+        answerWithHouse()
+        val found = answer
+        answer = { url ->
+            if (url.segments.any { it.startsWith("$house ") }) respondJson(fixture("address-house")) else found(url)
+        }
+        val journey = viewModel()
+        journey.open(receivedText("$house ${"or ".repeat(60)} 1000 Dockside Road, London E16 2QU")!!)
+        runCurrent()
+
+        val listed = journey.search.addresses.results().single()
+        assertEquals("70 WHITEHALL" to true, listed.name to listed.isAtPostcode)
+        assertNull(journey.status)
+        assertEquals(0, locationReadings)
+    }
+
+    @Test
+    fun `several matches at the postcode of an address from another app are only listed`() = runTest(main) {
+        answerWithHouse()
+        val found = answer
+        fun option(name: String) =
+            """{"matchQuality":1000,"place":{"commonName":"$name","lat":51.50365,"lon":-0.12664}}"""
+        val options = """{"fromLocationDisambiguation":{"disambiguationOptions":[
+            ${option("Westminster, 70 WHITEHALL")},${option("Westminster, 70A WHITEHALL")}]}}"""
+        answer = { url ->
+            if (house in url.segments) respond(options, HttpStatusCode.MultipleChoices) else found(url)
+        }
+        val journey = viewModel()
+        journey.open(ReceivedPlace.Text(house))
+        runCurrent()
+
+        val listed = journey.search.addresses.results()
+        assertEquals(listOf("70 WHITEHALL" to true, "70A WHITEHALL" to true), listed.map { it.name to it.isAtPostcode })
+        assertNull(journey.status)
+        assertEquals(0, locationReadings)
+    }
+
+    @Test
     fun `an address that the user types is listed and not planned to, even when its postcode confirms it`() =
         runTest(main) {
             answerWithHouse()

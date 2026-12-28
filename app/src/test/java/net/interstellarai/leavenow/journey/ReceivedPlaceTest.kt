@@ -59,7 +59,9 @@ class ReceivedPlaceTest {
     @Test
     fun `text and labels have a limit, which leaves no half of a character`() {
         val name = "x".repeat(199)
-        assertEquals(Text(name), receivedText("$name\ud83d\ude00" + "y".repeat(5000)))
+        assertEquals(Text(name, isCut = true), receivedText("$name\ud83d\ude00" + "y".repeat(5000)))
+        assertEquals(Text(name + "x"), receivedText("${name}x\n"))
+        assertReceived("geo:0,0?q=${name}xy" to Text(name + "x", isCut = true))
         assertReceived("geo:0,0?q=51.5,-0.1($name${"x".repeat(5000)})" to Position(name + "x", pin))
     }
 }
