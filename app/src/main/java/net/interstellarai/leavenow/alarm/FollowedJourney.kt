@@ -349,9 +349,8 @@ data class FollowedJourney(
         val unconfirmed = change?.holdingFor(this)
         val latest = when (kind) {
             null -> unconfirmed
-            Change.Kind.TakeOther -> Change(kind, cause, before.leaveAt)
             Change.Kind.ArriveLate -> Change(kind, cause, before.leaveAt, after = earlierToo(before.leaveAt, unconfirmed))
-            Change.Kind.LeaveEarlier, Change.Kind.NoWay -> Change(kind, cause, before.leaveAt, after = unconfirmed)
+            else -> Change(kind, cause, before.leaveAt, after = unconfirmed)
         }
         return copy(told = known, change = latest)
     }

@@ -63,8 +63,8 @@ private fun ChangedPlan(journey: FollowedJourney, change: Change, now: Instant, 
         modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = 20.dp),
         Arrangement.spacedBy(12.dp),
     ) {
-        val shown = if (journey.noWay) listOf(change) else change.unconfirmed.asReversed()
-        shown.map { it.cause.text(resources) }.distinct().forEach { WarningLabel(it, color = color) }
+        val causes = if (journey.noWay) listOf(change.cause) else change.causes
+        causes.map { it.text(resources) }.distinct().forEach { WarningLabel(it, color = color) }
         Text(journey.whatToTake(change, resources), style = MaterialTheme.typography.displaySmall)
         if (journey.noWay) {
             Text(stringResource(R.string.journey_still_checking))

@@ -166,7 +166,10 @@ class ChangedPlanScreenTest {
     fun `other lines that the user has not confirmed stay through later changes and once those are undone`() {
         val alerted = movedToBus.copy(change = movedToBus.change!!.copy(isTold = true))
         val late = byBus(arrivesAt = tube.arrivesAt + 14.minutes)
-        val changes = listOf(alerted.leavingEarlier(), alerted.found(late), alerted.leavingEarlier().found(late))
+        val both = byBus(leaveAt = movedToBus.leaveAt - 5.minutes, arrivesAt = tube.arrivesAt + 14.minutes)
+        val changes = listOf(
+            alerted.leavingEarlier(), alerted.found(late), alerted.leavingEarlier().found(late), alerted.found(both),
+        )
         for (changed in changes) {
             follow(changed)
             val texts = show(current)
@@ -211,6 +214,43 @@ class ChangedPlanScreenTest {
         )) {
             assertShows(show(changed), "Leave at ${clock(changed.leaveAt)}, not at ${clock(old)}")
         }
+    }
+
+    @Test
+    fun `after another move the old time is still the latest that the user knew, without the causes of earlier lines`() {
+        val lateArrival = tube.arrivesAt + 14.minutes
+        val by14 = byBus(leaveAt = tube.leaveAt - 14.minutes).copy(rides = listOf(Ride("14", TransportMode.BUS, "14")))
+        val by14Late = by14.copy(planned = by14.planned.copy(arrivesAt = lateArrival))
+        val late = Cause(Cause.Kind.Late, "73")
+        val closed = Cause(Cause.Kind.Stopped, "73", "Closed")
+        for (moved in listOf(
+            movedToBus.found(by14, closed),
+            movedToBus.leavingEarlier().found(by14, closed),
+            movedToBus.found(null).found(by14, closed),
+            movedToBus.found(byBus(arrivesAt = lateArrival), late).found(by14Late, closed),
+            movedToBus.found(by14, closed).found(by14Late, Cause(Cause.Kind.Late, "14")),
+        )) {
+            val texts = show(moved)
+            assertShows(texts, "73: Closed", "Take the 14 instead")
+            assertShows(texts, "Leave at ${clock(by14.leaveAt)}, not at ${clock(tube.leaveAt)}")
+            for (gone in listOf(suspended, late, Cause(Cause.Kind.Moved, "73"))) {
+                assertNull(texts[gone.text(app.resources)])
+            }
+        }
+    }
+
+    @Test
+    fun `a late arrival that is undone is gone, also from under an earlier time that still holds`() {
+        val known = movedToBus.copy(change = null)
+        val (leaveAt, lateArrival) = known.leaveAt - 5.minutes to tube.arrivesAt + 14.minutes
+        val late = Cause(Cause.Kind.Late, "73")
+        val both = known.found(byBus(arrivesAt = lateArrival), late)
+            .found(byBus(leaveAt, lateArrival), Cause(Cause.Kind.Moved, "73"))
+        assertShows(show(both), late.text(app.resources), "73 leaves earlier")
+
+        val texts = show(both.found(byBus(leaveAt)))
+        assertShows(texts, "73 leaves earlier")
+        assertNull(texts[late.text(app.resources)])
     }
 
     @Test

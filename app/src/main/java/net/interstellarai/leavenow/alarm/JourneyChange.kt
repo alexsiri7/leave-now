@@ -18,6 +18,17 @@ data class Change(
     /** What the user has yet to confirm, the latest first. */
     internal val unconfirmed: List<Change> get() = generateSequence(this) { it.after }.toList()
 
+    /**
+     * Why the plan is what it is, the oldest first. What came before the last move is about lines that are no longer
+     * taken, so of that only the times to leave still matter.
+     */
+    internal val causes: List<Cause>
+        get() {
+            val lastMove = unconfirmed.indexOfFirst { it.kind == Kind.TakeOther }
+            val current = if (lastMove < 0) unconfirmed else unconfirmed.take(lastMove + 1)
+            return current.asReversed().map { it.cause }
+        }
+
     /** Whether the user has yet to confirm other lines, whatever has changed since. */
     internal val isToOtherLines get() = unconfirmed.any { it.kind == Kind.TakeOther }
 
