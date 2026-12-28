@@ -42,5 +42,7 @@ class SettingsScreenTest {
         for (use in listOf("walk to a stop", "a journey from or to where you are", "again while you follow such a journey")) {
             assertTrue("$use in $sentence", use in sentence)
         }
+        val trip = texts.flatMap { it.split(". ") }.single { "during a trip" in it }
+        assertTrue(trip, "with the screen off" in trip && "until the trip ends" in trip)
     }
 }

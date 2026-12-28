@@ -2,6 +2,7 @@ package net.interstellarai.leavenow.alarm
 
 import android.util.Log
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,6 +13,7 @@ import net.interstellarai.leavenow.storage.EncryptedFile
 import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.tfl.Departure
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
@@ -21,6 +23,7 @@ import kotlin.time.Instant
 class Alarms(
     private val sessions: EncryptedFile<AlarmSession>,
     private val journeys: EncryptedFile<FollowedJourney>,
+    private val trips: EncryptedFile<ActiveTrip>,
     /** Replaces the time at which Android wakes the app; null for none. Returns false if Android refuses. */
     private val setSystemAlarm: (Instant?) -> Boolean,
     private val now: () -> Instant = Clock.System::now,
@@ -42,10 +45,13 @@ class Alarms(
     /** Whether there is an alarm, including one that [restore] has not read yet. */
     val isSet: StateFlow<Boolean> = mutableIsSet.asStateFlow()
 
-    val isStored: Boolean get() = sessions.exists() || journeys.exists()
+    val isStored: Boolean get() = sessions.exists() || journeys.exists() || trips.exists()
 
     /** Whether the alarm is for a followed journey, including one that [restore] has not read yet. */
     val followsJourney: Boolean get() = journeys.exists()
+
+    /** Whether it is a trip, including one that [restore] has not read yet. */
+    val followsTrip: Boolean get() = trips.exists()
 
     /**
      * Takes up the alarm of an earlier process, once in each process. If it is already over, it is cleared and
@@ -55,8 +61,8 @@ class Alarms(
      */
     suspend fun restore(): Alarm? = changing {
         if (restored) return@changing null
-        // Both are there if the process died while one replaced the other.
-        val stored = listOfNotNull(sessions.read(), journeys.read()).maxByOrNull { it.startedAt }
+        // More than one is there if the process died while one replaced the other.
+        val stored = listOfNotNull(sessions.read(), journeys.read(), trips.read()).maxByOrNull { it.startedAt }
         restored = true
         when {
             stored == null -> null
@@ -64,6 +70,20 @@ class Alarms(
             else -> {
                 update(stored.tick(now()))
                 null
+            }
+        }
+    }
+
+    /** As [restore], again and again until it can be read. */
+    suspend fun restoreWhenReadable(): Alarm? {
+        var failed = false
+        while (true) {
+            try {
+                return restore()
+            } catch (e: StorageException) {
+                if (!failed) Log.w("Alarms", "What is stored cannot be read yet", e)
+                failed = true
+                delay(1.seconds)
             }
         }
     }
@@ -110,14 +130,25 @@ class Alarms(
         journey?.takeIf { it.startedAt == startedAt }?.let { update(change(it)) }
     }
 
+    /** Does nothing unless [startedAt] is still that of the trip. Ends the trip if the [change] does. */
+    suspend fun changeTrip(startedAt: Instant, change: (ActiveTrip) -> ActiveTrip) = changing {
+        val trip = (current.value as? ActiveTrip)?.takeIf { it.startedAt == startedAt } ?: return@changing
+        val changed = change(trip)
+        when {
+            changed.isOver(now()) -> clear()
+            changed == trip -> {}
+            else -> update(changed)
+        }
+    }
+
     /** Of the followed journey, until its alarm sounds. */
     suspend fun changeTimeToGetOut(byMinutes: Int) = changing {
         journey?.let { update(it.changeTimeToGetOut(byMinutes, now())) }
     }
 
-    /** Stops the sound of a followed journey, which goes on until the time to leave. */
+    /** Stops the sound of a followed journey, which goes on. */
     suspend fun silence() = changing {
-        journey?.let { journey -> journey.silenced(now())?.let { update(it) } ?: clear() }
+        journey?.let { update(it.silenced()) }
     }
 
     /** As [silence], when nobody has done so for long enough. */
@@ -148,6 +179,7 @@ class Alarms(
     private suspend fun clear() {
         sessions.delete()
         journeys.delete()
+        trips.delete()
         publish(null)
     }
 
@@ -156,10 +188,17 @@ class Alarms(
         is AlarmSession -> {
             sessions.write(alarm)
             journeys.delete()
+            trips.delete()
         }
         is FollowedJourney -> {
             journeys.write(alarm)
             sessions.delete()
+            trips.delete()
+        }
+        is ActiveTrip -> {
+            trips.write(alarm)
+            sessions.delete()
+            journeys.delete()
         }
     }
 

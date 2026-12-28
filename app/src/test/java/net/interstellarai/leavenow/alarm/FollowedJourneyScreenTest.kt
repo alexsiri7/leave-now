@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.alarm
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.lifecycle.Lifecycle
@@ -59,7 +60,7 @@ class FollowedJourneyScreenTest {
 
     @Test
     fun `the button stops the sound and keeps the journey, and then stops following it`() {
-        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
+        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), tripStore(folder.root), { true }, { now })
         val alarm = AlarmViewModel(alarms, { emptySet() }, {})
         fun press(button: String) {
             val journey = alarms.current.value as FollowedJourney
@@ -173,7 +174,7 @@ class FollowedJourneyScreenTest {
             requestsInLastMinute = { 0 },
             readLocation = { LocationResult.Unavailable.also { located++ } },
         )
-        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
+        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), tripStore(folder.root), { true }, { now })
         val alarm = AlarmViewModel(alarms, { emptySet() }, {})
         val path = LegPath(listOf(Coordinates(51.5, -0.1), Coordinates(51.51, -0.1)), isTfls = true)
         val journey = journeyLeavingIn(6.minutes, now).let {
@@ -224,6 +225,29 @@ class FollowedJourneyScreenTest {
             assertShows(texts, app.getString(R.string.alarm_leave_now), "Work")
             assertOneButton(button, texts)
         }
+    }
+
+    /** "From being told to leave" of `on-the-way`. */
+    @Test
+    fun `from the time to leave, once silent, the button goes on with the same way as a trip`() {
+        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), tripStore(folder.root), { true }, { now })
+        val alarm = AlarmViewModel(alarms, { emptySet() }, {})
+        val steps = tripByBus(now).steps
+        alarm.start(journeyLeavingIn(0.minutes, now).withGoal().copy(steps = steps))
+        fun page(): Map<String, SemanticsNode> {
+            val journey = alarms.current.value as FollowedJourney
+            return shown {
+                CompositionLocalProvider(LocalInspectionMode provides true) { FollowedJourneyScreen(journey, alarm, emptyTripMap()) }
+            }
+        }
+        assertTrue(app.getString(R.string.trip_start) !in page())
+
+        page().getValue(stop).press()
+        assertTrue(done !in page())
+        page().getValue(app.getString(R.string.trip_start)).press()
+        val trip = alarms.current.value as ActiveTrip
+        assertEquals(steps.map { it.ride?.name }, trip.steps.map { it.ride?.name })
+        assertEquals(0, trip.current)
     }
 
     @Test

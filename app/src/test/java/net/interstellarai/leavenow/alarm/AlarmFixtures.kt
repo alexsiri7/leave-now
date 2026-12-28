@@ -9,6 +9,7 @@ import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.LegPath
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.toLondonTime
 import java.io.File
@@ -50,6 +51,10 @@ fun alarmStore(directory: File, cipher: StorageCipher = testCipher()) =
 fun journeyStore(directory: File, cipher: StorageCipher = testCipher()) =
     EncryptedFile("followed_journey", FollowedJourney.serializer(), { directory }, cipher, Dispatchers.Unconfined)
 
+/** As [alarmStore]. */
+fun tripStore(directory: File, cipher: StorageCipher = testCipher()) =
+    EncryptedFile("trip", ActiveTrip.serializer(), { directory }, cipher, Dispatchers.Unconfined)
+
 /** By the 73 to Work, arriving 30 minutes after it must be left for. */
 fun journeyLeavingIn(leaveIn: Duration, startedAt: Instant = alarmStart, timeToGetOut: Duration = 3.minutes) =
     FollowedJourney(
@@ -78,6 +83,24 @@ fun FollowedJourney.withGoal(timeToGetOut: Duration = 3.minutes, arriveBy: Insta
     ),
     checkedAt = startedAt,
 )
+
+/** On one straight street, east to west. */
+fun metresAlong(metres: Int) = Coordinates(51.53, -0.12 - metres / 69_170.0)
+
+/**
+ * To Work: a walk of 5 minutes, the 73 from Angel to Victoria for 10 minutes from a minute later, and a walk of 4 minutes.
+ * They are 400, 2000 and 400 metres long.
+ */
+fun tripByBus(startedAt: Instant = alarmStart): ActiveTrip {
+    fun path(from: Int, to: Int) = listOf(LegPath(listOf(metresAlong(from), metresAlong(to)), isTfls = true))
+    val ride = FollowedJourney.Ride("73", TransportMode.BUS, "73")
+    val steps = listOf(
+        FollowedJourney.Step(null, startedAt, startedAt + 5.minutes, null, "Angel", path(-400, 0)),
+        FollowedJourney.Step(ride, startedAt + 6.minutes, startedAt + 16.minutes, "Angel", "Victoria", path(0, 2_000), listOf("490000001A"), listOf("490000002V")),
+        FollowedJourney.Step(null, startedAt + 16.minutes, startedAt + 20.minutes, "Victoria", null, path(2_000, 2_400)),
+    )
+    return ActiveTrip(startedAt, "Work", metresAlong(2_400), steps, startsAtUser = true)
+}
 
 /** Finds no bus and no position. */
 fun emptyTripMap() = TripMapViewModel({ emptyList() }, { emptyList() }, { 0 }, { LocationResult.Unavailable })

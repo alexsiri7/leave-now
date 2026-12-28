@@ -25,9 +25,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.alarm.AlarmViewModel.Active
 import net.interstellarai.leavenow.alarm.AlarmViewModel.Problem
 
-/** Why the alarm that was asked for is not set, if it is not. */
+/** Why the alarm or trip that was asked for is not started, if it is not. */
 @Composable
 fun AlarmProblem(viewModel: AlarmViewModel) {
     val problem by viewModel.problem.collectAsState()
@@ -36,9 +37,13 @@ fun AlarmProblem(viewModel: AlarmViewModel) {
         onPauseOrDispose {}
     }
     when (val shown = problem) {
-        is Problem.NotAllowed -> NotAllowed(shown.missing, viewModel::dismissProblem)
-        is Problem.WouldReplace -> WouldReplace(shown.replacesJourney, viewModel::replace, viewModel::dismissProblem)
-        Problem.NotStored -> NotSet(R.string.alarm_not_stored, viewModel::dismissProblem)
+        is Problem.NotAllowed -> NotAllowed(shown.requested is ActiveTrip, shown.missing, viewModel::dismissProblem)
+        is Problem.WouldReplace -> WouldReplace(shown.active, viewModel::replace, viewModel::dismissProblem)
+        is Problem.NotStored -> if (shown.requested is ActiveTrip) {
+            NotSet(R.string.trip_not_stored, viewModel::dismissProblem, title = R.string.trip_not_started)
+        } else {
+            NotSet(R.string.alarm_not_stored, viewModel::dismissProblem)
+        }
         Problem.DepartureGone -> NotSet(R.string.alarm_departure_gone, viewModel::dismissProblem)
         Problem.TimeToLeavePassed -> NotSet(R.string.alarm_time_to_leave_passed, viewModel::dismissProblem)
         null -> Unit
@@ -46,18 +51,22 @@ fun AlarmProblem(viewModel: AlarmViewModel) {
 }
 
 @Composable
-private fun NotSet(@StringRes reason: Int, onDismiss: () -> Unit) {
+private fun NotSet(@StringRes reason: Int, onDismiss: () -> Unit, @StringRes title: Int = R.string.alarm_not_set) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.alarm_not_set)) },
+        title = { Text(stringResource(title)) },
         text = { Text(stringResource(reason)) },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.close)) } },
     )
 }
 
 @Composable
-private fun WouldReplace(replacesJourney: Boolean, onReplace: () -> Unit, onDismiss: () -> Unit) {
-    val isActive = if (replacesJourney) R.string.alarm_replaces_journey else R.string.alarm_replaces_alarm
+private fun WouldReplace(active: Active, onReplace: () -> Unit, onDismiss: () -> Unit) {
+    val isActive = when (active) {
+        Active.Departure -> R.string.alarm_replaces_alarm
+        Active.Journey -> R.string.alarm_replaces_journey
+        Active.Trip -> R.string.alarm_replaces_trip
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.alarm_replace_title)) },
@@ -68,13 +77,15 @@ private fun WouldReplace(replacesJourney: Boolean, onReplace: () -> Unit, onDism
 }
 
 @Composable
-private fun NotAllowed(missing: Set<AlarmPermission>, onDismiss: () -> Unit) {
+private fun NotAllowed(isTrip: Boolean, missing: Set<AlarmPermission>, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.alarm_not_set)) },
+        title = { Text(stringResource(if (isTrip) R.string.trip_not_started else R.string.alarm_not_set)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (AlarmPermission.Notifications in missing) Text(stringResource(R.string.alarm_needs_notifications))
+                if (AlarmPermission.Notifications in missing) {
+                    Text(stringResource(if (isTrip) R.string.trip_needs_notifications else R.string.alarm_needs_notifications))
+                }
                 if (AlarmPermission.ExactAlarms in missing) Text(stringResource(R.string.alarm_needs_exact_alarms))
             }
         },

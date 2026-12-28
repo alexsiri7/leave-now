@@ -42,7 +42,7 @@ class ChangedPlanScreenTest {
 
     private val now = Clock.System.now()
     private val app get() = RuntimeEnvironment.getApplication()
-    private val alarms by lazy { Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now }) }
+    private val alarms by lazy { Alarms(alarmStore(folder.root), journeyStore(folder.root), tripStore(folder.root), { true }, { now }) }
     private val alarm by lazy { AlarmViewModel(alarms, { emptySet() }, {}) }
     private val current get() = alarms.current.value as FollowedJourney
 

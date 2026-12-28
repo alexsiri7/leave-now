@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.alarm
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -477,7 +478,7 @@ internal fun EndButton(
     }
 }
 
-/** The way back to the alarm, above the rest of the app. */
+/** The way back to the alarm or the trip, above the rest of the app. */
 @Composable
 internal fun AlarmBar(alarm: Alarm, mayBeLate: Boolean, onOpen: () -> Unit) {
     val now by currentTime()
@@ -506,6 +507,16 @@ internal fun AlarmBar(alarm: Alarm, mayBeLate: Boolean, onOpen: () -> Unit) {
             },
             end = { Rides(if (alarm.noWay) emptyList() else alarm.ridesNow) },
         )
+        is ActiveTrip -> {
+            val notice = alarm.notice(LocalContext.current, now, mayBeLate)
+            AlarmBar(
+                notice.title,
+                onOpen,
+                details = { Text(notice.text, style = MaterialTheme.typography.bodyMedium) },
+                end = { Rides(listOfNotNull(alarm.step.ride)) },
+                openLabel = R.string.trip_open,
+            )
+        }
     }
 }
 
@@ -515,9 +526,10 @@ private fun AlarmBar(
     onOpen: () -> Unit,
     details: @Composable () -> Unit,
     end: @Composable () -> Unit,
+    @StringRes openLabel: Int = R.string.alarm_open,
 ) = Surface(
     Modifier.fillMaxWidth()
-        .clickable(onClickLabel = stringResource(R.string.alarm_open), role = Role.Button, onClick = onOpen),
+        .clickable(onClickLabel = stringResource(openLabel), role = Role.Button, onClick = onOpen),
     color = MaterialTheme.colorScheme.primary,
 ) {
     SideBySide(

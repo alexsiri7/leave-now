@@ -114,8 +114,9 @@
     <string name="alarm_channel_alarm">Time to leave</string>
     <string name="alarm_not_set">That alarm is not set</string>
     <string name="alarm_replace_title">Replace it?</string>
-    <string name="alarm_replaces_journey">You already follow a journey. Only one journey or alarm can be active.</string>
-    <string name="alarm_replaces_alarm">An alarm is already set. Only one journey or alarm can be active.</string>
+    <string name="alarm_replaces_journey">You already follow a journey. Only one trip, journey or alarm can be active.</string>
+    <string name="alarm_replaces_alarm">An alarm is already set. Only one trip, journey or alarm can be active.</string>
+    <string name="alarm_replaces_trip">You are on a trip. Only one trip, journey or alarm can be active.</string>
     <string name="alarm_replace">Replace</string>
     <string name="alarm_time_to_leave_passed">The time to leave has passed. Plan again.</string>
     <string name="alarm_not_stored">This phone could not store the alarm. Try again.</string>
@@ -126,6 +127,26 @@
     <string name="alarm_allow_notifications">Allow notifications</string>
     <string name="alarm_open_notification_settings">Open notification settings</string>
     <string name="alarm_open_exact_alarm_settings">Open alarm settings</string>
+
+    <string name="trip_start">Start trip</string>
+    <string name="trip_end">End trip</string>
+    <string name="trip_next_step">Next step</string>
+    <string name="trip_step_back">Back a step</string>
+    <string name="trip_current_step">Current step</string>
+    <string name="trip_walk_to">Walk to %1$s, %2$d min</string>
+    <string name="trip_ride_off_at">%1$s, off at %2$s</string>
+    <string name="trip_leaves">Leaves at %s</string>
+    <string name="trip_leaves_from">Leaves %1$s at %2$s</string>
+    <string name="trip_arrival">Expected arrival %s</string>
+    <string name="trip_to_arriving">%1$s, expected arrival %2$s</string>
+    <string name="trip_without_location">Precise location is not allowed, so the trip goes by the expected times.</string>
+    <string name="trip_open">Open the trip</string>
+    <string name="trip_channel">Trip</string>
+    <string name="trip_restoring">Reading your trip…</string>
+    <string name="trip_paused">Your trip is paused. Open the app to go on with it.</string>
+    <string name="trip_not_started">That trip is not started</string>
+    <string name="trip_not_stored">This phone could not store the trip. Try again.</string>
+    <string name="trip_needs_notifications">Notifications are not allowed. During a trip, one shows the current step and lets you end the trip.</string>
 
     <string name="journey_get_to">Get to</string>
     <string name="my_stops">My stops</string>
@@ -305,7 +326,7 @@
     <string name="key_not_stored">Nothing was saved, because this phone could not encrypt the key. Try again, or clear the key to save the rest.</string>
 
     <string name="location_title">Location</string>
-    <string name="location_allowed">Precise location is allowed. It is read only while you use the app, to show where you are on the map, when a distance to a stop is needed, when a journey starts or ends where you are, or when you open the app while you follow a journey from where you were. TfL gets it only for the walk to a stop that is open or has an active alarm, and for a journey from or to where you are, and again while you follow such a journey.</string>
+    <string name="location_allowed">Precise location is allowed. It is read while you use the app, to show where you are on the map, when a distance to a stop is needed, when a journey starts or ends where you are, or when you open the app while you follow a journey from where you were. It is also read during a trip that you started, with the screen off or another app open too, until the trip ends. Where you are on a trip is worked out on this phone and not sent to anyone. TfL gets it only for the walk to a stop that is open or has an active alarm, and for a journey from or to where you are, and again while you follow such a journey.</string>
     <string name="location_missing">Precise location is not allowed. Without it, only stops with an exact walk time can be judged, and a journey cannot start or end where you are.</string>
     <string name="location_allow">Allow location</string>
     <string name="location_open_settings">Open Android settings</string>

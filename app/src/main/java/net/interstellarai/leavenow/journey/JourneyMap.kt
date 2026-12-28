@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.journey
 
 import androidx.compose.ui.graphics.Color
+import net.interstellarai.leavenow.alarm.ActiveTrip
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.map.MapLine
 import net.interstellarai.leavenow.map.MapMarker
@@ -10,6 +11,8 @@ internal fun JourneyOption.mapLines(walkColour: Color): List<MapLine> = steps().
 
 /** As [JourneyOption.mapLines], with the first ride by the line of the live departure. */
 internal fun FollowedJourney.mapLines(walkColour: Color): List<MapLine> = stepsNow().mapLines(walkColour)
+
+internal fun ActiveTrip.mapLines(walkColour: Color): List<MapLine> = steps.mapLines(walkColour)
 
 /** One for each leg whose place is known. [walkColour] is also for a ride by no line that the app knows. */
 private fun List<FollowedJourney.Step>.mapLines(walkColour: Color): List<MapLine> = flatMap { step ->
@@ -33,6 +36,9 @@ internal fun Screen.Results.marks(option: JourneyOption, colour: Color): List<Ma
 
 internal fun FollowedJourney.marks(colour: Color): List<MapMarker> =
     steps.marks(colour, startsAtPosition = goal?.startName == null, endsAtPosition = false)
+
+internal fun ActiveTrip.marks(colour: Color): List<MapMarker> =
+    steps.marks(colour, startsAtPosition = startsAtUser, endsAtPosition = false)
 
 /**
  * Where the user changes, starts and ends, except at their position, which the map shows already. A station's name is

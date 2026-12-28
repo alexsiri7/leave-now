@@ -138,6 +138,15 @@ class FollowJourneyTest {
     }
 
     @Test
+    fun `a trip by a way that leaves soon waits for its departures as planned`() {
+        val trip = byTrain().toTrip("Work", work.toPlace().coordinates, startsAtUser = true, now)
+        assertEquals(listOf(6, 12, 25).map { now + it.minutes }, trip.steps.map { it.startsAt })
+        assertEquals(now + 40.minutes, trip.expectedArrival)
+        assertEquals("to look them up", listOf(emptyList(), listOf("A"), listOf("B")), trip.steps.map { it.fromIds })
+        assertEquals(listOf(emptyList(), listOf("B"), listOf("C")), trip.steps.map { it.toIds })
+    }
+
+    @Test
     fun `its steps lead from the door to the destination, and move with a late first ride`() {
         val followed = byTrain().followed()!!
         val steps = followed.stepsNow()

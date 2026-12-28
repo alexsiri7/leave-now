@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -658,10 +659,23 @@ private fun Results(
                 }
             }
             if (followed != null) {
-                Button(
-                    { toFollow(Clock.System.now())?.let(onStartAlarm) },
-                    Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.journey_tell_me)) }
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    Arrangement.spacedBy(8.dp),
+                    Arrangement.spacedBy(8.dp),
+                ) {
+                    val button = Modifier.weight(1f).heightIn(min = 48.dp)
+                    // Less than usual at the sides, so that both fit beside each other on a small phone.
+                    val padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    Button({ toFollow(Clock.System.now())?.let(onStartAlarm) }, button, contentPadding = padding) {
+                        Text(stringResource(R.string.journey_tell_me))
+                    }
+                    FilledTonalButton(
+                        { selected?.toTrip(screen, destination, Clock.System.now())?.let(onStartAlarm) },
+                        button,
+                        contentPadding = padding,
+                    ) { Text(stringResource(R.string.trip_start)) }
+                }
             }
         }
     }

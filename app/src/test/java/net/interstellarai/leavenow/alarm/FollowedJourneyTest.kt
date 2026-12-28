@@ -37,7 +37,7 @@ class FollowedJourneyTest {
         assertEquals(3, sounding.minutesToLeave(due))
         assertEquals(3, sounding.minutesToLeave(due + 1.seconds))
 
-        val stopped = sounding.silenced(due)!!
+        val stopped = sounding.silenced()
         assertEquals(stopped, stopped.tick(stopped.leaveAt))
         assertEquals(Sound.Unanswered, sounding.unanswered().tick(sounding.leaveAt).sound)
     }
@@ -132,7 +132,7 @@ class FollowedJourneyTest {
     @Test
     fun `once it has sounded, a later time to leave does not make it sound again`() {
         val sounding = checkedJourney(40.minutes, timeToGetOut = 10.minutes).movedTo(8.minutes)
-        val moved = sounding.silenced(alarmStart)!!.movedTo(30.minutes)
+        val moved = sounding.silenced().movedTo(30.minutes)
         assertEquals(Sound.Stopped, moved.tick(moved.leaveAt).sound)
     }
 

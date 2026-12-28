@@ -1,11 +1,17 @@
 package net.interstellarai.leavenow.trip
 
+import net.interstellarai.leavenow.alarm.ActiveTrip
 import net.interstellarai.leavenow.alarm.BusCalls
 import net.interstellarai.leavenow.alarm.BusOnItsWay
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.awaitedBus
+import net.interstellarai.leavenow.alarm.toTrip
 import net.interstellarai.leavenow.journey.JourneyOption
+import net.interstellarai.leavenow.journey.LiveDepartures
+import net.interstellarai.leavenow.journey.steps
+import net.interstellarai.leavenow.journey.toTrip
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.Stop
@@ -43,13 +49,27 @@ internal data class Vibration(val moment: Moment, val name: String) {
 }
 
 /**
- * The user starts [way] at once. [routes] are by line ID, with the position of every stop. For #135 to build.
+ * The user starts [way] at once. [routes] are by line ID, with the position of every stop.
  */
 internal fun startTrip(way: JourneyOption, now: Instant, routes: Map<String, List<LineRoute>> = emptyMap()): TripUnderTest =
-    notBuilt()
+    way.toTrip("Home", way.steps().last().paths.last().points.last(), startsAtUser = true, now).start(now)
+        .underTest(routes)
 
-/** The user goes on with [followed] as a trip. For #135 to build. */
-internal fun startTrip(followed: FollowedJourney, now: Instant): TripUnderTest = notBuilt()
+/** The user goes on with [followed] as a trip. */
+internal fun startTrip(followed: FollowedJourney, now: Instant): TripUnderTest = followed.toTrip()!!.start(now).underTest(routes = emptyMap())
+
+private fun ActiveTrip.underTest(routes: Map<String, List<LineRoute>>) = object : TripUnderTest {
+    private var trip = this@underTest
+    override val steps get() = trip.steps.map { it.ride?.name }
+    override val current get() = trip.current.takeUnless { trip.hasEnded }
+    override val alarmAt get() = trip.soundsAt
+    override val vibrations get() = notBuilt()
+
+    override fun update(now: Instant, position: Coordinates?, departures: List<Departure>) {
+        trip = trip.at(position?.let { Fix(it, now) }, now)
+        trip.nextRide(now)?.let { trip = trip.withDepartures(it, LiveDepartures(departures, routes, now), now) }
+    }
+}
 
 /**
  * The bus that [followed] waits for, or null to show none. [route] has the position of every stop, and [expectedAt]

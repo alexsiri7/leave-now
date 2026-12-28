@@ -7,7 +7,10 @@ import android.util.Log
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import net.interstellarai.leavenow.alarm.ActiveTrip
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.FollowedJourney
@@ -16,6 +19,7 @@ import net.interstellarai.leavenow.journey.JourneyChecker
 import net.interstellarai.leavenow.journey.keepChecking
 import net.interstellarai.leavenow.journey.noteWhereUserIs
 import net.interstellarai.leavenow.location.CurrentLocation
+import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.SettingsStore
 import net.interstellarai.leavenow.settings.keystoreTflKeyCipher
@@ -58,6 +62,7 @@ open class LeaveNowApplication : Application() {
         Alarms(
             EncryptedFile("alarm", AlarmSession.serializer(), directory, cipher),
             EncryptedFile("followed_journey", FollowedJourney.serializer(), directory, cipher),
+            EncryptedFile("trip", ActiveTrip.serializer(), directory, cipher),
             SystemAlarm(this)::set,
             setCheckAlarm = SystemAlarm(this)::setCheck,
         )
@@ -69,11 +74,17 @@ open class LeaveNowApplication : Application() {
     }
 
     /** Keeps the phone awake for an alarm. A foreground service alone does not. */
-    val alarmWakeLock: PowerManager.WakeLock by lazy {
-        getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "leavenow:alarm")
-            .apply { setReferenceCounted(false) }
-    }
+    val alarmWakeLock: PowerManager.WakeLock by lazy { wakeLock("leavenow:alarm") }
+
+    /** As [alarmWakeLock], for a trip. Their services can overlap. */
+    val tripWakeLock: PowerManager.WakeLock by lazy { wakeLock("leavenow:trip") }
+
+    private fun wakeLock(tag: String) = getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, tag)
+        .apply { setReferenceCounted(false) }
+
+    /** The last one that a running trip has read. Kept in memory only. */
+    val tripPosition = MutableStateFlow<Fix?>(null)
 
     suspend fun departuresForAlarm(naptanId: String, mode: TransportMode): List<Departure> {
         requireUnlocked()
@@ -105,6 +116,9 @@ open class LeaveNowApplication : Application() {
     }
 
     open suspend fun readLocation(): LocationResult = currentLocation.read()
+
+    /** Only for a trip. */
+    open fun positions(): Flow<Fix> = currentLocation.updates()
 
     protected open fun alarmCipher(): StorageCipher = keystoreCipher("alarm")
 

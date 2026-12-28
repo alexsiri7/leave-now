@@ -83,6 +83,10 @@ data class FollowedJourney(
          * version of the app stored.
          */
         val paths: List<LegPath> = emptyList(),
+        /** Of the stop [from], the one that live departures accept first. Empty for a walk, and as [paths] can be. */
+        val fromIds: List<String> = emptyList(),
+        /** As [fromIds], of the stop [to]. */
+        val toIds: List<String> = emptyList(),
     )
 
     /** What to ask TfL for. */
@@ -200,12 +204,8 @@ data class FollowedJourney(
 
     fun isTimeToLeave(now: Instant): Boolean = now >= leaveAt
 
-    /** As the user stops the sound. Null from the time to leave, when that ends the journey. */
-    fun silenced(now: Instant): FollowedJourney? = when {
-        isTimeToLeave(now) -> null
-        isSounding -> copy(sound = Sound.Stopped)
-        else -> this
-    }
+    /** As the user stops the sound. */
+    fun silenced(): FollowedJourney = if (isSounding) copy(sound = Sound.Stopped) else this
 
     /** As nobody stops the sound. */
     fun unanswered(): FollowedJourney = if (isSounding) copy(sound = Sound.Unanswered) else this

@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.LeaveNowApplication
-import net.interstellarai.leavenow.storage.StorageException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -31,7 +30,7 @@ private const val ACTION_FOLLOW_NEXT = "net.interstellarai.leavenow.FOLLOW_NEXT"
 /** Longer than TfL predicts ahead. What a journey needs, which can be further away, is decided once it is read. */
 private val AWAKE_FOR = 3.hours
 
-/** Runs while there is an alarm: keeps its departure or journey up to date, shows the countdown, and is all that ever sounds it. */
+/** Runs while there is an alarm for a departure or a journey: keeps its departure or journey up to date, shows the countdown, and is all that ever sounds it. */
 class AlarmService : Service() {
     private val app get() = application as LeaveNowApplication
     private val alarms get() = app.alarms
@@ -62,7 +61,7 @@ class AlarmService : Service() {
                 return START_NOT_STICKY
             }
         }
-        if (intent?.action == ACTION_END) scope.launch { alarms.end() }
+        if (intent?.action == ACTION_END) scope.launch { if (!alarms.followsTrip) alarms.end() }
         if (intent?.action == ACTION_SILENCE) onceRead { silence() }
         if (intent?.action == ACTION_FOLLOW_NEXT) onceRead { followNext() }
         if (intent?.action == ACTION_ALARM_DUE) due.value = true
@@ -109,16 +108,7 @@ class AlarmService : Service() {
             notifications.showMissed(null)
             stopSelf()
         }
-        var failed = false
-        while (true) {
-            try {
-                return alarms.restore().also { soundingUnread.cancel() }
-            } catch (e: StorageException) {
-                if (!failed) Log.w("AlarmService", "The alarm cannot be read yet", e)
-                failed = true
-                delay(1.seconds)
-            }
-        }
+        return alarms.restoreWhenReadable().also { soundingUnread.cancel() }
     }
 
     private suspend fun soundWhenTriggered() = alarms.current
@@ -127,7 +117,8 @@ class AlarmService : Service() {
         .distinctUntilChangedBy { it?.startedAt }
         .collectLatest { sounding ->
             when (sounding) {
-                null -> sound.stop()
+                // A trip has no alarm.
+                null, is ActiveTrip -> sound.stop()
                 is AlarmSession -> {
                     soundUntilTimeout()
                     // First, because ending the alarm also ends this.
@@ -196,6 +187,7 @@ class AlarmService : Service() {
             notifications.showMissed(alarm.countdown(Clock.System.now(), mayBeLate = false).departure(resources))
         is FollowedJourney ->
             if (alarm.sound != FollowedJourney.Sound.Stopped) notifications.showMissed(alarm.destination) else Unit
+        is ActiveTrip -> Unit
     }
 
     /**
@@ -204,7 +196,8 @@ class AlarmService : Service() {
      */
     private suspend fun showCountdown() =
         combine(alarms.current, latestStart, ::Pair).collectLatest { (alarm, startId) ->
-            if (alarm == null) {
+            // A trip has its own service.
+            if (alarm == null || alarm is ActiveTrip) {
                 notifications.hideSounding()
                 stopSelfResult(startId)
                 return@collectLatest

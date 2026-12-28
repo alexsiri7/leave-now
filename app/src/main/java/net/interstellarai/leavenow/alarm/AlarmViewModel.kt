@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.storage.StorageException
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 class AlarmViewModel(
@@ -14,13 +15,16 @@ class AlarmViewModel(
     private val missingPermissions: () -> Set<AlarmPermission>,
     private val startService: () -> Unit,
 ) : ViewModel() {
-    /** Why the alarm that the user asked for is not set. */
+    /** What is active already. */
+    enum class Active { Departure, Journey, Trip }
+
+    /** Why the alarm or trip that the user asked for is not started. */
     sealed interface Problem {
         data class NotAllowed(val requested: Alarm, val missing: Set<AlarmPermission>) : Problem
 
-        /** Until the user agrees to replace what there is, which is a followed journey or an alarm for a departure. */
-        data class WouldReplace(val requested: Alarm, val replacesJourney: Boolean) : Problem
-        data object NotStored : Problem
+        /** Until the user agrees to replace what there is. */
+        data class WouldReplace(val requested: Alarm, val active: Active) : Problem
+        data class NotStored(val requested: Alarm) : Problem
         data object DepartureGone : Problem
         data object TimeToLeavePassed : Problem
     }
@@ -47,13 +51,24 @@ class AlarmViewModel(
         (problem.value as? Problem.WouldReplace)?.let { start(it.requested, mayReplace = true) }
     }
 
+    /** Starts the [trip] of the followed journey in its place. */
+    fun goOn(trip: ActiveTrip) = start(trip, mayReplace = true)
+
+    private val active: Active?
+        get() = when {
+            alarms.followsTrip -> Active.Trip
+            alarms.followsJourney -> Active.Journey
+            alarms.isStored -> Active.Departure
+            else -> null
+        }
+
     private fun start(requested: Alarm, mayReplace: Boolean) {
-        val missing = missingPermissions()
+        val missing = missingPermissions().filterTo(mutableSetOf()) { requested !is ActiveTrip || it != AlarmPermission.ExactAlarms }
         // One alarm for a departure replaces another without asking.
-        val asksFirst = alarms.followsJourney || requested is FollowedJourney && alarms.isStored
+        val replaced = active?.takeUnless { mayReplace || it == Active.Departure && requested is AlarmSession }
         mutableProblem.value = when {
             missing.isNotEmpty() -> Problem.NotAllowed(requested, missing)
-            asksFirst && !mayReplace -> Problem.WouldReplace(requested, alarms.followsJourney)
+            replaced != null -> Problem.WouldReplace(requested, replaced)
             else -> null
         }
         if (mutableProblem.value != null) return
@@ -61,7 +76,7 @@ class AlarmViewModel(
             try {
                 if (alarms.start(requested)) startService() else mutableProblem.value = requested.tooLate
             } catch (_: StorageException) {
-                mutableProblem.value = Problem.NotStored
+                mutableProblem.value = Problem.NotStored(requested)
             }
         }
     }
@@ -69,7 +84,8 @@ class AlarmViewModel(
     private val Alarm.tooLate
         get() = when (this) {
             is AlarmSession -> Problem.DepartureGone
-            is FollowedJourney -> Problem.TimeToLeavePassed
+            // A trip can always start.
+            is FollowedJourney, is ActiveTrip -> Problem.TimeToLeavePassed
         }
 
     /** Call when the user may have changed what is allowed. */
@@ -88,6 +104,16 @@ class AlarmViewModel(
     /** Stops the sound of a followed journey. */
     fun silence() {
         viewModelScope.launch { alarms.silence() }
+    }
+
+    /** Moves the [trip] a step on by hand. */
+    fun nextStep(trip: ActiveTrip) {
+        viewModelScope.launch { alarms.changeTrip(trip.startedAt) { it.next(Clock.System.now()) } }
+    }
+
+    /** Moves the [trip] a step back by hand. */
+    fun stepBack(trip: ActiveTrip) {
+        viewModelScope.launch { alarms.changeTrip(trip.startedAt) { it.back(Clock.System.now()) } }
     }
 
     /** Of the followed [journey], as the user has [seen] it. */

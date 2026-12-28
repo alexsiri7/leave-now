@@ -1,12 +1,6 @@
 package net.interstellarai.leavenow.settings
 
-import android.Manifest
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,21 +24,15 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.R
-import net.interstellarai.leavenow.location.hasPreciseLocation
+import net.interstellarai.leavenow.location.AllowLocation
 import net.interstellarai.leavenow.location.preciseLocationAllowed
-import android.provider.Settings as AndroidSettings
 
 @Composable
 fun SettingsScreen(form: SettingsForm, viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
@@ -146,32 +134,14 @@ private fun Save(refused: Boolean, onSave: () -> Unit) {
 
 @Composable
 private fun LocationAccess() {
-    val context = LocalContext.current
-    val allowed = preciseLocationAllowed()
-    var refused by rememberSaveable { mutableStateOf(false) }
-    val request = rememberLauncherForActivityResult(RequestMultiplePermissions()) {
-        refused = !context.hasPreciseLocation()
-    }
-
     SectionTitle(R.string.location_title)
-    if (allowed) {
+    if (preciseLocationAllowed()) {
         Text(stringResource(R.string.location_allowed))
-        return
+    } else {
+        Text(stringResource(R.string.location_missing))
+        AllowLocation()
     }
-    Text(stringResource(R.string.location_missing))
-    Button({
-        // Android ignores a request for precise location that does not also ask for approximate.
-        request.launch(
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-        )
-    }) { Text(stringResource(R.string.location_allow)) }
-    // Android stops showing the prompt after repeated refusals, leaving its settings as the only way.
-    if (refused) TextButton(context::openAppSettings) { Text(stringResource(R.string.location_open_settings)) }
 }
-
-private fun Context.openAppSettings() = startActivity(
-    Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
-)
 
 @Composable
 private fun SectionTitle(@StringRes text: Int) =
