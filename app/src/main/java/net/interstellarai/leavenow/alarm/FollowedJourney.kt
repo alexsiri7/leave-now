@@ -217,13 +217,10 @@ data class FollowedJourney(
         return copy(moved = Moved(here, now).takeIf { start.straightLineMetresTo(here) > MOVED_METRES })
     }
 
-    /**
-     * As from where the user has [moved] to. A live departure goes with the walk from the old start, and may be out of
-     * reach now. One that has dropped stays, so that a check does not take it again.
-     */
+    /** As from where the user has [moved] to. The rest is as from the old start until it is [checked]. */
     fun fromNewStart(): FollowedJourney {
         val start = moved?.to ?: return this
-        return copy(goal = goal?.copy(start = start), tracked = tracked?.takeIf { it.drop != null }, moved = null)
+        return copy(goal = goal?.copy(start = start), moved = null)
     }
 
     /** Of the way with TfL. Null when there is nothing to check, as from the time to leave. */

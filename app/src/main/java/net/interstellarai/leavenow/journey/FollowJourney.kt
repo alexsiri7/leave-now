@@ -88,7 +88,7 @@ private fun FollowedJourney.Planned.laterBy(delay: Duration, timetabledAt: Insta
 internal fun JourneyOption.followedRides(): List<FollowedJourney.Ride> =
     legs.filterIsInstance<Ride>().map { it.followed() }
 
-private fun Ride.followed() = FollowedJourney.Ride(name, line?.mode, line?.id)
+internal fun Ride.followed() = FollowedJourney.Ride(name, line?.mode, line?.id)
 
 /** From the door to the destination. The first walk is one, however many TfL makes of it. */
 internal fun JourneyOption.steps(): List<FollowedJourney.Step> {

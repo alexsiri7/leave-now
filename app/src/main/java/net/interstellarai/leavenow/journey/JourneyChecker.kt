@@ -33,14 +33,19 @@ internal class JourneyChecker(
     private val now: () -> Instant = Clock.System::now,
 ) {
     /**
-     * Only once TfL has answered everything, because a part of it cannot tell that a way is gone.
+     * From where the user has moved to, if they have. Only once TfL has answered everything, because a part of it cannot
+     * tell that a way is gone.
      *
      * @throws TflException when TfL has not.
      * @throws IOException when the settings could not be read.
      */
-    suspend fun check(followed: FollowedJourney): Found {
+    suspend fun check(journey: FollowedJourney): Found {
+        val followed = journey.fromNewStart()
         val goal = checkNotNull(followed.goal) { "Nothing to check" }
-        val journeys = ways(goal, followed.timeToFindAgain(goal))
+        val time = followed.timeToFindAgain(goal)
+        val planned = ways(goal, time)
+        val timeFromNewStart = if (journey.moved != null) followed.timeToFindRideAgain(planned) else null
+        val journeys = if (timeFromNewStart in listOf(null, time)) planned else ways(goal, timeFromNewStart)
         var answers = Answers(
             settings.first(),
             savedStops(),
@@ -66,6 +71,17 @@ internal class JourneyChecker(
         val arrival = goal.chosen?.takeIf { it.kind == ChosenTime.Kind.ArriveBy }
         val startsAt = checkNotNull(planned) { "Not planned" }.startsAt
         return arrival ?: ChosenTime(ChosenTime.Kind.LeaveAt, startsAt.toLondonTime())
+    }
+
+    /**
+     * To catch the followed ride after the walk that these [ways] from another start begin with. Null when there is no
+     * such time: for an arrival it does not matter, and none of them may be the followed way.
+     */
+    private fun FollowedJourney.timeToFindRideAgain(ways: List<Journey>): ChosenTime? {
+        val departsAt = planned?.ride?.departsAt.takeIf { goal?.chosen?.kind != ChosenTime.Kind.ArriveBy } ?: return null
+        val toRide = ways.filter { it.takenLines == takenLines }
+            .mapNotNull { way -> way.firstRide?.let { it.departsAt - way.startsAt } }
+        return toRide.maxOrNull()?.let { ChosenTime(ChosenTime.Kind.LeaveAt, (departsAt - it).toLondonTime()) }
     }
 
     private fun isAhead(chosen: ChosenTime) = chosen.kind == ChosenTime.Kind.LeaveAt && !chosen.hasPassed(now())
@@ -127,7 +143,7 @@ private suspend fun changeAfter(
     began: Instant,
     now: () -> Instant,
 ): (FollowedJourney) -> FollowedJourney = try {
-    val found = check(journey.fromNewStart());
+    val found = check(journey);
     { it.fromNewStart().checked(found, began, now()) }
 } catch (_: TflException) {
     { it.checkFailed(began) }

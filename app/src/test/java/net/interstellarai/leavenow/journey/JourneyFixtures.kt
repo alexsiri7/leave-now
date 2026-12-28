@@ -48,7 +48,8 @@ fun journeysToLeaveFor(
 ): String {
     val departs = (leaveAt + 5.minutes).toLondonTime()
     val arrives = departs.plusMinutes(25)
-    val start = departs.minusMinutes(7)
+    // TfL walks more slowly.
+    val start = departs.minusMinutes(walkMinutes + 3L)
     fun point(id: String) = """{"commonName": "$id", "naptanId": "$id", "individualStopId": "$id"}"""
     val walk = """{"mode": {"id": "walking"}, "instruction": {"summary": "Walk"}, "distance": ${walkMinutes * 60 * 1.75},
          "departureTime": "$start", "arrivalTime": "$departs",

@@ -428,6 +428,17 @@ class JourneyCheckTest {
     }
 
     @Test
+    fun `a live bus that makes the user late is not taken to be in time because TfL now plans only the next one`() {
+        val bus = way("73", "18:04", "18:40")
+        val followed = follow(bus, "17:30", by1900).checked("17:35", Tfl(bus, live = listOf(live("73", "18:14"))))
+            .refreshed(listOf(live("73", "18:40", vehicle = "18:14")), at("17:40"))
+            .checked("17:41", Tfl(way("73", "18:20", "18:56")))
+
+        assertTrue(followed.isLate)
+        assertEquals(Change.Kind.ArriveLate, followed.change?.kind)
+    }
+
+    @Test
     fun `leaving 1 minute earlier three times alerts once, at the third`() {
         var followed = follow(way("73", "18:24", "18:50"), "17:32")
         val changes = listOf("18:23", "18:22", "18:21", "18:20").mapIndexed { index, leaveAt ->

@@ -64,6 +64,7 @@ private class JourneyCheck(
         val ride = (option as? JourneyOption.Transit)?.ride
         val stop = ride?.boardingStop
         val isFollowedWay = option.takenLines == followed.takenLines
+        val isFollowedRide = isFollowedWay && ride != null && ride.timetabledAt == followed.planned?.ride?.timetabledAt
         val runs = option.takenLines.none { it in stopped }
         val isGhost get() = ghosts.any { it.ride == ride?.timetabledAt && isLineOf(it.drop) }
 
@@ -121,6 +122,8 @@ private class JourneyCheck(
         val before = followed.planned?.ride ?: return@run null
         planned.filter { it.isFollowedWay && it.stop?.naptanId == session.naptanId }
             .minByOrNull { (it.ride!!.timetabledAt - before.timetabledAt).absoluteValue }
+            // Another ride only stands in for its own while the user can catch it, which a longer walk can prevent.
+            ?.takeIf { it.isFollowedRide || it.with(session).option.canLeave(chosen, now) }
     }
 
     private val candidates = planned.filter { it.runs }.mapNotNull(::withLive)
@@ -128,7 +131,10 @@ private class JourneyCheck(
     fun decide(): Decision {
         val working = candidates.filter { it.planned.isFollowedWay && it.works }
         // A live departure is worth more than a later one that is only planned.
-        val followedWay = working.find { it.isFollowed } ?: working.best()
+        val followedWay = working.find { it.isFollowed }
+            // From a new start it can leave before the chosen time, and is still the one that the user chose.
+            ?: working.find { it.planned.isFollowedRide && !it.planned.isGhost && chosen?.kind == ChosenTime.Kind.LeaveAt }
+            ?: working.best()
         val best = followedWay ?: candidates.filter { it.canBeMade }.best()
         return Decision(Found(best?.toWay(), cause(works = followedWay != null), ghosts), missing(best, followedWay))
     }
