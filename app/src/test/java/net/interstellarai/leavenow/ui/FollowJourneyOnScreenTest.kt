@@ -252,6 +252,19 @@ class FollowJourneyOnScreenTest {
     }
 
     @Test
+    fun `when it is too late for every way, the page says so`() {
+        val leaveAt = Clock.System.now() - 20.minutes
+        val chosen = ChosenTime(ChosenTime.Kind.LeaveAt, leaveAt.toJavaInstant().atZone(london).toLocalDateTime())
+        val walk = Journey(leaveAt, leaveAt + 15.minutes, listOf(JourneyLeg.Walk("Walk to Work", 525.0, 15.minutes)))
+        val screen = Screen.Results(Trip(to = work.toPlace()), listOf(walk), Clock.System.now(), chosen, position)
+
+        val nodes = ways(JourneyState(savedPlaces = emptyList(), settings = briskSettings, screen = screen))
+        val tooLate = RuntimeEnvironment.getApplication().getString(R.string.journey_all_gone)
+        assertTrue(nodes.any { it.text == tooLate })
+        assertTrue(nodes.none { it.text == tellMe })
+    }
+
+    @Test
     fun `while the saved places are locked, the time to get out cannot be changed`() {
         val locked = journey.state.value.copy(savedPlaces = null, savedPlacesLocked = true)
         val nodes = ways(locked)

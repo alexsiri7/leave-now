@@ -79,7 +79,7 @@ The page with the ways SHALL let the user see all of them, only those on foot, o
 
 ### Requirement: Only ways that can still be made are shown
 
-A way SHALL disappear from the page once its time to leave has passed, unless the user can still catch another departure for it. While ways that leave now are shown, the app SHALL plan them again every minute, from where the user then is if they start at the current location. The ways on the page SHALL stay until TfL has answered, and the way the user chose SHALL stay selected while it is shown. When none is left, the app SHALL say so.
+A way SHALL disappear from the page once its time to leave has passed, unless the user can still catch another departure for it, which it SHALL then go on with. While ways that leave now are shown, the app SHALL plan them again every minute, from where the user then is if they start at the current location. The ways on the page SHALL stay until TfL has answered, and the way the user chose SHALL stay selected while it is shown. When none is left, the app SHALL say so.
 
 #### Scenario: Too late to leave
 - GIVEN a way whose bus leaves at 13:00, and a walk time and buffer of 2 minutes
@@ -186,7 +186,7 @@ The first walking leg of each option SHALL be shown with the user's own walk tim
 
 ### Requirement: The next departures can be chosen from
 
-For each option of a journey that leaves now, the app SHALL check live departures for the first transit leg and show the next ones that the user can catch with their walk time and buffer, both before and after the one TfL chose, up to 5. Each SHALL be shown with the clock time it comes, about when the journey would then arrive, and in words that need no knowledge of TfL's plan. When at least three of the line are listed, the app SHALL say about how often they come. The user SHALL be able to follow the journey with any of them in one tap, as with the departure that TfL chose, so that there is time for something else first. For a journey with a chosen time the app MUST NOT show live departures or claim that there are none.
+For each option of a journey that leaves now, the app SHALL check live departures for the first transit leg and show the next ones that the user can catch with their walk time and buffer, both before and after the one TfL chose, up to 5. Each SHALL be shown with the clock time it comes, in words that need no knowledge of TfL's plan, and for the selected option also with about when the journey would then arrive. When at least three of the line are listed, the app SHALL say about how often they come. The user SHALL be able to follow the selected option with any of them in one tap, as with the departure that TfL chose, so that there is time for something else first. For a journey with a chosen time the app MUST NOT show live departures or claim that there are none.
 
 Before the one TfL chose, a departure on another line or route of the same mode SHALL count when it calls where the leg ends. A bus on another route counts only if it calls at the stop where TfL's leg ends.
 

@@ -693,9 +693,9 @@ class JourneyOptionTest {
         val option = journey.transit(*buses.toTypedArray(), bus(25.minutes, line = "390"))
 
         assertEquals(buses.drop(1), option.departures(now))
-        assertEquals(9, option.everyMinutes())
-        assertNull(journey.transit(*buses.take(2).toTypedArray()).everyMinutes())
-        assertEquals(listOf(30, 38, 47).map { now + it.minutes }, buses.drop(1).map(option::arrivesWith))
+        assertEquals(9, option.everyMinutes(now))
+        assertNull(journey.transit(*buses.take(2).toTypedArray()).everyMinutes(now))
+        assertEquals(listOf(30, 38, 47).map { now + it.minutes }, buses.drop(1).map { option.startingWith(it).arrivesAt })
         assertEquals(now + 23.minutes, option.alarmFor(buses.last(), now)?.leaveAt)
     }
 
@@ -713,5 +713,30 @@ class JourneyOptionTest {
         for ((way, filter) in shownBy) {
             assertEquals(listOfNotNull(WayFilter.All, filter), WayFilter.entries.filter { it.shows(way) })
         }
+    }
+
+    @Test
+    fun `a way goes on with its next departure once it is too late for TfL's, with every time later`() {
+        val buses = listOf(12.minutes, 20.minutes, 29.minutes).map { bus(it) }
+        val ways = listOf(journey.transit(*buses.toTypedArray()))
+
+        assertEquals(ways, ways.waysAt(chosen = null, now + 6.minutes))
+        val way = ways.waysAt(chosen = null, now + 7.minutes).single()
+        assertEquals(now + 14.minutes to now + 38.minutes, way.leaveAt to way.arrivesAt)
+        assertTrue(way.canLeave(chosen = null, now + 7.minutes))
+        assertEquals(emptyList<JourneyOption>(), ways.waysAt(chosen = null, now + 24.minutes))
+    }
+
+    @Test
+    fun `the routes and the timetable are looked up for later trains too`() {
+        val stations = listOf(Stop(listOf("H"), "Hammersmith"), Stop(listOf(TURNHAM_GREEN), "Turnham Green"))
+        val leg = ride.copy(
+            from = stations[0], to = stations[1], line = Line(TransportMode.TUBE, "Piccadilly", PICCADILLY),
+            scheduledDeparture = null, service = JourneyLeg.Service(TransportMode.TUBE, PICCADILLY, "Outbound"),
+        )
+        val option = journey(walk("Walk", 100.0), leg)
+            .transit(bus(22.minutes, line = PICCADILLY), routes = mapOf(PICCADILLY to listOf(LineRoute("", stations))))
+
+        assertEquals("H", option.timetableToLookUp(now))
     }
 }
