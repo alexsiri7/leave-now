@@ -6,6 +6,7 @@ import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.FollowedJourney.Drop
 import net.interstellarai.leavenow.alarm.FollowedJourney.Ghost
 import net.interstellarai.leavenow.alarm.Found
+import net.interstellarai.leavenow.alarm.findFollowed
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ChosenTime
@@ -80,9 +81,16 @@ private class JourneyCheck(
             (chosen?.kind != ChosenTime.Kind.ArriveBy || option.isInTime(chosen))
         val canBeMade = option.canBeMade(chosen, now)
 
-        /** Then it is another departure, that comes in place of the one that dropped. */
-        val isEarlierThanDropped get() = planned.isGhost && option.leaveAt < planned.option.leaveAt
+        /** Not another departure, that comes in place of the followed one that dropped. */
+        val isOwn get() = planned.isFollowedRide && (!planned.isGhost || live == null || live.isBackAfterDrop)
     }
+
+    /** Whether it is the departure that the user followed until it dropped. */
+    private val AlarmSession.isBackAfterDrop: Boolean
+        get() {
+            val dropped = this@JourneyCheck.followed.tracked?.takeIf { it.drop != null } ?: return false
+            return listOf(followed.departure).findFollowed(dropped.followed.departure, dropped.mode) != null
+        }
 
     private val planned = answers.journeys.map { judged(it, chosen) } +
         // A walk is then not timed back from a chosen arrival.
@@ -144,8 +152,7 @@ private class JourneyCheck(
      * it runs early. That time then no longer rules out this ride, nor a later one that arrives before it.
      */
     private fun bestOfFollowedWay(working: List<Candidate>): Candidate? {
-        val own = working.find { it.planned.isFollowedRide && !it.canBeMade && !it.isEarlierThanDropped }
-            ?: return working.best(chosen)
+        val own = working.find { it.isOwn && !it.canBeMade } ?: return working.best(chosen)
         return working.filter { it.canBeMade || it.planned.ride!!.timetabledAt >= own.planned.ride!!.timetabledAt }
             .best(chosen = null)
     }

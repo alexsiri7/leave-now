@@ -522,21 +522,42 @@ class JourneyCheckTest {
     }
 
     @Test
-    fun `a bus that dropped and is back is taken again, also when it leaves before the chosen time`() {
+    fun `the chosen time counts while the followed bus can be left for after it, also when a later one overtakes that`() {
+        val followed = way("73", "18:10", "18:50", timetabled = "18:12")
+        val overtakes = way("73", "18:06", "18:46", timetabled = "18:13")
+        fun checked(chosen: ChosenTime?) = follow(followed, "17:32", chosen).checked("17:40", Tfl(followed, overtakes))
+        assertEquals(at("18:10"), checked(leaveAt("18:08")).leaveAt)
+        assertEquals("without a chosen time", at("18:06"), checked(null).leaveAt)
+    }
+
+    @Test
+    fun `a bus or a train that dropped and is back is taken again, also when it leaves before the chosen time`() {
         val later = way("73", "18:24", "19:04", timetabled = "18:30")
-        val back = dropped(leaveAt("18:15")).checked("17:59", Tfl(bus, later, live = listOf(live("73", "18:17"))))
-        assertEquals(at("18:10"), back.leaveAt)
+        val train = way("mildmay", "18:10", "18:50", timetabled = "18:17")
+        val laterTrain = way("mildmay", "18:24", "19:04", timetabled = "18:31")
+        val lostTrain = follow(train, "17:50", leaveAt("18:15"))
+            .checked("17:55", Tfl(train, live = listOf(live("mildmay", "18:17", scheduled = "18:17"))))
+            .refreshed(emptyList(), at("17:57")).refreshed(emptyList(), at("17:59"))
+        // As it was to run, and a minute earlier.
+        for ((time, leaveAt) in listOf("18:17" to "18:10", "18:16" to "18:09")) {
+            val bus = dropped(leaveAt("18:15")).checked("17:59", Tfl(bus, later, live = listOf(live("73", time, "A"))))
+            assertEquals(at(leaveAt), bus.leaveAt)
+            val back = Tfl(train, laterTrain, live = listOf(live("mildmay", time, scheduled = "18:17")))
+            assertEquals(at(leaveAt), lostTrain.checked("17:59", back).leaveAt)
+        }
+        val noEstimate = live("mildmay", "18:17", scheduled = "18:17").copy(status = Departure.Status.NoEstimate)
+        assertEquals(at("18:10"), lostTrain.checked("17:59", Tfl(train, laterTrain, live = listOf(noEstimate))).leaveAt)
     }
 
     @Test
     fun `a bus that comes in place of one that dropped is not left for before the chosen time`() {
-        val earlier = live("73", "18:13", "B")
         val later = way("73", "18:14", "18:54", timetabled = "18:21")
-        val tfl = Tfl(bus, later, live = listOf(earlier, live("73", "18:21", "C")))
         // The bus that dropped was to be left for at 18:10, so before the second of these times itself.
-        for (chosen in listOf("18:08", "18:12")) {
-            val moved = dropped(leaveAt(chosen), earlier).checked("17:59", tfl)
-            assertEquals(chosen, at("18:14"), moved.leaveAt)
+        for ((chosen, time) in listOf("18:08" to "18:13", "18:12" to "18:13", "18:12" to "18:17", "18:12" to "18:18")) {
+            val other = live("73", time, "B")
+            val tfl = Tfl(bus, later, live = listOf(other, live("73", "18:21", "C")))
+            val moved = dropped(leaveAt(chosen), other).checked("17:59", tfl)
+            assertEquals("$chosen, $time", at("18:14"), moved.leaveAt)
         }
     }
 
