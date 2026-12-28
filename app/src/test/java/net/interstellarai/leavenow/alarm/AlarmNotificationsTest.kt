@@ -40,13 +40,13 @@ class AlarmNotificationsTest {
     fun `the countdown shows the age of old data, and that Android may delay the alarm, but only then`() {
         val warnings = Notification.EXTRA_SUB_TEXT
         assertTrue(shown(fresh, warnings).isEmpty())
-        assertTrue("45" in shown(fresh.copy(predictionAge = 45.seconds), warnings))
+        assertTrue("5 min old" in shown(fresh.copy(predictionAge = 5.minutes), warnings))
 
         val mayBeLate = shown(fresh.copy(mayBeLate = true), warnings)
         assertTrue(mayBeLate.isNotEmpty())
-        val both = shown(fresh.copy(predictionAge = 45.seconds, mayBeLate = true), warnings)
-        assertTrue("45" in both && mayBeLate in both)
-        assertFalse("45" in mayBeLate)
+        val both = shown(fresh.copy(predictionAge = 5.minutes, mayBeLate = true), warnings)
+        assertTrue("5 min old" in both && mayBeLate in both)
+        assertFalse("5 min old" in mayBeLate)
     }
 
     /** The text and the actions of the drop alert. */
