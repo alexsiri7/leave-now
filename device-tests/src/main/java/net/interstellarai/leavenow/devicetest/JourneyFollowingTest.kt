@@ -2,20 +2,17 @@ package net.interstellarai.leavenow.devicetest
 
 import androidx.test.uiautomator.By
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
-import java.time.Duration
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
-import java.util.regex.Pattern
 
 /**
  * One test for each scenario of `openspec/specs/journey-following/spec.md` that the app has yet to build, by its name.
- * Those that it has are Robolectric tests in `:app`, but for "Phone restarted", which is [AfterReboot]. Also those of
- * other specs about a followed journey: "Following ends" of `on-device-data`, and "Tube to bus" of `look-and-feel`.
+ * Those that it has are unit tests in `:app`, but for "Phone restarted", which is [AfterReboot]. Also "Tube to bus" of
+ * `look-and-feel`.
  *
  * A scenario's clock times are as far from now here as from its own now, or closer where a test waits for them.
  */
@@ -67,85 +64,7 @@ class JourneyFollowingTest {
     private fun waitForJourney(what: String, isWanted: (JourneyRequest) -> Boolean) =
         phone.expect("a request for a journey $what") { planner.requests().find(isWanted) }
 
-    /** Until the app has asked TfL again, by itself. */
-    private fun expectCheck() {
-        val before = planner.requests().size
-        phone.expect("a check with TfL", CHECKED_WITHIN_MILLIS) { Unit.takeIf { planner.requests().size > before } }
-    }
-
-    /** One that says all of [words]. */
-    private fun expectAlert(vararg words: Pattern) = expectAlert { words.toList() }
-
-    /** One that says all of [words], which are worked out at each look, as minutes from now change while waiting. */
-    private fun expectAlert(words: () -> List<Pattern>) =
-        phone.expect("an alert that matches ${words()}", CHECKED_WITHIN_MILLIS) {
-            phone.alerts.find { alert -> words().all { it.matcher(alert).matches() } }
-        }
-
-    /** For an app in the background. In front, one that alerts by mistake may not show it. */
-    private fun assertNextCheckDoesNotAlert() {
-        expectCheck()
-        Thread.sleep(CHANGE_SHOWN_MILLIS)
-        assertEquals("Alerts", emptyList<String>(), phone.alerts)
-    }
-
-    private fun cancelFromNotification() {
-        phone.goHome()
-        phone.tapInNotification(TripWords.followed, "Cancel")
-        phone.expect("no alarm") { Unit.takeIf { !phone.systemAlarmIsSet } }
-        phone.shell("cmd statusbar collapse")
-    }
-
-    @Test
-    @ExpectedToFail("#118")
-    fun theLiveBusAppears() {
-        openWithWork()
-        val planned = Way("73", leaveAt = inMinutes(20), arriveAt = inMinutes(60), walkMinutes = 6)
-        followToWork(planned)
-        phone.letBusesArrive("73" to Duration.between(now(), planned.departsAt!!.plusMinutes(3)).seconds.toInt())
-
-        trip.expectFollowed(planned.leaveAt!!.plusMinutes(3), millis = CHECKED_WITHIN_MILLIS)
-    }
-
-    @Test
-    @ExpectedToFail("#118")
-    fun noNetwork() {
-        openWithWork()
-        val way = Way("73", leaveAt = inMinutes(45), arriveAt = inMinutes(70))
-        followToWork(way)
-        val lastChecked = now()
-        phone.loseNetwork()
-        expectCheck()
-        // By now an app that also counts failed checks, of which there is one every 5 minutes, says less.
-        Thread.sleep(Duration.between(now(), lastChecked.plusMinutes(8)).toMillis().coerceAtLeast(0))
-
-        trip.expectFollowed(way.leaveAt!!)
-        phone.expect("how long ago the app checked") {
-            val minutes = ChronoUnit.MINUTES.between(lastChecked, now())
-            phone.nodes().find { it.says(TripWords.checkedAgo(minutes - 1..minutes + 1)) }
-        }
-    }
-
-    @Test
-    @ExpectedToFail("#118")
-    fun anotherWayBecomesFaster() {
-        openWithWork()
-        val bus = Way("73", leaveAt = inMinutes(40), arriveAt = inMinutes(70))
-        followToWork(bus, arriveBy = inMinutes(80))
-        phone.goHome()
-        phone.letWaysBe(Way("victoria", leaveAt = inMinutes(52), arriveAt = inMinutes(75)), bus)
-
-        assertNextCheckDoesNotAlert()
-        trip.expectFollowed(bus.leaveAt!!, line = "73")
-    }
-
-    @Test
-    @ExpectedToFail("#118")
-    fun theLineIsSuspended() {
-        val bus = followTubeUntilSuspended()
-
-        trip.expectFollowed(bus.leaveAt!!, line = "73", millis = CHECKED_WITHIN_MILLIS)
-    }
+    private fun expectAlert() = phone.expect("an alert", CHECKED_WITHIN_MILLIS) { phone.alerts.firstOrNull() }
 
     /** Returns the best other way, which is by the 73 and leaves 20 minutes earlier. */
     private fun followTubeUntilSuspended(whenFollowed: () -> Unit = {}): Way {
@@ -156,51 +75,6 @@ class JourneyFollowingTest {
         whenFollowed()
         phone.suspendLine("victoria")
         return bus
-    }
-
-    @Test
-    @ExpectedToFail("#118")
-    fun tubeToBus() {
-        val bus = followTubeUntilSuspended()
-        phone.goHome()
-
-        expectAlert { listOf(containing("73"), leavingAt(bus.leaveAt!!), TripWords.stillInTime) }
-    }
-
-    @Test
-    @ExpectedToFail("#118")
-    fun aLittleMoreTime() {
-        openWithWork()
-        val leaveAt = inMinutes(40)
-        followToWork(Way("73", leaveAt, arriveAt = inMinutes(70)))
-        phone.goHome()
-        phone.letWaysBe(Way("73", leaveAt.plusMinutes(4), arriveAt = inMinutes(74)))
-
-        assertNextCheckDoesNotAlert()
-        trip.expectFollowed(leaveAt.plusMinutes(4))
-    }
-
-    @Test
-    @ExpectedToFail("#118")
-    fun tooLateToArriveInTime() {
-        openWithWork()
-        val arriveBy = inMinutes(75)
-        followToWork(Way("victoria", leaveAt = inMinutes(40), arriveAt = inMinutes(70)), arriveBy = arriveBy)
-        phone.letWaysBe(Way("73", leaveAt = null, arriveAt = arriveBy.plusMinutes(8)))
-        phone.goHome()
-
-        expectAlert(containing("73"), TripWords.leaveNow, TripWords.minutesLate(8))
-    }
-
-    @Test
-    @ExpectedToFail("#118")
-    fun noWayLeft() {
-        openWithWork()
-        followToWork(Way("victoria", leaveAt = inMinutes(40), arriveAt = inMinutes(70)))
-        phone.goHome()
-        phone.suspendLine("victoria")
-
-        expectAlert(TripWords.noWayLeft)
     }
 
     @Test
@@ -216,27 +90,6 @@ class JourneyFollowingTest {
 
         trip.expectFollowed(leaveAt)
         waitForJourney("from the new position") { it.from.isNear(twoKilometresNorth) }
-    }
-
-    /** `on-device-data`. */
-    @Test
-    @ExpectedToFail("#118")
-    fun followingEnds() {
-        trip.open()
-        trip.setPlace("Home", Address.EXAMPLE_ROAD)
-        val way = Way("73", leaveAt = inMinutes(50), arriveAt = inMinutes(80))
-        phone.letWaysBe(way)
-        trip.choose("Home")
-        trip.expectSelected(way)
-        trip.follow()
-        // Otherwise an app that never checks would pass for one that has stopped.
-        expectCheck()
-        cancelFromNotification()
-        val before = planner.requests().size
-
-        Thread.sleep(CHECKED_WITHIN_MILLIS)
-        val sent = planner.requests().drop(before).filter { it.to.isNear(Address.EXAMPLE_ROAD.position) }
-        assertEquals("Requests with Home", emptyList<Any>(), sent)
     }
 
     /** "Tube to bus" of `look-and-feel`. */
@@ -268,13 +121,7 @@ class JourneyFollowingTest {
     }
 
     private companion object {
-        /**
-         * The app checks at least every 5 minutes in the last hour. If the issue that builds this lets the app under
-         * test check more often, this can be shorter too.
-         */
+        /** The app checks at least every 5 minutes in the last hour. */
         const val CHECKED_WITHIN_MILLIS = 330_000L
-
-        /** Longer than the app takes to act on TfL's answer. */
-        const val CHANGE_SHOWN_MILLIS = 10_000L
     }
 }

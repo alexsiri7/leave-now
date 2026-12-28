@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.ui
 
+import android.content.Intent
 import android.os.Looper
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -57,12 +58,18 @@ class ShownTexts : ExternalResource() {
     }
 
     /** The texts that [opened] shows, as [invoke] gives them. */
-    fun textsOf(opened: Class<out ComponentActivity>): Map<String, SemanticsNode> {
+    fun textsOf(opened: Class<out ComponentActivity>, intent: Intent? = null): Map<String, SemanticsNode> {
         activity?.close()
-        val controller = Robolectric.buildActivity(opened).also { activity = it }
+        val controller = Robolectric.buildActivity(opened, intent).also { activity = it }
         controller.setup()
         settle()
         return controller.get().shownNodes().byText()
+    }
+
+    /** The texts of the activity that is open already, once it has [intent] too. */
+    fun textsAfter(intent: Intent): Map<String, SemanticsNode> {
+        activity!!.newIntent(intent)
+        return nodesAfter(Duration.ZERO).byText()
     }
 }
 

@@ -27,7 +27,6 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** The scenarios of `openspec/specs/journey-following/spec.md` about checking, with their own times. */
@@ -320,6 +319,6 @@ class JourneyCheckTest {
         assertEquals(3, checked.minutesLate)
         assertEquals(late.tracked?.startedAt, checked.tracked?.startedAt)
         assertTrue(checked.tracked?.state is AlarmSession.State.Monitoring)
-        assertEquals(at("18:19") + 0.seconds, checked.leaveAt)
+        assertEquals(at("18:19"), checked.leaveAt)
     }
 }

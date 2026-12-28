@@ -220,7 +220,7 @@ class FollowJourneyOnScreenTest {
             savedPlaces = emptyList(),
             timesToGetOut = mapOf(EVERYWHERE_ELSE to 45),
             settings = briskSettings,
-            screen = Screen.Results(Trip(to = work.toPlace()), listOf(walk), Clock.System.now(), chosen),
+            screen = Screen.Results(Trip(to = work.toPlace()), listOf(walk), Clock.System.now(), chosen, position),
         )
 
         assertEquals(chosen.at.format(DateTimeFormatter.ofPattern("h:mm")), ways(state).alarmAt())

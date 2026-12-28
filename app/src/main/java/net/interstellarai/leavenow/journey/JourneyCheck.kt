@@ -44,8 +44,8 @@ internal data class Decision(val found: Found, /** What could change it. Null on
  * ran up to 2 minutes early on 2026-12-28, and missing an early one costs most. When there is none this close, the
  * planned one may just not be listed yet, so its time stands.
  */
-private val EARLY_BY_UP_TO = 5.minutes
-private val LATE_BY_UP_TO = 10.minutes
+private val FITS_EARLY_BY = 5.minutes
+private val FITS_LATE_BY = 10.minutes
 
 /** Stays with the followed way while it works. Otherwise takes the one that planning again would select. */
 internal fun decide(followed: FollowedJourney, answers: Answers, now: Instant): Decision =
@@ -171,10 +171,10 @@ private class JourneyCheck(
         val buffer = answers.settings.bufferSeconds
         val near = served.filter { it.status == Departure.Status.Expected }
             .filter { isCatchable(it.time - now, planned.option.walkSeconds, buffer) }
-            .filter { it.time >= ride.departsAt - EARLY_BY_UP_TO }
+            .filter { it.time >= ride.departsAt - FITS_EARLY_BY }
         if (planned.isGhost) return near.minByOrNull { it.time }
         return near.filter { it.scheduledTime == null || ride.scheduledDeparture == null }
-            .filter { it.time <= ride.departsAt + LATE_BY_UP_TO }
+            .filter { it.time <= ride.departsAt + FITS_LATE_BY }
             .minByOrNull { (it.time - ride.departsAt).absoluteValue }
     }
 

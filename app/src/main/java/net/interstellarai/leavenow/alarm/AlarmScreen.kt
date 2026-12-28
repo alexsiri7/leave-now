@@ -499,7 +499,7 @@ internal fun AlarmBar(alarm: Alarm, mayBeLate: Boolean, onOpen: () -> Unit) {
                 alarm.checkAge(LocalResources.current, now)?.let { WarningLabel(it, color = color) }
                 if (mayBeLate) WarningLabel(stringResource(R.string.alarm_not_allowed), color = color)
             },
-            end = { if (!alarm.noWay) Rides(alarm.rides) },
+            end = { Rides(if (alarm.noWay) emptyList() else alarm.rides) },
         )
     }
 }

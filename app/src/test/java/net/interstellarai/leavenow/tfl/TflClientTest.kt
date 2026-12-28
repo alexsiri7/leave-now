@@ -583,6 +583,19 @@ class TflClientTest {
     }
 
     @Test
+    fun `only a line that is closed, suspended or not running at all is stopped`() = runBlocking {
+        val statuses = mapOf(
+            1 to "Closed", 2 to "Suspended", 3 to "Part Suspended", 4 to "Planned Closure", 5 to "Part Closure",
+            6 to "Severe Delays", 10 to "Good Service", 11 to "Part Closed", 16 to "Not Running", 20 to "Service Closed",
+        ).map { (severity, status) ->
+            """{"id":"l$severity","lineStatuses":[{"statusSeverity":$severity,"statusSeverityDescription":"$status"}]}"""
+        }
+        val disruptions = TflClient(MockEngine { respondJson("$statuses") }).disruptions(setOf("l1"))
+
+        assertEquals(setOf("l1", "l2", "l16"), disruptions.filterValues { all -> all.any { it.stopsLine } }.keys)
+    }
+
+    @Test
     fun `lines that TfL does not know have no status, nor does a line without one`() = runBlocking {
         val unknown = answering(HttpStatusCode.NotFound, "error-unknown-stop")
         val withoutStatus = TflClient(MockEngine { respondJson("""[{"id":"ul1","lineStatuses":[]}]""") })

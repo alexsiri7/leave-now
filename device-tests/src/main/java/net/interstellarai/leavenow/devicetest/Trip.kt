@@ -26,19 +26,10 @@ object TripWords {
     val addressOf: Pattern = Pattern.compile("Address of .*")
     val startHere: Pattern = Pattern.compile("(?i)(from )?current location")
     val asksForStart: Pattern = Pattern.compile("(?is).*\\b(from|start(s|ing)?)\\b.*")
-    val leaveNow: Pattern = Pattern.compile("(?is).*\\bleave (now|at once|in less than 1 min)\\b.*")
 
     /** Not the app's own name, "Leave Now", which Android writes above a notification. */
     val followed: Pattern = Pattern.compile("(?s).*\\b[Ll]eave\\b(?! Now\\b).*")
     val stillInTime: Pattern = Pattern.compile("(?is).*\\b(in|on) time\\b.*")
-
-    val noWayLeft: Pattern = Pattern.compile("(?is).*\\bno (other )?way\\b.*")
-
-    fun minutesLate(minutes: Int): Pattern =
-        Pattern.compile("(?is)(?=.*\\b$minutes min(ute)?s?\\b)(?=.*\\blate\\b).*")
-
-    fun checkedAgo(minutes: LongRange): Pattern =
-        Pattern.compile("(?is)(?=.*\\b(checked|ago|old)\\b).*\\b(${minutes.joinToString("|")}) min(ute)?s?\\b.*")
 }
 
 private val clock = DateTimeFormatter.ofPattern("HH:mm")

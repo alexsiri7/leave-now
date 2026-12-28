@@ -166,4 +166,26 @@ class FollowJourneyTest {
         assertNull(followed.start(now + 2.minutes))
         assertNull(option.followed(at = now + 2.minutes, chosen))
     }
+
+    @Test
+    fun `it keeps what it is for, to check it and to plan it again from where the user is then`() {
+        val chosen = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T09:05"))
+        val followed = byTrain().followed(chosen = chosen)!!
+
+        val goal = FollowedJourney.Goal(null, Coordinates(51.4613, -0.1157), work.toPlace().coordinates, chosen, 600)
+        assertEquals(goal, followed.goal)
+        assertEquals(now, followed.planned?.startsAt)
+        val again = followed.tripAgain(now + 5.minutes)!!
+        assertEquals(Trip(Place.CurrentLocation, work.toPlace(), again.time), again)
+        assertEquals(chosen, again.time.toChosenTime())
+    }
+
+    @Test
+    fun `a time to leave at that has passed is planned again as soon as possible`() {
+        val chosen = ChosenTime(ChosenTime.Kind.LeaveAt, LocalDateTime.parse("2026-12-22T07:21"))
+        val followed = byTrain().followed(chosen = chosen)!!
+
+        assertEquals(chosen, followed.tripAgain(now)!!.time.toChosenTime())
+        assertEquals(TimeForm(), followed.tripAgain(now + 2.minutes)!!.time)
+    }
 }

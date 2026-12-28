@@ -102,4 +102,15 @@ class FollowedJourneyTest {
         val moved = sounding.silenced(alarmStart)!!.movedTo(30.minutes)
         assertEquals(Sound.Stopped, moved.tick(moved.leaveAt).sound)
     }
+
+    @Test
+    fun `the phone may sleep between checks, but not while one is due or a live departure is followed`() {
+        val journey = checkedJourney(90.minutes)
+        assertTrue(journey.needsAwake(alarmStart))
+        val checked = journey.checkFailed(began = alarmStart)
+        assertFalse(checked.needsAwake(alarmStart))
+        assertEquals(alarmStart + 10.minutes, checked.wakesToCheckAt(alarmStart))
+        assertTrue(checked.needsAwake(alarmStart + 10.minutes))
+        assertTrue(checked.copy(tracked = alarmDueIn(90.minutes)).needsAwake(alarmStart))
+    }
 }
