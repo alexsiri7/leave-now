@@ -39,7 +39,10 @@ internal data class Vibration(val moment: Moment, val name: String) {
     enum class Moment { GetOff, NextRide }
 }
 
-/** The user starts [way] at once. [routes] are by line ID, with the position of every stop. For #135 to build. */
+/**
+ * The user starts [way] at once. [routes] are by line ID, with the position of every stop (`RouteSequence.toRoutes`
+ * does not parse stop positions yet, so the connecting issue must parse them from TfL's response). For #135 to build.
+ */
 internal fun startTrip(way: JourneyOption, now: Instant, routes: Map<String, List<LineRoute>> = emptyMap()): TripUnderTest =
     notBuilt()
 
@@ -50,7 +53,8 @@ internal fun startTrip(followed: FollowedJourney, now: Instant): TripUnderTest =
 internal data class BusOnItsWay(val place: Coordinates, val stopsAway: Int)
 
 /**
- * The bus that [followed] waits for, or null to show none. [route] has the position of every stop, and [expectedAt] is
+ * The bus that [followed] waits for, or null to show none. [route] has the position of every stop (which
+ * `RouteSequence.toRoutes` does not parse yet, so #134 must parse them from TfL's response), and [expectedAt] is
  * when TfL expects that bus at each of its next ones, by stop ID. It is empty when TfL lists no bus. For #134 to build.
  */
 internal fun busOnItsWay(

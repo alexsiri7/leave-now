@@ -22,7 +22,6 @@ import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.trip.Vibration.Moment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import kotlin.time.Duration.Companion.minutes
@@ -42,10 +41,13 @@ class OnTheWayTest {
     private val start = metresAlong(-400)
     private val home = metresAlong(2_400)
 
-    /** The 73's, 400 metres apart. */
-    private val busStops = listOf(
-        "King's Cross", "British Library", "Euston", "Warren Street", "Great Portland Street", "Oxford Circus",
+    /** The 73's route, 400 metres between stops. */
+    private val bus73Route = listOf(
+        "King's Cross", "British Library", "Euston", "Warren Street", "Great Portland Street",
+        "Oxford Circus", "Bond Street", "Marble Arch", "Hyde Park Corner", "Victoria",
     ).mapIndexed { index, name -> Stop(listOf("BUS$index"), name, metresAlong(index * 400)) }
+
+    private val busStops = bus73Route.take(6)
 
     private val tubeStations = listOf("King's Cross" to 0, "Euston" to 600, "Warren Street" to 1_200, "Oxford Circus" to 2_000)
         .mapIndexed { index, (name, metres) -> Stop(listOf("TUBE$index"), name, metresAlong(metres)) }
@@ -85,8 +87,14 @@ class OnTheWayTest {
     )
 
     private val routes = mapOf(
-        "73" to listOf(LineRoute("73", busStops)),
-        "victoria" to listOf(LineRoute("Victoria", tubeStations)),
+        "73" to listOf(
+            LineRoute("73 to King's Cross", bus73Route.reversed()),
+            LineRoute("73 to Victoria", bus73Route),
+        ),
+        "victoria" to listOf(
+            LineRoute("Victoria northbound", tubeStations.reversed()),
+            LineRoute("Victoria southbound", tubeStations),
+        ),
     )
 
     @Test
@@ -107,7 +115,7 @@ class OnTheWayTest {
         )
         val followed = homeByBus.toFollow(results, "Home", 3.minutes, at("07:50"))!!.start(at("07:50"))!!
         val stopped = followed.tick(followed.alarmAt).silenced(followed.alarmAt)!!.tick(followed.leaveAt)
-        assertTrue(stopped.isTimeToLeave(followed.leaveAt))
+        check(stopped.isTimeToLeave(followed.leaveAt))
 
         val trip = startTrip(stopped, followed.leaveAt)
 
@@ -154,7 +162,9 @@ class OnTheWayTest {
     @ExpectedToFail("#134")
     fun `waiting for the bus`() {
         val followed = journeyLeavingIn(3.minutes).copy(tracked = alarmDueIn(3.minutes))
-        val stops = busStops.dropLast(1) + busStops.last().copy(ids = listOf(followed.tracked!!.naptanId))
+        val stops = bus73Route.map {
+            if (it.name == "Oxford Circus") it.copy(ids = listOf(followed.tracked!!.naptanId)) else it
+        }
         val expectedAt = stops.drop(1).withIndex().associate { (index, stop) ->
             stop.ids.first() to alarmStart + 20.seconds + 115.seconds * index
         }
@@ -168,7 +178,7 @@ class OnTheWayTest {
     @Test
     @ExpectedToFail("#134")
     fun `not live yet`() {
-        assertNull(busOnItsWay(journeyLeavingIn(85.minutes), busStops, expectedAt = emptyMap(), alarmStart))
+        assertNull(busOnItsWay(journeyLeavingIn(85.minutes), bus73Route, expectedAt = emptyMap(), alarmStart))
     }
 
     @Test
@@ -206,20 +216,21 @@ class OnTheWayTest {
     @Test
     @ExpectedToFail("#136")
     fun `changing to a bus`() {
-        val onwards = listOf(Stop(listOf("BUS5"), "Oxford Circus", metresAlong(2_000)), Stop(listOf("BUS9"), "Victoria", metresAlong(4_000)))
+        val onwards = bus73Route.drop(5)
         val change = way(
             at("08:30"), at("09:05"),
             walk(start, tubeStations.first().coordinates!!),
             victoriaLine(at("08:38"), at("08:44")),
             bus73(at("08:50"), at("09:05"), onwards),
         )
-        val trip = startTrip(change, at("08:31"), routes + ("73" to listOf(LineRoute("73", onwards))))
-        // Later than TfL planned it.
+        val trip = startTrip(change, at("08:31"), routes)
+        // Later than TfL planned it, with another line due sooner at the same stop.
+        val otherBus = Departure(listOf("390"), "Victoria", emptyList(), at("08:50"), vehicleId = "LTZ1100", lineIds = listOf("390"))
         val bus = Departure(listOf("73"), "Victoria", emptyList(), at("08:54"), vehicleId = "LTZ1505", lineIds = listOf("73"))
         fun nextRides() = trip.vibrations.filter { it.moment == Moment.NextRide }
         trip.update(at("08:40"), position = null)
-        trip.update(at("08:46"), metresAlong(2_000), listOf(bus))
-        trip.update(at("08:49"), metresAlong(2_000), listOf(bus))
+        trip.update(at("08:46"), metresAlong(2_000), listOf(otherBus, bus))
+        trip.update(at("08:49"), metresAlong(2_000), listOf(otherBus, bus))
         assertEquals(emptyList<Vibration>(), nextRides())
 
         val coming = listOf(Vibration(Moment.NextRide, "73"))
