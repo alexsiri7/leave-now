@@ -9,7 +9,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 
-/** One test for each scenario of `openspec/specs/saved-places/spec.md`, by its name. */
+/**
+ * One test for each scenario of `openspec/specs/saved-places/spec.md`, by its name, but for "From Home to Work", which is
+ * in `ChooseWayOnScreenTest` of `:app`.
+ */
 class SavedPlacesTest {
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(ExpectedToFailRule()).around(Phone.timeLimit())
@@ -116,25 +119,6 @@ class SavedPlacesTest {
         phone.expect("Home, Work and Gym, in that order") {
             phone.wordsInList().filter { it in inOrder }.takeIf { it == inOrder }
         }
-    }
-
-    @Test
-    @ExpectedToFail("#114")
-    fun fromHomeToWork() {
-        trip.reopen()
-        trip.setPlace("Home", Address.EXAMPLE_ROAD)
-        trip.setPlace("Work", Address.SAMPLE_STREET)
-        val earlier = phone.requests().size
-
-        trip.choose("Work")
-        trip.startFrom("Home")
-        phone.expect("options from asking TfL for journeys from Home to Work") {
-            planner.requests().lastOrNull()?.takeIf {
-                it.from.isNear(Address.EXAMPLE_ROAD.position) && it.to.isNear(Address.SAMPLE_STREET.position)
-            }
-        }
-        trip.expectWayBy("Northern")
-        assertEquals("Searches", 0, phone.requests().drop(earlier).count { it.isSearch })
     }
 
     @Test

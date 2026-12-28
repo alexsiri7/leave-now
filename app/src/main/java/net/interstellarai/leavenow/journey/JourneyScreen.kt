@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -43,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -479,8 +479,6 @@ private fun ColumnScope.Search(
     if (search != null) SearchStatus(search)
 }
 
-private fun <T> Lookup<T>?.found(): List<T> = (this as? Lookup.Found)?.results.orEmpty()
-
 private val Lookup<*>.isEmpty get() = this is Lookup.Found && results.isEmpty()
 
 @Composable
@@ -548,7 +546,6 @@ private fun Results(
     onStartAlarm: (Alarm) -> Unit,
 ) {
     val options = remember(state, screen) { state.options(screen) }
-    val selected = options.getOrNull(screen.selected)
     val status = state.status
     var now by remember { mutableStateOf(Clock.System.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -563,9 +560,11 @@ private fun Results(
             viewModel.showResults()
         }
     }
+    val ways = options.waysAt(screen.plannedFor, now)
+    val selected = screen.selectedOf(ways)
     val statuses by viewModel.statuses.collectAsState()
     val destination = label(screen.trip.to)
-    var choosingTime by remember(screen.plannedAt) { mutableStateOf(false) }
+    var choosingTime by remember { mutableStateOf(false) }
     LaunchedEffect(status) {
         if (status == PlanningStatus.TimeUnreadable || status == PlanningStatus.TimePassed) choosingTime = true
     }
@@ -574,10 +573,16 @@ private fun Results(
     // Started, because less than the time to get out may be left.
     val followed = toFollow(now)?.start(now)
     val keyboard = LocalSoftwareKeyboardController.current
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    fun chooseTime() {
+        choosingTime = true
+        scope.launch { list.scrollToItem(0) }
+    }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(-mapBehindPanel)) {
-        JourneyMap(screen, selected, destination, viewModel, Modifier.weight(3f))
+        JourneyMap(screen, selected, destination, now, viewModel, onChangeTime = ::chooseTime, Modifier.weight(3f))
         MapPanel(Modifier.weight(5f)) {
-            LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyColumn(Modifier.weight(1f, fill = false), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Column {
                         FlowRow(
@@ -585,8 +590,8 @@ private fun Results(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             itemVerticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Title(destination)
-                            FilledTonalButton({
+                            Title(stringResource(R.string.journey_choose_way))
+                            TextButton({
                                 // It could cover what planning says.
                                 keyboard?.hide()
                                 viewModel.planAgain()
@@ -594,25 +599,38 @@ private fun Results(
                                 Text(stringResource(R.string.journey_plan_again))
                             }
                         }
-                        TextButton({ choosingTime = !choosingTime }) { Text(plannedFor(screen.plannedFor, now)) }
+                        TextButton({ viewModel.pickPlace(End.From) }) {
+                            Text(stringResource(R.string.journey_from_place, label(screen.trip.from)))
+                        }
+                        if (choosingTime) {
+                            TimeChooser(screen.trip.time, viewModel)
+                            TextButton({
+                                keyboard?.hide()
+                                choosingTime = false
+                            }) { Text(stringResource(R.string.journey_time_done)) }
+                        }
+                        // Below the fields, which would move while the user types.
                         Status(status, onOpenSettings)
-                        if (choosingTime) TimeChooser(screen.trip.time, viewModel)
                         if (state.savedPlacesLocked) Text(stringResource(R.string.places_locked))
+                        if (screen.missing != null) {
+                            Text(stringResource(R.string.journey_ways_missing))
+                            Status(PlanningStatus.Failed(screen.missing), onOpenSettings)
+                        }
                     }
                 }
-                itemsIndexed(options) { index, option ->
+                items(ways, key = { it.takenLines.joinToString("\n") }) { way ->
                     OptionCard(
-                        option,
-                        isSelected = index == screen.selected,
-                        live = screen.liveFor(option),
+                        way,
+                        isSelected = way == selected,
+                        live = screen.liveFor(way),
                         statuses,
                         now,
-                        onSelect = { viewModel.select(index) },
+                        onSelect = { viewModel.select(way) },
                         onOpenSettings,
                         onStartAlarm,
                         screen.plannedFor,
                     ) {
-                        if (index == screen.selected && followed != null) {
+                        if (way == selected && followed != null) {
                             TimeToGetOut(
                                 minutesToGetOut,
                                 followed.alarmAt,
@@ -681,7 +699,9 @@ private fun JourneyMap(
     screen: Screen.Results,
     option: JourneyOption?,
     destination: String,
+    now: Instant,
     viewModel: JourneyViewModel,
+    onChangeTime: () -> Unit,
     modifier: Modifier,
 ) = Box(modifier) {
     val colour = MaterialTheme.colorScheme.onSurface
@@ -696,7 +716,7 @@ private fun JourneyMap(
         coveredAbove = with(LocalDensity.current) { controlsHeight.toDp() },
         coveredBelow = mapBehindPanel,
         onChoose = {},
-        subject = screen.plannedAt to screen.selected,
+        subject = screen.plannedAt to option?.takenLines,
     )
     Row(
         Modifier
@@ -707,24 +727,38 @@ private fun JourneyMap(
         Alignment.CenterVertically,
     ) {
         RoundMapButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), viewModel::back)
-        ChangeEnds(destination, viewModel::pickPlace, Modifier.weight(1f))
+        ChangeTrip(
+            destination,
+            plannedFor(screen.plannedFor, now),
+            viewModel::pickPlace,
+            onChangeTime,
+            Modifier.weight(1f),
+        )
     }
 }
 
 @Composable
-private fun ChangeEnds(destination: String, onChange: (End) -> Unit, modifier: Modifier) = Box(modifier) {
+private fun ChangeTrip(
+    destination: String,
+    time: String,
+    onChangeEnd: (End) -> Unit,
+    onChangeTime: () -> Unit,
+    modifier: Modifier,
+) = Box(modifier) {
     var choosing by remember { mutableStateOf(false) }
     MapPill({ choosing = true }) {
-        Text(
-            destination,
-            Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                destination,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(time, style = MaterialTheme.typography.bodyMedium)
+        }
         Icon(
             painterResource(R.drawable.ic_swap),
-            stringResource(R.string.journey_change_ends),
+            stringResource(R.string.journey_change_trip),
             Modifier.size(20.dp),
         )
     }
@@ -733,8 +767,12 @@ private fun ChangeEnds(destination: String, onChange: (End) -> Unit, modifier: M
             End.From to R.string.journey_change_start,
             End.To to R.string.journey_change_destination,
         )) {
-            DropdownMenuItem({ Text(stringResource(words)) }, { onChange(end) })
+            DropdownMenuItem({ Text(stringResource(words)) }, { onChangeEnd(end) })
         }
+        DropdownMenuItem({ Text(stringResource(R.string.journey_change_time)) }, {
+            choosing = false
+            onChangeTime()
+        })
     }
 }
 
@@ -802,7 +840,7 @@ private fun WhenToLeave(option: JourneyOption, now: Instant) {
     Text(
         when {
             problem != null -> stringResource(problem)
-            timeLeft < Duration.ZERO -> stringResource(R.string.alarm_leave_now)
+            timeLeft <= Duration.ZERO -> stringResource(R.string.alarm_leave_now)
             timeLeft < 1.minutes -> stringResource(R.string.alarm_leave_soon)
             else -> stringResource(R.string.alarm_leave_in, timeLeft.inWholeMinutes)
         },

@@ -130,8 +130,6 @@ class FollowJourneyOnScreenTest {
         }
     }
 
-    private val SemanticsNode.text get() = config.getOrNull(SemanticsProperties.Text)?.single()?.text
-
     @Test
     fun `one tap follows the way that the user selected, and shows its time to leave`() {
         val cards = ways().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
@@ -175,41 +173,41 @@ class FollowJourneyOnScreenTest {
     fun `from the current location the alarm is 10 minutes before the time to leave, and 3 when that is Home`() {
         val nodes = ways()
         val selected = nodes.single { it.config.getOrNull(SemanticsProperties.Selected) == true }
-        assertEquals("7:37", selected.texts().single { it.startsWith("Leave tomorrow at ") }.clockTime())
-        assertEquals("7:27", nodes.alarmAt())
+        assertEquals("7:42", selected.texts().single { it.startsWith("Leave tomorrow at ") }.clockTime())
+        assertEquals("7:32", nodes.alarmAt())
 
         position = Coordinates(home.latitude + 0.00036, home.longitude)
         startFrom(Place.CurrentLocation)
-        assertEquals("7:34", ways().alarmAt())
+        assertEquals("7:39", ways().alarmAt())
     }
 
     /** "Remembered for a place" of `journey-following`. */
     @Test
     fun `a time changed to 5 minutes from Work is followed, and used for the next journey from Work alone`() {
         startFrom(work.toPlace())
-        assertEquals("7:27", ways().alarmAt())
-        tapTimes(5, less)
         assertEquals("7:32", ways().alarmAt())
+        tapTimes(5, less)
+        assertEquals("7:37", ways().alarmAt())
         ways().single { it.text == tellMe }.press()
         val followed = alarms.current.value as FollowedJourney
         assertEquals(followed.leaveAt - 5.minutes, followed.soundsAt)
 
         journey = openedJourney()
-        assertEquals("7:27", ways().alarmAt())
-        startFrom(work.toPlace())
         assertEquals("7:32", ways().alarmAt())
+        startFrom(work.toPlace())
+        assertEquals("7:37", ways().alarmAt())
     }
 
     @Test
     fun `the time to get out stays between 0 and 60 minutes`() {
         tapTimes(12, less)
         val least = ways()
-        assertEquals("7:37", least.alarmAt())
+        assertEquals("7:42", least.alarmAt())
         assertEquals(listOf(false, true), listOf(less, more).map { least.button(it).isEnabled })
 
         tapTimes(62, more)
         val most = ways()
-        assertEquals("6:37", most.alarmAt())
+        assertEquals("6:42", most.alarmAt())
         assertEquals(listOf(true, false), listOf(less, more).map { most.button(it).isEnabled })
     }
 
@@ -237,8 +235,6 @@ class FollowJourneyOnScreenTest {
         val why = RuntimeEnvironment.getApplication().getString(R.string.places_locked)
         assertTrue(nodes.any { it.text == why })
     }
-
-    private fun SemanticsNode.texts(): List<String> = listOfNotNull(text) + children.flatMap { it.texts() }
 
     /** As much as the smallest phones leave between their bars. */
     @Test

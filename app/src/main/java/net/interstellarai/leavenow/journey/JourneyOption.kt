@@ -204,6 +204,41 @@ internal fun JourneyOption.marks(chosen: ChosenTime, now: Instant): List<Mark> =
     },
 )
 
+/** What makes two journeys the same way: the lines of every ride, in order. Empty for a walk. */
+internal val JourneyOption.takenLines: List<String>
+    get() = legs.filterIsInstance<Ride>().map { it.line?.id ?: it.name }
+
+/** Whether it can also be left for later than its [JourneyOption.leaveAt], and then arrives as much later. */
+internal fun JourneyOption.leavesAnyTime(chosen: ChosenTime?) = this is JourneyOption.WalkOnly && chosen == null
+
+/** Whether the user can still leave for it. [chosen] is the time that it was planned for, and null for now. */
+internal fun JourneyOption.canLeave(chosen: ChosenTime?, now: Instant): Boolean {
+    if (leavesAnyTime(chosen)) return true
+    val firstDeparture = (this as? JourneyOption.Transit)?.tflChoice
+    return leaveAt >= now && (firstDeparture == null || firstDeparture.status == Departure.Status.Expected)
+}
+
+/**
+ * The best journey of each way, best way first: those that the user can still make, then those in time for a chosen
+ * arrival, the last to leave first, then the first to arrive. [chosen] is as in [canLeave]. A walk that can be left
+ * for at any time leaves no earlier than [now], so that its arrival is compared with those of the others as it is.
+ */
+internal fun List<JourneyOption>.waysAt(chosen: ChosenTime?, now: Instant): List<JourneyOption> {
+    fun JourneyOption.canBeMade() =
+        canLeave(chosen, now) && (chosen == null || Mark.CannotCatch !in marks(chosen, now))
+    fun JourneyOption.isInTime() = chosen?.kind == ChosenTime.Kind.ArriveBy && arrivesAt <= chosen.instant
+    val bestFirst = compareByDescending<JourneyOption> { it.canBeMade() }
+        .thenByDescending { it.isInTime() }
+        // Among those in time, how early they arrive does not count.
+        .thenBy { if (it.isInTime()) null else it.arrivesAt }
+        .thenByDescending { it.leaveAt }
+    fun JourneyOption.asOfNow() =
+        if (this is JourneyOption.WalkOnly && leavesAnyTime(chosen)) copy(leaveAt = maxOf(leaveAt, now)) else this
+    return map { it.asOfNow() }
+        .sortedWith(bestFirst)
+        .distinctBy { it.takenLines }
+}
+
 private fun List<SavedStop>.boardedBy(ride: Ride): SavedStop? {
     val sameMode = filter { it.mode == ride.service?.mode }
     return sameMode.find { it.naptanId in ride.from.ids } ?: sameMode.sameStationAs(ride.from)

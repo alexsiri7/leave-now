@@ -4,7 +4,6 @@ import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.stops.EVERYWHERE_ELSE
 import net.interstellarai.leavenow.stops.defaultMinutesToGetOut
 import net.interstellarai.leavenow.tfl.ChosenTime
-import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -42,11 +41,7 @@ internal fun JourneyOption.toFollow(
     chosen: ChosenTime?,
     now: Instant,
 ): FollowedJourney? {
-    // A walk that leaves now can be left for at any time.
-    val isWalkNow = this is JourneyOption.WalkOnly && chosen == null
-    val firstDeparture = (this as? JourneyOption.Transit)?.tflChoice
-    if (leaveAt < now && !isWalkNow) return null
-    if (firstDeparture != null && firstDeparture.status != Departure.Status.Expected) return null
+    if (!canLeave(chosen, now)) return null
     return FollowedJourney(
         startedAt = now,
         destination,
@@ -55,6 +50,6 @@ internal fun JourneyOption.toFollow(
         alarmAt = leaveAt - timeToGetOut,
         walkSeconds,
         legs.filterIsInstance<Ride>().map { FollowedJourney.Ride(it.name, it.line?.mode) },
-        leavesAnyTime = isWalkNow,
+        leavesAnyTime = leavesAnyTime(chosen),
     )
 }

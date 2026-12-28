@@ -49,6 +49,13 @@ class ShownTexts : ExternalResource() {
         return controller.get().shownNodes()
     }
 
+    /** Everything on the screen that is open already, once [time] has passed. */
+    fun nodesAfter(time: Duration): List<SemanticsNode> {
+        shadowOf(Looper.getMainLooper()).idleFor(time)
+        settle()
+        return activity!!.get().shownNodes()
+    }
+
     /** The texts that [opened] shows, as [invoke] gives them. */
     fun textsOf(opened: Class<out ComponentActivity>): Map<String, SemanticsNode> {
         activity?.close()
@@ -66,6 +73,11 @@ private fun ComponentActivity.shownNodes(): List<SemanticsNode> {
 
 private fun List<SemanticsNode>.byText(): Map<String, SemanticsNode> =
     mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.let { it.single().text to node } }.toMap()
+
+internal val SemanticsNode.text get() = config.getOrNull(SemanticsProperties.Text)?.single()?.text
+
+/** Its own and those of all in it. */
+internal fun SemanticsNode.texts(): List<String> = listOfNotNull(text) + children.flatMap { it.texts() }
 
 /** As a tap does, on whatever around this text takes one. */
 internal fun SemanticsNode.press() {

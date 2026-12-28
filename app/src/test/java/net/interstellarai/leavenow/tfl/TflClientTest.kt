@@ -286,6 +286,18 @@ class TflClientTest {
     }
 
     @Test
+    fun `plans a journey by bus alone and by rail alone, on foot in between`() = runBlocking {
+        val tfl = TflClient(respondingWith("journey-bus"))
+        tfl.journeys(here, stop, by = listOf(TransportMode.BUS))
+        tfl.journeys(here, stop, by = TransportMode.entries - TransportMode.BUS)
+
+        assertEquals(
+            listOf("bus,walking", "tube,overground,elizabeth-line,dlr,walking"),
+            requests.map { it.parameters["mode"] },
+        )
+    }
+
+    @Test
     fun `plans a journey for a chosen time, which can start the day before it arrives`() = runBlocking {
         val tfl = TflClient(respondingWith("journey-arriving-after-midnight"))
         val at = LocalDateTime.parse("2026-12-29T00:10")

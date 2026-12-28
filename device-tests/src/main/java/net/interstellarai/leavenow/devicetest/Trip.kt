@@ -153,8 +153,6 @@ class Trip(private val phone: Phone) {
     /** The test's TfL plans a journey by the Northern line and the DLR, unless the test sets the ways. */
     fun expectWayBy(line: String): UiObject2 = phone.expect(By.pkg(APP).textContains(line))
 
-    fun select(way: Way) = phone.expectInList(By.pkg(APP).text(at(way.arriveAt))).click()
-
     fun expectSelected(way: Way) = phone.expect("the way that arrives at ${way.arriveAt} as the selected one") {
         phone.chosen().find { words -> words.any { at(way.arriveAt).matcher(it).matches() } }
     }

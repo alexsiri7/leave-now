@@ -138,6 +138,13 @@ Search returns `200` with an empty `matches` when nothing is found. `?modes=` li
 - **`path.lineString` of a leg is a string that holds JSON**: `"[[51.53247, -0.11993],[51.53246, -0.11993],…]"`, latitude first. It starts at the nearest street, which was up to 97 m from the position asked for.
 - **Give a saved stop's coordinates for its walk, not its ID.** With an ID, TfL picks another part of the interchange: the path ended up to 274 m from the stop, and in 19 of 20 cases the distance was shorter, by up to 355 m. With coordinates it ended within 12 m every time (10 stops of all five modes, each from two sides, 2026-12-26).
 - **National Rail appears by default.** Pass `mode=tube,bus,overground,elizabeth-line,dlr,walking` to leave it out.
+- **TfL can fill its answer with one kind of transport.** From King's Cross to Canary Wharf by 09:00, all modes gave three journeys by rail, though there was one by the 214 and the 135. From the British Museum to Tower Bridge, all modes gave three by bus, though there was one by the Central and District lines. So the app asks three times at once: with all modes, with `mode=bus,walking` and with `mode=tube,overground,elizabeth-line,dlr,walking`. Tried between 8 pairs of public places, for now and for arriving by 09:00 on 2027-01-05 (2026-12-27, 23:20 to 23:23 UTC):
+  - Bus alone and rail alone gave only those modes, or a walk alone.
+  - All modes are needed as well. Amersham to New Addington takes both rail and bus, and was `404` for either alone.
+  - `404` for one kind means that there is none by it.
+  - A short trip has the walk alone in each answer.
+  - Late at night, rail alone gave the first trains of the next morning.
+  - Each answer took 0.6 to 6.8 s and had at most 4 journeys. The three together had at most 9, by 6 different ways.
 - **A bus stop ID is treated as a place to start from.** From stop `490013766E` the planner offered the Tube at Charing Cross.
 - **To look up departures for a leg:** for rail use `departurePoint.naptanId`; for buses use `departurePoint.individualStopId`. On bus legs `naptanId` is sometimes absent or a `490G…` group, and on rail legs `individualStopId` is a platform, which returns `[]`. A rail leg can lack `naptanId` too, such as the Elizabeth line at Liverpool Street; the platform names the station: `9100LIVSTLL0` is in `910GLIVSTLL` (2026-12-24).
 - The line is `routeOptions[].lineIdentifier.id`.
@@ -247,6 +254,8 @@ retry-after: 15
 ```
 
 The limit is a rolling window: requests began to succeed again as older ones aged out. The count includes every endpoint. A board refreshed every 30 seconds uses 2 requests a minute per stop and line. The status of all the lines on screen adds one every 2 minutes, and one whenever a new line appears. Opening a Tube, bus or Overground stop asks for its lines, once while the app runs. The first opening of an Overground stop can send that request twice, because its departures need the lines too and load at the same time. The screen of saved stops shows all of them, so it sends only while fewer than 30 requests went out in the last minute, whoever sent them. That leaves 20 for an alarm, an open board, searches and journeys, which never wait.
+
+Planning a journey sends three requests. When it leaves now, the page with its ways then asks for the departures from each stop where one starts, which were at most 4 stops and so 8 requests a minute, or more for an Overground stop with several lines. It asks once for the routes of each line, of which there were at most 11, and once for their status. That comes to about 23 requests in the first minute (from the answers of 2026-12-27 above).
 
 With a key, TfL publishes [500 requests a minute](https://api-portal.tfl.gov.uk/faq). This was not tested.
 

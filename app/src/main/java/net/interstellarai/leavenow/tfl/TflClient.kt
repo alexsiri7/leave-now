@@ -170,10 +170,18 @@ class TflClient(
         TransportMode.BUS, TransportMode.TUBE, TransportMode.OVERGROUND -> lineNames(id, mode)
     }.map { (lineId, name) -> Line(mode, name, lineId) }
 
-    /** For now when [time] is null. Empty when TfL finds none, or cannot place an end. */
-    suspend fun journeys(from: Coordinates, to: Coordinates, time: ChosenTime? = null): List<Journey> = send(
+    /**
+     * For now when [time] is null. The rides are only [by] these, and walks are always allowed. Empty when TfL finds
+     * none, or cannot place an end.
+     */
+    suspend fun journeys(
+        from: Coordinates,
+        to: Coordinates,
+        time: ChosenTime? = null,
+        by: Collection<TransportMode> = TransportMode.entries,
+    ): List<Journey> = send(
         request = {
-            journeyUrl(from.toQuery(), to.toQuery(), JOURNEY_MODES)
+            journeyUrl(from.toQuery(), to.toQuery(), by.map { it.tflId } + WALKING)
             time?.let { travelTime(it) }
         },
         alsoAccepted = setOf(HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound),
