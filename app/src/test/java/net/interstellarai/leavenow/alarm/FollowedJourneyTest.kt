@@ -183,12 +183,4 @@ class FollowedJourneyTest {
         val checked = early.checked(Found(way, Cause(Cause.Kind.Moved, "73"), emptyList()), at, at)
         assertEquals(alarmStart + 60.minutes, checked.nextCheckAt(at))
     }
-
-    @Test
-    fun `a check that finds no way more than two hours ahead is retried in ten minutes`() {
-        val early = checkedJourney(180.minutes)
-        val at = alarmStart + 1.minutes
-        val checked = early.checked(Found(way = null, Cause(Cause.Kind.Stopped, "73"), emptyList()), at, at)
-        assertEquals(at + 10.minutes, checked.nextCheckAt(at))
-    }
 }

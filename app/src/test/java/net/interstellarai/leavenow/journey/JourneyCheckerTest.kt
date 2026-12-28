@@ -216,6 +216,24 @@ class JourneyCheckerTest {
     }
 
     @Test
+    fun `a suspended followed line is still reported when no way leaves within two hours`() = runTest {
+        journeysFor = { """{"journeys": []}""" }
+        suspended = setOf("73")
+        val alarms = alarmsWithChecks()
+        alarms.start(followed)
+        wait(1.minutes)
+
+        assertTrue(alarms.journey.noWay)
+        assertEquals(Cause(Cause.Kind.Stopped, "73", "Suspended"), alarms.journey.change?.cause)
+
+        journeysFor = { journeys(planned + 150.minutes, "14") }
+        wait(5.minutes)
+        assertEquals(listOf("14"), alarms.journey.takenLines)
+        assertEquals(Change.Kind.TakeOther, alarms.journey.change?.kind)
+        assertEquals(Cause(Cause.Kind.Stopped, "73", "Suspended"), alarms.journey.change?.cause)
+    }
+
+    @Test
     fun `a suspended line that TfL plans only for as soon as possible is not taken`() = runTest {
         journeysFor = { if (it.parameters["timeIs"] == null) journeys(planned, "14") else journeys(planned) }
         suspended = setOf("73", "14")
