@@ -83,6 +83,10 @@ data class FollowedJourney(
          * version of the app stored.
          */
         val paths: List<LegPath> = emptyList(),
+        /** Of the stop [from], the one that live departures accept first. Empty for a walk, and as [paths] can be. */
+        val fromIds: List<String> = emptyList(),
+        /** As [fromIds], of the stop [to]. */
+        val toIds: List<String> = emptyList(),
     )
 
     /** What to ask TfL for. */

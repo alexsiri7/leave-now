@@ -103,16 +103,11 @@ class TripScreenTest {
 
     @Test
     fun `it says how many stops away the bus is while the user waits, and not once they ride it`() {
-        val stops = (0..5).map { Stop(listOf("STOP$it"), "$it", metresAlong(it * 400 - 1_200)) }.map {
-            when (it.name) {
-                "3" -> it.copy(name = "Angel")
-                "5" -> it.copy(name = "Victoria")
-                else -> it
-            }
-        }
+        val ids = listOf("STOP0", "STOP1", "STOP2", "490000001A", "STOP4", "490000002V")
+        val stops = ids.mapIndexed { index, id -> Stop(listOf(id), id, metresAlong(index * 400 - 1_200)) }
         val route = listOf(LineRoute("73", stops))
         val calls = BusCalls("LTZ1505", stops.drop(1).withIndex().associate { (index, stop) -> stop.ids.single() to now + (index + 1).minutes }, route, now)
-        val trip = tripByBus(now).copy(current = 1, routes = mapOf("73" to route), live = ActiveTrip.Live(1, now + 3.minutes, "LTZ1505"))
+        val trip = tripByBus(now).copy(current = 1, live = ActiveTrip.Live(1, now + 3.minutes, "LTZ1505"))
         fun texts(trip: ActiveTrip) = shown.nodes {
             CompositionLocalProvider(LocalInspectionMode provides true) { TripScreen(trip, null, calls, {}, {}, {}, {}) }
         }.flatMap { listOfNotNull(it.text) + it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }

@@ -52,15 +52,27 @@ class SystemAlarmTest {
         assertTrue(scheduled.isEmpty())
     }
 
+    private fun startedBy(event: String): Intent? {
+        app.sendBroadcast(Intent(event))
+        shadowOf(Looper.getMainLooper()).idle()
+        return startedService
+    }
+
+    @Test
+    fun `a restart and an update of the app start the trip's own service, but not before the phone is unlocked`() {
+        val file = app.createDeviceProtectedStorageContext().noBackupFilesDir.resolve("trip")
+        file.writeText("a trip")
+        assertNull(startedBy(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        for (event in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) {
+            assertEquals(event, TripService::class.java.name, startedBy(event)?.component?.className)
+        }
+        file.delete()
+    }
+
     @Test
     fun `a restart and an update of the app start the service only if an alarm or a journey is stored`() {
         val events =
             listOf(Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
-        fun startedBy(event: String): Intent? {
-            app.sendBroadcast(Intent(event))
-            shadowOf(Looper.getMainLooper()).idle()
-            return startedService
-        }
         events.forEach { assertNull(it, startedBy(it)) }
 
         for (name in listOf("alarm", "followed_journey")) {

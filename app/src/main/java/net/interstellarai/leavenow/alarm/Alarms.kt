@@ -2,6 +2,7 @@ package net.interstellarai.leavenow.alarm
 
 import android.util.Log
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,6 +13,7 @@ import net.interstellarai.leavenow.storage.EncryptedFile
 import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.tfl.Departure
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
@@ -72,6 +74,20 @@ class Alarms(
         }
     }
 
+    /** As [restore], again and again until it can be read. */
+    suspend fun restoreWhenReadable(): Alarm? {
+        var failed = false
+        while (true) {
+            try {
+                return restore()
+            } catch (e: StorageException) {
+                if (!failed) Log.w("Alarms", "What is stored cannot be read yet", e)
+                failed = true
+                delay(1.seconds)
+            }
+        }
+    }
+
     /**
      * Replaces any alarm there was. Returns false, and changes nothing, if it is too late for it.
      *
@@ -121,7 +137,6 @@ class Alarms(
         when {
             changed.isOver(now()) -> clear()
             changed == trip -> {}
-            changed.isStoredAs(trip) -> publish(changed)
             else -> update(changed)
         }
     }

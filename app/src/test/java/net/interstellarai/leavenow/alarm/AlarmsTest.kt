@@ -307,6 +307,16 @@ class AlarmsTest {
     }
 
     @Test
+    fun `an alarm or a journey takes the place of a trip`() = runTest {
+        for ((name, alarm) in mapOf("alarm" to session, "followed_journey" to journeyLeavingIn(40.minutes))) {
+            val alarms = alarms()
+            alarms.start(tripByBus())
+            alarms.start(alarm)
+            assertEquals(listOf(name), folder.root.list()?.toList())
+        }
+    }
+
+    @Test
     fun `a trip is gone once the user has arrived`() = runTest {
         val alarms = alarms()
         alarms.start(tripByBus().copy(current = 2))

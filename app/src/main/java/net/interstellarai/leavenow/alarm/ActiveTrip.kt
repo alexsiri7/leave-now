@@ -2,6 +2,7 @@ package net.interstellarai.leavenow.alarm
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import net.interstellarai.leavenow.journey.LiveDepartures
 import net.interstellarai.leavenow.journey.isServedBy
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.Fix
@@ -10,7 +11,6 @@ import net.interstellarai.leavenow.location.placeOf
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.Line
-import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.Stop
 import net.interstellarai.leavenow.tfl.TransportMode
 import kotlin.time.Duration
@@ -38,7 +38,10 @@ data class ActiveTrip(
     val movedBy: Mover = Mover.Position,
     /** For a ride: whether the user is on it, rather than waiting for it. */
     val isRiding: Boolean = false,
-    /** False from when the user chose the [current] step until they are seen away from its end. */
+    /**
+     * False from when the user chose the [current] step until they are seen away from its end, so that they are not moved
+     * on at once. Always true of the last step, which has none after it.
+     */
     val hasLeftEnd: Boolean = true,
     /** Of the [current] step, while no [live] departure tells better. Below zero when it is early. */
     val delayMinutes: Long = 0,
@@ -48,9 +51,6 @@ data class ActiveTrip(
     val hasEnded: Boolean = false,
     @Transient
     val elsewhere: Elsewhere? = null,
-    /** By line ID, of those that have been looked up. */
-    @Transient
-    val routes: Map<String, List<LineRoute>> = emptyMap(),
 ) : Alarm {
     /** What made a step the current one. */
     @Serializable
@@ -80,15 +80,9 @@ data class ActiveTrip(
     /** Also long after the planned arrival, so that a forgotten trip does not go on reading the location. */
     override fun isOver(now: Instant) = hasEnded || now >= steps.last().endsAt + ENDS_AFTER_PLANNED_ARRIVAL
 
-    /** Whether a stored copy of either is the same. */
-    fun isStoredAs(other: ActiveTrip) = withoutUnstored() == other.withoutUnstored()
-
-    private fun withoutUnstored() = copy(elsewhere = null, routes = emptyMap())
-
     val step get() = steps[current]
     val isWaiting get() = step.ride != null && !isRiding
     val isAtLast get() = current == steps.lastIndex
-    val lineIds get() = steps.mapNotNull { it.ride?.lineId }.distinct()
 
     /** The [steps] at the latest known times, from the [current] one on. */
     fun stepsNow(): List<FollowedJourney.Step> {
@@ -126,7 +120,7 @@ data class ActiveTrip(
         current = index,
         movedBy = by,
         isRiding = false,
-        hasLeftEnd = by != Mover.Hand,
+        hasLeftEnd = by != Mover.Hand || index == steps.lastIndex,
         delayMinutes = late.inWholeMinutes,
         live = live?.takeIf { it.step >= index },
         vehicleId = null,
@@ -172,13 +166,18 @@ data class ActiveTrip(
             val next = trip.current + 1
             trip = trip.movedTo(next, Mover.Position, lateness(next, steps[next].startsAt, now))
         }
-        return if (trip.current != current) trip else trip.lookingElsewhere(fix, now).boardedAt(fix)
+        return if (trip.current != current) trip else trip.lookingElsewhere(fix, now).waitingOrRidingAt(fix)
     }
 
     private fun isAtEnd(fix: Fix): Boolean {
-        val isTrain = step.ride != null && step.ride?.mode != TransportMode.BUS
         val ends = listOfNotNull(step.paths.lastOrNull()?.points?.last(), end.takeIf { isAtLast })
-        return ends.any { it.straightLineMetresTo(fix.position) <= if (isTrain) AT_STATION_METRES else AT_PLACE_METRES }
+        return ends.any { fix.isAt(it) }
+    }
+
+    /** Whether it is at this [point] of the [current] step. */
+    private fun Fix.isAt(point: Coordinates): Boolean {
+        val isTrain = step.ride != null && step.ride?.mode != TransportMode.BUS
+        return point.straightLineMetresTo(position) <= if (isTrain) AT_STATION_METRES else AT_PLACE_METRES
     }
 
     /**
@@ -205,10 +204,20 @@ data class ActiveTrip(
         return if (isRide) moved.boarded().copy(delayMinutes = late.inWholeMinutes) else moved
     }
 
-    private fun boardedAt(fix: Fix): ActiveTrip {
-        val place = step.takeIf { isWaiting }?.placeOf(fix) ?: return this
+    private fun waitingOrRidingAt(fix: Fix): ActiveTrip {
+        if (step.ride == null) return this
+        val start = step.paths.firstOrNull()?.points?.first() ?: return this
+        if (isRiding) return if (fix.isAt(start)) waitingAgain() else this
+        val place = step.placeOf(fix) ?: return this
         return if (place.metresOff <= RIDING_METRES_OFF && place.metresAlong >= RIDING_METRES_ALONG) boarded() else this
     }
+
+    /** Undoes [boarded], for the same vehicle as before. */
+    private fun waitingAgain() = copy(
+        isRiding = false,
+        vehicleId = null,
+        live = vehicleId?.let { Live(current, step.startsAt + delayMinutes.minutes, it) } ?: live,
+    )
 
     private fun byTimes(now: Instant): ActiveTrip {
         var trip = if (elsewhere == null) this else copy(elsewhere = null)
@@ -259,12 +268,13 @@ data class ActiveTrip(
         return NextRide(index, from.ids.first(), mode, leg)
     }
 
-    /** [departures] is TfL's whole answer for the stop of [asked]. */
-    fun withDepartures(asked: NextRide, departures: List<Departure>, now: Instant): ActiveTrip {
+    /** [answer] is TfL's whole one for the stop of [asked]. */
+    fun withDepartures(asked: NextRide, answer: LiveDepartures, now: Instant): ActiveTrip {
         // The user can have boarded it since.
         if (nextRide(now)?.step != asked.step) return this
-        val fitting = departures.filter {
-            it.status == Departure.Status.Expected && asked.leg.service?.lineId in it.lineIds && asked.leg.isServedBy(it, routes)
+        val fitting = answer.departures.filter {
+            it.status == Departure.Status.Expected && asked.leg.service?.lineId in it.lineIds &&
+                asked.leg.isServedBy(it, answer.routes, answer.timetables)
         }
         val isAtStop = asked.step == current
         val reachesStopAt = if (isAtStop) now else maxOf(now, stepsNow()[asked.step - 1].endsAt)
@@ -290,31 +300,16 @@ data class ActiveTrip(
             return vehicleId?.let { AwaitedBus(it, (if (isRiding) to else from).ids.first()) }
         }
 
-    /** Where the ride at [index] is boarded and left, as the routes of its line have them. */
+    /** Where the ride at [index] is boarded and left. */
     private fun stopsOf(index: Int): Pair<Stop, Stop>? {
         val step = steps[index]
-        val points = step.paths.flatMap { it.points }
-        return routes[step.ride?.lineId].orEmpty().flatMap { route ->
-            val boarded = route.stops.withIndex().mapNotNull { (at, stop) -> stop.metresFrom(step.from, points.firstOrNull())?.let { at to it } }
-            val left = route.stops.withIndex().mapNotNull { (at, stop) -> stop.metresFrom(step.to, points.lastOrNull())?.let { at to it } }
-            boarded.flatMap { (from, metresFrom) ->
-                // The other side of the road has the same names, in the other order.
-                left.filter { (to) -> to > from }.map { (to, metresTo) ->
-                    (route.stops[from] to route.stops[to]) to metresFrom + metresTo
-                }
-            }
-        }.minByOrNull { (_, metres) -> metres }?.first
+        if (step.fromIds.isEmpty() || step.toIds.isEmpty()) return null
+        return Stop(step.fromIds, step.from.orEmpty()) to Stop(step.toIds, step.to.orEmpty())
     }
 }
 
 /** Whether it still tells where the user is. */
 internal fun Fix.isRecent(now: Instant) = now - at <= RECENT
-
-/** Null when it is another place than the one of this [name] at this [point]. */
-private fun Stop.metresFrom(name: String?, point: Coordinates?): Double? {
-    val metres = coordinates?.let { point?.straightLineMetresTo(it) }
-    return if (this.name == name) metres ?: 0.0 else metres?.takeIf { it <= AT_PLACE_METRES }
-}
 
 private fun FollowedJourney.Step.placeOf(fix: Fix): PlaceOnPath? = paths.flatMap { it.points }.placeOf(fix.position)
 
@@ -363,8 +358,8 @@ private const val RIDES_AT_METRES_PER_SECOND = 4.0
 
 private const val RIDING_METRES_OFF = 60.0
 
-/** Further than one waits from the stop. */
-private const val RIDING_METRES_ALONG = 100.0
+/** Further than one waits from the stop, and than any position that counts is out. */
+private const val RIDING_METRES_ALONG = CLEARLY_OFF_METRES
 
 /** As far ahead as TfL predicts. */
 private val LOOKED_UP_AHEAD = 30.minutes

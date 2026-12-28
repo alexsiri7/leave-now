@@ -89,7 +89,9 @@ internal fun JourneyOption.steps(): List<FollowedJourney.Step> {
     return listOfNotNull(firstWalk) + legs.mapIndexed { index, leg ->
         val paths = listOfNotNull(leg.path)
         val step = when (leg) {
-            is Ride -> FollowedJourney.Step(leg.followed(), leg.departsAt, leg.arrivesAt, leg.from.name, leg.to.name, paths)
+            is Ride -> FollowedJourney.Step(
+                leg.followed(), leg.departsAt, leg.arrivesAt, leg.from.name, leg.to.name, paths, leg.from.ids, leg.to.ids,
+            )
             is JourneyLeg.Walk -> {
                 val to = (legs.getOrNull(index + 1) as? Ride)?.from?.name
                 FollowedJourney.Step(null, at, at + leg.duration, null, to, paths)

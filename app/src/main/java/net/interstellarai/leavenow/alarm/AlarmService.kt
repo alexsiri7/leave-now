@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.LeaveNowApplication
-import net.interstellarai.leavenow.storage.StorageException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -109,16 +108,7 @@ class AlarmService : Service() {
             notifications.showMissed(null)
             stopSelf()
         }
-        var failed = false
-        while (true) {
-            try {
-                return alarms.restore().also { soundingUnread.cancel() }
-            } catch (e: StorageException) {
-                if (!failed) Log.w("AlarmService", "The alarm cannot be read yet", e)
-                failed = true
-                delay(1.seconds)
-            }
-        }
+        return alarms.restoreWhenReadable().also { soundingUnread.cancel() }
     }
 
     private suspend fun soundWhenTriggered() = alarms.current

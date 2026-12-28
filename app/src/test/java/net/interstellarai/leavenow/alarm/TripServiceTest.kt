@@ -16,6 +16,7 @@ import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.storage.testCipher
+import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.respondJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -138,8 +139,6 @@ class TripServiceTest {
         allowLocation()
         val now = Clock.System.now()
         app.answers = mapOf(
-            "Line/73/Route" to """{"orderedLineRoutes": [{"name": "73", "naptanIds": ["490000001A", "490000002V"]}],
-                "stopPointSequences": [{"stopPoint": [{"id": "490000001A", "name": "Angel"}, {"id": "490000002V", "name": "Victoria"}]}]}""",
             "StopPoint/490000001A" to """[{"lineName": "73", "lineId": "73", "vehicleId": "LTZ1505", "expectedArrival": "${now + 9.minutes}"}]""",
         )
         store(tripByBus(now))
@@ -149,6 +148,51 @@ class TripServiceTest {
         service.destroy()
 
         assertTrue("${app.requests}", app.requests.none { "51.5" in it || "-0.1" in it })
+    }
+
+    /** As on the track that the Circle line shares. */
+    @Test
+    fun `a train listed under two lines is the next ride, by the routes of both`() {
+        val now = Clock.System.now()
+        fun route(vararg ids: String) = """{"orderedLineRoutes": [{"name": "There", "naptanIds": [${ids.joinToString { "\"$it\"" }}]}],
+            "stopPointSequences": []}"""
+        fun row(line: String) = """{"lineName": "$line", "lineId": "$line", "vehicleId": "201", "platformName": "Platform 1",
+            "destinationNaptanId": "END", "destinationName": "END", "expectedArrival": "${now + 9.minutes}"}"""
+        app.answers = mapOf(
+            "Line/circle/Route" to route("490000001A", "490000002V", "END"),
+            "Line/hammersmith-city/Route" to route("490000001A", "490000002V", "END"),
+            "StopPoint/490000001A" to "[${row("circle")}, ${row("hammersmith-city")}]",
+        )
+        val circle = FollowedJourney.Ride("Circle", TransportMode.TUBE, "circle")
+        store(tripByBus(now).let { trip -> trip.copy(steps = trip.steps.map { if (it.ride == null) it else it.copy(ride = circle) }) })
+        val service = service()
+        waitUntil { (app.alarms.current.value as ActiveTrip?)?.live?.departsAt == now + 9.minutes }
+        service.destroy()
+    }
+
+    @Test
+    fun `once the user allows the location during a trip it is read`() {
+        store(tripByBus(Clock.System.now()))
+        app.fixes.tryEmit(Fix(metresAlong(0), Clock.System.now()))
+        val service = service()
+        waitUntil { shownStep == "Walk to Angel, 5 min" }
+
+        allowLocation()
+        service.get().onStartCommand(Intent(), 0, 2)
+        waitUntil { shownStep == "73, off at Victoria" }
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION, service.get().foregroundServiceType)
+        service.destroy()
+    }
+
+    @Test
+    fun `a trip that cannot be read can be ended`() {
+        app.createDeviceProtectedStorageContext().noBackupFilesDir.resolve("trip")
+            .writeBytes(app.alarmCipher().encrypt("not a trip".encodeToByteArray()))
+        val service = service()
+        service.get().onStartCommand(TripService.endIntent(app), 0, 2)
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        service.destroy()
+        assertFalse(app.alarms.isStored)
     }
 
     @Test

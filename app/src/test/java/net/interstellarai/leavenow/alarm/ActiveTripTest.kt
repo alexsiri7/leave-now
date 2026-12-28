@@ -1,10 +1,16 @@
 package net.interstellarai.leavenow.alarm
 
+import io.ktor.client.engine.mock.MockEngine
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import net.interstellarai.leavenow.journey.LiveDepartures
+import net.interstellarai.leavenow.journey.liveDepartures
 import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.tfl.Departure
-import net.interstellarai.leavenow.tfl.LineRoute
-import net.interstellarai.leavenow.tfl.Stop
+import net.interstellarai.leavenow.tfl.TflClient
+import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.tfl.fixture
+import net.interstellarai.leavenow.tfl.respondJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,19 +19,10 @@ import org.junit.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class ActiveTripTest {
-    private val stops = listOf("Angel" to 0, "Euston" to 1_000, "Victoria" to 2_000)
-        .map { (name, metres) -> Stop(listOf("$name stop"), name, metresAlong(metres)) }
-
-    /** The other side of the road first, which is the wrong one. */
-    private val routes = mapOf(
-        "73" to listOf(
-            LineRoute("back", stops.reversed().map { it.copy(ids = listOf("${it.name} opposite")) }),
-            LineRoute("there", stops),
-        ),
-    )
-    private val trip = tripByBus().start(alarmStart).copy(routes = routes)
+    private val trip = tripByBus().start(alarmStart)
 
     private fun ActiveTrip.seenAt(metres: Int, after: Duration) = at(Fix(metresAlong(metres), alarmStart + after), alarmStart + after)
 
@@ -109,17 +106,17 @@ class ActiveTripTest {
         Departure(listOf(line), "Victoria", emptyList(), alarmStart + after, vehicleId = vehicleId, lineIds = listOf(line))
 
     private fun ActiveTrip.told(after: Duration, vararg departures: Departure) =
-        withDepartures(nextRide(alarmStart + after)!!, departures.toList(), alarmStart + after)
+        (alarmStart + after).let { now -> withDepartures(nextRide(now)!!, LiveDepartures(departures.toList(), emptyMap(), now), now) }
 
     @Test
     fun `the arrival moves with the bus that the user can reach, and other lines do not count`() {
-        assertEquals("Angel stop", trip.nextRide(alarmStart)?.stopId)
+        assertEquals("490000001A", trip.nextRide(alarmStart)?.stopId)
         val told = trip.told(0.minutes, bus("73", 3.minutes, "EARLY"), bus("390", 7.minutes, "OTHER"), bus("73", 10.minutes, "MINE"))
 
         assertEquals(alarmStart + 10.minutes, told.stepsNow()[1].startsAt)
         assertEquals(alarmStart + 24.minutes, told.expectedArrival)
         assertEquals("only from the ride on", alarmStart + 5.minutes, told.stepsNow()[0].endsAt)
-        assertEquals(AwaitedBus("MINE", "Angel stop"), told.bus)
+        assertEquals(AwaitedBus("MINE", "490000001A"), told.bus)
         assertNull("in 30 minutes TfL lists none", trip.copy(steps = tripByBus(alarmStart + 60.minutes).steps).nextRide(alarmStart))
     }
 
@@ -132,9 +129,66 @@ class ActiveTripTest {
         assertEquals("MINE", leaving.live?.vehicleId)
 
         val riding = leaving.seenAt(300, 7.minutes + 20.seconds)
-        assertEquals(AwaitedBus("MINE", "Victoria stop"), riding.bus)
+        assertEquals(AwaitedBus("MINE", "490000002V"), riding.bus)
         assertNull("it has no next ride", riding.nextRide(alarmStart + 8.minutes))
         assertEquals("the user missed it", "NEXT", waiting.told(8.minutes, next).live?.vehicleId)
+    }
+
+    /** Most of them run past it, and only the timetable tells. */
+    @Test
+    fun `a Piccadilly line train to Turnham Green is one to take when the timetable has it call there`() {
+        val before = Instant.parse("2026-12-23T06:30:00Z")
+        val ride = FollowedJourney.Ride("Piccadilly", TransportMode.TUBE, "piccadilly")
+        val (from, to) = "940GZZLUHSD" to "940GZZLUTNG"
+        val trip = tripByBus(before).let { trip ->
+            trip.copy(steps = trip.steps.map { if (it.ride == null) it else it.copy(ride = ride, fromIds = listOf(from), toIds = listOf(to)) })
+        }
+        val train = Departure(
+            listOf("Piccadilly"), "Uxbridge", emptyList(), before + 10.minutes, destinationNaptanId = "END", lineIds = listOf("piccadilly"),
+        )
+        val tfl = TflClient(MockEngine { request ->
+            val isRoute = "Route" in request.url.encodedPath
+            respondJson(
+                if (!isRoute) fixture("timetable-piccadilly-hammersmith") else """{"stopPointSequences": [],
+                    "orderedLineRoutes": [{"name": "There", "naptanIds": ["$from", "$to", "END"]}]}""",
+            )
+        })
+        val asked = trip.nextRide(before)!!
+        val answer = runBlocking { tfl.liveDepartures(listOf(train), listOf(asked.leg), before) }
+        assertEquals(train.time, trip.withDepartures(asked, answer, before).live?.departsAt)
+    }
+
+    @Test
+    fun `a cancelled departure is not one to take`() {
+        val cancelled = bus("73", 7.minutes, "CANCELLED").copy(status = Departure.Status.Cancelled)
+        assertEquals("NEXT", trip.told(0.minutes, cancelled, bus("73", 10.minutes, "NEXT")).live?.vehicleId)
+    }
+
+    @Test
+    fun `at the stop again the user waits for the same bus, after the times or a wrong position had them on it`() {
+        val waiting = trip.seenAt(0, 5.minutes).told(5.minutes, bus("73", 7.minutes, "MINE"))
+        val byTimes = waiting.unseen(7.minutes)
+        assertTrue(byTimes.isRiding)
+        assertTrue("not at the stop", byTimes.seenAt(300, 8.minutes).isRiding)
+
+        for (riding in listOf(byTimes, waiting.seenAt(300, 6.minutes))) {
+            val again = riding.seenAt(0, 7.minutes + 10.seconds)
+            assertTrue(again.isWaiting)
+            val late = again.told(7.minutes + 20.seconds, bus("73", 13.minutes, "MINE"), bus("73", 9.minutes, "OTHER"))
+            assertEquals("MINE", late.live?.vehicleId)
+            assertEquals(alarmStart + 27.minutes, late.expectedArrival)
+        }
+    }
+
+    @Test
+    fun `a position as far out as counts does not have the user ride`() {
+        assertTrue(trip.seenAt(0, 5.minutes).seenAt(105, 6.minutes).isWaiting)
+    }
+
+    @Test
+    fun `the last step ends at the destination, also when it was chosen by hand there`() {
+        val riding = trip.seenAt(0, 5.minutes).seenAt(1_000, 9.minutes)
+        assertTrue(riding.next(alarmStart + 14.minutes).seenAt(2_400, 15.minutes).hasEnded)
     }
 
     @Test
@@ -153,9 +207,8 @@ class ActiveTripTest {
 
         val stored = Json.encodeToString(ActiveTrip.serializer(), seen)
         val restored = Json.decodeFromString(ActiveTrip.serializer(), stored)
-        assertTrue(restored.isStoredAs(seen))
+        assertEquals(seen.copy(elsewhere = null), restored)
         assertEquals(1, restored.current)
-        assertNull(restored.elsewhere)
         assertFalse(stored, "${metresAlong(2_200).longitude}" in stored)
     }
 }

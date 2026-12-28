@@ -96,7 +96,7 @@ fun tripByBus(startedAt: Instant = alarmStart): ActiveTrip {
     val ride = FollowedJourney.Ride("73", TransportMode.BUS, "73")
     val steps = listOf(
         FollowedJourney.Step(null, startedAt, startedAt + 5.minutes, null, "Angel", path(-400, 0)),
-        FollowedJourney.Step(ride, startedAt + 6.minutes, startedAt + 16.minutes, "Angel", "Victoria", path(0, 2_000)),
+        FollowedJourney.Step(ride, startedAt + 6.minutes, startedAt + 16.minutes, "Angel", "Victoria", path(0, 2_000), listOf("490000001A"), listOf("490000002V")),
         FollowedJourney.Step(null, startedAt + 16.minutes, startedAt + 20.minutes, "Victoria", null, path(2_000, 2_400)),
     )
     return ActiveTrip(startedAt, "Work", metresAlong(2_400), steps, startsAtUser = true)

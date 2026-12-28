@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.FusedLocationProviderClient
@@ -73,7 +74,7 @@ class CurrentLocation(
 
     /**
      * Reads again and again until cancelled. Call it only for a trip that the user has started, from a foreground
-     * service. Ends at once without permission or Play services.
+     * service. Ends at once without permission, and when Play services fails.
      */
     @SuppressLint("MissingPermission")
     fun updates(): Flow<Fix> = callbackFlow {
@@ -90,7 +91,10 @@ class CurrentLocation(
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, READ_EVERY_MILLIS)
             .setMinUpdateIntervalMillis(READ_EVERY_MILLIS_AT_MOST)
             .build()
-        client.requestLocationUpdates(request, callback, Looper.getMainLooper()).addOnFailureListener { close() }
+        client.requestLocationUpdates(request, callback, Looper.getMainLooper()).addOnFailureListener {
+            Log.w("CurrentLocation", "Cannot read the location again and again", it)
+            close()
+        }
         awaitClose { client.removeLocationUpdates(callback) }
     }
 

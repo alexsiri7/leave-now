@@ -14,6 +14,7 @@ import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ChosenTime
+import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import net.interstellarai.leavenow.tfl.TflClient
@@ -95,19 +96,26 @@ internal class JourneyChecker(
     private fun List<Journey>.lineIds() =
         flatMap { it.legs }.filterIsInstance<Ride>().mapNotNull { it.line?.id }.toSet()
 
-    /** With where the trains of the planned lines call. A bus stop serves one direction, so its line is enough. */
     private suspend fun live(stop: BoardingStop, answers: Answers): LiveDepartures {
         val departures = tfl.departures(stop.naptanId, stop.mode)
-        val at = now()
-        val rides = (answers.journeys + answers.soonest.orEmpty()).mapNotNull { it.firstRide }
-            .filter { it.boardingStop == stop && it.service?.mode != TransportMode.BUS }
-        val planned = rides.mapNotNull { it.service?.lineId }.toSet()
-        val lines = departures.filter { departure -> departure.lineIds.any { it in planned } }.flatMap { it.lineIds }
-        val routes = lines.distinct().associateWith { tfl.routes(it) }
-        val starts = rides.mapNotNull { it.timetableStart(routes[PICCADILLY].orEmpty()) }.distinct()
-        val timetables = starts.associateWith { tfl.timetable(PICCADILLY, it, TURNHAM_GREEN) }
-        return LiveDepartures(departures, routes, at, timetables)
+        val rides = (answers.journeys + answers.soonest.orEmpty()).mapNotNull { it.firstRide }.filter { it.boardingStop == stop }
+        return tfl.liveDepartures(departures, rides, now())
     }
+}
+
+/**
+ * The [departures] of a stop at a time, with all that tells which of those of the lines of these [rides] serve them. A bus
+ * stop serves one direction, so its line is enough.
+ */
+internal suspend fun TflClient.liveDepartures(departures: List<Departure>, rides: List<Ride>, at: Instant): LiveDepartures {
+    val trains = rides.filter { it.service?.mode != TransportMode.BUS }
+    val planned = trains.mapNotNull { it.service?.lineId }.toSet()
+    // All of a departure's lines, because trains on shared track are listed under each.
+    val lines = departures.filter { departure -> departure.lineIds.any { it in planned } }.flatMap { it.lineIds }
+    val routes = lines.distinct().associateWith { routes(it) }
+    val starts = trains.mapNotNull { it.timetableStart(routes[PICCADILLY].orEmpty()) }.distinct()
+    val timetables = starts.associateWith { timetable(PICCADILLY, it, TURNHAM_GREEN) }
+    return LiveDepartures(departures, routes, at, timetables)
 }
 
 /**

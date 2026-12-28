@@ -12,23 +12,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.LeaveNowApplication
+import net.interstellarai.leavenow.journey.liveDepartures
 import net.interstellarai.leavenow.location.hasPreciseLocation
-import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.tfl.REFRESH_EVERY
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.nextRetry
-import net.interstellarai.leavenow.tfl.retryUntilLoaded
 import net.interstellarai.leavenow.tfl.waitForRoom
 import java.io.IOException
 import kotlin.time.Clock
@@ -64,8 +60,8 @@ class TripService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_END_TRIP) onceRead { alarms.end() }
-        if (intent?.action == ACTION_NEXT_STEP) onceRead { trip -> alarms.changeTrip(trip.startedAt) { it.next(Clock.System.now()) } }
+        if (intent?.action == ACTION_END_TRIP) scope.launch { if (alarms.followsTrip) alarms.end() }
+        if (intent?.action == ACTION_NEXT_STEP) scope.launch { nextStep() }
         latestStart.value = startId
         if (running == null) running = scope.launch { run() }
         return START_STICKY
@@ -97,9 +93,10 @@ class TripService : Service() {
         startForeground(TripNotifications.TRIP_ID, notifications.step(trip?.notice()), type)
     }
 
-    /** A tap may have started this process, which has then yet to read the trip. Does nothing for a trip that is gone. */
-    private fun onceRead(change: suspend (ActiveTrip) -> Unit) = scope.launch {
-        (alarms.current.first { it != null } as? ActiveTrip)?.let { change(it) }
+    /** The tap may have started this process, which has then yet to read the trip. Does nothing for a trip that is gone. */
+    private suspend fun nextStep() {
+        alarms.current.first { it != null }
+        change { it.next(Clock.System.now()) }
     }
 
     private fun ActiveTrip.notice() = notice(this@TripService, Clock.System.now(), mayBeLate = false)
@@ -111,27 +108,12 @@ class TripService : Service() {
     }
 
     private suspend fun CoroutineScope.run() {
-        restore()
+        alarms.restoreWhenReadable()
         keepAwake()
         launch { keepPosition() }
-        launch { loadRoutes() }
         launch { lookUpNextRide() }
         launch { follow() }
         showStep()
-    }
-
-    private suspend fun restore() {
-        var failed = false
-        while (true) {
-            try {
-                alarms.restore()
-                return
-            } catch (e: StorageException) {
-                if (!failed) Log.w("TripService", "The trip cannot be read yet", e)
-                failed = true
-                delay(1.seconds)
-            }
-        }
     }
 
     /** Without a limit, because the expected times move the trip on with the screen off too. It ends with the trip. */
@@ -139,7 +121,11 @@ class TripService : Service() {
     private fun keepAwake() = app.tripWakeLock.acquire()
 
     private suspend fun keepPosition(): Nothing = readsLocation.collectLatest { reads ->
-        if (reads) app.positions().collect { app.tripPosition.value = it }
+        while (reads) {
+            app.positions().collect { app.tripPosition.value = it }
+            // They end when Play services fails.
+            delay(REFRESH_EVERY)
+        }
     }
 
     private suspend fun follow() {
@@ -155,21 +141,6 @@ class TripService : Service() {
 
     private val trip get() = alarms.current.value as? ActiveTrip
 
-    /** They tell where the rides stop, which the live departures and the bus on the map need. */
-    private suspend fun loadRoutes(): Unit = alarms.current.filterIsInstance<ActiveTrip>().distinctUntilChangedBy { it.startedAt }
-        .collectLatest { trip ->
-            coroutineScope {
-                for (lineId in trip.lineIds) launch {
-                    retryUntilLoaded {
-                        failureOf {
-                            val routes = app.tfl.routes(lineId)
-                            alarms.changeTrip(trip.startedAt) { it.copy(routes = it.routes + (lineId to routes)) }
-                        }
-                    }
-                }
-            }
-        }
-
     private suspend fun lookUpNextRide() {
         var retryAfter = Duration.ZERO
         while (true) {
@@ -181,8 +152,11 @@ class TripService : Service() {
             val failure = failureOf {
                 waitForRoom(app.tfl::requestsInLastMinute)
                 val departures = app.departuresForAlarm(ride.stopId, ride.mode)
-                change { it.withDepartures(ride, departures, Clock.System.now()) }
+                // As the ways page and the check of a followed journey judge them.
+                val answer = app.tfl.liveDepartures(departures, listOf(ride.leg), Clock.System.now())
+                change { it.withDepartures(ride, answer, Clock.System.now()) }
             }
+            if (failure != null && retryAfter == Duration.ZERO) Log.w("TripService", "No live departures: $failure")
             retryAfter = if (failure == null) Duration.ZERO else nextRetry(retryAfter, failure)
             delay(maxOf(REFRESH_EVERY, retryAfter))
         }

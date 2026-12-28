@@ -7,8 +7,9 @@ import kotlin.time.Duration.Companion.seconds
 internal val REFRESH_EVERY = 30.seconds
 
 /**
- * Of TfL's 50 requests a minute, those that may have gone out before the saved stops and the bus on its way wait. The
- * rest are for an alarm, an open board, searches and journeys, which do not wait.
+ * Of TfL's 50 requests a minute, those that may have gone out before the saved stops, the bus on its way and the next ride
+ * of a trip wait. The rest are for an alarm, an open board, searches and journeys, which do not wait, and for where the
+ * trains of a trip call, which is asked once.
  */
 private const val REQUESTS_BEFORE_WAITING = 30
 
