@@ -21,8 +21,10 @@ import kotlinx.coroutines.flow.flowOf
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.Alarm
 import net.interstellarai.leavenow.alarm.FollowedJourney
+import net.interstellarai.leavenow.journey.End
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
+import net.interstellarai.leavenow.journey.Screen
 import net.interstellarai.leavenow.journey.briskSettings
 import net.interstellarai.leavenow.journey.toPlace
 import net.interstellarai.leavenow.location.Coordinates
@@ -47,6 +49,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -237,6 +240,45 @@ class ChooseWayOnScreenTest {
         }
         val date = tomorrow.format(DateTimeFormatter.BASIC_ISO_DATE)
         assertEquals(setOf(listOf(homeToWork, date, "1900", "Arriving")), asked.toSet())
+    }
+
+    @Test
+    fun `an answer for a kind of time that was tapped does not undo what the user has done since`() {
+        val tube = Way("tube", "victoria", "18:24", "18:50")
+        val journey = planned(ChosenTime.Kind.ArriveBy, "19:00", ranked(tube))
+        fun settle() = shadowOf(Looper.getMainLooper()).idle()
+
+        journey.chooseTimeKind(ChosenTime.Kind.LeaveAt)
+        journey.changeTime("20:0")
+        settle()
+        assertEquals("20:0", (journey.state.value.screen as Screen.Results).trip.time.time)
+
+        journey.chooseTimeKind(ChosenTime.Kind.ArriveBy)
+        journey.pickPlace(End.From)
+        settle()
+        assertTrue(journey.state.value.screen is Screen.PickPlace)
+    }
+
+    @Test
+    fun `the fields for the time stay open while the ways are planned again, until the user is done`() {
+        val tube = Way("tube", "victoria", "18:24", "18:50")
+        val journey = planned(ChosenTime.Kind.ArriveBy, "19:00", ranked(tube))
+        val field = context.getString(R.string.journey_time)
+        assertTrue(nodes(journey).none { it.text == field })
+
+        // Which opens them.
+        journey.changeTime("x")
+        assertTrue(shown.nodesAfter(Duration.ofSeconds(2)).any { it.text == field })
+
+        requests.clear()
+        journey.changeTime("20:00")
+        val planned = shown.nodesAfter(Duration.ofSeconds(2))
+        assertEquals(setOf("2000"), requests.map { it.parameters["time"] }.toSet())
+        assertTrue(planned.any { it.text == "Arriving by 20:00 tomorrow" })
+        assertTrue(planned.any { it.text == field })
+
+        planned.press(context.getString(R.string.journey_time_done))
+        assertTrue(shown.nodesAfter(Duration.ZERO).none { it.text == field })
     }
 
     @Test

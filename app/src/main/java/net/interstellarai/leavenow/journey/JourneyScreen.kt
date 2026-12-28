@@ -840,7 +840,7 @@ private fun WhenToLeave(option: JourneyOption, now: Instant) {
     Text(
         when {
             problem != null -> stringResource(problem)
-            timeLeft < Duration.ZERO -> stringResource(R.string.alarm_leave_now)
+            timeLeft <= Duration.ZERO -> stringResource(R.string.alarm_leave_now)
             timeLeft < 1.minutes -> stringResource(R.string.alarm_leave_soon)
             else -> stringResource(R.string.alarm_leave_in, timeLeft.inWholeMinutes)
         },

@@ -50,6 +50,6 @@ internal fun JourneyOption.toFollow(
         alarmAt = leaveAt - timeToGetOut,
         walkSeconds,
         legs.filterIsInstance<Ride>().map { FollowedJourney.Ride(it.name, it.line?.mode) },
-        leavesAnyTime = this is JourneyOption.WalkOnly && chosen == null,
+        leavesAnyTime = leavesAnyTime(chosen),
     )
 }

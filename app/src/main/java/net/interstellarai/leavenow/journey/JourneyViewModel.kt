@@ -87,7 +87,11 @@ class JourneyViewModel(
     /** Clears a search first where there is nowhere to go back to. */
     fun back() {
         val screen = state.value.screen
-        if (screen is GetTo) show(GetTo(screen.time)) else screen.parent?.let(::show)
+        if (screen is GetTo) return show(GetTo(screen.time))
+        val parent = screen.parent ?: return
+        show(parent)
+        // Leaving gave up on planning for the time that is entered there.
+        if (parent is Results && !parent.isForEnteredTime && !parent.trip.time.isUnfinished) plan(parent.trip)
     }
 
     /** For the journey that is shown. */
@@ -139,7 +143,7 @@ class JourneyViewModel(
     }
 
     /** Null to leave now. */
-    fun chooseTimeKind(kind: ChosenTime.Kind?) = changeTimeForm(planAfter = Duration.ZERO) {
+    fun chooseTimeKind(kind: ChosenTime.Kind?) = changeTimeForm(planAfter = null) {
         val today = now().toJavaInstant().atZone(london).toLocalDate()
         it.copy(kind = kind, date = if (kind == null) it.date else it.date.ifBlank { today.format(enteredDate) })
     }
@@ -148,8 +152,8 @@ class JourneyViewModel(
 
     fun changeTime(time: String) = changeTimeForm(TYPING_PAUSE) { it.copy(time = time) }
 
-    /** Where the ways are shown, plans them again [planAfter] the last change. */
-    private fun changeTimeForm(planAfter: Duration, change: (TimeForm) -> TimeForm) {
+    /** Where the ways are shown, plans them again [planAfter] the last change, or at once for null. */
+    private fun changeTimeForm(planAfter: Duration?, change: (TimeForm) -> TimeForm) {
         // An answer that is under way would be for the time before.
         dropPlanning()
         fun Trip.changed() = copy(time = change(time))
@@ -163,8 +167,9 @@ class JourneyViewModel(
             it.copy(screen = screen)
         }
         val trip = (state.value.screen as? Results)?.trip ?: return
-        // The user has yet to enter it.
-        if (trip.time.kind != null && trip.time.time.isBlank()) return
+        if (trip.time.isUnfinished) return
+        // Not in a job of its own, which could take the place of the one that asks TfL and that must stay cancellable.
+        if (planAfter == null) return plan(trip)
         planning = viewModelScope.launch {
             delay(planAfter)
             // Cancels this job, which has nothing left to do.

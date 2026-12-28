@@ -939,6 +939,33 @@ class JourneyViewModelTest {
         }
 
     @Test
+    fun `a time that was entered on the results is planned for when the user comes back to them`() = runTest(main) {
+        for ((enter, asked) in listOf<Pair<JourneyViewModel.() -> Unit, List<String>>>(
+            Pair({ changeTime("18:30") }, listOf("20261222", "1830", "Arriving")),
+            Pair({ chooseTimeKind(ChosenTime.Kind.LeaveAt) }, listOf("20261222", "0900", "Departing")),
+        )) {
+            val journey = plannedFor(ChosenTime.Kind.ArriveBy, "09:00")
+            requests.clear()
+            journey.enter()
+            journey.pickPlace(End.From)
+            advanceTimeBy(5.seconds)
+            assertEquals(emptyList<Url>(), requests)
+
+            journey.back()
+            runCurrent()
+            assertEquals(asked, requests.oneJourney().timeAskedFor())
+            assertEquals(journey.results.trip.time.toChosenTime(), journey.results.plannedFor)
+
+            // Nothing has changed since.
+            requests.clear()
+            journey.pickPlace(End.From)
+            journey.back()
+            advanceTimeBy(5.seconds)
+            assertEquals(emptyList<Url>(), requests)
+        }
+    }
+
+    @Test
     fun `leaving the results in the pause after typing a time plans nothing`() = runTest(main) {
         val journey = plannedFor(ChosenTime.Kind.ArriveBy, "09:00")
         requests.clear()

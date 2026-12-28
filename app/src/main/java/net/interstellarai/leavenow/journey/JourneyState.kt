@@ -75,6 +75,9 @@ data class TimeForm(
     val date: String = "",
     val time: String = "",
 ) {
+    /** Whether the user has yet to enter the time. */
+    val isUnfinished get() = kind != null && time.isBlank()
+
     /** Null to leave now, and when the [date] or the [time] cannot be read. */
     fun toChosenTime(): ChosenTime? {
         if (kind == null) return null
@@ -243,6 +246,10 @@ sealed interface Screen {
         /** None for a chosen time, which live departures say nothing about. */
         val boardingStops: Set<BoardingStop>
             get() = if (plannedFor != null) emptySet() else journeys.mapNotNull { it.firstRide?.boardingStop }.toSet()
+
+        /** False once the user has entered another time than the ways were planned for, or one that cannot be read. */
+        val isForEnteredTime: Boolean
+            get() = trip.time.toChosenTime() == plannedFor && trip.time.kind == plannedFor?.kind
 
         /** The one on the map, of the [ways] that are shown. */
         fun selectedOf(ways: List<JourneyOption>): JourneyOption? =

@@ -647,6 +647,18 @@ class JourneyOptionTest {
     }
 
     @Test
+    fun `a walk for now arrives later the later the user leaves, and is no longer first once another way is sooner`() {
+        val onFoot = Journey(at("12:00"), at("12:19"), listOf(walk("Walk", 1995.0)))
+            .judgedWith(briskSettings, emptyList(), live = null)
+        val ways = listOf(onFoot, way("12:08", "12:22", "victoria"))
+        fun waysAt(time: String) = ways.waysAt(chosen = null, at(time)).map { it.takenLines to it.arrivesAt }
+
+        val byTube = listOf("victoria") to at("12:22")
+        assertEquals(listOf(emptyList<String>() to at("12:19"), byTube), waysAt("12:00"))
+        assertEquals(listOf(byTube, emptyList<String>() to at("12:24")), waysAt("12:05"))
+    }
+
+    @Test
     fun `the first way is selected until the user chooses one, which stays selected when it sinks`() {
         val ways = listOf(way("18:10", "18:40", "victoria"), way("18:20", "18:50", "73"))
         val untouched = Screen.Results(Trip(to = Place.CurrentLocation), emptyList(), plannedAt = now)

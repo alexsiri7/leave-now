@@ -49,6 +49,13 @@ class ShownTexts : ExternalResource() {
         return controller.get().shownNodes()
     }
 
+    /** Everything on the screen that is open already, once [time] has passed. */
+    fun nodesAfter(time: Duration): List<SemanticsNode> {
+        shadowOf(Looper.getMainLooper()).idleFor(time)
+        settle()
+        return activity!!.get().shownNodes()
+    }
+
     /** The texts that [opened] shows, as [invoke] gives them. */
     fun textsOf(opened: Class<out ComponentActivity>): Map<String, SemanticsNode> {
         activity?.close()
