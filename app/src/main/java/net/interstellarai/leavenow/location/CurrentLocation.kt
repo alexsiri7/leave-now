@@ -46,7 +46,7 @@ sealed interface LocationResult {
 data class Fix(val position: Coordinates, val at: Instant)
 
 /** One that is further out would not tell a step of a trip from the next. */
-private const val ACCEPTED_METRES = 100f
+internal const val ACCEPTED_METRES = 100f
 private const val READ_EVERY_MILLIS = 10_000L
 private const val READ_EVERY_MILLIS_AT_MOST = 5_000L
 

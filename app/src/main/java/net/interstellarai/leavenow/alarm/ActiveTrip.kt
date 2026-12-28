@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import net.interstellarai.leavenow.journey.LiveDepartures
 import net.interstellarai.leavenow.journey.isServedBy
+import net.interstellarai.leavenow.location.ACCEPTED_METRES
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.location.PlaceOnPath
@@ -207,7 +208,9 @@ data class ActiveTrip(
     private fun waitingOrRidingAt(fix: Fix): ActiveTrip {
         if (step.ride == null) return this
         val start = step.paths.firstOrNull()?.points?.first() ?: return this
-        if (isRiding) return if (fix.isAt(start)) waitingAgain() else this
+        // First, because a path that bends can be far along while still near its start.
+        if (fix.isAt(start)) return if (isRiding) waitingAgain() else this
+        if (isRiding) return this
         val place = step.placeOf(fix) ?: return this
         return if (place.metresOff <= RIDING_METRES_OFF && place.metresAlong >= RIDING_METRES_ALONG) boarded() else this
     }
@@ -348,7 +351,7 @@ private const val AT_STATION_METRES = 150.0
 private const val ON_PATH_METRES = 50.0
 
 /** Further than any position that counts is out. */
-private const val CLEARLY_OFF_METRES = 150.0
+private const val CLEARLY_OFF_METRES = 1.5 * ACCEPTED_METRES
 
 /** Longer than one wrong position lasts. */
 private val SEEN_ELSEWHERE_FOR = 20.seconds

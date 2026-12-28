@@ -142,7 +142,7 @@ class TripService : Service() {
     private val trip get() = alarms.current.value as? ActiveTrip
 
     private suspend fun lookUpNextRide() {
-        var retryAfter = Duration.ZERO
+        var hasFailed = false
         while (true) {
             val ride = trip?.nextRide(Clock.System.now())
             if (ride == null) {
@@ -156,8 +156,10 @@ class TripService : Service() {
                 val answer = app.tfl.liveDepartures(departures, listOf(ride.leg), Clock.System.now())
                 change { it.withDepartures(ride, answer, Clock.System.now()) }
             }
-            if (failure != null && retryAfter == Duration.ZERO) Log.w("TripService", "No live departures: $failure")
-            retryAfter = if (failure == null) Duration.ZERO else nextRetry(retryAfter, failure)
+            if (failure != null && !hasFailed) Log.w("TripService", "No live departures: $failure")
+            hasFailed = failure != null
+            // Never longer after more failures, because no one opens a page again to start afresh.
+            val retryAfter = failure?.let { nextRetry(previous = Duration.ZERO, it) } ?: Duration.ZERO
             delay(maxOf(REFRESH_EVERY, retryAfter))
         }
     }

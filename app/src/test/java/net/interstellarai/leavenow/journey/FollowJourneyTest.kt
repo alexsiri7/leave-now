@@ -143,6 +143,7 @@ class FollowJourneyTest {
         assertEquals(listOf(6, 12, 25).map { now + it.minutes }, trip.steps.map { it.startsAt })
         assertEquals(now + 40.minutes, trip.expectedArrival)
         assertEquals("to look them up", listOf(emptyList(), listOf("A"), listOf("B")), trip.steps.map { it.fromIds })
+        assertEquals(listOf(emptyList(), listOf("B"), listOf("C")), trip.steps.map { it.toIds })
     }
 
     @Test

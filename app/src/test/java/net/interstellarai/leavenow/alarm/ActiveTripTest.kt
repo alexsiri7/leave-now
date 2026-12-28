@@ -7,6 +7,7 @@ import net.interstellarai.leavenow.journey.LiveDepartures
 import net.interstellarai.leavenow.journey.liveDepartures
 import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.LegPath
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.fixture
@@ -77,6 +78,18 @@ class ActiveTripTest {
         assertTrue(waiting.isWaiting)
         assertTrue(waiting.seenAt(40, 7.minutes).isWaiting)
         assertTrue(waiting.seenAt(300, 8.minutes).isRiding)
+    }
+
+    @Test
+    fun `at a station the user goes on waiting where the line bends back past it`() {
+        val tube = FollowedJourney.Ride("Bakerloo", TransportMode.TUBE, "bakerloo")
+        val bent = listOf(LegPath(listOf(0, -100, 2_000).map(::metresAlong), isTfls = true))
+        val steps = trip.steps.map { if (it.ride == null) it else it.copy(ride = tube, paths = bent) }
+        val waiting = trip.copy(steps = steps).seenAt(0, 4.minutes)
+
+        val seen = (0..2).runningFold(waiting) { trip, second -> trip.seenAt(60, 5.minutes + second.seconds) }
+        assertEquals(List(4) { 1 to true }, seen.map { it.current to it.isWaiting })
+        assertTrue(seen.last().seenAt(300, 6.minutes).isRiding)
     }
 
     @Test

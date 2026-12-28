@@ -11,6 +11,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.R
@@ -39,7 +40,12 @@ class TripApplication : LeaveNowApplication() {
     val fixes = MutableSharedFlow<Fix>(replay = 1)
 
     public override fun alarmCipher() = cipher
-    override fun positions() = fixes
+
+    /** How many more times reading the position ends at once, as when Play services fails. */
+    var failingReads = 0
+
+    override fun positions() = if (failingReads-- > 0) emptyFlow() else fixes
+
     /** By part of the path. Everything else is not available. */
     var answers = emptyMap<String, String>()
     val requests = CopyOnWriteArrayList<String>()
@@ -120,6 +126,17 @@ class TripServiceTest {
         service.destroy()
         assertFalse(app.alarms.isStored)
         assertNull(app.tripPosition.value)
+    }
+
+    @Test
+    fun `the position is read again after that failed`() {
+        allowLocation()
+        app.failingReads = 1
+        store(tripByBus(Clock.System.now()))
+        app.fixes.tryEmit(Fix(metresAlong(0), Clock.System.now()))
+        val service = service()
+        waitUntil { shownStep == "73, off at Victoria" }
+        service.destroy()
     }
 
     @Test
