@@ -24,6 +24,8 @@ import java.time.Duration
 class ShownTexts : ExternalResource() {
     private var activity: ActivityController<out ComponentActivity>? = null
 
+    val opened: ComponentActivity get() = activity!!.get()
+
     override fun after() {
         activity?.close()
         // Compose keeps one frame dispatcher for all tests. A frame still due would be dropped with this test, and the
@@ -54,22 +56,28 @@ class ShownTexts : ExternalResource() {
     fun nodesAfter(time: Duration): List<SemanticsNode> {
         shadowOf(Looper.getMainLooper()).idleFor(time)
         settle()
-        return activity!!.get().shownNodes()
+        return opened.shownNodes()
     }
 
-    /** The texts that [opened] shows, as [invoke] gives them. */
-    fun textsOf(opened: Class<out ComponentActivity>, intent: Intent? = null): Map<String, SemanticsNode> {
+    /** Everything that an activity of this [type] shows when [intent] opens it. */
+    fun nodesOf(type: Class<out ComponentActivity>, intent: Intent? = null): List<SemanticsNode> {
         activity?.close()
-        val controller = Robolectric.buildActivity(opened, intent).also { activity = it }
+        val controller = Robolectric.buildActivity(type, intent).also { activity = it }
         controller.setup()
         settle()
-        return controller.get().shownNodes().byText()
+        return controller.get().shownNodes()
     }
 
-    /** The texts of the activity that is open already, once it has [intent] too. */
-    fun textsAfter(intent: Intent): Map<String, SemanticsNode> {
+    /** Everything on the screen that is open already, once [intent] has reached it. */
+    fun nodesAfter(intent: Intent): List<SemanticsNode> {
         activity!!.newIntent(intent)
-        return nodesAfter(Duration.ZERO).byText()
+        return nodesAfter(Duration.ZERO)
+    }
+
+    /** Everything on the screen that is open already, once Android has made it again, such as for a rotation. */
+    fun nodesAfterRecreating(): List<SemanticsNode> {
+        activity!!.recreate()
+        return nodesAfter(Duration.ZERO)
     }
 }
 
@@ -80,6 +88,10 @@ private fun ComponentActivity.shownNodes(): List<SemanticsNode> {
 
 private fun List<SemanticsNode>.byText(): Map<String, SemanticsNode> =
     mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.let { it.single().text to node } }.toMap()
+
+/** What the text fields among them hold. */
+internal fun List<SemanticsNode>.entered(): List<String> =
+    mapNotNull { it.config.getOrNull(SemanticsProperties.EditableText)?.text }
 
 internal val SemanticsNode.text get() = config.getOrNull(SemanticsProperties.Text)?.single()?.text
 

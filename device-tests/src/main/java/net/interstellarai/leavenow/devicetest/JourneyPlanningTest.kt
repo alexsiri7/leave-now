@@ -17,8 +17,9 @@ import java.util.regex.Pattern
 
 /**
  * One test for each scenario of `openspec/specs/journey-planning/spec.md`, by its name, but for those of
- * "Choose a way to get there", "Change the journey where its ways are shown" and "The first walk uses the user's pace",
- * and "TfL is too cautious" and "Another line goes there too". Those are tested in `:app`.
+ * "Choose a way to get there", "Change the journey where its ways are shown", "An address from another app" and "The
+ * first walk uses the user's pace", and "TfL is too cautious" and "Another line goes there too". Those are tested in
+ * `:app`.
  *
  * At the app's own pace of 1.45 m/s, with its buffer of 60 seconds. Where a scenario leaves at 18:30 today, its test
  * leaves an hour from now, which has not passed whenever the test runs.
@@ -112,38 +113,6 @@ class JourneyPlanningTest {
 
         trip.expectWayBy("Northern")
         expectJourney(before, to = Address.EXAMPLE_ROAD, from = Position(51.503, -0.095)) { it.leavesNow }
-    }
-
-    @Test
-    @ExpectedToFail("#115")
-    fun locationOfACalendarEvent() {
-        phone.openAsLocation("12 Example Rd, London NW5 9ZZ")
-
-        trip.expectWayBy("Northern")
-        expectJourney(0, to = Address.EXAMPLE_ROAD) { it.leavesNow }
-    }
-
-    @Test
-    @ExpectedToFail("#115")
-    fun moreThanOneMatch() {
-        phone.openAsLocation("Mock Hill")
-        phone.expect("a street in Camden and one in Croydon") {
-            val nodes = phone.nodes()
-            nodes.takeIf { listOf("Camden", "Croydon").all { borough -> nodes.any { it.says(containing(borough)) } } }
-        }
-        phone.expect(By.pkg(APP).text(containing("Croydon"))).click()
-
-        trip.expectWayBy("Northern")
-        expectJourney(0, to = Address.MOCK_HILL_IN_CROYDON) { it.leavesNow }
-    }
-
-    @Test
-    @ExpectedToFail("#115")
-    fun notAnAddress() {
-        phone.openSelectedText("Meeting room 3")
-
-        phone.expect(By.clazz("android.widget.EditText").text("Meeting room 3"))
-        phone.expectWords(PlannerWords.nothingFound)
     }
 
     @Test

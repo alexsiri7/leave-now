@@ -112,7 +112,10 @@ class TflClient(
         val place = text.asPlace()
         if (place.none(Char::isLetterOrDigit)) return emptyList()
         val code = postcode.find(place) ?: return addressesOrStreet(place)
+        // With two in the text, one of them says nothing about which place is meant.
+        val isOnlyOne = postcode.findAll(place).all { isSamePostcode(it.value, code.value) }
         val there = addresses(code.value).firstOrNull { isSamePostcode(it.name, code.value) }
+            ?.copy(isAtPostcode = isOnlyOne)
         val address = place.removeRange(code.range).trim(' ', ',')
         return when {
             address.none(Char::isLetterOrDigit) -> listOfNotNull(there)
@@ -120,6 +123,7 @@ class TflClient(
             // TfL can take a full address for a station miles away.
             else -> addresses(place)
                 .filter { it.coordinates.straightLineMetresTo(there.coordinates) <= NEAR_POSTCODE_METRES }
+                .map { it.copy(isAtPostcode = isOnlyOne) }
                 .ifEmpty { listOf(there) }
         }
     }

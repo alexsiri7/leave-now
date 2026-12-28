@@ -183,26 +183,6 @@ class Phone {
         shell("pm revoke $APP android.permission.ACCESS_COARSE_LOCATION")
     }
 
-    /** Opens [text] with this app as a calendar does with where an event is. Expects Android to offer that. */
-    fun openAsLocation(text: String) {
-        val intent = "-a android.intent.action.VIEW -d geo:0,0?q=${Uri.encode(text)}"
-        assertOffered(intent)
-        shell("am start -W $intent -p $APP")
-    }
-
-    /** Chooses this app for [text] that is selected in another one. Expects Android to offer that. */
-    fun openSelectedText(text: String) {
-        assertOffered("-a $PROCESS_TEXT -t text/plain")
-        // A URI, because Android splits a command at every space.
-        shell("am start -W intent:#Intent;action=$PROCESS_TEXT;type=text/plain;package=$APP;" +
-            "S.android.intent.extra.PROCESS_TEXT=${Uri.encode(text)};end")
-    }
-
-    private fun assertOffered(intent: String) = assertTrue(
-        "Android does not offer the app for $intent",
-        "$APP/" in shell("cmd package query-activities --brief $intent"),
-    )
-
     /** The URLs that the app has asked for since its data was cleared. */
     fun requests(): List<Uri> =
         shell("run-as $APP cat files/test-requests").lines().filter(String::isNotBlank).map(Uri::parse)
@@ -573,8 +553,6 @@ class Phone {
     companion object {
         /** Says where a test is stuck. Android's shell commands have no time limit of their own. */
         fun timeLimit(seconds: Long = 480): Timeout = Timeout.seconds(seconds)
-
-        private const val PROCESS_TEXT = "android.intent.action.PROCESS_TEXT"
 
         /** For an emulator without hardware acceleration. */
         private const val PATIENCE_MILLIS = 60_000L

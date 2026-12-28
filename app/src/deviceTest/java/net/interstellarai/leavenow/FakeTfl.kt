@@ -46,10 +46,6 @@ private val addresses = listOf(
     Address("56 Mock Ln", "Lambeth, 56 MOCK LANE", Coordinates(51.4613, -0.1157)),
     Address("Example Hill", "Camden, EXAMPLE HILL", Coordinates(51.5511, -0.1325)),
     Address("Example Hill", "Croydon, EXAMPLE HILL", Coordinates(51.3727, -0.0994)),
-    Address("Mock Hill", "Camden, MOCK HILL", Coordinates(51.5533, -0.1501)),
-    Address("Mock Hill", "Croydon, MOCK HILL", Coordinates(51.3801, -0.0912)),
-    Address("NW5 9ZZ", "NW5 9ZZ", Coordinates(51.5402, -0.1431)),
-    Address("12 Example Rd, London NW5 9ZZ", "Camden, 12 EXAMPLE ROAD", Coordinates(51.5402, -0.1431)),
 )
 
 /** The DLR's path goes by way of here, so that it differs from a straight line. */
