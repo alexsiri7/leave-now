@@ -27,7 +27,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,7 +55,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -67,6 +65,7 @@ import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.Alarm
 import net.interstellarai.leavenow.alarm.AlarmSession
+import net.interstellarai.leavenow.alarm.AlarmTime
 import net.interstellarai.leavenow.alarm.alarmAt
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.TRAFALGAR_SQUARE
@@ -77,7 +76,6 @@ import net.interstellarai.leavenow.stops.Field
 import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.Freshness
 import net.interstellarai.leavenow.stops.LeaveInButton
-import net.interstellarai.leavenow.stops.MINUTES_TO_GET_OUT
 import net.interstellarai.leavenow.stops.RemoveButton
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SearchField
@@ -631,10 +629,12 @@ private fun Results(
                         screen.plannedFor,
                     ) {
                         if (way == selected && followed != null) {
-                            TimeToGetOut(
+                            AlarmTime(
                                 minutesToGetOut,
                                 followed.alarmAt,
-                                canChange = state.savedPlaces != null,
+                                isBeforeLeaving = followed.alarmAt < followed.leaveAt,
+                                canLessen = state.savedPlaces != null,
+                                canAdd = state.savedPlaces != null,
                                 viewModel::changeTimeToGetOut,
                             )
                         }
@@ -648,32 +648,6 @@ private fun Results(
                 ) { Text(stringResource(R.string.journey_tell_me)) }
             }
         }
-    }
-}
-
-/** When the alarm would sound, between the buttons that change it. */
-@Composable
-private fun TimeToGetOut(minutes: Int, alarmAt: Instant, canChange: Boolean, onChange: (byMinutes: Int) -> Unit) = Row(
-    Modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    FilledTonalIconButton({ onChange(-1) }, enabled = canChange && minutes > MINUTES_TO_GET_OUT.first) {
-        Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.journey_less_time_to_get_out))
-    }
-    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            LocalContext.current.alarmAt(alarmAt),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            stringResource(R.string.journey_time_to_get_out, minutes),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-    FilledTonalIconButton({ onChange(1) }, enabled = canChange && minutes < MINUTES_TO_GET_OUT.last) {
-        Icon(painterResource(R.drawable.ic_add), stringResource(R.string.journey_more_time_to_get_out))
     }
 }
 

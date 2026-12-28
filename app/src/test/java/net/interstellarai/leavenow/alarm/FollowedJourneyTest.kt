@@ -105,6 +105,20 @@ class FollowedJourneyTest {
     }
 
     @Test
+    fun `the alarm can be changed until it sounds, and never sounds because of that`() {
+        val journey = checkedJourney(12.minutes)
+        assertEquals(alarmStart + 2.minutes, journey.changeTimeToGetOut(7, alarmStart).soundsAt)
+        assertTrue(journey.canSoundEarlier(alarmStart))
+        assertFalse(journey.canSoundEarlier(alarmStart + 8.minutes))
+        assertEquals(journey.leaveAt, journey.changeTimeToGetOut(20, alarmStart).soundsAt)
+        assertEquals(journey.leaveAt, journey.changeTimeToGetOut(-9, alarmStart).soundsAt)
+
+        val sounding = journey.tick(alarmStart + 9.minutes)
+        assertNull(sounding.minutesToGetOut)
+        assertEquals(sounding, sounding.changeTimeToGetOut(-1, alarmStart + 9.minutes))
+    }
+
+    @Test
     fun `once it has sounded, a later time to leave does not make it sound again`() {
         val sounding = checkedJourney(40.minutes, timeToGetOut = 10.minutes).movedTo(8.minutes)
         val moved = sounding.silenced(alarmStart)!!.movedTo(30.minutes)

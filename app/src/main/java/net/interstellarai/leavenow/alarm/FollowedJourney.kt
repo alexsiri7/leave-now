@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.alarm
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.stops.MINUTES_TO_GET_OUT
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TransportMode
@@ -148,6 +149,22 @@ data class FollowedJourney(
     override fun tick(now: Instant): FollowedJourney {
         val ticked = copy(tracked = tracked?.tick(now))
         return if (sound == Sound.Waiting && now >= alarmAt) ticked.copy(sound = Sound.Sounding) else ticked
+    }
+
+    /** Null when it cannot be changed, as once the alarm has sounded. */
+    val minutesToGetOut: Int? get() = goal?.takeIf { sound == Sound.Waiting }?.let { it.timeToGetOutSeconds / 60 }
+
+    /** Whether the alarm can be a minute earlier than it is without sounding at once. */
+    fun canSoundEarlier(now: Instant): Boolean =
+        minutesToGetOut?.let { leaveAt - (it + 1).minutes > now } == true
+
+    /** For this journey alone. With less than that left, the alarm is at the time to leave. */
+    fun changeTimeToGetOut(byMinutes: Int, now: Instant): FollowedJourney {
+        val minutes = ((minutesToGetOut ?: return this) + byMinutes).coerceIn(MINUTES_TO_GET_OUT)
+        return copy(
+            goal = goal?.copy(timeToGetOutSeconds = minutes * 60),
+            alarmAt = (leaveAt - minutes.minutes).takeIf { it > now } ?: leaveAt,
+        )
     }
 
     override fun isOver(now: Instant): Boolean = now >= leaveAt + UNANSWERED_FOR

@@ -110,6 +110,11 @@ class Alarms(
         journey?.takeIf { it.startedAt == startedAt }?.let { update(change(it)) }
     }
 
+    /** Of the followed journey, until its alarm sounds. */
+    suspend fun changeTimeToGetOut(byMinutes: Int) = changing {
+        journey?.let { update(it.changeTimeToGetOut(byMinutes, now())) }
+    }
+
     /** Stops the sound of a followed journey, which goes on until the time to leave. */
     suspend fun silence() = changing {
         journey?.let { journey -> journey.silenced(now())?.let { update(it) } ?: clear() }

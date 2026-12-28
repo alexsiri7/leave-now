@@ -31,7 +31,8 @@ class FollowJourneyTest {
         from: Place,
         position: Coordinates? = null,
         places: List<SavedPlace>? = listOf(work, home),
-        changed: Map<String, Int> = emptyMap(),
+        // Other than Home's 3, to tell where the journey starts.
+        changed: Map<String, Int> = listOf(work.id, "1", EVERYWHERE_ELSE).associateWith { 10 },
     ): Int {
         val results = Screen.Results(Trip(from, to = Place.CurrentLocation), emptyList(), now, position = position)
         return JourneyState(savedPlaces = places, timesToGetOut = changed).minutesToGetOut(results)
@@ -85,8 +86,8 @@ class FollowJourneyTest {
         fun minutes(changed: Map<String, Int>) =
             listOf(home.toPlace(), work.toPlace(), Place.CurrentLocation).map { minutesToGetOut(it, far, changed = changed) }
 
-        assertEquals(listOf(3, 5, 10), minutes(mapOf(work.id to 5)))
-        assertEquals(listOf(3, 10, 0), minutes(mapOf(EVERYWHERE_ELSE to 0)))
+        assertEquals(listOf(3, 5, 3), minutes(mapOf(work.id to 5)))
+        assertEquals(listOf(3, 3, 0), minutes(mapOf(EVERYWHERE_ELSE to 0)))
     }
 
     private val walk = JourneyLeg.Walk("Walk to King's Cross", 525.0, 15.minutes)

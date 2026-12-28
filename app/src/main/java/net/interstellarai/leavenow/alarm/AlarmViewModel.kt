@@ -90,6 +90,11 @@ class AlarmViewModel(
         viewModelScope.launch { alarms.silence() }
     }
 
+    /** How long before leaving the alarm of the followed journey sounds. */
+    fun changeTimeToGetOut(byMinutes: Int) {
+        viewModelScope.launch { alarms.changeTimeToGetOut(byMinutes) }
+    }
+
     fun followNext() {
         viewModelScope.launch { alarms.followNext() }
     }

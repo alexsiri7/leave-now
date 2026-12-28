@@ -17,4 +17,4 @@ const val EVERYWHERE_ELSE = "elsewhere"
 val MINUTES_TO_GET_OUT = 0..60
 
 /** Until the user changes it. */
-fun defaultMinutesToGetOut(placeId: String): Int = if (placeId == FixedPlace.HOME.id) 3 else 10
+const val DEFAULT_MINUTES_TO_GET_OUT = 3

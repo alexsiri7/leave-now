@@ -1,8 +1,8 @@
 package net.interstellarai.leavenow.journey
 
 import net.interstellarai.leavenow.alarm.FollowedJourney
+import net.interstellarai.leavenow.stops.DEFAULT_MINUTES_TO_GET_OUT
 import net.interstellarai.leavenow.stops.EVERYWHERE_ELSE
-import net.interstellarai.leavenow.stops.defaultMinutesToGetOut
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -25,10 +25,8 @@ internal fun JourneyState.startId(results: Screen.Results): String {
 }
 
 /** From hearing the alarm to being out of the door. */
-internal fun JourneyState.minutesToGetOut(results: Screen.Results): Int {
-    val start = startId(results)
-    return timesToGetOut[start] ?: defaultMinutesToGetOut(start)
-}
+internal fun JourneyState.minutesToGetOut(results: Screen.Results): Int =
+    timesToGetOut[startId(results)] ?: DEFAULT_MINUTES_TO_GET_OUT
 
 /** This way of [results] as one to follow. Null when the user can no longer leave for it. */
 internal fun JourneyOption.toFollow(
