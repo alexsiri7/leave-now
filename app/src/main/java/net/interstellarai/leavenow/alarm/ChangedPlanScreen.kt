@@ -63,9 +63,15 @@ private fun ChangedPlan(journey: FollowedJourney, change: Change, now: Instant, 
         modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = 20.dp),
         Arrangement.spacedBy(12.dp),
     ) {
+        // Why to take other lines, which the later change does not say.
+        if (!journey.noWay) change.afterMove?.let { WarningLabel(it.cause.text(resources), color = color) }
         WarningLabel(change.cause.text(resources), color = color)
         Text(journey.whatToTake(change, resources), style = MaterialTheme.typography.displaySmall)
-        if (journey.noWay) Text(stringResource(R.string.journey_still_checking)) else NewPlan(journey, change)
+        if (journey.noWay) {
+            Text(stringResource(R.string.journey_still_checking))
+        } else {
+            NewPlan(journey, (change.move ?: change).leaveAtBefore)
+        }
         WhenAlarmSounds(journey, now, onChange = null)
         journey.checkAge(resources, now)?.let { Text(it) }
         if (mayBeLate) WarningLabel(stringResource(R.string.alarm_not_allowed), color = color)
@@ -80,11 +86,11 @@ private fun FollowedJourney.whatToTake(change: Change, resources: Resources): St
 }
 
 @Composable
-private fun NewPlan(journey: FollowedJourney, change: Change) = Column(
+private fun NewPlan(journey: FollowedJourney, leaveAtBefore: Instant) = Column(
     Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(22.dp)).padding(18.dp, 14.dp),
     Arrangement.spacedBy(12.dp),
 ) {
-    NewTimeToLeave(journey.leaveAt, change.leaveAtBefore)
+    NewTimeToLeave(journey.leaveAt, leaveAtBefore)
     val steps = journey.stepsNow()
     // An earlier version of the app stored none.
     if (steps.isEmpty()) Rides(journey.ridesNow) else LegBar(steps.map { it.barPart() })

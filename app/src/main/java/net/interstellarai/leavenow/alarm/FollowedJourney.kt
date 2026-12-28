@@ -48,7 +48,7 @@ data class FollowedJourney(
     val told: Told? = null,
     /**
      * The last one that the user had to be alerted to, while it holds and until they confirm it. Once it no longer
-     * holds, the [Change.move] before it takes its place.
+     * holds, the [Change.move] before it takes its place. See [changeToConfirm] for what to show.
      */
     val change: Change? = null,
     /** As TfL plans them. Empty for one that an earlier version of the app stored. See [stepsNow]. */
@@ -266,9 +266,15 @@ data class FollowedJourney(
         return moved.telling(kind, Cause(Cause.Kind.Moved, wayNames))
     }
 
-    /** As the user confirms the change they have [seen]. One that came since stays. */
-    fun confirmed(seen: Change): FollowedJourney =
-        if (change?.copy(isTold = seen.isTold) == seen) copy(change = null) else this
+    /** The [change], but not one to other lines while there is no way: it says what to take, so it waits for a way. */
+    val changeToConfirm: Change? get() = change?.takeUnless { noWay && it.kind == Change.Kind.TakeOther }
+
+    /** As the user confirms the change they have [seen]. One that came since stays, and so does a move not shown. */
+    fun confirmed(seen: Change): FollowedJourney = when {
+        change?.copy(isTold = seen.isTold) != seen -> this
+        seen.kind == Change.Kind.NoWay -> copy(change = seen.move)
+        else -> copy(change = null)
+    }
 
     fun checkFailed(began: Instant): FollowedJourney = copy(triedAt = began)
 

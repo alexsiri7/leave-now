@@ -49,7 +49,7 @@ fun FollowedJourneyScreen(journey: FollowedJourney, alarm: AlarmViewModel, onOth
     val mayBeLate by alarm.mayBeLate.collectAsState()
     val now by currentTime()
     BackHandler(onBack = alarm::leaveScreen)
-    val change = journey.change
+    val change = journey.changeToConfirm
     if (change != null && !journey.isTimeToLeave(now)) {
         ChangedPlanScreen(
             journey,

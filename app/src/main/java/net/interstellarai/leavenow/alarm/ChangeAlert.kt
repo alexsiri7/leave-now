@@ -13,7 +13,7 @@ data class ChangeAlert(val title: String, val text: String)
 
 /** Null while there is no change to tell. */
 internal fun FollowedJourney.changeAlert(context: Context, now: Instant): ChangeAlert? {
-    val change = change ?: return null
+    val change = changeToConfirm ?: return null
     val resources = context.resources
     val title = when (change.kind) {
         Change.Kind.TakeOther -> takeInstead(resources)

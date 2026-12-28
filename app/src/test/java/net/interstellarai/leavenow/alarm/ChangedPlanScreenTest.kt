@@ -163,19 +163,38 @@ class ChangedPlanScreenTest {
     private fun FollowedJourney.leavingEarlier() = found(byBus(leaveAt = leaveAt - 5.minutes), Cause(Cause.Kind.Moved, "73"))
 
     @Test
-    fun `other lines that the user has not confirmed stay on the screen through a later change and once that is undone`() {
+    fun `other lines that the user has not confirmed stay through later changes and once those are undone`() {
+        val alerted = movedToBus.copy(change = movedToBus.change!!.copy(isTold = true))
         val late = byBus(arrivesAt = tube.arrivesAt + 14.minutes)
-        val changes = listOf(movedToBus.found(null), movedToBus.leavingEarlier(), movedToBus.found(late))
+        val changes = listOf(alerted.leavingEarlier(), alerted.found(late), alerted.leavingEarlier().found(late))
         for (changed in changes) {
             follow(changed)
-            if (!changed.noWay) assertShows(show(current), "Take the 73 instead")
+            val texts = show(current)
+            assertShows(texts, "Victoria: Suspended", "Take the 73 instead")
+            assertShows(texts, "Leave at ${clock(changed.leaveAt)}, not at ${clock(tube.leaveAt)}")
 
-            val undone = changed.found(byBus())
-            assertEquals("${changed.change?.kind}", movedToBus.change, undone.change)
-            assertShows(show(undone), "Victoria: Suspended", "Take the 73 instead")
+            assertEquals("${changed.change?.kind}", alerted.change, changed.found(byBus()).change)
 
-            show(current).getValue(gotIt).press()
+            texts.getValue(gotIt).press()
             assertNull(current.found(byBus()).change)
+        }
+    }
+
+    @Test
+    fun `confirming that there is no way left does not confirm other lines, which show once there is a way`() {
+        val alerted = movedToBus.copy(change = movedToBus.change!!.copy(isTold = true))
+        for (changed in listOf(alerted.found(null), alerted.leavingEarlier().found(null))) {
+            assertEquals(alerted.change, changed.found(byBus()).change)
+
+            follow(changed)
+            show(current).getValue(gotIt).press()
+            for (checked in listOf(current, current.found(null))) {
+                assertButtons(show(checked), app.getString(R.string.alarm_stop_following))
+            }
+
+            val found = current.found(byBus())
+            assertEquals(alerted.change, found.change)
+            assertShows(show(found), "Victoria: Suspended", "Take the 73 instead")
         }
     }
 
