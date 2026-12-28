@@ -339,6 +339,8 @@ class JourneyCheckTest {
         val lost = followed.dropped("17:59")
         val checked = lost.checked("17:59", Tfl(train))
         assertEquals("answered", at("18:04"), checked.nextCheckAt(at("17:59")))
+        val stillGone = checked.refreshed(emptyList(), at("18:00"))
+        assertEquals("still answered", at("18:04"), stillGone.nextCheckAt(at("18:00")))
 
         val back = mapOf(
             "in a refresh" to checked.refreshed(listOf(listed), at("18:00")),
@@ -367,6 +369,33 @@ class JourneyCheckTest {
         val other = way("14", "18:09", "18:55", timetabled = "18:15")
         val moved = dropped().checked("17:59", Tfl(bus, other))
         assertEquals(listOf("14") to at("18:09"), moved.takenLines to moved.leaveAt)
+    }
+
+    @Test
+    fun `a bus that dropped does not rule out one of its line from another stop`() {
+        val second = way("73", "18:24", "19:04", timetabled = "18:30")
+        val elsewhere = second.copy(
+            legs = second.legs.map { if (it is JourneyLeg.Ride) it.copy(from = Stop(listOf("OTHER"), "Other stop")) else it },
+        )
+        val moved = droppedTwice(Tfl(bus)).checked("18:03", Tfl(bus, elsewhere))
+        assertFalse(moved.noWay)
+        assertEquals(at("18:24"), moved.leaveAt)
+    }
+
+    @Test
+    fun `a bus that dropped is not taken when TfL plans it for the same minute as a ride of another line`() {
+        val second = way("73", "18:24", "19:04", timetabled = "18:30")
+
+        val tube = way("victoria", "18:23", "18:58", timetabled = "18:30")
+        val byTube = droppedTwice(Tfl(bus)).checked("18:03", Tfl(bus, tube))
+        assertEquals(listOf("victoria"), byTube.takenLines)
+        assertTrue("the followed one", byTube.checked("18:08", Tfl(bus, second, tube, disruptions = suspended)).noWay)
+
+        val other = way("14", "18:23", "19:03", timetabled = "18:30")
+        val byOther = droppedTwice(Tfl(bus)).checked("18:03", Tfl(bus, other, live = listOf(live("14", "18:30", "D"))))
+        assertEquals("D", byOther.tracked?.followed?.departure?.vehicleId)
+        val lost = byOther.refreshed(emptyList(), at("18:05")).refreshed(emptyList(), at("18:06"))
+        assertTrue("one that dropped too", lost.checked("18:06", Tfl(second, other)).noWay)
     }
 
     @Test
