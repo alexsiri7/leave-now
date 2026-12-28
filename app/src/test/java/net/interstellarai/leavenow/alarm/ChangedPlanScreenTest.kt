@@ -15,7 +15,7 @@ import net.interstellarai.leavenow.ui.ShownTexts
 import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.press
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -151,13 +151,40 @@ class ChangedPlanScreenTest {
     @Test
     fun `an earlier time or a late arrival by the same lines says what to take too`() {
         val known = movedToBus.copy(change = null)
-        val earlier = show(known.found(byBus(leaveAt = known.leaveAt - 5.minutes), Cause(Cause.Kind.Moved, "73")))
+        val earlier = show(known.leavingEarlier())
         assertShows(earlier, "73 leaves earlier", "Take the 73")
         assertShows(earlier, "Leave at ${clock(known.leaveAt - 5.minutes)}, not at ${clock(known.leaveAt)}")
 
         val lateArrival = tube.arrivesAt + 14.minutes
         val late = show(known.found(byBus(arrivesAt = lateArrival), Cause(Cause.Kind.Late, "73")))
         assertShows(late, "Take the 73", "Leave at ${clock(known.leaveAt)}", "Planned arrival ${clock(lateArrival)}, 8 min late")
+    }
+
+    private fun FollowedJourney.leavingEarlier() = found(byBus(leaveAt = leaveAt - 5.minutes), Cause(Cause.Kind.Moved, "73"))
+
+    @Test
+    fun `other lines that the user has not confirmed stay on the screen through a later change and once that is undone`() {
+        val late = byBus(arrivesAt = tube.arrivesAt + 14.minutes)
+        val changes = listOf(movedToBus.found(null), movedToBus.leavingEarlier(), movedToBus.found(late))
+        for (changed in changes) {
+            follow(changed)
+            if (!changed.noWay) assertShows(show(current), "Take the 73 instead")
+
+            val undone = changed.found(byBus())
+            assertEquals("${changed.change?.kind}", movedToBus.change, undone.change)
+            assertShows(show(undone), "Victoria: Suspended", "Take the 73 instead")
+
+            show(current).getValue(gotIt).press()
+            assertNull(current.found(byBus()).change)
+        }
+    }
+
+    @Test
+    fun `it says how old the plan is, and that the alarm may be late`() {
+        val stale = movedToBus.copy(checkedAt = now - 12.minutes, triedAt = now)
+        val texts = shown { ChangedPlanScreen(stale, stale.change!!, now, mayBeLate = true, {}, {}, {}, {}) }
+
+        assertShows(texts, "Last checked 12 min ago", app.getString(R.string.alarm_not_allowed))
     }
 
     @Test
@@ -192,10 +219,11 @@ class ChangedPlanScreenTest {
 
     @Test
     fun `from the time to leave it says to leave now and what to take, with the button that stops the alarm`() {
-        val texts = show(movedToBus.copy(leaveAt = now - 1.minutes, sound = Sound.Sounding))
+        for (journey in listOf(movedToBus, movedToBus.leavingEarlier())) {
+            val texts = show(journey.copy(leaveAt = now - 1.minutes, sound = Sound.Sounding))
 
-        assertShows(texts, app.getString(R.string.alarm_leave_now), "Take the 73 instead")
-        assertButtons(texts, stop)
-        assertFalse(gotIt in texts)
+            assertShows(texts, app.getString(R.string.alarm_leave_now), "Take the 73 instead")
+            assertButtons(texts, stop)
+        }
     }
 }

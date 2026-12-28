@@ -12,7 +12,12 @@ data class Change(
     val leaveAtBefore: Instant,
     /** Whether the alert has been shown. */
     val isTold: Boolean = false,
+    /** The [move] that the user had not confirmed when this came. */
+    val afterMove: Change? = null,
 ) {
+    /** To other lines, which the user has yet to confirm whatever has changed since. */
+    internal val move: Change? get() = if (kind == Kind.TakeOther) this else afterMove
+
     @Serializable
     enum class Kind { TakeOther, LeaveEarlier, ArriveLate, NoWay }
 

@@ -46,7 +46,10 @@ data class FollowedJourney(
     val noWay: Boolean = false,
     /** Null until it starts. */
     val told: Told? = null,
-    /** The last one that the user had to be alerted to, while it holds and until they confirm it. */
+    /**
+     * The last one that the user had to be alerted to, while it holds and until they confirm it. Once it no longer
+     * holds, the [Change.move] before it takes its place.
+     */
     val change: Change? = null,
     /** As TfL plans them. Empty for one that an earlier version of the app stored. See [stepsNow]. */
     val steps: List<Step> = emptyList(),
@@ -328,21 +331,18 @@ data class FollowedJourney(
     /** With an alert of this [kind], or none for null. Then the user knows of no time that is earlier than before. */
     private fun telling(kind: Change.Kind?, cause: Cause): FollowedJourney {
         val before = told ?: Told(leaveAt, isLate)
-        return when (kind) {
-            null -> copy(
-                told = Told(maxOf(before.leaveAt, leaveAt), before.isLate && isLate),
-                change = change?.takeIf { it.holdsFor(this) },
-            )
-            Change.Kind.NoWay -> copy(change = Change(kind, cause, before.leaveAt))
-            Change.Kind.LeaveEarlier -> copy(
-                told = Told(leaveAt, before.isLate && isLate),
-                change = Change(kind, cause, before.leaveAt),
-            )
-            Change.Kind.TakeOther, Change.Kind.ArriveLate -> copy(
-                told = Told(leaveAt, isLate),
-                change = Change(kind, cause, before.leaveAt),
-            )
+        val known = when (kind) {
+            null -> Told(maxOf(before.leaveAt, leaveAt), before.isLate && isLate)
+            Change.Kind.NoWay -> told
+            Change.Kind.LeaveEarlier -> Told(leaveAt, before.isLate && isLate)
+            Change.Kind.TakeOther, Change.Kind.ArriveLate -> Told(leaveAt, isLate)
         }
+        val unconfirmed = when (kind) {
+            null -> change?.takeIf { it.holdsFor(this) } ?: change?.move
+            Change.Kind.TakeOther -> Change(kind, cause, before.leaveAt)
+            else -> Change(kind, cause, before.leaveAt, afterMove = change?.move)
+        }
+        return copy(told = known, change = unconfirmed)
     }
 }
 

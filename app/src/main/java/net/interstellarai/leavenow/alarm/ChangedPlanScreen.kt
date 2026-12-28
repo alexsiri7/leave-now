@@ -66,16 +66,15 @@ private fun ChangedPlan(journey: FollowedJourney, change: Change, now: Instant, 
         WarningLabel(change.cause.text(resources), color = color)
         Text(journey.whatToTake(change, resources), style = MaterialTheme.typography.displaySmall)
         if (journey.noWay) Text(stringResource(R.string.journey_still_checking)) else NewPlan(journey, change)
-        NewAlarmTime(journey)
+        WhenAlarmSounds(journey, now, onChange = null)
         journey.checkAge(resources, now)?.let { Text(it) }
         if (mayBeLate) WarningLabel(stringResource(R.string.alarm_not_allowed), color = color)
     }
 }
 
-/** Whatever the change is, because it can follow one to other lines that the user has not seen. */
 private fun FollowedJourney.whatToTake(change: Change, resources: Resources): String = when {
     noWay -> noWayTitle(resources)
-    change.kind == Change.Kind.TakeOther -> takeInstead(resources)
+    change.move != null -> takeInstead(resources)
     rides.isEmpty() -> resources.getString(R.string.walk)
     else -> resources.getString(R.string.change_take, wayNames)
 }
@@ -125,16 +124,6 @@ private fun NewTimeToLeave(leaveAt: Instant, before: Instant) {
             }
         }
     }
-}
-
-/** Or when it went off. Nothing while it sounds. */
-@Composable
-private fun NewAlarmTime(journey: FollowedJourney) {
-    if (journey.isSounding) return
-    val context = LocalContext.current
-    val text = journey.soundsAt?.let { context.alarmAt(it) }
-        ?: stringResource(R.string.journey_alarm_went_off, context.clockTime(journey.alarmAt, london))
-    Text(text, style = MaterialTheme.typography.titleMedium)
 }
 
 /** While the alarm sounds, only the button that stops it. */

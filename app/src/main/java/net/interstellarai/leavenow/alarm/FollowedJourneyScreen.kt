@@ -138,7 +138,7 @@ private fun Details(
     val whenToLeave = @Composable {
         TimeToLeave(journey, now, width, room)
         // The user may not have seen the change before it was time to leave.
-        if (journey.isTimeToLeave(now) && !journey.noWay && journey.change?.kind == Change.Kind.TakeOther) {
+        if (journey.isTimeToLeave(now) && !journey.noWay && journey.change?.move != null) {
             Text(
                 journey.takeInstead(LocalResources.current),
                 textAlign = TextAlign.Center,
@@ -205,9 +205,9 @@ private fun Step(step: FollowedJourney.Step, destination: String) = Row(
     Text(stringResource(R.string.board_minutes, (step.endsAt - step.startsAt + 30.seconds).inWholeMinutes))
 }
 
-/** Or when it did. Nothing while it sounds, or once it is time to leave. */
+/** Or when it did. Nothing while it sounds, or once it is time to leave. Without [onChange] it cannot be changed here. */
 @Composable
-private fun WhenAlarmSounds(journey: FollowedJourney, now: Instant, onChange: (byMinutes: Int) -> Unit) {
+internal fun WhenAlarmSounds(journey: FollowedJourney, now: Instant, onChange: ((byMinutes: Int) -> Unit)?) {
     val soundsAt = journey.soundsAt
     if (soundsAt == null) {
         if (!journey.isSounding && !journey.isTimeToLeave(now)) {
@@ -219,7 +219,7 @@ private fun WhenAlarmSounds(journey: FollowedJourney, now: Instant, onChange: (b
         return
     }
     val minutes = journey.minutesToGetOut
-    if (minutes == null) {
+    if (minutes == null || onChange == null) {
         Text(LocalContext.current.alarmAt(soundsAt), style = MaterialTheme.typography.titleMedium)
     } else {
         AlarmTime(
