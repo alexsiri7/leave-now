@@ -157,9 +157,6 @@ class Phone {
     fun letWaysBe(vararg ways: Way) =
         shell("settings put global leave_now_test_ways ${ways.joinToString(",") { it.setting }}")
 
-    /** By TfL's ID. */
-    fun suspendLine(id: String) = shell("settings put global leave_now_test_suspended $id")
-
     /** When the user must leave for the journey followed before a restart of the phone, which keeps it. */
     var followedLeaveAt: LocalDateTime
         get() = LocalDateTime.parse(shell("settings get global leave_now_test_followed_leave_at").trim())

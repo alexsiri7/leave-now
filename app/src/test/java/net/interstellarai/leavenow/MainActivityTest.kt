@@ -10,6 +10,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import net.interstellarai.leavenow.alarm.Cause
+import net.interstellarai.leavenow.alarm.Change
 import net.interstellarai.leavenow.alarm.ReadableAlarmApplication
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
 import net.interstellarai.leavenow.alarm.otherWaysIntent
@@ -142,6 +144,26 @@ class MainActivityTest {
         assertTrue(app.alarms.isStored)
 
         assertTrue("opened by it", toWork in shown.nodesOf(MainActivity::class.java, otherWays).texts())
+    }
+
+    @Test
+    fun `the app opens on a changed plan, which Other ways leaves unconfirmed`() {
+        val now = Clock.System.now()
+        val before = journeyLeavingIn(60.minutes, now).withGoal()
+        val change = Change(Change.Kind.TakeOther, Cause(Cause.Kind.Stopped, "Victoria", "Suspended"), before.leaveAt)
+        runBlocking { app.alarms.start(before.copy(leaveAt = before.leaveAt - 20.minutes, change = change)) }
+        val take = app.getString(R.string.change_take_other, "73")
+        val nodes = shown.nodesOf(MainActivity::class.java)
+        assertTrue("${nodes.texts()}", take in nodes.texts())
+
+        nodes.single { it.text == app.getString(R.string.journey_other_ways) }.press()
+        val ways = shown.nodesAfter(Duration.ZERO)
+        assertTrue("${ways.texts()}", toWork in ways.texts())
+        assertFalse("${ways.texts()}", take in ways.texts())
+        assertTrue(app.alarms.isStored)
+
+        ways.first { it.text?.startsWith("Leave in ") == true }.press()
+        assertTrue(take in shown.nodesAfter(Duration.ZERO).texts())
     }
 
     @Test

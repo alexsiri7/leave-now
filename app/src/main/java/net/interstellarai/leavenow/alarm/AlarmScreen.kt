@@ -447,9 +447,14 @@ private fun MinutesToArrival(minutes: Long) {
     )
 }
 
-/** Outlined without a [container], which is the colour of one that stands out. */
+/** Outlined in [outline] without a [container], which is the colour of one that stands out. */
 @Composable
-internal fun EndButton(label: String, onClick: () -> Unit, container: Color? = null) {
+internal fun EndButton(
+    label: String,
+    onClick: () -> Unit,
+    container: Color? = null,
+    outline: Color = MaterialTheme.colorScheme.outline,
+) {
     val colors = MaterialTheme.colorScheme
     val modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 56.dp)
     // Less than usual at the sides, so that large text stays on one line.
@@ -460,7 +465,7 @@ internal fun EndButton(label: String, onClick: () -> Unit, container: Color? = n
             modifier,
             contentPadding = padding,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
-            border = BorderStroke(2.dp, colors.outline),
+            border = BorderStroke(2.dp, outline),
         ) { Text(label, textAlign = TextAlign.Center) }
     } else {
         Button(

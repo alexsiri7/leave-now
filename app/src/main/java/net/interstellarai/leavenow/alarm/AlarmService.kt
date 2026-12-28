@@ -167,7 +167,7 @@ class AlarmService : Service() {
     /** Alerts once for each change, also across processes, and leaves the alert away if the user dismisses it. */
     private suspend fun showChange(): Nothing = alarms.current.collectLatest { alarm ->
         val journey = alarm as? FollowedJourney
-        val change = journey?.change ?: return@collectLatest notifications.hideChanged()
+        val change = journey?.changeToConfirm ?: return@collectLatest notifications.hideChanged()
         var shown: ChangeAlert? = null
         while (true) {
             val alert = journey.changeAlert(this, Clock.System.now()) ?: return@collectLatest

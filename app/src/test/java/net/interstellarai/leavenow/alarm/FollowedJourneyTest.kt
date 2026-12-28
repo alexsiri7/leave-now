@@ -84,6 +84,17 @@ class FollowedJourneyTest {
         assertEquals("a late one", alarmStart, journey.staleSince(alarmStart + 3.minutes))
     }
 
+    @Test
+    fun `confirming clears the change that the user saw, also once it is marked told, but not a later one`() {
+        val seen = Change(Change.Kind.TakeOther, Cause(Cause.Kind.Stopped, "Victoria", "Suspended"), alarmStart + 60.minutes)
+        val journey = started(40.minutes)
+
+        assertEquals(journey, journey.copy(change = seen).confirmed(seen))
+        assertEquals(journey, journey.copy(change = seen.copy(isTold = true)).confirmed(seen))
+        val later = journey.copy(change = seen.copy(leaveAtBefore = journey.leaveAt))
+        assertEquals(later, later.confirmed(seen))
+    }
+
     private fun FollowedJourney.movedTo(leaveIn: Duration, now: Instant = alarmStart): FollowedJourney {
         val planned = FollowedJourney.Planned(alarmStart, alarmStart + leaveIn + 30.minutes, ride = null)
         val way = Found.Way(rides, walkSeconds, alarmStart + leaveIn, planned, tracked = null)

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.tfl.JourneyLeg
+import net.interstellarai.leavenow.tfl.TransportMode
 import kotlin.time.Duration
 
 /** Shares [width] by weight among parts that together have [total]. */
@@ -77,18 +78,35 @@ private fun rowsOf(smallest: List<Int>, gap: Int, width: Int): List<List<Int>> {
     return rows
 }
 
-/**
- * The parts of a journey, each as wide as it takes long, but never too narrow for its name. [firstWalk] is how long the
- * walk before [legs] takes, if there is one.
- */
+internal sealed interface BarPart {
+    val duration: Duration
+
+    data class Walk(override val duration: Duration) : BarPart
+
+    /** [mode] is null when TfL names no line. */
+    data class Ride(override val duration: Duration, val name: String, val mode: TransportMode?) : BarPart
+}
+
+/** [firstWalk] is how long the walk before [legs] takes, if there is one. */
 @Composable
-internal fun LegBar(firstWalk: Duration?, legs: List<JourneyLeg>, modifier: Modifier = Modifier) = Layout(
+internal fun LegBar(firstWalk: Duration?, legs: List<JourneyLeg>, modifier: Modifier = Modifier) = LegBar(
+    listOfNotNull(firstWalk?.let(BarPart::Walk)) + legs.map { leg ->
+        when (leg) {
+            is JourneyLeg.Walk -> BarPart.Walk(leg.duration)
+            is JourneyLeg.Ride -> BarPart.Ride(leg.duration, leg.name, leg.line?.mode)
+        }
+    },
+    modifier,
+)
+
+/** The parts of a journey, each as wide as it takes long, but never too narrow for its name. */
+@Composable
+internal fun LegBar(journey: List<BarPart>, modifier: Modifier = Modifier) = Layout(
     {
-        if (firstWalk != null) WalkPart()
-        for (leg in legs) {
-            when (leg) {
-                is JourneyLeg.Walk -> WalkPart()
-                is JourneyLeg.Ride -> RidePart(leg)
+        for (part in journey) {
+            when (part) {
+                is BarPart.Walk -> WalkPart()
+                is BarPart.Ride -> RidePart(part)
             }
         }
     },
@@ -96,7 +114,7 @@ internal fun LegBar(firstWalk: Duration?, legs: List<JourneyLeg>, modifier: Modi
 ) { parts, constraints ->
     val width = constraints.maxWidth
     val gap = 4.dp.roundToPx()
-    val weights = (listOfNotNull(firstWalk) + legs.map { it.duration }).map { it.inWholeSeconds }
+    val weights = journey.map { it.duration.inWholeSeconds }
     val smallest = parts.map { it.maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(width) }
     val indices = rowsOf(smallest, gap, width)
     val widths = sharedWidths(indices, width, gap, weights, smallest)
@@ -134,9 +152,9 @@ private fun WalkPart() = Part(MaterialTheme.colorScheme.surfaceVariant) {
 }
 
 @Composable
-private fun RidePart(ride: JourneyLeg.Ride) {
+private fun RidePart(ride: BarPart.Ride) {
     val colors = MaterialTheme.colorScheme
-    val colours = ride.line?.let { lineColours(it.mode, it.name) } ?: LineColours(colors.surfaceVariant, colors.onSurface)
+    val colours = ride.mode?.let { lineColours(it, ride.name) } ?: LineColours(colors.surfaceVariant, colors.onSurface)
     // As on a badge, whose darkest colours would merge into the dark theme's background.
     val border = if (isSystemInDarkTheme()) Modifier.border(1.dp, colors.outline, partShape) else Modifier
     Part(colours.background, border) {
