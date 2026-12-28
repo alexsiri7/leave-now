@@ -163,17 +163,17 @@ For a journey with a chosen time, each option SHALL show the clock time to leave
 
 ### Requirement: The first walk uses the user's pace
 
-The first walking leg of each option SHALL be shown with the user's own walk time, based on the street distance TfL gives for that leg, in place of TfL's duration. The entry overhead of the station or stop it leads to SHALL be included. A saved stop's exact walk time MUST NOT replace TfL's distance when TfL gives a first walk.
+The first walking leg of each option SHALL be shown with the user's own walk time, based on the street distance TfL gives for that leg, in place of TfL's duration, in whole minutes rounded up. The entry overhead of the station or stop it leads to SHALL be included. A saved stop's exact walk time MUST NOT replace TfL's distance when TfL gives a first walk.
 
 #### Scenario: Brisk walker
 - GIVEN a first leg of 700 metres to a bus stop and an active pace of 1.75 m/s
 - WHEN options are shown
-- THEN the first walk is shown as 400 seconds
+- THEN the first walk is shown as 7 minutes
 
 #### Scenario: Walking to a stop saved with an exact time
 - GIVEN a first leg of 1,500 metres to a bus stop saved with an exact walk time of 240 seconds, and an active pace of 1.75 m/s
 - WHEN options are shown
-- THEN the first walk is shown as 858 seconds
+- THEN the first walk is shown as 15 minutes
 
 ### Requirement: Earlier catchable departures are highlighted
 

@@ -258,7 +258,7 @@ private fun WalkTime(state: BoardState, walkRecording: WalkRecordingViewModel) {
     HorizontalDivider()
     Column(Modifier.padding(top = 12.dp)) {
         if (seconds != null && state.settings != null) {
-            Text(stringResource(R.string.board_walk, seconds, state.settings.bufferSeconds))
+            Text(stringResource(R.string.board_walk, wholeMinutes(seconds), wholeMinutes(state.settings.bufferSeconds)))
         }
         // The recording is compared with the walk time known now, so not before that is worked out.
         if (recordingState == WalkRecordingViewModel.State.None && walk != BoardState.Walk.WorkingOut) {
@@ -287,7 +287,7 @@ private fun DataFailure(failure: TflFailure, onOpenSettings: () -> Unit) {
 @Composable
 private fun ageText(age: Duration) =
     if (age.inWholeMinutes < 1) {
-        stringResource(R.string.board_updated_seconds, age.inWholeSeconds)
+        stringResource(R.string.board_updated_just_now)
     } else {
         stringResource(R.string.board_updated_minutes, age.inWholeMinutes)
     }
