@@ -207,8 +207,8 @@ data class FollowedJourney(
         val interval = tracked?.takeIf { needsOtherWay }?.refreshInterval(now)
             // So that no gap reaches further than the shorter one into the last hour.
             ?: (leaveAt - last - LAST_STRETCH).coerceIn(CHECKED_EVERY_AT_LAST, CHECKED_EVERY)
-        // One that failed is tried again however early it was, as after the user has moved.
-        return if (lastCheckFailed || last >= first) last + interval else first
+        // One that failed or found no way is tried again however early it was, as after the user has moved.
+        return if (lastCheckFailed || noWay || last >= first) last + interval else first
     }
 
     /** Null while the phone stays awake for [tracked] anyway. */

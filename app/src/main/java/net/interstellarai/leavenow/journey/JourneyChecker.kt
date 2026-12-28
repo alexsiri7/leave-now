@@ -18,7 +18,6 @@ import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ChosenTime
-import net.interstellarai.leavenow.tfl.Disruption
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import net.interstellarai.leavenow.tfl.TflClient
@@ -46,29 +45,21 @@ internal class JourneyChecker(
     suspend fun check(followed: FollowedJourney): Found {
         val goal = checkNotNull(followed.goal) { "Nothing to check" }
         val journeys = ways(goal, followed.timeToFindAgain(goal))
-        val inWindowInitially = followed.leaveAt - now() <= CHECKED_FROM
         val followedLines = followed.rides.mapNotNull { it.lineId }
         var askedStatuses = emptySet<String>()
-        suspend fun readDisruptions(lines: Set<String>): Map<String, List<Disruption>> {
-            val unread = lines - askedStatuses
-            if (unread.isEmpty()) return emptyMap()
-            askedStatuses += unread
-            return tfl.disruptions(unread)
-        }
-        var answers = Answers(
-            settings.first(),
-            savedStops(),
-            journeys,
-            disruptions = if (inWindowInitially) readDisruptions(journeys.lineIds() + followedLines) else emptyMap(),
-        )
+        var answers = Answers(settings.first(), savedStops(), journeys, disruptions = emptyMap())
         while (true) {
             val decision = decide(followed, answers, now())
             // Skip statuses only while hours away, because what stops a line now may be over by then.
-            val inWindow = inWindowInitially || decision.found.way?.let { it.leaveAt - now() <= CHECKED_FROM } == true
+            val inWindow = followed.leaveAt - now() <= CHECKED_FROM ||
+                decision.found.way?.let { it.leaveAt - now() <= CHECKED_FROM } == true
             val allLines = (answers.journeys + answers.soonest.orEmpty()).lineIds() + followedLines
             val unread = if (inWindow) allLines - askedStatuses else emptySet()
             answers = when {
-                unread.isNotEmpty() -> answers.copy(disruptions = answers.disruptions + readDisruptions(unread))
+                unread.isNotEmpty() -> {
+                    askedStatuses += unread
+                    answers.copy(disruptions = answers.disruptions + tfl.disruptions(unread))
+                }
                 else -> when (val missing = decision.missing) {
                     null -> return decision.found
                     Decision.Missing.Soonest -> answers.copy(soonest = ways(goal, goal.chosen?.takeIf(::isAhead)))

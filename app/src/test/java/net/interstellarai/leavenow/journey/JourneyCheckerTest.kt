@@ -292,10 +292,50 @@ class JourneyCheckerTest {
             assertEquals(there, alarms.journey.goal?.start)
             assertEquals(leaves - 23.minutes, alarms.journey.soundsAt)
             assertEquals(listOf("73"), alarms.journey.takenLines)
-            if (hours == 5) assertTrue(requests.none { "/Status" in it.second.encodedPath })
+            if (hours == 5) {
+                assertTrue(requests.none { "/Status" in it.second.encodedPath })
+                requests.clear()
+                wait(30.minutes)
+                assertTrue(requests.isEmpty())
+            }
             alarms.end()
             runCurrent()
         }
+    }
+
+    @Test
+    fun `an early check that finds no way goes on checking every ten minutes`() = runTest {
+        suspended = setOf("victoria")
+        val alarms = alarmsWithChecks()
+        val startAt = now
+        val leaves = startAt + 300.minutes
+        val fromNew = startAt + 110.minutes
+        journeysFor = {
+            if ("51.515500,-0.104000" in it.segments) journeys(fromNew, "victoria", "tube")
+            else journeys(leaves)
+        }
+        alarms.start(journeyLeavingIn(leaves - now, now).withGoal().run { copy(rides = followed.rides) })
+        wait(1.minutes)
+
+        moveThere(alarms)
+        wait(5.seconds)
+        assertTrue(alarms.journey.noWay)
+        assertEquals(Change.Kind.NoWay, alarms.journey.change?.kind)
+        requests.clear()
+
+        wait(9.minutes)
+        assertTrue(requests.isEmpty())
+
+        wait(1.minutes)
+        assertTrue(alarms.journey.noWay)
+        assertEquals(6, fromThere.size)
+
+        suspended = emptySet()
+        wait(10.minutes)
+        assertFalse(alarms.journey.noWay)
+        assertEquals(listOf("victoria"), alarms.journey.takenLines)
+        // With the walk of 4 minutes, 90 seconds into the station and a minute of buffer.
+        assertEquals(fromNew - 90.seconds, alarms.journey.leaveAt)
     }
 
     @Test

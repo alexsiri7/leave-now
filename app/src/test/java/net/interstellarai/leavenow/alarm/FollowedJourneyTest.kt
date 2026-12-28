@@ -176,11 +176,19 @@ class FollowedJourneyTest {
 
     @Test
     fun `a successful check before two hours ahead still checks again at two hours before`() {
-        val early = checkedJourney(125.minutes)
+        val early = checkedJourney(180.minutes)
         val at = alarmStart + 1.minutes
         val planned = FollowedJourney.Planned(at, early.arrivesAt, ride = null)
         val way = Found.Way(early.rides, early.walkSeconds, early.leaveAt, planned, tracked = null)
         val checked = early.checked(Found(way, Cause(Cause.Kind.Moved, "73"), emptyList()), at, at)
-        assertEquals(alarmStart + 5.minutes, checked.nextCheckAt(at))
+        assertEquals(alarmStart + 60.minutes, checked.nextCheckAt(at))
+    }
+
+    @Test
+    fun `a check that finds no way more than two hours ahead is retried in ten minutes`() {
+        val early = checkedJourney(180.minutes)
+        val at = alarmStart + 1.minutes
+        val checked = early.checked(Found(way = null, Cause(Cause.Kind.Stopped, "73"), emptyList()), at, at)
+        assertEquals(at + 10.minutes, checked.nextCheckAt(at))
     }
 }
