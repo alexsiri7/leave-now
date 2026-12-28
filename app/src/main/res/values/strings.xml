@@ -31,11 +31,11 @@
     <string name="board_map">Map of %s</string>
     <string name="board_map_with_walk">Map of the walk to %s</string>
     <string name="board_live">Live</string>
-    <string name="board_walk">Walk time %1$d s, plus %2$d s buffer.</string>
+    <string name="board_walk">Walk time %1$d min, plus %2$d min buffer.</string>
     <string name="board_walk_working_out">Working out your walk time…</string>
     <string name="board_location_refused">Walk time unknown, because precise location is not allowed. Allow it in Settings, or edit this stop to set an exact walk time.</string>
     <string name="board_location_unavailable">Walk time unknown, because this phone gave no location. Turn location on and reopen this stop, or edit it to set an exact walk time.</string>
-    <string name="board_updated_seconds">Updated %d s ago</string>
+    <string name="board_updated_just_now">Updated just now</string>
     <string name="board_updated_minutes">Updated %d min ago</string>
     <string name="board_retrying">Retrying automatically.</string>
     <string name="board_empty">No live departures.</string>
@@ -99,7 +99,7 @@
     <string name="alarm_arrival_due">is due</string>
     <string name="alarm_arrival_to">to %1$s arrives in %2$d min</string>
     <string name="alarm_arrival_due_to">to %s is due</string>
-    <string name="alarm_data_age_seconds">TfL data is %d s old</string>
+    <string name="alarm_data_age_under_a_minute">TfL data is less than 1 min old</string>
     <string name="alarm_data_age_minutes">TfL data is %d min old</string>
     <string name="alarm_restoring">Reading your alarm…</string>
     <string name="alarm_missed">You missed the time to leave</string>
@@ -190,8 +190,8 @@
     <string name="cause_late">%s would arrive late</string>
     <string name="cause_missed">You can no longer catch %s</string>
     <string name="cause_moved">%s leaves earlier</string>
-    <string name="journey_walk">Walk %d s</string>
-    <string name="journey_starts_at_stop">Starts at %1$s, so only %2$d s is counted for getting to the departure.</string>
+    <string name="journey_walk">Walk %d min</string>
+    <string name="journey_starts_at_stop">Starts at %1$s, so only %2$d min is counted for getting to the departure.</string>
     <string name="journey_ride">%1$s to %2$s: %3$s</string>
     <string name="journey_too_late">You cannot catch this departure at your pace.</string>
     <string name="journey_leave_on_day">Leave %1$s at %2$s</string>

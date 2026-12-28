@@ -104,6 +104,7 @@ import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.dayUnlessToday
 import net.interstellarai.leavenow.ui.leaveAtText
 import net.interstellarai.leavenow.ui.mapBehindPanel
+import net.interstellarai.leavenow.walk.wholeMinutes
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.time.Clock
@@ -882,9 +883,9 @@ private fun ChangedTimes(option: JourneyOption.Transit) = Column(horizontalAlign
 @Composable
 private fun FirstWalk(option: JourneyOption) = Text(
     if (option is JourneyOption.Transit && !option.startsWithWalk) {
-        stringResource(R.string.journey_starts_at_stop, option.ride.from.name, option.walkSeconds)
+        stringResource(R.string.journey_starts_at_stop, option.ride.from.name, wholeMinutes(option.walkSeconds))
     } else {
-        stringResource(R.string.journey_walk, option.walkSeconds)
+        stringResource(R.string.journey_walk, wholeMinutes(option.walkSeconds))
     },
 )
 

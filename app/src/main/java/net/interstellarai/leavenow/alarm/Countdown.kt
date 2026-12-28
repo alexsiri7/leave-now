@@ -48,7 +48,7 @@ data class Countdown(
 /** In place of or beside a time that rests on data from TfL that is [age] old. */
 internal fun Resources.dataAge(age: Duration): String =
     if (age.inWholeMinutes < 1) {
-        getString(R.string.alarm_data_age_seconds, age.inWholeSeconds)
+        getString(R.string.alarm_data_age_under_a_minute)
     } else {
         getString(R.string.alarm_data_age_minutes, age.inWholeMinutes)
     }

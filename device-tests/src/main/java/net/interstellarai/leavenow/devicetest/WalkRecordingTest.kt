@@ -50,7 +50,7 @@ class WalkRecordingTest {
 
         phone.tap("Use as exact walk time")
         phone.find(By.textStartsWith("Test Stop")).click()
-        phone.find(By.text("Walk time $recorded s, plus 60 s buffer."))
+        phone.find(By.text("Walk time ${(recorded + 59) / 60} min, plus 1 min buffer."))
     }
 
     private fun seconds(millis: Long) = ceil(millis / 1000.0).toInt()

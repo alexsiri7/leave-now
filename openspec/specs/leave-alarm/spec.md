@@ -93,7 +93,7 @@ When a refresh fails the app SHALL keep counting down from the last predicted ar
 - GIVEN an active alarm whose last prediction is 45 seconds old
 - WHEN a refresh fails
 - THEN the countdown continues
-- AND the notification says the data is 45 seconds old
+- AND the notification says the data is less than 1 minute old
 
 ### Requirement: Missing permissions are explained before they matter
 
