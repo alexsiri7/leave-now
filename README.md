@@ -92,7 +92,7 @@ After the first upload, CI can upload every later bundle to the internal testing
 gh secret set PLAY_SERVICE_ACCOUNT_JSON -R alexsiri7/leave-now < service-account.json
 ```
 
-Without that secret, CI skips the upload and stays green. It also skips the upload when a run is repeated after its bundle already reached Play. While Play Console still shows the app itself as a draft, Play refuses anything but draft releases. Until that changes, set the Actions variable `PLAY_RELEASE_STATUS` to `draft` and roll each release out by hand in Play Console:
+Without that secret, CI skips the upload and stays green. Uploads to Play take turns, and CI also skips one when that commit's bundle, or a newer one, already reached Play. While Play Console still shows the app itself as a draft, Play refuses anything but draft releases. Until that changes, set the Actions variable `PLAY_RELEASE_STATUS` to `draft` and roll each release out by hand in Play Console:
 
 ```bash
 gh variable set PLAY_RELEASE_STATUS -R alexsiri7/leave-now --body draft
