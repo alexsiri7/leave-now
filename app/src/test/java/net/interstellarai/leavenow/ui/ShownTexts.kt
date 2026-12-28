@@ -24,6 +24,8 @@ import java.time.Duration
 class ShownTexts : ExternalResource() {
     private var activity: ActivityController<out ComponentActivity>? = null
 
+    val opened: ComponentActivity get() = activity!!.get()
+
     override fun after() {
         activity?.close()
         // Compose keeps one frame dispatcher for all tests. A frame still due would be dropped with this test, and the
@@ -54,13 +56,13 @@ class ShownTexts : ExternalResource() {
     fun nodesAfter(time: Duration): List<SemanticsNode> {
         shadowOf(Looper.getMainLooper()).idleFor(time)
         settle()
-        return activity!!.get().shownNodes()
+        return opened.shownNodes()
     }
 
-    /** Everything that [opened] shows when [intent] opens it. */
-    fun nodesOf(opened: Class<out ComponentActivity>, intent: Intent? = null): List<SemanticsNode> {
+    /** Everything that an activity of this [type] shows when [intent] opens it. */
+    fun nodesOf(type: Class<out ComponentActivity>, intent: Intent? = null): List<SemanticsNode> {
         activity?.close()
-        val controller = Robolectric.buildActivity(opened, intent).also { activity = it }
+        val controller = Robolectric.buildActivity(type, intent).also { activity = it }
         controller.setup()
         settle()
         return controller.get().shownNodes()

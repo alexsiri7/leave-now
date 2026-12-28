@@ -7,10 +7,12 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.alarm.ReadableAlarmApplication
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
+import net.interstellarai.leavenow.stops.StopsViewModel
 import net.interstellarai.leavenow.ui.ShownTexts
 import net.interstellarai.leavenow.ui.entered
 import net.interstellarai.leavenow.ui.leaveAtText
@@ -78,15 +80,33 @@ class MainActivityTest {
         assertFalse("$texts", toGym in texts)
     }
 
+    private val selected = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+        .putExtra(Intent.EXTRA_PROCESS_TEXT, "Meeting room 3")
+
     @Test
     fun `selected text that the user has cleared does not come back when Android recreates the screen`() {
-        val selected = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
-            .putExtra(Intent.EXTRA_PROCESS_TEXT, "Meeting room 3")
         val nodes = shown.nodesOf(MainActivity::class.java, selected)
         assertEquals(listOf("Meeting room 3"), nodes.entered())
 
         nodes.firstNotNullOf { it.config.getOrNull(SemanticsActions.SetText) }.action!!(AnnotatedString(""))
         assertEquals(listOf(""), shown.nodesAfterRecreating().entered())
+    }
+
+    @Test
+    fun `selected text does not come back when the user returns to the app from the recent apps`() {
+        val again = Intent(selected).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        assertEquals(listOf(""), shown.nodesOf(MainActivity::class.java, again).entered())
+    }
+
+    @Test
+    fun `an address that arrives closes My stops`() {
+        shown.nodesOf(MainActivity::class.java)
+        // By its search, because the map that it opens on cannot load here.
+        ViewModelProvider(shown.opened)[StopsViewModel::class.java].openSearch()
+        assertTrue(app.getString(R.string.search_stops) in shown.nodesAfter(Duration.ZERO).texts())
+
+        val texts = shown.nodesAfter(gym).texts()
+        assertTrue("$texts", toGym in texts)
     }
 
     @Test
