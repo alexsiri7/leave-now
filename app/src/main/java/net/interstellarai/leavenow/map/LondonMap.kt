@@ -60,7 +60,9 @@ import org.maplibre.android.style.sources.GeoJsonSource
  * A map of London out of the app itself. It opens with [camera] clear of the lowest [coveredBelow] and the highest
  * [coveredAbove], which something else lies over, and follows it until the user moves the map. When the map cannot show
  * all of [camera], it takes [closerCamera] instead. [description] is what a screen reader says for it. [onChoose] gets
- * the index of the marker that was tapped. A new [subject] is shown even after the user has moved the map.
+ * the index of the marker that was tapped. A new [subject] is shown even after the user has moved the map. One that
+ * [scrollsWithPage] is drawn like the views around it, which is slower: MapLibre's usual surface is a layer of its own,
+ * which neither moves with a page nor takes a shape.
  */
 @Composable
 internal fun LondonMap(
@@ -75,6 +77,7 @@ internal fun LondonMap(
     modifier: Modifier = Modifier,
     closerCamera: MapCamera = camera,
     subject: Any? = null,
+    scrollsWithPage: Boolean = false,
 ) {
     // MapLibre's native code runs on Android only, so previews and JVM tests get the room for the map and no map.
     if (LocalInspectionMode.current) {
@@ -82,7 +85,7 @@ internal fun LondonMap(
         return
     }
     val colours = if (isSystemInDarkTheme()) darkMap else lightMap
-    val view = rememberMapView(colours.ground)
+    val view = rememberMapView(colours.ground, scrollsWithPage)
     val map by produceState<MapLibreMap?>(null, view) { view.getMapAsync { value = it } }
     var style by remember { mutableStateOf<Style?>(null) }
     LaunchedEffect(map, colours) {
@@ -208,7 +211,7 @@ private fun MapLibreMap.markerAt(at: PointF, reach: Float): Int? {
 }
 
 @Composable
-private fun rememberMapView(loadColour: Color): MapView {
+private fun rememberMapView(loadColour: Color, scrollsWithPage: Boolean): MapView {
     val context = LocalContext.current
     val view = remember {
         MapLibre.getInstance(context)
@@ -221,6 +224,7 @@ private fun rememberMapView(loadColour: Color): MapView {
             .minZoomPreference(LOWEST_ZOOM)
             .maxZoomPreference(18.0)
             .foregroundLoadColor(loadColour.toArgb())
+            .textureMode(scrollsWithPage)
         MapView(context, options).apply {
             onCreate(null)
             // Its own description is about MapLibre.

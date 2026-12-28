@@ -159,7 +159,6 @@ class OnTheWayTest {
     }
 
     @Test
-    @ExpectedToFail("#134")
     fun `waiting for the bus`() {
         val followed = journeyLeavingIn(3.minutes).copy(tracked = alarmDueIn(3.minutes))
         val stops = bus73Route.map {
@@ -176,7 +175,6 @@ class OnTheWayTest {
     }
 
     @Test
-    @ExpectedToFail("#134")
     fun `not live yet`() {
         assertNull(busOnItsWay(journeyLeavingIn(85.minutes), bus73Route, expectedAt = emptyMap(), alarmStart))
     }

@@ -2,8 +2,10 @@ package net.interstellarai.leavenow.alarm
 
 import android.app.Application
 import kotlinx.coroutines.test.runTest
+import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.storage.testCipher
+import net.interstellarai.leavenow.tfl.LegPath
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -80,6 +82,18 @@ class StoredAlarmTest {
         val stored = folder.root.walk().filter { it.isFile }.joinToString { it.readText() }
         val goal = journey.goal!!
         for (position in listOf(goal.start, goal.end)) assertFalse("${position.latitude}" in stored)
+    }
+
+    @Test
+    fun `the paths of a followed journey are read back, and are not in plain text`() = runTest {
+        val path = LegPath(listOf(Coordinates(51.4975, -0.104), Coordinates(51.5140, -0.1390)), isTfls = true)
+        val step = FollowedJourney.Step(null, alarmStart, alarmStart + 5.minutes, null, null, listOf(path))
+        val journey = journeyLeavingIn(40.minutes).copy(steps = listOf(step))
+        journeyStore(folder.root, cipher).write(journey)
+
+        assertEquals(journey, journeyStore(folder.root, cipher).read())
+        val stored = folder.root.walk().filter { it.isFile }.joinToString { it.readText() }
+        for (point in path.points) assertFalse("${point.latitude}" in stored)
     }
 
     @Test

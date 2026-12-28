@@ -1,12 +1,21 @@
 package net.interstellarai.leavenow.alarm
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.FollowedJourney.Sound
+import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.tfl.LegPath
+import net.interstellarai.leavenow.tfl.LineRoute
+import net.interstellarai.leavenow.tfl.Stop
 import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.ui.ShownTexts
 import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.press
+import net.interstellarai.leavenow.ui.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -47,7 +56,7 @@ class FollowedJourneyScreenTest {
         val alarm = AlarmViewModel(alarms, { emptySet() }, {})
         fun press(button: String) {
             val journey = alarms.current.value as FollowedJourney
-            shown { FollowedJourneyScreen(journey, alarm) }.getValue(button).press()
+            shown { FollowedJourneyScreen(journey, alarm, emptyTripMap()) }.getValue(button).press()
         }
         alarm.start(journeyLeavingIn(3.minutes, now))
 
@@ -100,6 +109,43 @@ class FollowedJourneyScreenTest {
     @Test
     @Config(qualifiers = "w1000dp-h600dp-mdpi")
     fun `a wide window shows the same`() = assertShowsTripAndAlarm()
+
+    private fun mapAndTexts(journey: FollowedJourney, bus: BusCalls?): List<String> = shown.nodes {
+        CompositionLocalProvider(LocalInspectionMode provides true) {
+            FollowedJourneyScreen(journey, false, {}, {}, {}, tripMap = TripMapState(bus = bus))
+        }
+    }.flatMap { listOfNotNull(it.text) + it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+
+    /** On a phone, and in a window wide enough for two columns. */
+    private fun assertShowsBusOnItsWay() {
+        val stops = (0..5).map { Stop(listOf("STOP$it"), "$it", Coordinates(51.5 + it * 0.004, -0.1)) }
+        val session = alarmDueIn(6.minutes, now).copy(naptanId = "STOP5")
+        val ride = journeyLeavingIn(6.minutes, now).rides.single()
+        val path = LegPath(stops.takeLast(2).map { it.coordinates!! }, isTfls = true)
+        val journey = journeyLeavingIn(6.minutes, now).copy(
+            tracked = session,
+            steps = listOf(FollowedJourney.Step(ride, now + 11.minutes, now + 30.minutes, "5", null, listOf(path))),
+        )
+        val expectedAt = stops.drop(1).withIndex().associate { (index, stop) -> stop.ids.single() to now + (index * 2 + 1).minutes }
+        val bus = BusCalls("LTZ1505", expectedAt, listOf(LineRoute("73", stops)), now)
+
+        val live = mapAndTexts(journey, bus)
+        assertTrue("$live", live.containsAll(listOf("4 stops away", "Map of the journey to Work by 73, with about where the bus is")))
+
+        for (withoutBus in listOf(mapAndTexts(journey, bus = null), mapAndTexts(journey.copy(tracked = null), bus))) {
+            assertTrue("$withoutBus", "Map of the journey to Work by 73" in withoutBus)
+            assertTrue("$withoutBus", withoutBus.none { "stops away" in it })
+        }
+        val noWay = mapAndTexts(journey.copy(noWay = true), bus)
+        assertTrue("$noWay", noWay.none { it.startsWith("Map of") || "stops away" in it })
+    }
+
+    @Test
+    fun `the trip is on a map with its live bus, and it says how many stops away that is`() = assertShowsBusOnItsWay()
+
+    @Test
+    @Config(qualifiers = "w1000dp-h600dp-mdpi")
+    fun `a wide window shows the map and the bus too`() = assertShowsBusOnItsWay()
 
     @Test
     fun `within an hour it counts down`() {

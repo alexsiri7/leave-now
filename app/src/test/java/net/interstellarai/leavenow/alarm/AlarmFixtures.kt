@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.alarm
 import kotlinx.coroutines.Dispatchers
 import net.interstellarai.leavenow.alarm.AlarmSession.Sighting
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.storage.EncryptedFile
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.testCipher
@@ -77,6 +78,9 @@ fun FollowedJourney.withGoal(timeToGetOut: Duration = 3.minutes, arriveBy: Insta
     ),
     checkedAt = startedAt,
 )
+
+/** Finds no bus and no position. */
+fun emptyTripMap() = TripMapViewModel({ emptyList() }, { emptyList() }, { 0 }, { LocationResult.Unavailable })
 
 /** What the tests of an alarm for a departure are about. */
 val Alarms.session get() = current.value as AlarmSession?
