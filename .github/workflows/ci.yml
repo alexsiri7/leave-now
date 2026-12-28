@@ -177,7 +177,7 @@ jobs:
 
       # Play takes each version code once, and a re-run builds the same commit with the same code.
       # Runs can also get here out of order, and an older bundle must not follow a newer one.
-      - name: Check whether Play already has this bundle or a newer one
+      - name: Check whether CI already uploaded this bundle or a newer one
         id: play
         if: steps.account.outputs.present == 'true'
         env:
