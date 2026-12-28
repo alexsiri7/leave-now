@@ -618,11 +618,11 @@ private fun Results(
                             Text(stringResource(R.string.journey_ways_missing))
                             Status(PlanningStatus.Failed(screen.missing), onOpenSettings)
                         }
+                        if (ways.isEmpty()) {
+                            val why = if (allWays.isEmpty()) R.string.journey_all_gone else R.string.journey_filter_none
+                            Text(stringResource(why))
+                        }
                     }
-                }
-                if (ways.isEmpty() && options.isNotEmpty() && status == null) {
-                    val why = if (allWays.isEmpty()) R.string.journey_all_gone else R.string.journey_filter_none
-                    item { Text(stringResource(why)) }
                 }
                 items(ways, key = { it.takenLines.joinToString("\n") }) { way ->
                     OptionCard(
