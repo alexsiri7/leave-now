@@ -24,6 +24,8 @@ class Alarms(
     /** Replaces the time at which Android wakes the app; null for none. Returns false if Android refuses. */
     private val setSystemAlarm: (Instant?) -> Boolean,
     private val now: () -> Instant = Clock.System::now,
+    /** Replaces the time at which Android wakes the app to check a followed journey; null for none. */
+    private val setCheckAlarm: (Instant?) -> Unit = {},
 ) {
     private val mutex = Mutex()
     private val mutableCurrent = MutableStateFlow<Alarm?>(null)
@@ -79,17 +81,22 @@ class Alarms(
         true
     }
 
-    private val session get() = current.value as? AlarmSession
-
-    /** Does nothing unless [startedAt] is still that of the alarm, so a late answer cannot move a newer one. */
+    /**
+     * Does nothing unless [startedAt] is still that of the departure that is [Alarm.tracked], so a late answer cannot
+     * move a newer one.
+     */
     suspend fun refreshed(startedAt: Instant, departures: List<Departure>) = changing {
-        session?.takeIf { it.startedAt == startedAt }?.let { update(it.refreshed(departures, now())) }
+        tracking(startedAt)?.let { update(it.refreshed(departures, now())) }
     }
 
     /** As [refreshed], when no answer came. */
     suspend fun refreshFailed(startedAt: Instant) = changing {
-        session?.takeIf { it.startedAt == startedAt }?.let { update(it.refreshFailed(now())) }
+        tracking(startedAt)?.let { update(it.refreshFailed(now())) }
     }
+
+    private fun tracking(startedAt: Instant) = current.value?.takeIf { it.tracked?.startedAt == startedAt }
+
+    private val session get() = current.value as? AlarmSession
 
     /** Takes the departure offered after a drop. Does nothing without one, so an outdated tap moves no alarm. */
     suspend fun followNext() = changing {
@@ -97,6 +104,11 @@ class Alarms(
     }
 
     private val journey get() = current.value as? FollowedJourney
+
+    /** Does nothing unless [startedAt] is still that of the followed journey. */
+    suspend fun changeJourney(startedAt: Instant, change: (FollowedJourney) -> FollowedJourney) = changing {
+        journey?.takeIf { it.startedAt == startedAt }?.let { update(change(it)) }
+    }
 
     /** Stops the sound of a followed journey, which goes on until the time to leave. */
     suspend fun silence() = changing {
@@ -157,6 +169,7 @@ class Alarms(
 
     private fun publish(alarm: Alarm?) {
         mutableMayBeLate.value = !setSystemAlarm(alarm?.soundsAt)
+        setCheckAlarm((alarm as? FollowedJourney)?.wakesToCheckAt(now()))
         mutableCurrent.value = alarm
         mutableIsSet.value = alarm != null
     }

@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.alarm
 
+import net.interstellarai.leavenow.tfl.Departure
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -18,6 +19,15 @@ sealed interface Alarm {
 
     /** Call when [soundsAt] may have been reached. Makes it sound once. */
     fun tick(now: Instant): Alarm
+
+    /** The live departure that it follows. Null for a journey while TfL has yet to list one that fits. */
+    val tracked: AlarmSession?
+
+    /** [departures] is TfL's whole answer for the stop of [tracked]. */
+    fun refreshed(departures: List<Departure>, now: Instant): Alarm
+
+    /** As [refreshed], when no answer came. */
+    fun refreshFailed(now: Instant): Alarm
 
     /** Whether it is of no more use, even if nobody has ended it. */
     fun isOver(now: Instant): Boolean

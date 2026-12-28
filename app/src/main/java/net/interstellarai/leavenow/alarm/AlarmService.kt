@@ -31,7 +31,7 @@ private const val ACTION_FOLLOW_NEXT = "net.interstellarai.leavenow.FOLLOW_NEXT"
 /** Longer than TfL predicts ahead. What a journey needs, which can be further away, is decided once it is read. */
 private val AWAKE_FOR = 3.hours
 
-/** Runs while there is an alarm: keeps its departure up to date, shows the countdown, and is all that ever sounds it. */
+/** Runs while there is an alarm: keeps its departure or journey up to date, shows the countdown, and is all that ever sounds it. */
 class AlarmService : Service() {
     private val app get() = application as LeaveNowApplication
     private val alarms get() = app.alarms
@@ -84,6 +84,7 @@ class AlarmService : Service() {
         sound.stop()
         notifications.hideSounding()
         notifications.hideDropped()
+        notifications.hideChanged()
         app.alarmWakeLock.release()
     }
 
@@ -92,6 +93,8 @@ class AlarmService : Service() {
         launch { track(alarms, app::departuresForAlarm) }
         launch { soundWhenTriggered() }
         launch { showDrop() }
+        launch { app.keepCheckingJourney() }
+        launch { showChange() }
         showCountdown()
     }
 
@@ -157,6 +160,26 @@ class AlarmService : Service() {
                 shown = alert
                 delay(1.seconds)
             }
+        }
+    }
+
+    /** Alerts once for each change, also across processes, and leaves the alert away if the user dismisses it. */
+    private suspend fun showChange(): Nothing = alarms.current.collectLatest { alarm ->
+        val journey = alarm as? FollowedJourney
+        val change = journey?.change ?: return@collectLatest notifications.hideChanged()
+        var shown: ChangeAlert? = null
+        while (true) {
+            val alert = journey.changeAlert(this, Clock.System.now()) ?: return@collectLatest
+            val isNew = !change.isTold
+            if (isNew || alert != shown && notifications.showsChanged) notifications.showChanged(alert, isNew)
+            if (isNew) {
+                // Emits the journey again, which ends this.
+                alarms.changeJourney(journey.startedAt) { latest ->
+                    if (latest.change == change) latest.copy(change = change.copy(isTold = true)) else latest
+                }
+            }
+            shown = alert
+            delay(1.seconds)
         }
     }
 

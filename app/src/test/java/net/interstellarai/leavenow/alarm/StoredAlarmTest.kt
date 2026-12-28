@@ -68,4 +68,29 @@ class StoredAlarmTest {
         assertEquals(journey, journeyStore(folder.root, cipher).read())
         assertFalse(journey.destination in folder.root.walk().filter { it.isFile }.joinToString { it.readText() })
     }
+
+    @Test
+    fun `where a followed journey starts and ends is read back, and is not in plain text`() = runTest {
+        val journey = journeyLeavingIn(40.minutes).withGoal(arriveBy = alarmStart + 80.minutes).start(alarmStart)!!
+            .copy(tracked = session, change = Change(alarmStart, Change.Kind.NoWay, Cause(Cause.Kind.Late, "73"), alarmStart))
+        journeyStore(folder.root, cipher).write(journey)
+
+        assertEquals(journey, journeyStore(folder.root, cipher).read())
+        val stored = folder.root.walk().filter { it.isFile }.joinToString { it.readText() }
+        val goal = journey.goal!!
+        for (position in listOf(goal.start, goal.end)) assertFalse("${position.latitude}" in stored)
+    }
+
+    @Test
+    fun `a journey as the version before stored it is read, sounds when due, and is not checked`() = runTest {
+        val stored = """{"startedAt":"2026-12-22T07:20:00Z","destination":"Work","leaveAt":"2026-12-22T08:00:00Z",
+            "arrivesAt":"2026-12-22T08:30:00Z","alarmAt":"2026-12-22T07:57:00Z","walkSeconds":240,
+            "rides":[{"name":"73","mode":"BUS"}]}"""
+        folder.root.resolve("followed_journey").writeBytes(cipher.encrypt(stored.encodeToByteArray()))
+
+        val journey = journeyStore(folder.root, cipher).read()!!
+        assertEquals(journeyLeavingIn(40.minutes), journey)
+        assertNull(journey.nextCheckAt(alarmStart))
+        assertTrue(journey.tick(alarmStart + 37.minutes).isSounding)
+    }
 }

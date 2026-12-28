@@ -26,9 +26,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import net.interstellarai.leavenow.alarm.ACTION_OTHER_WAYS
 import net.interstellarai.leavenow.alarm.Alarm
 import net.interstellarai.leavenow.alarm.AlarmBar
 import net.interstellarai.leavenow.alarm.AlarmProblem
@@ -43,6 +47,7 @@ import net.interstellarai.leavenow.alarm.fillsScreen
 import net.interstellarai.leavenow.alarm.missingAlarmPermissions
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
+import net.interstellarai.leavenow.journey.tripAgain
 import net.interstellarai.leavenow.settings.SettingsScreen
 import net.interstellarai.leavenow.settings.SettingsViewModel
 import net.interstellarai.leavenow.stops.BoardViewModel
@@ -53,6 +58,7 @@ import net.interstellarai.leavenow.stops.WalkRecordingViewModel
 import net.interstellarai.leavenow.stops.bootClockTime
 import net.interstellarai.leavenow.ui.LeaveNowTheme
 import net.interstellarai.leavenow.update.UpdateReady
+import kotlin.time.Clock
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as LeaveNowApplication
@@ -159,11 +165,30 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         alarm.openScreen()
+        openOtherWays(intent)
+    }
+
+    /** Plans the followed journey again, if that is what [intent] asks. It goes on until the user chooses another way. */
+    private fun openOtherWays(intent: Intent) {
+        if (intent.action != ACTION_OTHER_WAYS || !app.alarms.isStored) return
+        lifecycleScope.launch {
+            // This process may have yet to read it.
+            val journey = app.alarms.current.first { it != null } as? FollowedJourney
+            val trip = journey?.tripAgain(Clock.System.now()) ?: return@launch
+            settings.back()
+            stops.close()
+            // The user needs the button that stops the sound.
+            if (!journey.isSounding) alarm.leaveScreen()
+            this@MainActivity.journey.open(trip)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Not again when Android recreates the screen, or the user returns to it from the recent apps.
+        val isFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !isFromHistory) openOtherWays(intent)
         setContent {
             LeaveNowTheme {
                 val current by alarm.current.collectAsState()

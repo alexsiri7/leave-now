@@ -6,7 +6,12 @@ import kotlinx.serialization.Serializable
 data class Line(val mode: TransportMode, val name: String, val id: String?)
 
 /** Something other than good service on a line, in TfL's words. */
-data class Disruption(val status: String, val reason: String?)
+data class Disruption(
+    val status: String,
+    val reason: String?,
+    /** Whether nothing runs anywhere on the line. */
+    val stopsLine: Boolean = false,
+)
 
 sealed interface LineStatus {
     /** Good service when [disruptions] is empty. */
@@ -20,6 +25,12 @@ internal fun Line.statusIn(statuses: Map<String, LineStatus>): LineStatus? =
 
 private const val GOOD_SERVICE = 10
 
+/**
+ * `Closed`, `Suspended` and `Not Running`. Not `Service Closed` (20), which nearly every line has at night, also when
+ * the user is to take its first train. Not the closures of a part, which the journey planner leaves out by itself.
+ */
+private val STOPS_LINE = setOf(1, 2, 16)
+
 @Serializable
 internal data class LineWithStatuses(val id: String, val lineStatuses: List<Status> = emptyList()) {
     @Serializable
@@ -28,6 +39,12 @@ internal data class LineWithStatuses(val id: String, val lineStatuses: List<Stat
     /** Empty for good service. Null when TfL gives the line no status at all. */
     fun toDisruptions(): List<Disruption>? = lineStatuses.ifEmpty { return null }
         .filter { it.statusSeverity != GOOD_SERVICE }
-        .map { Disruption(it.statusSeverityDescription, it.reason?.trim()?.ifEmpty { null }) }
+        .map {
+            Disruption(
+                it.statusSeverityDescription,
+                it.reason?.trim()?.ifEmpty { null },
+                stopsLine = it.statusSeverity in STOPS_LINE,
+            )
+        }
         .distinct()
 }

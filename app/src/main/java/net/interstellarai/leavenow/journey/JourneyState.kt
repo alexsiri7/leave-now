@@ -10,6 +10,7 @@ import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.StopSearchResult
+import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import java.time.LocalDate
 import java.time.LocalTime
@@ -78,6 +79,8 @@ data class TimeForm(
     /** Whether the user has yet to enter the time. */
     val isUnfinished get() = kind != null && time.isBlank()
 
+    constructor(chosen: ChosenTime) : this(chosen.kind, chosen.at.format(enteredDate), chosen.at.format(enteredTime))
+
     /** Null to leave now, and when the [date] or the [time] cannot be read. */
     fun toChosenTime(): ChosenTime? {
         if (kind == null) return null
@@ -139,6 +142,12 @@ private const val BESIDE_METRES = 200.0
 sealed interface Lookup<out T> {
     data class Found<T>(val results: List<T>) : Lookup<T>
     data class Failed(val failure: TflFailure) : Lookup<Nothing>
+}
+
+internal suspend fun <T> lookup(find: suspend () -> List<T>): Lookup<T> = try {
+    Lookup.Found(find())
+} catch (e: TflException) {
+    Lookup.Failed(e.failure)
 }
 
 /** Empty unless TfL answered. */

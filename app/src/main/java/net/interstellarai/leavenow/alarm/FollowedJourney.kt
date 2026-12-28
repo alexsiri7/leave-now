@@ -2,16 +2,25 @@ package net.interstellarai.leavenow.alarm
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.tfl.ChosenTime
+import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TransportMode
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** A way that the user chose, as it was planned then. Do not log it: the destination may be where the user lives. */
+/**
+ * A way that the user chose, as TfL last planned it, and what it is for. Do not log it: the start and the destination
+ * may be where the user lives.
+ */
 @Serializable
 data class FollowedJourney(
     override val startedAt: Instant,
     val destination: String,
+    /** The latest known. */
     val leaveAt: Instant,
     val arrivesAt: Instant,
     /** The time to get out before [leaveAt], or [leaveAt] itself if less than that was left when it started. */
@@ -23,10 +32,66 @@ data class FollowedJourney(
     /** For [start] alone: whether it can be left for later than [leaveAt] too, and then arrives as much later. */
     @Transient
     val leavesAnyTime: Boolean = false,
+    /** Null for one that an earlier version of the app stored, which cannot be checked. */
+    val goal: Goal? = null,
+    val planned: Planned? = null,
+    /** When the last check that TfL answered began. */
+    val checkedAt: Instant? = null,
+    /** When the last check began. Null before the first. */
+    val triedAt: Instant? = null,
+    val lastCheckFailed: Boolean = false,
+    override val tracked: AlarmSession? = null,
+    val ghosts: List<Ghost> = emptyList(),
+    /** Whether the last check found no way at all. The times are then those of the last way there was. */
+    val noWay: Boolean = false,
+    /** Null until it starts. */
+    val told: Told? = null,
+    /** The last one that the user had to be alerted to, while it holds. */
+    val change: Change? = null,
 ) : Alarm {
     /** [mode] is null when TfL names no line, and [name] is then its description of the ride. */
     @Serializable
-    data class Ride(val name: String, val mode: TransportMode?)
+    data class Ride(val name: String, val mode: TransportMode?, val lineId: String? = null)
+
+    /** What to ask TfL for. */
+    @Serializable
+    data class Goal(
+        /** Null for the current location, as it was when the journey was planned. */
+        val startName: String?,
+        val start: Coordinates,
+        val end: Coordinates,
+        /** Null for now. */
+        val chosen: ChosenTime?,
+        val timeToGetOutSeconds: Int,
+    )
+
+    /** The way as TfL plans it, before live departures move it. */
+    @Serializable
+    data class Planned(
+        /** At TfL's own pace. */
+        val startsAt: Instant,
+        val arrivesAt: Instant,
+        /** The first. Null for a walk all the way. */
+        val ride: PlannedRide?,
+    ) {
+        /** When the first ride leaves [at] another time. A delay may cost more at a change, and is never made up. */
+        fun arrivesWithRide(at: Instant): Instant {
+            val late = at - (ride ?: return arrivesAt).departsAt
+            return arrivesAt + late.inWholeMinutes.coerceAtLeast(0).minutes
+        }
+    }
+
+    /** [timetabledAt] tells it from others of its line, because [departsAt] can hold some of its delay. */
+    @Serializable
+    data class PlannedRide(val timetabledAt: Instant, val departsAt: Instant)
+
+    /** A departure that TfL plans with, although it dropped from the live ones. */
+    @Serializable
+    data class Ghost(val line: String, val timetabledAt: Instant)
+
+    /** What the user knows, from choosing the way or from the last alert. */
+    @Serializable
+    data class Told(val leaveAt: Instant, val isLate: Boolean)
 
     /** The user stops the sound, or it goes unanswered. Either way the journey goes on. */
     @Serializable
@@ -36,6 +101,17 @@ data class FollowedJourney(
 
     override val isSounding get() = sound == Sound.Sounding
 
+    /** As the journey planner's options tell one way from another. */
+    val takenLines: List<String> get() = rides.map { it.lineId ?: it.name }
+
+    /** Null when the user chose no time to arrive by. */
+    val arriveBy: Instant? get() = goal?.chosen?.takeIf { it.kind == ChosenTime.Kind.ArriveBy }?.instant
+
+    /** Whole ones. Zero without a time to arrive by. */
+    val minutesLate: Long get() = arriveBy?.let { (arrivesAt - it).inWholeMinutes.coerceAtLeast(0) } ?: 0
+
+    val isLate get() = minutesLate > 0
+
     override fun start(now: Instant): FollowedJourney? {
         val late = now - leaveAt
         val planned = when {
@@ -44,11 +120,17 @@ data class FollowedJourney(
             late > 1.minutes -> return null
             else -> this
         }
-        return planned.copy(startedAt = now, alarmAt = if (alarmAt >= now) alarmAt else planned.leaveAt).tick(now)
+        return planned.copy(
+            startedAt = now,
+            alarmAt = if (alarmAt >= now) alarmAt else planned.leaveAt,
+            told = Told(planned.leaveAt, planned.isLate),
+        ).tick(now)
     }
 
-    override fun tick(now: Instant): FollowedJourney =
-        if (sound == Sound.Waiting && now >= alarmAt) copy(sound = Sound.Sounding) else this
+    override fun tick(now: Instant): FollowedJourney {
+        val ticked = copy(tracked = tracked?.tick(now))
+        return if (sound == Sound.Waiting && now >= alarmAt) ticked.copy(sound = Sound.Sounding) else ticked
+    }
 
     override fun isOver(now: Instant): Boolean = now >= leaveAt + UNANSWERED_FOR
 
@@ -64,6 +146,121 @@ data class FollowedJourney(
     /** As nobody stops the sound. */
     fun unanswered(): FollowedJourney = if (isSounding) copy(sound = Sound.Unanswered) else this
 
-    /** Whether the phone must not sleep. Until then, Android's own alarm wakes it in time. */
-    fun needsAwake(now: Instant): Boolean = sound != Sound.Waiting || alarmAt - now < 1.minutes
+    /** Whether the phone must not sleep. Until then, Android's own alarms wake it in time. */
+    fun needsAwake(now: Instant): Boolean = sound != Sound.Waiting || alarmAt - now < 1.minutes ||
+        tracked?.isActive == true || nextCheckAt(now)?.let { it - now < 1.seconds } == true
+
+    /** Of the way with TfL. Null when there is nothing to check, as from the time to leave. */
+    fun nextCheckAt(now: Instant): Instant? {
+        if (goal == null || isTimeToLeave(now)) return null
+        val first = leaveAt - CHECKED_FROM
+        val last = triedAt ?: return first
+        val interval = tracked?.takeIf { needsOtherWay }?.refreshInterval(now)
+            // So that no gap reaches further than the shorter one into the last hour.
+            ?: (leaveAt - last - LAST_STRETCH).coerceIn(CHECKED_EVERY_AT_LAST, CHECKED_EVERY)
+        return maxOf(first, last + interval)
+    }
+
+    /** Null while the phone stays awake for [tracked] anyway. */
+    internal fun wakesToCheckAt(now: Instant): Instant? =
+        nextCheckAt(now)?.takeIf { it > now && it < leaveAt && tracked?.isActive != true }
+
+    /** Whether live departures show what the last check did not know: the departure dropped, or makes the user late. */
+    private val needsOtherWay get() = droppedRide?.let { it !in ghosts } == true || isLate && told?.isLate == false
+
+    /** The planned first ride, once the live departure for it has dropped. */
+    val droppedRide: Ghost?
+        get() = planned?.ride?.takeIf { tracked?.drop != null }?.let { Ghost(takenLines.first(), it.timetabledAt) }
+
+    /** Since when TfL has said nothing newer about the way or its departure. Null while the last answers came. */
+    fun staleSince(now: Instant): Instant? = listOfNotNull(
+        checkedAt.takeIf { lastCheckFailed },
+        tracked?.takeIf { it.isActive && it.isStale(now) }?.followed?.readAt,
+    ).minOrNull()
+
+    override fun refreshed(departures: List<Departure>, now: Instant): FollowedJourney =
+        tracked?.let { withLive(it.refreshed(departures, now), now) } ?: this
+
+    override fun refreshFailed(now: Instant): FollowedJourney = copy(tracked = tracked?.refreshFailed(now)).tick(now)
+
+    /** The next check, not this, tells of a drop or of being late, because it finds what to take instead. */
+    private fun withLive(session: AlarmSession, now: Instant): FollowedJourney {
+        val arrival = planned?.arrivesWithRide(session.followed.departure.time) ?: arrivesAt
+        val moved = copy(tracked = session).leavingAt(session.leaveAt, arrival, now)
+        val kind = Change.Kind.LeaveEarlier.takeIf { !noWay && moved.leavesMuchEarlier }
+        return moved.telling(kind, Cause(Cause.Kind.Moved, wayNames), now)
+    }
+
+    fun checkFailed(began: Instant): FollowedJourney = copy(triedAt = began, lastCheckFailed = true)
+
+    /** As the check that [began] then [found] it. */
+    fun checked(found: Found, began: Instant, now: Instant): FollowedJourney {
+        val checked = copy(checkedAt = began, triedAt = began, lastCheckFailed = false, ghosts = found.ghosts)
+        val way = found.way
+            ?: return checked.copy(noWay = true).telling(Change.Kind.NoWay.takeIf { !noWay }, found.cause, now)
+        // It may have been refreshed during the check.
+        val session = way.tracked?.let { new ->
+            tracked?.takeIf { it.startedAt == new.startedAt }
+                ?.copy(walkSeconds = new.walkSeconds, bufferSeconds = new.bufferSeconds) ?: new
+        }
+        val moved = checked.copy(
+            rides = way.rides,
+            walkSeconds = way.walkSeconds,
+            planned = way.planned,
+            tracked = session,
+            noWay = false,
+        ).leavingAt(
+            session?.leaveAt ?: way.leaveAt,
+            session?.let { way.planned.arrivesWithRide(it.followed.departure.time) } ?: way.planned.arrivesAt,
+            now,
+        )
+        val kind = when {
+            moved.takenLines != takenLines -> Change.Kind.TakeOther
+            moved.isLate && told?.isLate == false -> Change.Kind.ArriveLate
+            moved.leavesMuchEarlier -> Change.Kind.LeaveEarlier
+            else -> null
+        }
+        return moved.telling(kind, found.cause, now)
+    }
+
+    val wayNames: String get() = rides.joinToString { it.name }
+
+    private val leavesMuchEarlier get() = told != null && told.leaveAt - leaveAt >= 3.minutes
+
+    private fun leavingAt(leaveAt: Instant, arrivesAt: Instant, now: Instant): FollowedJourney {
+        val before = leaveAt - (goal?.timeToGetOutSeconds ?: 0).seconds
+        val alarmAt = when {
+            sound != Sound.Waiting -> alarmAt
+            before >= now -> before
+            // It was to sound before the time to leave, which is now too close for that.
+            alarmAt < this.leaveAt -> now
+            else -> leaveAt
+        }
+        return copy(leaveAt = leaveAt, arrivesAt = arrivesAt, alarmAt = alarmAt).tick(now)
+    }
+
+    /** With an alert of this [kind], or none for null. Then the user knows of no time that is earlier than before. */
+    private fun telling(kind: Change.Kind?, cause: Cause, now: Instant): FollowedJourney {
+        val before = told ?: Told(leaveAt, isLate)
+        return when (kind) {
+            null -> copy(
+                told = Told(maxOf(before.leaveAt, leaveAt), before.isLate && isLate),
+                change = change?.takeIf { it.holdsFor(this) },
+            )
+            Change.Kind.NoWay -> copy(change = Change(now, kind, cause, before.leaveAt))
+            Change.Kind.LeaveEarlier -> copy(
+                told = Told(leaveAt, before.isLate && isLate),
+                change = Change(now, kind, cause, before.leaveAt),
+            )
+            Change.Kind.TakeOther, Change.Kind.ArriveLate -> copy(
+                told = Told(leaveAt, isLate),
+                change = Change(now, kind, cause, before.leaveAt),
+            )
+        }
+    }
 }
+
+private val CHECKED_FROM = 2.hours
+private val LAST_STRETCH = 1.hours
+private val CHECKED_EVERY = 10.minutes
+private val CHECKED_EVERY_AT_LAST = 5.minutes

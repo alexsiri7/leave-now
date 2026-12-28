@@ -46,6 +46,12 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
         show(state.value.screen?.parent)
     }
 
+    /** From wherever the user is. */
+    fun close() {
+        request?.cancel()
+        show(null)
+    }
+
     fun openSearch() = show(Screen.Search())
 
     fun changeQuery(query: String) = updateScreen<Screen.Search> { it.copy(query = query) }

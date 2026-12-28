@@ -12,12 +12,14 @@ import net.interstellarai.leavenow.R
 private const val COUNTDOWN_CHANNEL = "countdown"
 private const val ALARM_CHANNEL = "alarm"
 private const val DROPPED_CHANNEL = "dropped"
+private const val CHANGED_CHANNEL = "changed"
 
 internal const val SOUNDING_ID = 2
 private const val MISSED_ID = 3
 internal const val DROPPED_ID = 4
+internal const val CHANGED_ID = 5
 
-/** Only the drop alert makes a sound of its own. The alarm is left to [AlarmSound], so that nothing sounds twice. */
+/** Only the alerts of a drop and of a change make a sound of their own, as the phone's settings allow. The alarm is left to [AlarmSound], so that nothing sounds twice. */
 class AlarmNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
@@ -26,14 +28,15 @@ class AlarmNotifications(private val context: Context) {
             listOf(
                 channel(COUNTDOWN_CHANNEL, R.string.alarm_channel_countdown, NotificationManager.IMPORTANCE_LOW),
                 channel(ALARM_CHANNEL, R.string.alarm_channel_alarm, NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(
-                    DROPPED_CHANNEL,
-                    context.getString(R.string.alarm_channel_dropped),
-                    NotificationManager.IMPORTANCE_HIGH,
-                ).apply { enableVibration(true) },
+                alerting(DROPPED_CHANNEL, R.string.alarm_channel_dropped),
+                alerting(CHANGED_CHANNEL, R.string.alarm_channel_changed),
             ),
         )
     }
+
+    private fun alerting(id: String, @StringRes name: Int) =
+        NotificationChannel(id, context.getString(name), NotificationManager.IMPORTANCE_HIGH)
+            .apply { enableVibration(true) }
 
     private fun channel(id: String, @StringRes name: Int, importance: Int) =
         NotificationChannel(id, context.getString(name), importance).apply {
@@ -85,6 +88,26 @@ class AlarmNotifications(private val context: Context) {
 
     fun hideDropped() = manager.cancel(DROPPED_ID)
 
+    /** [isNew] makes it alert, also when it takes the place of an earlier one. */
+    fun showChanged(alert: ChangeAlert, isNew: Boolean) {
+        if (isNew) hideChanged()
+        val otherWays = PendingIntent.getActivity(context, 0, otherWaysIntent(context), PendingIntent.FLAG_IMMUTABLE)
+        val notification = builder(CHANGED_CHANNEL)
+            .setContentTitle(alert.title)
+            .setContentText(alert.text)
+            .setStyle(Notification.BigTextStyle().bigText(alert.text))
+            .setOnlyAlertOnce(true)
+            .addAction(button(R.string.journey_other_ways, otherWays))
+            .addAction(endAction(R.string.alarm_stop_following))
+            .build()
+        manager.notify(CHANGED_ID, notification)
+    }
+
+    /** False once the user has dismissed it. */
+    val showsChanged get() = manager.activeNotifications.any { it.id == CHANGED_ID }
+
+    fun hideChanged() = manager.cancel(CHANGED_ID)
+
     /** [forWhat] is null if the alarm is unreadable. */
     fun showMissed(forWhat: String?) = manager.notify(
         MISSED_ID,
@@ -105,10 +128,11 @@ class AlarmNotifications(private val context: Context) {
 
     private fun endAction(@StringRes label: Int) = action(label, AlarmService.endIntent(context))
 
-    private fun action(@StringRes label: Int, intent: Intent): Notification.Action {
-        val pending = PendingIntent.getForegroundService(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Action.Builder(null, context.getString(label), pending).build()
-    }
+    private fun action(@StringRes label: Int, intent: Intent) =
+        button(label, PendingIntent.getForegroundService(context, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+
+    private fun button(@StringRes label: Int, onTap: PendingIntent) =
+        Notification.Action.Builder(null, context.getString(label), onTap).build()
 
     private fun builder(channel: String) = Notification.Builder(context, channel)
         .setSmallIcon(R.drawable.ic_alarm)

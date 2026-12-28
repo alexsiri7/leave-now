@@ -9,6 +9,7 @@ import org.junit.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class FollowedJourneyTest {
     private fun started(leaveIn: Duration) = journeyLeavingIn(leaveIn).start(alarmStart)!!
@@ -55,5 +56,50 @@ class FollowedJourneyTest {
         assertEquals(journey.leaveAt, late.soundsAt)
         assertEquals(alarmStart + 5.minutes, late.startedAt)
         assertNull(journey.start(alarmStart + 8.minutes + 1.seconds))
+    }
+
+    private fun checkedJourney(leaveIn: Duration, timeToGetOut: Duration = 3.minutes) =
+        journeyLeavingIn(leaveIn, timeToGetOut = timeToGetOut).withGoal(timeToGetOut).start(alarmStart)!!
+
+    @Test
+    fun `it is checked at once, or from 2 hours before, then every 10 minutes and every 5 in the last hour`() {
+        val soon = checkedJourney(90.minutes)
+        assertEquals(alarmStart - 30.minutes, soon.nextCheckAt(alarmStart))
+        assertEquals(alarmStart + 30.minutes, checkedJourney(150.minutes).nextCheckAt(alarmStart))
+
+        val leaveAt = soon.leaveAt
+        fun afterCheck(before: Duration) = soon.checkFailed(began = leaveAt - before).nextCheckAt(leaveAt - before)
+        assertEquals(leaveAt - 80.minutes, afterCheck(90.minutes))
+        assertEquals("not 10 minutes into the last hour", leaveAt - 57.minutes, afterCheck(62.minutes))
+        assertEquals(leaveAt - 45.minutes, afterCheck(50.minutes))
+        assertNull(soon.nextCheckAt(leaveAt))
+        assertNull("from an earlier version", started(90.minutes).nextCheckAt(alarmStart))
+    }
+
+    private fun FollowedJourney.movedTo(leaveIn: Duration, now: Instant = alarmStart): FollowedJourney {
+        val planned = FollowedJourney.Planned(alarmStart, alarmStart + leaveIn + 30.minutes, ride = null)
+        val way = Found.Way(rides, walkSeconds, alarmStart + leaveIn, planned, tracked = null)
+        return checked(Found(way, Cause(Cause.Kind.Moved, "73"), emptyList()), now, now)
+    }
+
+    @Test
+    fun `the alarm moves with the time to leave, and sounds at once when that comes too close`() {
+        val journey = checkedJourney(40.minutes, timeToGetOut = 10.minutes)
+        assertEquals(alarmStart + 34.minutes, journey.movedTo(44.minutes).soundsAt)
+        assertTrue(journey.movedTo(8.minutes).isSounding)
+    }
+
+    @Test
+    fun `followed with less than the time to get out left, it still sounds at the time to leave when that moves`() {
+        val journey = checkedJourney(8.minutes, timeToGetOut = 10.minutes)
+        assertEquals(alarmStart + 7.minutes, journey.movedTo(7.minutes).soundsAt)
+        assertEquals("with enough left again", alarmStart + 5.minutes, journey.movedTo(15.minutes).soundsAt)
+    }
+
+    @Test
+    fun `once it has sounded, a later time to leave does not make it sound again`() {
+        val sounding = checkedJourney(40.minutes, timeToGetOut = 10.minutes).movedTo(8.minutes)
+        val moved = sounding.silenced(alarmStart)!!.movedTo(30.minutes)
+        assertEquals(Sound.Stopped, moved.tick(moved.leaveAt).sound)
     }
 }

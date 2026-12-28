@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -100,9 +101,11 @@ private fun Details(journey: FollowedJourney, mayBeLate: Boolean, now: Instant, 
         ) {
             TimeToLeave(journey, now, width, room)
             journey.soundsAt?.let { Text(LocalContext.current.alarmAt(it), style = MaterialTheme.typography.titleMedium) }
-            WalkLabel(journey.walkSeconds)
+            if (!journey.noWay) WalkLabel(journey.walkSeconds)
+            journey.checkAge(LocalResources.current, now)?.let { Text(it) }
             if (mayBeLate) MayBeLate()
-            Column(Modifier.detailsCard(journey.isTimeToLeave(now)), Arrangement.spacedBy(8.dp)) {
+            // The title says that there is none.
+            if (!journey.noWay) Column(Modifier.detailsCard(journey.isTimeToLeave(now)), Arrangement.spacedBy(8.dp)) {
                 Text(journey.destination, style = MaterialTheme.typography.titleMedium)
                 if (journey.rides.isNotEmpty()) Rides(journey.rides)
                 Text(LocalContext.current.plannedArrival(journey), style = MaterialTheme.typography.bodyMedium)
@@ -114,6 +117,7 @@ private fun Details(journey: FollowedJourney, mayBeLate: Boolean, now: Instant, 
 private fun TimeToLeave(journey: FollowedJourney, now: Instant, width: Dp, room: Dp) {
     val title = journey.title(LocalContext.current, now)
     when {
+        journey.noWay -> NoWay(journey, title, now)
         // A third of the width has room for the longer word.
         journey.isTimeToLeave(now) -> LeaveNow(minOf(92.dp, room * 0.3f, width / 3))
         journey.isHoursAway(now) -> LeaveAt(journey.leaveAt, title, now, minOf(92.dp, room * 0.3f, width / 5))
@@ -124,6 +128,16 @@ private fun TimeToLeave(journey: FollowedJourney, now: Instant, width: Dp, room:
             Ring(journey.minutesToLeave(now), title, left, minOf(260.dp, width, room * 0.6f))
         }
     }
+}
+
+/** In place of the time to leave, which means nothing then. */
+@Composable
+private fun NoWay(journey: FollowedJourney, title: String, now: Instant) = Column(
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    Text(title, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineLarge)
+    if (!journey.isTimeToLeave(now)) Text(stringResource(R.string.journey_still_checking))
 }
 
 /** By the clock in London. A screen reader says [title]. */

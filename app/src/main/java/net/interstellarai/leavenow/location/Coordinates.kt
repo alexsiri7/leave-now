@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.location
 
+import kotlinx.serialization.Serializable
 import java.util.Locale
 import kotlin.math.asin
 import kotlin.math.cos
@@ -9,6 +10,7 @@ import kotlin.math.sqrt
 
 private const val EARTH_RADIUS_METRES = 6_371_000.0
 
+@Serializable
 data class Coordinates(val latitude: Double, val longitude: Double) {
     /** Haversine distance. */
     fun straightLineMetresTo(other: Coordinates): Double {

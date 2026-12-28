@@ -1,0 +1,132 @@
+package net.interstellarai.leavenow.journey
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
+import net.interstellarai.leavenow.alarm.Alarms
+import net.interstellarai.leavenow.alarm.FollowedJourney
+import net.interstellarai.leavenow.alarm.Found
+import net.interstellarai.leavenow.settings.Settings
+import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.tfl.ChosenTime
+import net.interstellarai.leavenow.tfl.Journey
+import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
+import net.interstellarai.leavenow.tfl.TflClient
+import net.interstellarai.leavenow.tfl.TflException
+import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.tfl.toLondonTime
+import java.io.IOException
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+/** Asks TfL what [decide] needs to know about a followed journey. */
+internal class JourneyChecker(
+    private val tfl: TflClient,
+    private val settings: Flow<Settings>,
+    private val savedStops: suspend () -> List<SavedStop>,
+    private val now: () -> Instant = Clock.System::now,
+) {
+    /**
+     * Only once TfL has answered everything, because a part of it cannot tell that a way is gone.
+     *
+     * @throws TflException when TfL has not.
+     * @throws IOException when the settings could not be read.
+     */
+    suspend fun check(followed: FollowedJourney): Found {
+        val goal = checkNotNull(followed.goal) { "Nothing to check" }
+        val journeys = ways(goal, followed.timeToFindAgain(goal))
+        var answers = Answers(
+            settings.first(),
+            savedStops(),
+            journeys,
+            disruptions = tfl.disruptions(journeys.lineIds() + followed.rides.mapNotNull { it.lineId }),
+        )
+        while (true) {
+            val decision = decide(followed, answers, now())
+            answers = when (val missing = decision.missing) {
+                null -> return decision.found
+                Decision.Missing.Soonest -> {
+                    val soonest = ways(goal, goal.chosen?.takeIf(::isAhead))
+                    val unread = soonest.lineIds() - answers.disruptions.keys
+                    answers.copy(soonest = soonest, disruptions = answers.disruptions + tfl.disruptions(unread))
+                }
+                is Decision.Missing.Live -> answers.copy(live = answers.live + (missing.stop to live(missing.stop, answers)))
+            }
+        }
+    }
+
+    /** Asking for now would not do: TfL walks at another pace, so it can leave out the followed departure. */
+    private fun FollowedJourney.timeToFindAgain(goal: FollowedJourney.Goal): ChosenTime {
+        val arrival = goal.chosen?.takeIf { it.kind == ChosenTime.Kind.ArriveBy }
+        val startsAt = checkNotNull(planned) { "Not planned" }.startsAt
+        return arrival ?: ChosenTime(ChosenTime.Kind.LeaveAt, startsAt.toLondonTime())
+    }
+
+    private fun isAhead(chosen: ChosenTime) = chosen.kind == ChosenTime.Kind.LeaveAt && !chosen.hasPassed(now())
+
+    private suspend fun ways(goal: FollowedJourney.Goal, time: ChosenTime?): List<Journey> {
+        val (journeys, failure) = tfl.plannedWays(goal.start, goal.end, time)
+        failure?.let { throw TflException(it) }
+        return journeys
+    }
+
+    private fun List<Journey>.lineIds() =
+        flatMap { it.legs }.filterIsInstance<Ride>().mapNotNull { it.line?.id }.toSet()
+
+    /** With where the trains of the planned lines call. A bus stop serves one direction, so its line is enough. */
+    private suspend fun live(stop: BoardingStop, answers: Answers): LiveDepartures {
+        val departures = tfl.departures(stop.naptanId, stop.mode)
+        val at = now()
+        val rides = (answers.journeys + answers.soonest.orEmpty()).mapNotNull { it.firstRide }
+            .filter { it.boardingStop == stop && it.service?.mode != TransportMode.BUS }
+        val planned = rides.mapNotNull { it.service?.lineId }.toSet()
+        val lines = departures.filter { departure -> departure.lineIds.any { it in planned } }.flatMap { it.lineIds }
+        val routes = lines.distinct().associateWith { tfl.routes(it) }
+        val starts = rides.mapNotNull { it.timetableStart(routes[PICCADILLY].orEmpty()) }.distinct()
+        val timetables = starts.associateWith { tfl.timetable(PICCADILLY, it, TURNHAM_GREEN) }
+        return LiveDepartures(departures, routes, at, timetables)
+    }
+}
+
+/**
+ * Checks whichever journey is followed when that is due, until cancelled. Ending the journey cancels a check under way,
+ * and none goes on after the time to leave.
+ */
+internal suspend fun keepChecking(
+    alarms: Alarms,
+    check: suspend (FollowedJourney) -> Found,
+    now: () -> Instant = Clock.System::now,
+) = alarms.current
+    .map { alarm -> (alarm as? FollowedJourney)?.takeIf { it.goal != null }?.startedAt }
+    .distinctUntilChanged()
+    .collectLatest { startedAt ->
+        while (startedAt != null) {
+            val journey = alarms.current.value as? FollowedJourney ?: break
+            val began = now()
+            if (journey.isTimeToLeave(began)) break
+            if (journey.nextCheckAt(began)?.let { it <= began } == true) {
+                val change = withTimeoutOrNull(journey.leaveAt - began) { changeAfter(check, journey, began, now) }
+                change?.let { alarms.changeJourney(startedAt, it) }
+            }
+            delay(1.seconds)
+        }
+    }
+
+private suspend fun changeAfter(
+    check: suspend (FollowedJourney) -> Found,
+    journey: FollowedJourney,
+    began: Instant,
+    now: () -> Instant,
+): (FollowedJourney) -> FollowedJourney = try {
+    val found = check(journey);
+    { it.checked(found, began, now()) }
+} catch (_: TflException) {
+    { it.checkFailed(began) }
+} catch (_: IOException) { // The settings, which hold the TfL key, could not be read.
+    { it.checkFailed(began) }
+}
