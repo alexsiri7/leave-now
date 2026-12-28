@@ -30,11 +30,11 @@ class BeforeReboot {
         phone.setPosition(Position(51.4975, -0.1040))
         val trip = Trip(phone)
         trip.open()
-        trip.setPlace("Work", Address.SAMPLE_STREET)
+        trip.setPlace("Work", Address("34 Sample St", "34 SAMPLE STREET"))
         // The alarm is due 10 minutes before. Until then the phone has time to restart.
         val leaveAt = LocalDateTime.now(LONDON).plusMinutes(22)
         phone.followedLeaveAt = leaveAt
-        phone.letWaysBe(Way("73", leaveAt, arriveAt = leaveAt.plusMinutes(30)))
+        phone.letWayBe("73", leaveAt, arriveAt = leaveAt.plusMinutes(30))
         trip.choose("Work")
         trip.follow()
     }

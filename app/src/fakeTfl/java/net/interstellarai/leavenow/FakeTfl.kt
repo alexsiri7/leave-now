@@ -7,7 +7,6 @@ import io.ktor.http.Url
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.DEFAULT_BUFFER_SECONDS
 import net.interstellarai.leavenow.settings.PaceProfile
-import net.interstellarai.leavenow.tfl.TransportMode
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -18,9 +17,7 @@ import kotlin.time.Instant
 
 private const val TEST_STOP = "490000129D"
 private const val OTHER_STOP = "490000130X"
-
-/** TfL answers with a few journeys, so that one of another kind can be missing. */
-private const val JOURNEYS_AT_ONCE = 3
+private const val BUS = "bus"
 
 private class Place(val id: String, val name: String, val at: Coordinates)
 
@@ -35,9 +32,9 @@ private val canaryWharf = Place("940GZZDLCAN", "Canary Wharf", Coordinates(51.50
 private val exampleHill = Place("940GZZLUEXH", "Example Hill", Coordinates(51.55, -0.13))
 
 /** What a search for a stop can find, by TfL's name for its mode. */
-private val searched = stops.map { it to "bus" } + listOf(canaryWharf to "dlr", exampleHill to "tube")
+private val searched = stops.map { it to BUS } + listOf(canaryWharf to "dlr", exampleHill to "tube")
 
-/** What the planner knows by [text], under the [name] that it gives the place. The device tests know them too. */
+/** What the planner knows by [text], under the [name] that it gives the place. The tests know them too. */
 private class Address(val text: String, val name: String, val at: Coordinates)
 
 private val addresses = listOf(
@@ -52,8 +49,9 @@ private val addresses = listOf(
 private val dlrBend = Coordinates(51.52, -0.055)
 
 /**
- * Answers for TfL with a few stops and addresses, and the journeys and buses that the test asks for. It is told what to
- * answer by global settings, because the tests run outside the app's process.
+ * Answers for TfL with a few stops and addresses, and the journey and buses that the test asks for. Both the unit tests
+ * and `:device-tests` use it. It is told what to answer by global settings, because the latter run outside the app's
+ * process.
  */
 internal class FakeTfl(private val settings: ContentResolver) {
     /** Where the phone is, as `lat,lon` in the setting. */
@@ -90,13 +88,8 @@ internal class FakeTfl(private val settings: ContentResolver) {
             """
         }
 
-    /** Good service, except on the line in `suspended`. */
     private fun statuses(lineIds: String) = lineIds.split(",").joinToString(prefix = "[", postfix = "]") {
-        val status = if (it == setting("suspended")) {
-            """{"statusSeverity": 2, "statusSeverityDescription": "Suspended", "reason": "$it: No service."}"""
-        } else {
-            """{"statusSeverity": 10, "statusSeverityDescription": "Good Service"}"""
-        }
+        val status = """{"statusSeverity": 10, "statusSeverityDescription": "Good Service"}"""
         """{"id": "$it", "lineStatuses": [$status]}"""
     }
 
@@ -108,14 +101,14 @@ internal class FakeTfl(private val settings: ContentResolver) {
         }
     """
 
-    /** Those in `buses`, as `line@time`. Without it one bus, which any of those replaces, or none beside `ways`. */
+    /** Those in `buses`, as `line@time`. Without it one bus, which any of those replaces, or none beside `way`. */
     private fun arrivals(stopId: String): String {
         val buses = setting("buses")?.split(",")?.mapIndexed { index, bus ->
             val (line, millis) = bus.split("@")
             bus(stopId, "LTZ100$index", line, Instant.fromEpochMilliseconds(millis.toLong()))
         }
         // Built only when needed, because a test that sets `buses` need not set this one.
-        val shown = buses ?: if (setting("ways") == null) listOf(onlyBus(stopId)) else emptyList()
+        val shown = buses ?: if (setting("way") == null) listOf(onlyBus(stopId)) else emptyList()
         return shown.joinToString(prefix = "[", postfix = "]")
     }
 
@@ -144,7 +137,6 @@ internal class FakeTfl(private val settings: ContentResolver) {
         val start = from.toCoordinates()
         return when {
             start != null -> journeys(Place("", "Here", start), url)
-            setting("answer_addresses") == "error" -> HttpStatusCode.InternalServerError to ""
             else -> HttpStatusCode.MultipleChoices to
                 """{"fromLocationDisambiguation": {"disambiguationOptions": ${optionsFor(from)}}}"""
         }
@@ -164,68 +156,38 @@ internal class FakeTfl(private val settings: ContentResolver) {
         """
     }
 
+    /** By the bus in `way`, if that is set and can be asked for. Otherwise by Tube and DLR. */
     private fun journeys(here: Place, url: Url): Pair<HttpStatusCode, String> {
-        val journeys = setting("ways")?.let { ways(it, here, url) } ?: listOf(journey(here, url))
-        if (journeys.isEmpty()) return HttpStatusCode.NotFound to ""
-        val list = journeys.map { legs ->
-            """
-                {
-                    "startDateTime": "${legs.first().start}", "arrivalDateTime": "${legs.last().end}",
-                    "legs": ${legs.map { it.json }}
-                }
-            """
+        val way = setting("way")
+        val modes = url.parameters["mode"]?.split(",").orEmpty()
+        val legs = when {
+            modes == listOf("walking") -> listOf(walk(here, testStop, startAsked(url, minutes = 5), minutes = 5))
+            way == null -> tubeAndDlr(here, startAsked(url, minutes = 85))
+            BUS in modes -> byBus(way, here)
+            else -> return HttpStatusCode.NotFound to ""
         }
-        return HttpStatusCode.OK to """{"journeys": $list}"""
+        return HttpStatusCode.OK to """
+            {"journeys": [{
+                "startDateTime": "${legs.first().start}", "arrivalDateTime": "${legs.last().end}",
+                "legs": ${legs.map { it.json }}
+            }]}
+        """
     }
 
-    /**
-     * The first of [ways] that the modes asked for allow, each as `mode/line/walkSeconds/departure/arrival`: a walk, as
-     * long as the app reckons it, and then one ride. A departure of `+seconds` is that long after each time TfL is
-     * asked.
-     */
-    private fun ways(ways: String, here: Place, url: Url): List<List<Leg>> {
-        val modes = url.parameters["mode"]?.split(",")
-        return ways.split(",").map { it.split("/") }
-            .filter { (mode) -> modes == null || mode in modes }
-            .take(JOURNEYS_AT_ONCE)
-            .map { (mode, line, walkSeconds, departure, arrival) ->
-                val departs = if (departure.startsWith("+")) {
-                    londonNow().plusSeconds(departure.toLong())
-                } else {
-                    LocalDateTime.parse(departure)
-                }
-                val (from, to) = if (mode == TransportMode.BUS.tflId) testStop to otherStop else angel to bank
-                val entrySeconds = TransportMode.entries.first { it.tflId == mode }.defaultEntryOverheadSeconds
-                val metres = (walkSeconds.toInt() - entrySeconds) * PaceProfile.Normal.defaultMetresPerSecond
-                // At 1 m/s, so TfL takes longer over the walk than the app does.
-                val walkMinutes = (metres / 60).toLong() + 1
-                val arrives = LocalDateTime.parse(arrival)
-                val name = line.replaceFirstChar(Char::uppercase)
-                listOf(
-                    walk(here, from, departs.minusMinutes(walkMinutes), walkMinutes, metres),
-                    ride(mode, line, name, from, to, departs, straight(from, to), arrives),
-                )
-            }
-    }
-
-    /**
-     * To the test stop when only a walk is asked for. Otherwise by Tube and DLR to Canary Wharf, unless the test sets
-     * the first walk: then to the other stop, by the 73 that leaves at `first_bus`, or on foot without one.
-     */
-    private fun journey(here: Place, url: Url): List<Leg> {
-        val metres = setting("walk_metres")?.toDouble()
-        val firstBus = setting("first_bus")?.let(LocalDateTime::parse)
-        return when {
-            url.parameters["mode"] == "walking" ->
-                listOf(walk(here, testStop, startAsked(url, minutes = 5), minutes = 5))
-            metres == null -> tubeAndDlr(here, startAsked(url, minutes = 85))
-            // TfL takes longer over both walks than the app does at its own pace.
-            firstBus == null -> listOf(walk(here, otherStop, startAsked(url, minutes = 15), minutes = 15, metres))
-            else -> listOf(
-                walk(here, testStop, firstBus.minusMinutes(12), minutes = 12, metres),
-                ride("bus", "73", "73", testStop, otherStop, firstBus, straight(testStop, otherStop)),
-            )
-        }
+    /** [way] is `line/walkSeconds/departure/arrival`, with the walk as long as the app reckons it. */
+    private fun byBus(way: String, here: Place): List<Leg> {
+        val (line, walkSeconds, departure, arrival) = way.split("/")
+        val metres = walkSeconds.toInt() * PaceProfile.Normal.defaultMetresPerSecond
+        // At 1 m/s, so TfL takes longer over the walk than the app does.
+        val walkMinutes = (metres / 60).toLong() + 1
+        val departs = LocalDateTime.parse(departure)
+        return listOf(
+            walk(here, testStop, departs.minusMinutes(walkMinutes), walkMinutes, metres),
+            ride(
+                BUS, line, line, testStop, otherStop, departs, straight(testStop, otherStop),
+                LocalDateTime.parse(arrival),
+            ),
+        )
     }
 
     private fun tubeAndDlr(here: Place, start: LocalDateTime): List<Leg> {
