@@ -490,6 +490,55 @@ class JourneyCheckerTest {
     }
 
     @Test
+    fun `a followed bus that runs early and is out of reach from elsewhere is not left for at its planned time`() = runTest {
+        val departs = followed.leaveAt + 5.minutes
+        arrivals = listOf(bus("LTZ1505", departs)).toString()
+        journeysFor = { busesAt(listOf(departs + 3.minutes, departs + 30.minutes), walkMinutes = 45) }
+        val alarms = alarmsWithChecks()
+        alarms.start(followedLive(plannedAt = departs + 3.minutes))
+        openApp(alarms)
+        wait(2.seconds)
+
+        assertEquals(departs + 30.minutes - 46.minutes, alarms.journey.leaveAt)
+    }
+
+    @Test
+    fun `a journey to arrive by a time is asked for by that time from elsewhere too`() = runTest {
+        journeysFor = { journeysToLeaveFor(planned, walkMinutes = 30) }
+        val alarms = alarmsWithChecks()
+        alarms.start(followed.withGoal(arriveBy = followed.arrivesAt))
+        openApp(alarms)
+        wait(2.seconds)
+
+        assertEquals(setOf("Arriving"), askedFromElsewhere.map { it.parameters["timeIs"] }.toSet())
+    }
+
+    @Test
+    fun `the time asked for from elsewhere is for the walk of the followed way, not of another`() = runTest {
+        val departs = followed.leaveAt + 5.minutes
+        fun way(line: String, walkMinutes: Int) = journeysToLeaveFor(departs - 5.minutes, line, walkMinutes = walkMinutes)
+            .substringAfter("[").substringBeforeLast("]")
+        journeysFor = { """{"journeys": [${way("73", 10)}, ${way("14", 30)}]}""" }
+        val alarms = alarmsWithChecks()
+        alarms.start(followed)
+        openApp(alarms)
+        wait(2.seconds)
+
+        val toStop = 13.minutes // TfL's own time for the walk of 10.
+        val expected = (departs - toStop).toLondonTime().format(DateTimeFormatter.ofPattern("HHmm"))
+        assertEquals(expected, askedFromElsewhere.last().parameters["time"])
+    }
+
+    @Test
+    fun `without a move, a check plans once, also for a picked later departure`() = runTest {
+        val alarms = alarmsWithChecks()
+        // Asked for from a little before its own start.
+        alarms.start(followed.copy(planned = followed.planned!!.run { copy(startsAt = startsAt - 5.minutes) }))
+        wait(2.seconds)
+        assertEquals(4, asked.size)
+    }
+
+    @Test
     fun `a bus that dropped before the move is not taken again from elsewhere`() = runTest {
         val alarms = alarmsWithChecks()
         alarms.start(followed.copy(tracked = droppedAlarmDueIn(40.minutes).copy(naptanId = "STOP")))

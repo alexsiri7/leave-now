@@ -131,15 +131,15 @@ private class JourneyCheck(
     fun decide(): Decision {
         val working = candidates.filter { it.planned.isFollowedWay && it.works }
         // A live departure is worth more than a later one that is only planned.
-        val followedWay = working.find { it.isFollowed }
-            // From a new start it can leave before the chosen time, and is still the one that the user chose.
-            ?: working.find { it.planned.isFollowedRide && !it.planned.isGhost && chosen?.kind == ChosenTime.Kind.LeaveAt }
-            ?: working.best()
-        val best = followedWay ?: candidates.filter { it.canBeMade }.best()
+        val followedWay = working.find { it.isFollowed } ?: working.best(chosen.takeUnless { leavesBeforeChosen(working) })
+        val best = followedWay ?: candidates.filter { it.canBeMade }.best(chosen)
         return Decision(Found(best?.toWay(), cause(works = followedWay != null), ghosts), missing(best, followedWay))
     }
 
-    private fun List<Candidate>.best() = minWithOrNull(compareBy(bestFirst(chosen, now)) { it.option })
+    /** From a new start the ride that the user chose can leave before the time they chose, which then no longer counts. */
+    private fun leavesBeforeChosen(working: List<Candidate>) = working.any { it.planned.isFollowedRide && !it.canBeMade }
+
+    private fun List<Candidate>.best(chosen: ChosenTime?) = minWithOrNull(compareBy(bestFirst(chosen, now)) { it.option })
 
     private fun missing(best: Candidate?, followedWay: Candidate?): Decision.Missing? {
         // Only live departures tell whether another comes in place of the one that dropped.

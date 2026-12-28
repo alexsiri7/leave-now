@@ -495,4 +495,36 @@ class JourneyCheckTest {
         assertTrue(checked.tracked?.state is AlarmSession.State.Monitoring)
         assertEquals(at("18:19"), checked.leaveAt)
     }
+
+    private fun leaveAt(time: String) = ChosenTime(ChosenTime.Kind.LeaveAt, day.atTime(LocalTime.parse(time)))
+
+    @Test
+    fun `a train that runs far behind gives way to the next one that arrives earlier, whatever time was chosen`() {
+        val train = way("mildmay", "18:04", "18:40", timetabled = "18:11")
+        val next = way("mildmay", "18:19", "18:55", timetabled = "18:26")
+        val live = listOf(live("mildmay", "18:51", scheduled = "18:11"), live("mildmay", "18:26", scheduled = "18:26"))
+        val delayedInPlan = way("mildmay", "18:44", "19:20", timetabled = "18:11")
+        // From 18:50, both must be left for before the chosen time, as from a new start further away.
+        for (chosen in listOf(null, leaveAt("18:00"), leaveAt("18:50"))) {
+            val followed = follow(train, "17:32", chosen)
+            for (tfl in listOf(Tfl(train, next, live = live), Tfl(delayedInPlan, next))) {
+                val checked = followed.checked("17:40", tfl)
+                assertEquals("$chosen", at("18:19") to at("18:55"), checked.leaveAt to checked.arrivesAt)
+            }
+        }
+    }
+
+    @Test
+    fun `a bus before the chosen time is not taken in place of the followed one after it`() {
+        val before = way("73", "17:58", "18:34")
+        val followed = way("73", "18:04", "18:40")
+        assertEquals(at("18:04"), follow(followed, "17:32", leaveAt("18:00")).checked("17:40", Tfl(before, followed)).leaveAt)
+    }
+
+    @Test
+    fun `a bus that dropped and is back is taken again, also when it leaves before the chosen time`() {
+        val later = way("73", "18:24", "19:04", timetabled = "18:30")
+        val back = dropped(leaveAt("18:15")).checked("17:59", Tfl(bus, later, live = listOf(live("73", "18:17"))))
+        assertEquals(at("18:10"), back.leaveAt)
+    }
 }
