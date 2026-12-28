@@ -12,6 +12,9 @@ import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.fixture
 import net.interstellarai.leavenow.tfl.respondJson
+import net.interstellarai.leavenow.tfl.toLondonTime
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 val briskSettings = Settings(
     PaceProfile.entries.associateWith { it.defaultMetresPerSecond },
@@ -31,3 +34,28 @@ fun recordedRoutes(fixture: String): List<LineRoute> = runBlocking { tflAnswerin
 /** For Tube and DLR. */
 fun recordedDepartures(fixture: String): List<Departure> =
     runBlocking { tflAnswering(fixture).departures("ID1", TransportMode.TUBE) }
+
+/**
+ * TfL's answer with one way: a walk at the pace of [briskSettings], unless TfL starts [atStop], and then a ride, 25 minutes
+ * long. [leaveAt] is for a walk of 4 minutes and a minute of buffer.
+ */
+fun journeysToLeaveFor(
+    leaveAt: Instant,
+    line: String = "73",
+    mode: String = "bus",
+    atStop: Boolean = false,
+    walkMinutes: Int = 4,
+): String {
+    val departs = (leaveAt + 5.minutes).toLondonTime()
+    val arrives = departs.plusMinutes(25)
+    val start = departs.minusMinutes(7)
+    fun point(id: String) = """{"commonName": "$id", "naptanId": "$id", "individualStopId": "$id"}"""
+    val walk = """{"mode": {"id": "walking"}, "instruction": {"summary": "Walk"}, "distance": ${walkMinutes * 60 * 1.75},
+         "departureTime": "$start", "arrivalTime": "$departs",
+         "departurePoint": ${point("HERE")}, "arrivalPoint": ${point("STOP")}},""".takeUnless { atStop }.orEmpty()
+    return """{"journeys": [{"startDateTime": "$start", "arrivalDateTime": "$arrives", "legs": [$walk
+        {"mode": {"id": "$mode"}, "instruction": {"summary": "$line"},
+         "routeOptions": [{"lineIdentifier": {"id": "$line", "name": "$line"}}],
+         "departureTime": "$departs", "arrivalTime": "$arrives",
+         "departurePoint": ${point("STOP")}, "arrivalPoint": ${point("END")}}]}]}"""
+}

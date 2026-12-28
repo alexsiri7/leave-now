@@ -33,7 +33,7 @@ class CurrentLocation(
     private val context: Context,
     private val client: FusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(context),
 ) {
-    /** Takes one reading. Call it only while the user is using the app, for a distance or a map. */
+    /** Takes one reading. Call it only while the user is using the app, for a distance, a map or a journey. */
     @OptIn(ExperimentalCoroutinesApi::class)
     @SuppressLint("MissingPermission")
     suspend fun read(): LocationResult {

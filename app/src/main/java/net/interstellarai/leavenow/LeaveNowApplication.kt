@@ -14,6 +14,7 @@ import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.SystemAlarm
 import net.interstellarai.leavenow.journey.JourneyChecker
 import net.interstellarai.leavenow.journey.keepChecking
+import net.interstellarai.leavenow.journey.noteWhereUserIs
 import net.interstellarai.leavenow.location.CurrentLocation
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.SettingsStore
@@ -86,6 +87,9 @@ open class LeaveNowApplication : Application() {
         requireUnlocked()
         journeyChecker.check(journey)
     })
+
+    /** Only while the user is using the app. */
+    suspend fun noteWhereUserIs() = noteWhereUserIs(alarms, ::readLocation)
 
     /** None when they cannot be read, as when planning a journey. */
     private suspend fun savedStopsForAlarm(): List<SavedStop> = try {

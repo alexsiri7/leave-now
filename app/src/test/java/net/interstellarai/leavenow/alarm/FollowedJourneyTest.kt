@@ -146,4 +146,18 @@ class FollowedJourneyTest {
         assertTrue(checked.needsAwake(alarmStart + 10.minutes))
         assertTrue(checked.copy(tracked = alarmDueIn(90.minutes)).needsAwake(alarmStart))
     }
+
+    @Test
+    fun `the user has moved from more than 200 metres away, until they open the app near the start again`() {
+        val journey = checkedJourney(90.minutes)
+        val start = journey.goal!!.start
+        // A thousandth of a degree of latitude is 111.2 metres.
+        fun openedNorth(degrees: Double) = journey.openedAt(start.copy(latitude = start.latitude + degrees), alarmStart)
+        assertEquals("195 m", journey, openedNorth(0.00175))
+        val moved = openedNorth(0.00185)
+        assertEquals("206 m", start.latitude + 0.00185, moved.moved!!.to.latitude, 0.0)
+        assertEquals("until a check answers", journey.goal, moved.goal)
+
+        assertEquals(journey, moved.openedAt(start, alarmStart + 1.minutes))
+    }
 }
