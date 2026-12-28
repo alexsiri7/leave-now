@@ -12,17 +12,25 @@ data class Change(
     val leaveAtBefore: Instant,
     /** Whether the alert has been shown. */
     val isTold: Boolean = false,
-    /** The [move] that the user had not confirmed when this came. */
-    val afterMove: Change? = null,
+    /** The one before, which the user had not confirmed when this came and which still holds. */
+    val after: Change? = null,
 ) {
-    /** To other lines, which the user has yet to confirm whatever has changed since. */
-    internal val move: Change? get() = if (kind == Kind.TakeOther) this else afterMove
+    /** What the user has yet to confirm, the latest first. */
+    internal val unconfirmed: List<Change> get() = generateSequence(this) { it.after }.toList()
+
+    /** Whether the user has yet to confirm other lines, whatever has changed since. */
+    internal val isToOtherLines get() = unconfirmed.any { it.kind == Kind.TakeOther }
 
     @Serializable
     enum class Kind { TakeOther, LeaveEarlier, ArriveLate, NoWay }
 
-    /** False once a later change that needs no alert has undone it. */
-    internal fun holdsFor(journey: FollowedJourney): Boolean = when (kind) {
+    /** What is left of the [unconfirmed] ones once those that a later change has undone are gone. */
+    internal fun holdingFor(journey: FollowedJourney): Change? {
+        val before = after?.holdingFor(journey)
+        return if (holdsFor(journey)) copy(after = before) else before
+    }
+
+    private fun holdsFor(journey: FollowedJourney): Boolean = when (kind) {
         Kind.TakeOther -> true
         Kind.LeaveEarlier -> journey.leaveAt < leaveAtBefore
         Kind.ArriveLate -> journey.isLate

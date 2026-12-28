@@ -199,6 +199,62 @@ class ChangedPlanScreenTest {
     }
 
     @Test
+    fun `the old time is the latest that the user knew, unless that is the new one`() {
+        val later = tube.leaveAt + 16.minutes
+        val moved = tube.found(byBus(leaveAt = later))
+        val lateArrival = tube.arrivesAt + 14.minutes
+        for ((changed, old) in listOf(
+            moved to tube.leaveAt,
+            moved.found(byBus(leaveAt = later - 10.minutes)) to later,
+            moved.found(byBus(leaveAt = tube.leaveAt)) to later,
+            moved.found(byBus(leaveAt = later, arrivesAt = lateArrival)) to tube.leaveAt,
+        )) {
+            assertShows(show(changed), "Leave at ${clock(changed.leaveAt)}, not at ${clock(old)}")
+        }
+    }
+
+    @Test
+    fun `an earlier time or a late arrival that the user has not confirmed is back once a later change is undone`() {
+        val known = movedToBus.copy(change = null)
+        val at = known.leaveAt
+        val lateArrival = tube.arrivesAt + 14.minutes
+        val (early, late) = byBus(leaveAt = at - 5.minutes) to byBus(arrivesAt = lateArrival)
+        val both = byBus(leaveAt = at - 5.minutes, arrivesAt = lateArrival)
+        val earliest = byBus(leaveAt = at - 9.minutes)
+        // The way that was not confirmed, what came after it, and how it is again.
+        for ((first, next, again) in listOf(
+            Triple(early, null, early),
+            Triple(late, null, late),
+            Triple(early, both, early),
+            Triple(late, both, late),
+            Triple(early, earliest, early),
+        )) {
+            val unconfirmed = known.found(first).let { it.copy(change = it.change!!.copy(isTold = true)) }
+            val later = unconfirmed.found(next)
+            assertTrue(later.change!!.kind != unconfirmed.change!!.kind || next == earliest)
+            assertEquals(unconfirmed.change, later.found(again).change)
+
+            follow(later)
+            show(current).getValue(gotIt).press()
+            assertButtons(show(current), app.getString(R.string.alarm_stop_following))
+            assertEquals(unconfirmed.change.takeIf { next == null }, current.found(again).change)
+        }
+        assertNull("undone too", known.found(early).found(null).found(byBus()).change)
+    }
+
+    @Test
+    fun `an earlier time found with a late arrival stays, without another alert, once the arrival is in time`() {
+        val known = movedToBus.copy(change = null)
+        val leaveAt = known.leaveAt - 5.minutes
+        val both = known.found(byBus(leaveAt, tube.arrivesAt + 14.minutes), Cause(Cause.Kind.Late, "73"))
+        assertEquals(Change.Kind.ArriveLate, both.change?.kind)
+
+        val inTime = both.found(byBus(leaveAt))
+        assertEquals(true, inTime.change?.isTold)
+        assertShows(show(inTime), "73 leaves earlier", "Leave at ${clock(leaveAt)}, not at ${clock(known.leaveAt)}")
+    }
+
+    @Test
     fun `it says how old the plan is, and that the alarm may be late`() {
         val stale = movedToBus.copy(checkedAt = now - 12.minutes, triedAt = now)
         val texts = shown { ChangedPlanScreen(stale, stale.change!!, now, mayBeLate = true, {}, {}, {}, {}) }

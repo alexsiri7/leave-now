@@ -63,14 +63,13 @@ private fun ChangedPlan(journey: FollowedJourney, change: Change, now: Instant, 
         modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = 20.dp),
         Arrangement.spacedBy(12.dp),
     ) {
-        // Why to take other lines, which the later change does not say.
-        if (!journey.noWay) change.afterMove?.let { WarningLabel(it.cause.text(resources), color = color) }
-        WarningLabel(change.cause.text(resources), color = color)
+        val shown = if (journey.noWay) listOf(change) else change.unconfirmed.asReversed()
+        shown.map { it.cause.text(resources) }.distinct().forEach { WarningLabel(it, color = color) }
         Text(journey.whatToTake(change, resources), style = MaterialTheme.typography.displaySmall)
         if (journey.noWay) {
             Text(stringResource(R.string.journey_still_checking))
         } else {
-            NewPlan(journey, (change.move ?: change).leaveAtBefore)
+            NewPlan(journey, change.unconfirmed.map { it.leaveAtBefore })
         }
         WhenAlarmSounds(journey, now, onChange = null)
         journey.checkAge(resources, now)?.let { Text(it) }
@@ -80,17 +79,17 @@ private fun ChangedPlan(journey: FollowedJourney, change: Change, now: Instant, 
 
 private fun FollowedJourney.whatToTake(change: Change, resources: Resources): String = when {
     noWay -> noWayTitle(resources)
-    change.move != null -> takeInstead(resources)
+    change.isToOtherLines -> takeInstead(resources)
     rides.isEmpty() -> resources.getString(R.string.walk)
     else -> resources.getString(R.string.change_take, wayNames)
 }
 
 @Composable
-private fun NewPlan(journey: FollowedJourney, leaveAtBefore: Instant) = Column(
+private fun NewPlan(journey: FollowedJourney, timesBefore: List<Instant>) = Column(
     Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(22.dp)).padding(18.dp, 14.dp),
     Arrangement.spacedBy(12.dp),
 ) {
-    NewTimeToLeave(journey.leaveAt, leaveAtBefore)
+    NewTimeToLeave(journey.leaveAt, timesBefore)
     val steps = journey.stepsNow()
     // An earlier version of the app stored none.
     if (steps.isEmpty()) Rides(journey.ridesNow) else LegBar(steps.map { it.barPart() })
@@ -102,12 +101,15 @@ private fun FollowedJourney.Step.barPart(): BarPart {
     return if (ride == null) BarPart.Walk(duration) else BarPart.Ride(duration, ride.name, ride.mode)
 }
 
-/** With the one [before] struck through, which a screen reader does not say by itself. */
+/**
+ * With the latest of the other times [before] struck through, because waiting for that one costs the most. A screen
+ * reader does not say by itself that it is struck through.
+ */
 @Composable
-private fun NewTimeToLeave(leaveAt: Instant, before: Instant) {
+private fun NewTimeToLeave(leaveAt: Instant, before: List<Instant>) {
     val context = LocalContext.current
     val time = context.clockTime(leaveAt, london)
-    val timeBefore = context.clockTime(before, london).takeIf { it != time }
+    val timeBefore = before.sortedDescending().map { context.clockTime(it, london) }.firstOrNull { it != time }
     val description = if (timeBefore == null) {
         stringResource(R.string.alarm_leave_at, time)
     } else {

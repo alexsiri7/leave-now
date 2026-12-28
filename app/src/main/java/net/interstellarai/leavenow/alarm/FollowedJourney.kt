@@ -48,7 +48,7 @@ data class FollowedJourney(
     val told: Told? = null,
     /**
      * The last one that the user had to be alerted to, while it holds and until they confirm it. Once it no longer
-     * holds, the [Change.move] before it takes its place. See [changeToConfirm] for what to show.
+     * holds, the one that it came [Change.after] takes its place. See [changeToConfirm] for what to show.
      */
     val change: Change? = null,
     /** As TfL plans them. Empty for one that an earlier version of the app stored. See [stepsNow]. */
@@ -266,13 +266,16 @@ data class FollowedJourney(
         return moved.telling(kind, Cause(Cause.Kind.Moved, wayNames))
     }
 
-    /** The [change], but not one to other lines while there is no way: it says what to take, so it waits for a way. */
-    val changeToConfirm: Change? get() = change?.takeUnless { noWay && it.kind == Change.Kind.TakeOther }
+    /** The [change], but while there is no way only that: any other is about a way to take, so it waits for one. */
+    val changeToConfirm: Change? get() = change?.takeIf { !noWay || it.kind == Change.Kind.NoWay }
 
-    /** As the user confirms the change they have [seen]. One that came since stays, and so does a move not shown. */
+    /**
+     * As the user confirms the change they have [seen], with those before it. One that came since stays, and so do those
+     * before no way left, which that screen does not show.
+     */
     fun confirmed(seen: Change): FollowedJourney = when {
         change?.copy(isTold = seen.isTold) != seen -> this
-        seen.kind == Change.Kind.NoWay -> copy(change = seen.move)
+        seen.kind == Change.Kind.NoWay -> copy(change = seen.after)
         else -> copy(change = null)
     }
 
@@ -343,12 +346,21 @@ data class FollowedJourney(
             Change.Kind.LeaveEarlier -> Told(leaveAt, before.isLate && isLate)
             Change.Kind.TakeOther, Change.Kind.ArriveLate -> Told(leaveAt, isLate)
         }
-        val unconfirmed = when (kind) {
-            null -> change?.takeIf { it.holdsFor(this) } ?: change?.move
+        val unconfirmed = change?.holdingFor(this)
+        val latest = when (kind) {
+            null -> unconfirmed
             Change.Kind.TakeOther -> Change(kind, cause, before.leaveAt)
-            else -> Change(kind, cause, before.leaveAt, afterMove = change?.move)
+            Change.Kind.ArriveLate -> Change(kind, cause, before.leaveAt, after = earlierToo(before.leaveAt, unconfirmed))
+            Change.Kind.LeaveEarlier, Change.Kind.NoWay -> Change(kind, cause, before.leaveAt, after = unconfirmed)
         }
-        return copy(told = known, change = unconfirmed)
+        return copy(told = known, change = latest)
+    }
+
+    /** One check can find both. The alert of the late arrival then tells the earlier time, which can outlast it. */
+    private fun earlierToo(leaveAtBefore: Instant, unconfirmed: Change?): Change? {
+        if (!leavesMuchEarlier) return unconfirmed
+        val cause = Cause(Cause.Kind.Moved, wayNames)
+        return Change(Change.Kind.LeaveEarlier, cause, leaveAtBefore, isTold = true, after = unconfirmed)
     }
 }
 

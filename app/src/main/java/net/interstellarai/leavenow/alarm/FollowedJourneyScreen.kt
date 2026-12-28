@@ -138,7 +138,7 @@ private fun Details(
     val whenToLeave = @Composable {
         TimeToLeave(journey, now, width, room)
         // The user may not have seen the change before it was time to leave.
-        if (journey.isTimeToLeave(now) && !journey.noWay && journey.change?.move != null) {
+        if (journey.isTimeToLeave(now) && !journey.noWay && journey.change?.isToOtherLines == true) {
             Text(
                 journey.takeInstead(LocalResources.current),
                 textAlign = TextAlign.Center,

@@ -567,7 +567,7 @@ class AlarmServiceTest {
     @Config(application = ReadableAlarmApplication::class)
     fun `confirming that there is no way takes its alert away, and other lines alert only once there is a way`() {
         val move = changed(Change.Kind.TakeOther).change
-        store(changed(Change.Kind.NoWay) { copy(noWay = true, change = change!!.copy(afterMove = move)) })
+        store(changed(Change.Kind.NoWay) { copy(noWay = true, change = change!!.copy(after = move)) })
         val service = service(Intent())
         waitUntil { journey?.change?.isTold == true && changeAlert != null }
         val startedAt = journey!!.startedAt
