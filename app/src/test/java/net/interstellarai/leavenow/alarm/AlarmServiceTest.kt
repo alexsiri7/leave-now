@@ -348,6 +348,8 @@ class AlarmServiceTest {
         assertTrue(vibrates)
 
         waitUntil { !vibrates }
+        // Stored on another thread, after the sound has stopped.
+        waitUntil { journey?.sound == FollowedJourney.Sound.Unanswered }
         passes(seconds = 5)
         assertEquals(FollowedJourney.Sound.Unanswered, journey?.sound)
         assertNull(missedNotice)
