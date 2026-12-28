@@ -79,14 +79,18 @@ internal fun Ride.followed() = FollowedJourney.Ride(name, line?.mode, line?.id)
 /** From the door to the destination. The first walk is one, however many TfL makes of it. */
 internal fun JourneyOption.steps(): List<FollowedJourney.Step> {
     val firstRide = legs.firstNotNullOfOrNull { it as? Ride }
-    val firstWalk = FollowedJourney.Step(null, leaveAt, leaveAt + walkSeconds.seconds, null, firstRide?.from?.name)
+    val walkPaths = walks.mapNotNull { it.path }
+    val firstWalk = FollowedJourney.Step(null, leaveAt, leaveAt + walkSeconds.seconds, null, firstRide?.from?.name, walkPaths)
         .takeIf { walks.isNotEmpty() }
     var at = firstRide?.departsAt ?: leaveAt
     return listOfNotNull(firstWalk) + legs.mapIndexed { index, leg ->
+        val paths = listOfNotNull(leg.path)
         val step = when (leg) {
-            is Ride -> FollowedJourney.Step(leg.followed(), leg.departsAt, leg.arrivesAt, leg.from.name, leg.to.name)
-            is JourneyLeg.Walk ->
-                FollowedJourney.Step(null, at, at + leg.duration, null, (legs.getOrNull(index + 1) as? Ride)?.from?.name)
+            is Ride -> FollowedJourney.Step(leg.followed(), leg.departsAt, leg.arrivesAt, leg.from.name, leg.to.name, paths)
+            is JourneyLeg.Walk -> {
+                val to = (legs.getOrNull(index + 1) as? Ride)?.from?.name
+                FollowedJourney.Step(null, at, at + leg.duration, null, to, paths)
+            }
         }
         at = step.endsAt
         step

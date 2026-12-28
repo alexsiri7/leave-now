@@ -45,6 +45,7 @@ import net.interstellarai.leavenow.alarm.AlarmViewModel
 import net.interstellarai.leavenow.alarm.AlarmWalkViewModel
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
+import net.interstellarai.leavenow.alarm.TripMapViewModel
 import net.interstellarai.leavenow.alarm.fillsScreen
 import net.interstellarai.leavenow.alarm.missingAlarmPermissions
 import net.interstellarai.leavenow.journey.JourneyScreen
@@ -147,6 +148,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val tripMap: TripMapViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                TripMapViewModel(
+                    app.tfl::vehicleCalls,
+                    app.tfl::routes,
+                    app.tfl::requestsInLastMinute,
+                    app::readLocation,
+                )
+            }
+        }
+    }
+
     /** Takes up an alarm that is stored but not running, such as after the app was force-stopped. */
     override fun onStart() {
         super.onStart()
@@ -211,7 +225,8 @@ class MainActivity : ComponentActivity() {
                 when (val filling = shownAlarm?.takeIf { it.fillsScreen(left) }) {
                     null -> RestOfApp(shownAlarm)
                     is AlarmSession -> AlarmScreen(filling, alarm, alarmWalk)
-                    is FollowedJourney -> FollowedJourneyScreen(filling, alarm) { lifecycleScope.launch { openOtherWays() } }
+                    is FollowedJourney ->
+                        FollowedJourneyScreen(filling, alarm, tripMap) { lifecycleScope.launch { openOtherWays() } }
                 }
                 AlarmProblem(alarm)
             }

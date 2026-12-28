@@ -1,6 +1,9 @@
 package net.interstellarai.leavenow.trip
 
+import net.interstellarai.leavenow.alarm.BusCalls
+import net.interstellarai.leavenow.alarm.BusOnItsWay
 import net.interstellarai.leavenow.alarm.FollowedJourney
+import net.interstellarai.leavenow.alarm.awaitedBus
 import net.interstellarai.leavenow.journey.JourneyOption
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.tfl.Departure
@@ -9,8 +12,8 @@ import net.interstellarai.leavenow.tfl.Stop
 import kotlin.time.Instant
 
 /*
- * What OnTheWayTest asks of the app, in the app's present types. Nothing here is built yet. The issue that builds a
- * part calls its own code from here, whatever shape that has, and leaves the tests as they are.
+ * What OnTheWayTest asks of the app, in the app's present types. The issue that builds a part calls its own code from
+ * here, whatever shape that has, and leaves the tests as they are. Until then the part is [notBuilt].
  */
 
 /** A trip that the user started. */
@@ -40,8 +43,7 @@ internal data class Vibration(val moment: Moment, val name: String) {
 }
 
 /**
- * The user starts [way] at once. [routes] are by line ID, with the position of every stop (`RouteSequence.toRoutes`
- * does not parse stop positions yet, so the connecting issue must parse them from TfL's response). For #135 to build.
+ * The user starts [way] at once. [routes] are by line ID, with the position of every stop. For #135 to build.
  */
 internal fun startTrip(way: JourneyOption, now: Instant, routes: Map<String, List<LineRoute>> = emptyMap()): TripUnderTest =
     notBuilt()
@@ -49,19 +51,17 @@ internal fun startTrip(way: JourneyOption, now: Instant, routes: Map<String, Lis
 /** The user goes on with [followed] as a trip. For #135 to build. */
 internal fun startTrip(followed: FollowedJourney, now: Instant): TripUnderTest = notBuilt()
 
-/** Where the map shows a bus, and how many stops it is away from the user's. */
-internal data class BusOnItsWay(val place: Coordinates, val stopsAway: Int)
-
 /**
- * The bus that [followed] waits for, or null to show none. [route] has the position of every stop (which
- * `RouteSequence.toRoutes` does not parse yet, so #134 must parse them from TfL's response), and [expectedAt] is
- * when TfL expects that bus at each of its next ones, by stop ID. It is empty when TfL lists no bus. For #134 to build.
+ * The bus that [followed] waits for, or null to show none. [route] has the position of every stop, and [expectedAt]
+ * is when TfL expects that bus at each of its next ones, by stop ID. It is empty when TfL lists no bus.
  */
 internal fun busOnItsWay(
     followed: FollowedJourney,
     route: List<Stop>,
     expectedAt: Map<String, Instant>,
     now: Instant,
-): BusOnItsWay? = notBuilt()
+): BusOnItsWay? = followed.awaitedBus?.let {
+    BusCalls(it.vehicleId, expectedAt, listOf(LineRoute("", route)), now).onItsWayTo(it.stopId, now)
+}
 
 private fun notBuilt(): Nothing = throw AssertionError("Not built yet")

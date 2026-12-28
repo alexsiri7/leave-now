@@ -78,6 +78,21 @@ Two more Tube traps:
 
 For Overground and the Elizabeth line, follow a train by line, destination and `scheduledTimeOfDeparture`, because ArrivalDepartures gives no identity. The scheduled time stayed fixed while the estimate moved.
 
+## Where a bus is
+
+TfL gives no positions of buses, only when it expects each one at its next stops: `/Vehicle/{plate}/Arrivals` (2026-12-28, 19:36 to 19:38 UTC, 15 buses on routes 73 and 25, each asked twice about 20 seconds apart).
+
+- The rows are those of `/StopPoint/{id}/Arrivals`, for about 30 minutes ahead: 7 to 27 of them, 6 to 25 kB. No stop came twice in one answer. Every one was on a route of the line in [Route/Sequence](#routes), which has its position.
+- **A stop can be missing.** Both directions of route 73 lacked Penton Street, and outbound 25s lacked Regents Canal.
+- **Expected times can disagree with the order of the route**: `LTZ1536` was expected at the 13th stop before the 11th.
+- **One answer can go round the end of the route**: `LTZ1207` had 20 outbound calls and then 7 inbound ones.
+- **Calls that have passed stay listed**, up to 51 seconds after their time. `timestamp` was 31 to 54 seconds old.
+- A bus waiting at its first stop has that as its next call, up to 15 minutes ahead.
+- An unknown plate is `200` with `[]`. Several plates separated by commas are accepted.
+- Between neighbouring stops, the predictions give 2.4, 3.3 and 4.5 m/s in a straight line (quartiles of 206 pairs). The stops were 266 m apart in the middle, and 547 m at most.
+
+So the app counts the stops to the user's by expected time, not by place on the route, and leaves out calls whose time has passed. It draws the bus on the straight line to its next stop from the one before that on the route. It left that one when TfL expected it there, or if TfL no longer lists that, it runs at 3 m/s. There is no bus when the user's stop is no longer among its calls, or when the last answer is over 150 seconds old.
+
 ## Stop IDs
 
 A search result is not always an ID that departures accept.
@@ -195,7 +210,7 @@ What `searchAddresses` does about it, with 1 to 3 requests:
 `/Line/{id}/Route/Sequence/all?serviceTypes=Regular` tells where a line's trains or buses call, in both directions (2026-12-24). It returned exactly the routes of `inbound` and `outbound` together for all 17 lines tried. It is needed because neither `direction` nor the destination says enough: DLR trains from Canary Wharf to Bank and to Stratford are both `inbound`, and Northern line trains to Morden go by two branches.
 
 - `orderedLineRoutes[].naptanIds` are the stops of each route, in order. `name` ends with the branch when there are two: `Edgware  &harr;  Morden  via Bank `.
-- Take the names of the stops from `stopPointSequences[].stopPoint[]`. `stations` lists `HUB…` IDs instead.
+- Take the names and positions (`lat`, `lon`) of the stops from `stopPointSequences[].stopPoint[]`. `stations` lists `HUB…` IDs instead.
 - A departure's `destinationNaptanId` is not always the ID on the route: Mildmay trains go to `910GCLPHMJ1`, and the route ends at `910GCLPHMJC`. Compare names as well.
 - **Do not choose a route by a train's `direction`.** At King's Cross, eastbound Circle line trains say `inbound`, but the inbound route goes west from there. District line trains to Tower Hill at Sloane Square contradict it too. Prefer the routes that end at the train's destination: that agreed with the platform's eastbound or westbound for every Circle line train seen.
 - **A line without routes is `404`**, as for `ul1`.
@@ -261,7 +276,7 @@ The limit is a rolling window: requests began to succeed again as older ones age
 
 Planning a journey sends four requests. When it leaves now, it is planned again every minute while the page is open, and the page with its ways then asks for the departures from each stop where one starts, which were at most 4 stops and so 8 requests a minute, or more for an Overground stop with several lines. It asks once for the routes of each line, of which there were at most 11, and once for their status. That comes to about 24 requests in the first minute (from the answers of 2026-12-27 above).
 
-A followed journey is checked every 5 to 10 minutes from 2 hours before the time to leave. After its live departure drops, or comes to make the user late, it is checked again as often as an alarm refreshes, every 30 seconds to 2 minutes, until TfL has answered a check. That holds after a `429` too, whose `retry-after` a check does not wait for. A check sends the four requests of planning, one for the status of the lines and one for the departures from the first stop. When the way no longer works it plans once more, and may ask for the status of new lines and for the departures from another stop, so it sends about 12 at most. The first check from a new position can plan once more too, for the time to leave from there. For a train it also asks for the routes of its lines, once while the app runs. Once a live departure is followed, its stop is asked as for an alarm.
+A followed journey is checked every 5 to 10 minutes from 2 hours before the time to leave. After its live departure drops, or comes to make the user late, it is checked again as often as an alarm refreshes, every 30 seconds to 2 minutes, until TfL has answered a check. That holds after a `429` too, whose `retry-after` a check does not wait for. A check sends the four requests of planning, one for the status of the lines and one for the departures from the first stop. When the way no longer works it plans once more, and may ask for the status of new lines and for the departures from another stop, so it sends about 12 at most. The first check from a new position can plan once more too, for the time to leave from there. For a train it also asks for the routes of its lines, once while the app runs. Once a live departure is followed, its stop is asked as for an alarm. While the page of a journey by a live bus is open, it asks where the bus is every 30 seconds, which is 2 requests a minute, and once for the routes of its line while the app runs. Like the saved stops, it waits while 30 or more requests went out in the last minute.
 
 With a key, TfL publishes [500 requests a minute](https://api-portal.tfl.gov.uk/faq). This was not tested.
 
@@ -308,6 +323,8 @@ Every value is as TfL sent it. Trimming only removed array entries and fields, a
 | `journey-no-naptan-id` (2026-12-24, 08:26 UTC) | a rail leg that names only its platform |
 | `route-sequence-northern-inbound`, `route-sequence-dlr-inbound`, `route-sequence-elizabeth-inbound`, `route-sequence-mildmay-outbound` (2026-12-24, about 08:25 UTC) | where a line's trains call |
 | `route-sequence-metropolitan` (2026-12-24, 22:00 UTC) | the same, in both directions |
+| `route-sequence-73` (2026-12-28, 19:36 UTC) | the stops of a bus route with their positions, in both directions |
+| `vehicle-arrivals-73`, `vehicle-arrivals-73-turning` (2026-12-28, 19:36 UTC) | the next stops of one bus: with one left out and two out of order; round the end of the route |
 | `timetable-piccadilly-hammersmith` (2026-12-25, about 10:37 UTC) | which trains call at Turnham Green, by day |
 | `line-arrivals-hampstead-northern` (2026-12-24, 08:21 UTC) | trains by both Northern line branches |
 | `departures-highbury-mildmay` (2026-12-24, about 08:25 UTC) | trains to Clapham Junction, under two IDs, and some that end before it |

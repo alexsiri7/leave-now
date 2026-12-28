@@ -1,12 +1,27 @@
 package net.interstellarai.leavenow.alarm
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.FollowedJourney.Sound
+import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.LocationResult
+import net.interstellarai.leavenow.tfl.LegPath
+import net.interstellarai.leavenow.tfl.LineRoute
+import net.interstellarai.leavenow.tfl.Stop
+import net.interstellarai.leavenow.tfl.VehicleCall
 import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.ui.ShownTexts
 import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.press
+import net.interstellarai.leavenow.ui.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -18,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -47,7 +63,7 @@ class FollowedJourneyScreenTest {
         val alarm = AlarmViewModel(alarms, { emptySet() }, {})
         fun press(button: String) {
             val journey = alarms.current.value as FollowedJourney
-            shown { FollowedJourneyScreen(journey, alarm) }.getValue(button).press()
+            shown { FollowedJourneyScreen(journey, alarm, emptyTripMap()) }.getValue(button).press()
         }
         alarm.start(journeyLeavingIn(3.minutes, now))
 
@@ -100,6 +116,90 @@ class FollowedJourneyScreenTest {
     @Test
     @Config(qualifiers = "w1000dp-h600dp-mdpi")
     fun `a wide window shows the same`() = assertShowsTripAndAlarm()
+
+    private fun mapAndTexts(journey: FollowedJourney, bus: BusCalls?): List<String> = shown.nodes {
+        CompositionLocalProvider(LocalInspectionMode provides true) {
+            FollowedJourneyScreen(journey, false, {}, {}, {}, tripMap = TripMapState(bus = bus))
+        }
+    }.flatMap { listOfNotNull(it.text) + it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+
+    /** On a phone, and in a window wide enough for two columns. */
+    private fun assertShowsBusOnItsWay() {
+        val stops = (0..5).map { Stop(listOf("STOP$it"), "$it", Coordinates(51.5 + it * 0.004, -0.1)) }
+        val session = alarmDueIn(6.minutes, now).copy(naptanId = "STOP5")
+        val ride = journeyLeavingIn(6.minutes, now).rides.single()
+        val path = LegPath(stops.takeLast(2).map { it.coordinates!! }, isTfls = true)
+        val journey = journeyLeavingIn(6.minutes, now).copy(
+            tracked = session,
+            steps = listOf(FollowedJourney.Step(ride, now + 11.minutes, now + 30.minutes, "5", null, listOf(path))),
+        )
+        val expectedAt = stops.drop(1).withIndex().associate { (index, stop) -> stop.ids.single() to now + (index * 2 + 1).minutes }
+        val bus = BusCalls("LTZ1505", expectedAt, listOf(LineRoute("73", stops)), now)
+
+        val live = mapAndTexts(journey, bus)
+        assertTrue("$live", live.containsAll(listOf("4 stops away", "Map of the journey to Work by 73, with about where the bus is")))
+
+        val without = listOf(
+            mapAndTexts(journey, bus = null),
+            mapAndTexts(journey, bus.copy(vehicleId = "LTZ1484")),
+            mapAndTexts(journey.copy(tracked = null), bus),
+        )
+        for (withoutBus in without) {
+            assertTrue("$withoutBus", "Map of the journey to Work by 73" in withoutBus)
+            assertTrue("$withoutBus", withoutBus.none { "stops away" in it })
+        }
+        val noWay = mapAndTexts(journey.copy(noWay = true), bus)
+        assertTrue("$noWay", noWay.none { it.startsWith("Map of") || "stops away" in it })
+    }
+
+    @Test
+    fun `the trip is on a map with its live bus, and it says how many stops away that is`() = assertShowsBusOnItsWay()
+
+    @Test
+    @Config(qualifiers = "w1000dp-h600dp-mdpi")
+    fun `a wide window shows the map and the bus too`() = assertShowsBusOnItsWay()
+
+    private class Visibility : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this)
+    }
+
+    @Test
+    fun `it asks for the bus and the position only while it is visible`() {
+        var asked = 0
+        var located = 0
+        val tripMap = TripMapViewModel(
+            loadCalls = { emptyList<VehicleCall>().also { asked++ } },
+            loadRoutes = { emptyList() },
+            requestsInLastMinute = { 0 },
+            readLocation = { LocationResult.Unavailable.also { located++ } },
+        )
+        val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
+        val alarm = AlarmViewModel(alarms, { emptySet() }, {})
+        val path = LegPath(listOf(Coordinates(51.5, -0.1), Coordinates(51.51, -0.1)), isTfls = true)
+        val journey = journeyLeavingIn(6.minutes, now).let {
+            val step = FollowedJourney.Step(it.rides.single(), now + 11.minutes, now + 30.minutes, "5", null, listOf(path))
+            it.copy(tracked = alarmDueIn(6.minutes, now), steps = listOf(step))
+        }
+        val page = Visibility().apply { lifecycle.currentState = Lifecycle.State.CREATED }
+        shown {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalLifecycleOwner provides page) {
+                FollowedJourneyScreen(journey, alarm, tripMap)
+            }
+        }
+        fun assertRequests(expected: Int, state: Lifecycle.State) {
+            page.lifecycle.currentState = state
+            shown.nodesAfter(Duration.ZERO)
+            assertEquals("$state", expected to expected, asked to located)
+        }
+
+        assertRequests(0, Lifecycle.State.CREATED)
+        assertRequests(1, Lifecycle.State.STARTED)
+        assertRequests(1, Lifecycle.State.CREATED)
+        // So that one that went on would have asked again.
+        shown.nodesAfter(Duration.ofMinutes(1))
+        assertRequests(1, Lifecycle.State.CREATED)
+        assertRequests(2, Lifecycle.State.STARTED)
+    }
 
     @Test
     fun `within an hour it counts down`() {

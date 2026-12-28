@@ -21,9 +21,9 @@ import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.keepRefreshing
+import net.interstellarai.leavenow.tfl.waitForRoom
 import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 data class HomeState(
@@ -35,13 +35,7 @@ data class HomeState(
     fun boardOf(stop: SavedStop): BoardState = boards[stop.naptanId]?.showing(stop) ?: BoardState(stop)
 }
 
-/**
- * Of TfL's 50 requests a minute, those that may have gone out before this screen waits. The rest are for an alarm,
- * an open board, searches and journeys, which do not wait.
- */
-private const val HOME_REQUESTS = 30
-
-/** How many stops load at once, and so by how many the check of [HOME_REQUESTS] can be overrun. */
+/** How many stops load at once, and so by how many [waitForRoom] can be overrun. */
 private const val LOADING_AT_ONCE = 4
 
 class HomeViewModel(
@@ -78,7 +72,7 @@ class HomeViewModel(
                 delay(untilDue(state.value.boardOf(stop)))
                 keepRefreshing {
                     turns.withPermit {
-                        while (requestsInLastMinute() >= HOME_REQUESTS) delay(1.seconds)
+                        waitForRoom(requestsInLastMinute)
                         load(stop)
                     }
                 }

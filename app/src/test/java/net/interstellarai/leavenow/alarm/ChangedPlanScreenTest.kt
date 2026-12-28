@@ -87,7 +87,7 @@ class ChangedPlanScreenTest {
 
     private val movedToBus = tube.found(byBus())
 
-    private fun show(journey: FollowedJourney): Map<String, SemanticsNode> = shown { FollowedJourneyScreen(journey, alarm) }
+    private fun show(journey: FollowedJourney): Map<String, SemanticsNode> = shown { FollowedJourneyScreen(journey, alarm, emptyTripMap()) }
 
     private fun follow(journey: FollowedJourney) = runBlocking {
         alarms.start(tube)

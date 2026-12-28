@@ -1,0 +1,200 @@
+[
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490000235V",
+    "stationName": "Tottenham Court Road Station",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:36:33Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490000235C",
+    "stationName": "Tottenham Court Road Station",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:39:19Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490000089A",
+    "stationName": "Goodge Street Station",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:40:49Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490000252X",
+    "stationName": "Warren Street Station",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:43:43Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490000078Q",
+    "stationName": "Euston Square Station",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:45:15Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490000077D",
+    "stationName": "Euston Station",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:46:24Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490015700C",
+    "stationName": "British Library",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:49:20Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490000129E",
+    "stationName": "King's Cross Station",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:51:41Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490001172K",
+    "stationName": "King's Cross Road",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:53:05Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490003650T",
+    "stationName": "Baron Street / Chapel Market",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:53:41Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490005904E",
+    "stationName": "Penton Rise",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:54:06Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490014603U",
+    "stationName": "White Lion Street",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:54:45Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490000007X",
+    "stationName": "Angel Station",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:57:01Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490008515C",
+    "stationName": "Islington Green",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:58:21Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490010709N",
+    "stationName": "Packington Street",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T19:59:11Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490005816N2",
+    "stationName": "Cross Street",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T20:00:10Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490001103N1",
+    "stationName": "Essex Road Station",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T20:01:05Z"
+  },
+  {
+    "vehicleId": "LTZ1536",
+    "naptanId": "490010326EE",
+    "stationName": "Northchurch Road",
+    "lineId": "73",
+    "lineName": "73",
+    "direction": "outbound",
+    "destinationName": "Stoke Newington, Common",
+    "timestamp": "2026-12-28T19:36:21.414027Z",
+    "expectedArrival": "2026-12-28T20:05:48Z"
+  }
+]

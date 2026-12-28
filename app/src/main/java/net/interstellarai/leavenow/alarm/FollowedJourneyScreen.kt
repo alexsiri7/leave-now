@@ -8,24 +8,30 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
@@ -33,19 +39,36 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.journey.mapLines
+import net.interstellarai.leavenow.journey.marks
+import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.map.LondonMap
+import net.interstellarai.leavenow.map.MapMarker
+import net.interstellarai.leavenow.map.MarkerLabel
+import net.interstellarai.leavenow.map.cameraAround
 import net.interstellarai.leavenow.stops.WalkLabel
+import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.ui.LineBadge
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.dayUnlessToday
+import net.interstellarai.leavenow.ui.lineColours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** Fills the window with the followed journey until the user goes back to the rest of the app. */
 @Composable
-fun FollowedJourneyScreen(journey: FollowedJourney, alarm: AlarmViewModel, onOtherWays: () -> Unit = {}) {
+fun FollowedJourneyScreen(
+    journey: FollowedJourney,
+    alarm: AlarmViewModel,
+    tripMap: TripMapViewModel,
+    onOtherWays: () -> Unit = {},
+) {
     val mayBeLate by alarm.mayBeLate.collectAsState()
     val now by currentTime()
     BackHandler(onBack = alarm::leaveScreen)
@@ -62,7 +85,31 @@ fun FollowedJourneyScreen(journey: FollowedJourney, alarm: AlarmViewModel, onOth
             onOtherWays,
         )
     } else {
-        FollowedJourneyScreen(journey, mayBeLate, alarm::leaveScreen, alarm::silence, alarm::end, alarm::changeTimeToGetOut)
+        val shownOnMap by tripMap.state.collectAsState()
+        KeepTripMap(journey, tripMap)
+        FollowedJourneyScreen(
+            journey,
+            mayBeLate,
+            alarm::leaveScreen,
+            alarm::silence,
+            alarm::end,
+            alarm::changeTimeToGetOut,
+            shownOnMap,
+        )
+    }
+}
+
+/** Only while the page is visible. */
+@Composable
+private fun KeepTripMap(journey: FollowedJourney, tripMap: TripMapViewModel) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val hasMap = journey.hasMap
+    LaunchedEffect(hasMap, lifecycle) {
+        if (hasMap) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { tripMap.keepPosition() }
+    }
+    val vehicleId = journey.awaitedBus?.vehicleId
+    LaunchedEffect(vehicleId, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { tripMap.keepBus(vehicleId) }
     }
 }
 
@@ -74,6 +121,7 @@ internal fun FollowedJourneyScreen(
     onSilence: () -> Unit,
     onEnd: () -> Unit,
     onChangeTimeToGetOut: (byMinutes: Int) -> Unit = {},
+    tripMap: TripMapState = TripMapState(),
 ) {
     val now by currentTime()
     val isTimeToLeave = journey.isTimeToLeave(now)
@@ -81,7 +129,7 @@ internal fun FollowedJourneyScreen(
     JourneyWindow(
         color = if (isTimeToLeave) colors.primary else colors.surface,
         onBack,
-        details = { modifier -> Details(journey, mayBeLate, now, onChangeTimeToGetOut, modifier) },
+        details = { modifier -> Details(journey, tripMap, mayBeLate, now, onChangeTimeToGetOut, modifier) },
         end = { End(journey, isTimeToLeave, onSilence, onEnd) },
     )
 }
@@ -123,10 +171,14 @@ internal fun JourneyWindow(
     }
 }
 
-/** When to leave and the alarm, then the trip. Beside each other in a wide window. Scrolls when it is too tall. */
+/**
+ * When to leave and the alarm, then the trip on a map and its steps, which are beside the rest in a wide window. Scrolls
+ * when it is too tall.
+ */
 @Composable
 private fun Details(
     journey: FollowedJourney,
+    tripMap: TripMapState,
     mayBeLate: Boolean,
     now: Instant,
     onChangeTimeToGetOut: (byMinutes: Int) -> Unit,
@@ -135,8 +187,10 @@ private fun Details(
     val room = maxHeight
     val isWide = maxWidth >= 600.dp && journey.steps.isNotEmpty()
     val width = (if (isWide) maxWidth / 2 else maxWidth) - 40.dp
+    val bus = tripMap.bus?.let { journey.busOnItsWay(it, now) }
     val whenToLeave = @Composable {
         TimeToLeave(journey, now, width, room)
+        bus?.let { StopsAway(it.stopsAway) }
         // The user may not have seen the change before it was time to leave.
         if (journey.isTimeToLeave(now) && !journey.noWay && journey.change?.isToOtherLines == true) {
             Text(
@@ -153,11 +207,17 @@ private fun Details(
     }
     // The title says that there is no way.
     val trip = @Composable { if (!journey.noWay) TripCard(journey, now) }
+    val map = @Composable {
+        if (journey.hasMap) TripMap(journey, tripMap.position, bus, Modifier.height(maxOf(room * 0.3f, 140.dp)))
+    }
     val column = Modifier.heightIn(min = room).padding(horizontal = 20.dp)
     val arrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
     if (isWide) {
         Row(Modifier.verticalScroll(rememberScrollState()).fillMaxWidth()) {
-            Column(column.weight(1f), arrangement, Alignment.CenterHorizontally) { whenToLeave() }
+            Column(column.weight(1f), arrangement, Alignment.CenterHorizontally) {
+                whenToLeave()
+                map()
+            }
             Column(column.weight(1f), arrangement) { trip() }
         }
     } else {
@@ -167,9 +227,69 @@ private fun Details(
             Alignment.CenterHorizontally,
         ) {
             whenToLeave()
+            map()
             trip()
         }
     }
+}
+
+/** Not without a way, or for one that an earlier version of the app stored. */
+private val FollowedJourney.hasMap get() = !noWay && steps.any { it.paths.isNotEmpty() }
+
+/** How often the bus moves on the map. */
+private const val BUS_MOVES_EVERY_SECONDS = 5
+
+private fun FollowedJourney.busOnItsWay(calls: BusCalls, now: Instant): BusOnItsWay? {
+    val awaited = awaitedBus?.takeIf { it.vehicleId == calls.vehicleId } ?: return null
+    val moved = Instant.fromEpochSeconds(now.epochSeconds - now.epochSeconds % BUS_MOVES_EVERY_SECONDS)
+    return calls.onItsWayTo(awaited.stopId, moved)
+}
+
+@Composable
+private fun StopsAway(count: Int) = Text(
+    if (count == 0) {
+        stringResource(R.string.journey_bus_next_stop)
+    } else {
+        pluralStringResource(R.plurals.journey_stops_away, count, count)
+    },
+    style = MaterialTheme.typography.titleMedium,
+)
+
+/** The way as on the page with the results, with the user and the [bus]. */
+@Composable
+private fun TripMap(journey: FollowedJourney, position: Coordinates?, bus: BusOnItsWay?, modifier: Modifier) {
+    val colour = MaterialTheme.colorScheme.onSurface
+    val lines = remember(journey, colour) { journey.mapLines(walkColour = colour) }
+    val marks = remember(journey, colour) { journey.marks(colour) }
+    val way = journey.wayNames
+    LondonMap(
+        // Around the whole hop of the bus, so that it does not follow every move.
+        camera = cameraAround(lines.flatMap { it.path } + bus?.hop.orEmpty(), position),
+        markers = marks + listOfNotNull(bus?.let { busMarker(it, journey.ridesNow.first().name) }),
+        lines = lines,
+        position = position,
+        description = when {
+            bus != null -> stringResource(R.string.journey_map_by_with_bus, journey.destination, way)
+            way.isEmpty() -> stringResource(R.string.journey_map, journey.destination)
+            else -> stringResource(R.string.journey_map_by, journey.destination, way)
+        },
+        coveredAbove = 0.dp,
+        coveredBelow = 0.dp,
+        onChoose = {},
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)),
+        subject = journey.startedAt to journey.takenLines,
+        scrollsWithPage = true,
+    )
+}
+
+@Composable
+private fun busMarker(bus: BusOnItsWay, line: String): MapMarker {
+    val colours = lineColours(TransportMode.BUS, line)
+    return MapMarker(
+        bus.place,
+        colours.background,
+        MarkerLabel(line, colours, note = stringResource(R.string.journey_bus_about_here)),
+    )
 }
 
 /** Where to, every step with its time, and the arrival. */

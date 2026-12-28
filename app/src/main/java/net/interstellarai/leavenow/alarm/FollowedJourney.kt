@@ -6,6 +6,7 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.stops.MINUTES_TO_GET_OUT
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
+import net.interstellarai.leavenow.tfl.LegPath
 import net.interstellarai.leavenow.tfl.TransportMode
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -77,6 +78,11 @@ data class FollowedJourney(
         val from: String?,
         /** Null for the destination. */
         val to: String?,
+        /**
+         * Of each of TfL's legs in it whose place is known: the first walk can be several. Empty for one that an earlier
+         * version of the app stored.
+         */
+        val paths: List<LegPath> = emptyList(),
     )
 
     /** What to ask TfL for. */

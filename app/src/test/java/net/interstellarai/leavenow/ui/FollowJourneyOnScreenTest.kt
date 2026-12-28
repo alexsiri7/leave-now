@@ -21,6 +21,7 @@ import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
 import net.interstellarai.leavenow.alarm.alarmStore
+import net.interstellarai.leavenow.alarm.emptyTripMap
 import net.interstellarai.leavenow.alarm.journeyStore
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.End
@@ -131,6 +132,12 @@ class FollowJourneyOnScreenTest {
         }
     }
 
+    private fun page(followed: FollowedJourney): List<SemanticsNode> = shown.nodes {
+        CompositionLocalProvider(LocalInspectionMode provides true) {
+            FollowedJourneyScreen(followed, alarm, emptyTripMap())
+        }
+    }
+
     @Test
     fun `one tap follows the way that the user selected, and shows its time to leave`() {
         val cards = ways().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
@@ -142,7 +149,7 @@ class FollowJourneyOnScreenTest {
 
         val followed = alarms.current.value as FollowedJourney
         assertEquals(listOf("14"), followed.rides.map { it.name })
-        val texts = shown { FollowedJourneyScreen(followed, alarm) }.keys
+        val texts = page(followed).mapNotNull { it.text }
         assertTrue("$texts", texts.containsAll(listOf(timeToLeave, "14", "Work")))
         assertTrue("$texts", texts.any { it.startsWith("Off at ") } && texts.any { it.startsWith("Walk to ") })
         assertTrue("$texts", texts.any { it.startsWith("Alarm at ") })
@@ -210,7 +217,7 @@ class FollowJourneyOnScreenTest {
     fun `the page of the followed journey moves its alarm, and the next journey keeps 3 minutes`() {
         ways().single { it.text == tellMe }.press()
         fun followed() = alarms.current.value as FollowedJourney
-        fun page() = shown.nodes { FollowedJourneyScreen(followed(), alarm) }
+        fun page() = page(followed())
         assertTrue(page().any { it.text == "3 min before leaving" })
 
         repeat(2) { page().button(less).press() }
