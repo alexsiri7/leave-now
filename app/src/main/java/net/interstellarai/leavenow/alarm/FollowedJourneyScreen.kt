@@ -45,7 +45,7 @@ import kotlin.time.Instant
 fun FollowedJourneyScreen(journey: FollowedJourney, alarm: AlarmViewModel) {
     val mayBeLate by alarm.mayBeLate.collectAsState()
     BackHandler(onBack = alarm::leaveScreen)
-    FollowedJourneyScreen(journey, mayBeLate, alarm::leaveScreen, alarm::silence, alarm::end)
+    FollowedJourneyScreen(journey, mayBeLate, alarm::leaveScreen, alarm::silence, alarm::end, alarm::changeTimeToGetOut)
 }
 
 @Composable
@@ -55,6 +55,7 @@ internal fun FollowedJourneyScreen(
     onBack: () -> Unit,
     onSilence: () -> Unit,
     onEnd: () -> Unit,
+    onChangeTimeToGetOut: (byMinutes: Int) -> Unit = {},
 ) {
     val now by currentTime()
     val isTimeToLeave = journey.isTimeToLeave(now)
@@ -67,7 +68,7 @@ internal fun FollowedJourneyScreen(
             Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
-    val details = @Composable { modifier: Modifier -> Details(journey, mayBeLate, now, modifier) }
+    val details = @Composable { modifier: Modifier -> Details(journey, mayBeLate, now, onChangeTimeToGetOut, modifier) }
     Surface(Modifier.fillMaxSize(), color = if (isTimeToLeave) colors.primary else colors.surface) {
         BoxWithConstraints(Modifier.safeDrawingPadding()) {
             // A small window, as on a split screen, has no height to spare for the button.
@@ -90,7 +91,13 @@ internal fun FollowedJourneyScreen(
 
 /** What there is to know, the most important first. Scrolls when it is too tall. */
 @Composable
-private fun Details(journey: FollowedJourney, mayBeLate: Boolean, now: Instant, modifier: Modifier) =
+private fun Details(
+    journey: FollowedJourney,
+    mayBeLate: Boolean,
+    now: Instant,
+    onChangeTimeToGetOut: (byMinutes: Int) -> Unit,
+    modifier: Modifier,
+) =
     BoxWithConstraints(modifier) {
         val room = maxHeight
         val width = maxWidth - 40.dp
@@ -100,7 +107,7 @@ private fun Details(journey: FollowedJourney, mayBeLate: Boolean, now: Instant, 
             Alignment.CenterHorizontally,
         ) {
             TimeToLeave(journey, now, width, room)
-            journey.soundsAt?.let { Text(LocalContext.current.alarmAt(it), style = MaterialTheme.typography.titleMedium) }
+            WhenAlarmSounds(journey, now, onChangeTimeToGetOut)
             if (!journey.noWay) WalkLabel(journey.walkSeconds)
             journey.checkAge(LocalResources.current, now)?.let { Text(it) }
             if (mayBeLate) MayBeLate()
@@ -112,6 +119,25 @@ private fun Details(journey: FollowedJourney, mayBeLate: Boolean, now: Instant, 
             }
         }
     }
+
+/** Nothing once it has sounded. */
+@Composable
+private fun WhenAlarmSounds(journey: FollowedJourney, now: Instant, onChange: (byMinutes: Int) -> Unit) {
+    val soundsAt = journey.soundsAt ?: return
+    val minutes = journey.minutesToGetOut
+    if (minutes == null) {
+        Text(LocalContext.current.alarmAt(soundsAt), style = MaterialTheme.typography.titleMedium)
+    } else {
+        AlarmTime(
+            minutes,
+            soundsAt,
+            isBeforeLeaving = soundsAt < journey.leaveAt,
+            canLessen = true,
+            canAdd = journey.canSoundEarlier(now),
+            onChange,
+        )
+    }
+}
 
 @Composable
 private fun TimeToLeave(journey: FollowedJourney, now: Instant, width: Dp, room: Dp) {

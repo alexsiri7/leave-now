@@ -176,7 +176,7 @@ class FollowJourneyOnScreenTest {
         val selected = nodes.single { it.config.getOrNull(SemanticsProperties.Selected) == true }
         assertEquals("7:42", selected.texts().single { it.startsWith("Leave tomorrow at ") }.clockTime())
         assertEquals("7:39", nodes.alarmAt())
-        assertTrue(nodes.any { it.text == "3 min before you leave" })
+        assertTrue(nodes.any { it.text == "3 min before leaving" })
         tapTimes(7, more)
         assertEquals("7:32", ways().alarmAt())
 
@@ -200,6 +200,21 @@ class FollowJourneyOnScreenTest {
         assertEquals("7:39", ways().alarmAt())
         startFrom(work.toPlace())
         assertEquals("7:37", ways().alarmAt())
+    }
+
+    /** "Changed while waiting" of `journey-following`. */
+    @Test
+    fun `the page of the followed journey moves its alarm, and the next journey keeps 3 minutes`() {
+        ways().single { it.text == tellMe }.press()
+        fun followed() = alarms.current.value as FollowedJourney
+        fun page() = shown.nodes { FollowedJourneyScreen(followed(), alarm) }
+        assertTrue(page().any { it.text == "3 min before leaving" })
+
+        repeat(2) { page().button(less).press() }
+        settle()
+        assertEquals(followed().leaveAt - 1.minutes, followed().soundsAt)
+        assertTrue(page().any { it.text == "1 min before leaving" })
+        assertEquals("7:39", ways().alarmAt())
     }
 
     @Test
