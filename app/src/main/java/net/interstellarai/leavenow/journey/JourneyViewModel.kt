@@ -42,6 +42,7 @@ import net.interstellarai.leavenow.tfl.london
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
@@ -359,6 +360,36 @@ class JourneyViewModel(
         // Apart, so that a stop that fails does not hold up the others.
         for (stop in results.boardingStops) launch { keepRefreshing { load(stop) } }
         launch { lineStatuses.keepUpToDate(state.map(::lineIds)) }
+        if (results.plannedFor == null) launch { keepPlanned(results) }
+    }
+
+    /**
+     * Plans [shown] again, because ways for now soon leave without the user. What the user sees stays until TfL has
+     * answered, and so does the way that they chose.
+     */
+    private suspend fun keepPlanned(shown: Results) {
+        delay(shown.plannedAt + PLANNED_EVERY - now())
+        while (true) {
+            plannedAgain(shown.trip)?.let { latest ->
+                updateScreen<Results> {
+                    val isShown = it.plannedAt == shown.plannedAt && it.trip == shown.trip
+                    if (isShown) latest.copy(chosenLines = it.chosenLines, live = it.live, askedAt = it.askedAt) else it
+                }
+            }
+            delay(PLANNED_EVERY)
+        }
+    }
+
+    /** For now. Null unless everything could be looked up. */
+    private suspend fun plannedAgain(trip: Trip): Results? {
+        val here = if (Place.CurrentLocation == trip.from || Place.CurrentLocation == trip.to) {
+            (readLocation() as? LocationResult.Found)?.coordinates ?: return null
+        } else {
+            null
+        }
+        val (journeys, failure) = tfl.plannedWays(trip.from.coordinates(here), trip.to.coordinates(here), time = null)
+        if (failure != null || journeys.isEmpty()) return null
+        return Results(trip, journeys, plannedAt = now(), position = here)
     }
 
     private fun lineIds(state: JourneyState): Set<String> {
@@ -433,6 +464,9 @@ class JourneyViewModel(
     private inline fun <reified S : Screen> updateScreen(change: (S) -> Screen) =
         mutableState.update { state -> (state.screen as? S)?.let { state.copy(screen = change(it)) } ?: state }
 }
+
+/** For ways that leave now. */
+private val PLANNED_EVERY = 1.minutes
 
 /** So that half a time is not planned for. */
 private val TYPING_PAUSE = 1.seconds

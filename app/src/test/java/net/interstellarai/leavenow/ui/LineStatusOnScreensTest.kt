@@ -111,7 +111,9 @@ class LineStatusOnScreensTest {
         val engine = MockEngine(
             MockEngineConfig().apply {
                 dispatcher = Dispatchers.Main
-                addHandler { respondJson(if ("/Journey/" in it.url.encodedPath) fixture("journey-coordinates") else "[]") }
+                // Ahead, because the ways that it is too late for are not shown.
+                val journeys = fixture("journey-coordinates").replace(Regex("""\b20\d\d-"""), "2096-")
+                addHandler { respondJson(if ("/Journey/" in it.url.encodedPath) journeys else "[]") }
             },
         )
         val journey = JourneyViewModel(
@@ -131,12 +133,14 @@ class LineStatusOnScreensTest {
         }.keys
     }
 
+    private val details get() = string(R.string.line_status_show_all)
+
     private fun assertShows(texts: Set<String>, vararg expected: String) =
         assertTrue("$texts", texts.containsAll(expected.toList()))
 
     @Test
-    fun `a board shows severe delays with TfL's reason`() =
-        assertShows(board(disrupted, listOf(train)), "Brixton", severe, reason)
+    fun `a board shows severe delays, with TfL's reason behind a tap`() =
+        assertShows(board(disrupted, listOf(train)), "Brixton", severe, details)
 
     @Test
     fun `a board says that line status is unavailable when the status request fails`() =
@@ -144,7 +148,7 @@ class LineStatusOnScreensTest {
 
     @Test
     fun `a board without departures shows the disruption of a line that serves the stop`() =
-        assertShows(board(disrupted, emptyList()), string(R.string.board_empty), "Victoria", severe, reason)
+        assertShows(board(disrupted, emptyList()), string(R.string.board_empty), "Victoria", severe, details)
 
     @Test
     fun `a board says that status is unavailable for other lines when the lines at the stop cannot be read`() {
@@ -153,7 +157,7 @@ class LineStatusOnScreensTest {
     }
 
     @Test
-    fun `journeys show severe delays with TfL's reason`() = assertShows(journeys(disrupted), severe, reason)
+    fun `journeys show severe delays, with TfL's reason behind a tap`() = assertShows(journeys(disrupted), severe, details)
 
     @Test
     fun `journeys say that line status is unavailable when the status request fails`() =

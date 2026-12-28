@@ -59,8 +59,8 @@
     <string name="line_status_unavailable">Line status is unavailable.</string>
     <string name="line_status_others_unavailable">Line status is unavailable for lines not listed here.</string>
     <string name="line_status_checking">Checking line status…</string>
-    <string name="line_status_show_all">Show all of the reason</string>
-    <string name="line_status_show_less">Show less of the reason</string>
+    <string name="line_status_show_all">Show details</string>
+    <string name="line_status_show_less">Hide details</string>
 
     <string name="recording_start">Time this walk</string>
     <string name="recording_running">Timing your walk to %s</string>
@@ -198,9 +198,10 @@
     <string name="journey_cannot_make">The time to leave has passed, so you cannot make this.</string>
     <string name="journey_cannot_catch">You cannot catch this if you leave at %s.</string>
     <string name="journey_late">Arrives late.</string>
-    <string name="journey_minutes_earlier">%d min earlier than TfL</string>
-    <string name="journey_under_a_minute_earlier">Less than 1 min earlier than TfL</string>
-    <string name="journey_no_earlier">No earlier departure that you can catch.</string>
+    <string name="journey_all_gone">It is too late to leave for any of these. Looking for new ones.</string>
+    <string name="journey_sooner">Sooner ones you can catch</string>
+    <string name="journey_comes_at">Comes at %s</string>
+    <string name="journey_no_earlier">This is the next one that you can catch.</string>
 
     <string name="place_not_set">Not set</string>
     <string name="place_add">Add a place</string>

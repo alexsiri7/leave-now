@@ -225,7 +225,8 @@ data class FollowedJourney(
         return steps.mapIndexed { index, step ->
             when {
                 index == 0 && step.ride == null -> step.copy(startsAt = leaveAt, endsAt = leaveAt + walkSeconds.seconds)
-                step === firstRide -> step.copy(startsAt = live ?: step.startsAt, endsAt = step.endsAt + late)
+                step === firstRide ->
+                    step.copy(ridesNow.firstOrNull() ?: step.ride, startsAt = live ?: step.startsAt, endsAt = step.endsAt + late)
                 else -> step.copy(startsAt = step.startsAt + late, endsAt = step.endsAt + late)
             }
         }
@@ -295,7 +296,16 @@ data class FollowedJourney(
         return moved.telling(kind, found.cause)
     }
 
-    val wayNames: String get() = rides.joinToString { it.name }
+    /** The [rides], with the first by the line of the live departure, which can be another that goes there too. */
+    val ridesNow: List<Ride>
+        get() {
+            val departure = tracked?.takeIf { it.drop == null }?.followed?.departure ?: return rides
+            val first = rides.firstOrNull() ?: return rides
+            if (departure.lineIds.isEmpty() || first.lineId in departure.lineIds) return rides
+            return listOf(first.copy(name = departure.lines.joinToString("/"), lineId = departure.lineIds.first())) + rides.drop(1)
+        }
+
+    val wayNames: String get() = ridesNow.joinToString { it.name }
 
     private val leavesMuchEarlier get() = told != null && told.leaveAt - leaveAt >= 3.minutes
 

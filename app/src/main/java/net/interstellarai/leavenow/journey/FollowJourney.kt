@@ -3,6 +3,7 @@ package net.interstellarai.leavenow.journey
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.stops.DEFAULT_MINUTES_TO_GET_OUT
 import net.interstellarai.leavenow.stops.EVERYWHERE_ELSE
+import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import kotlin.time.Duration
@@ -30,16 +31,22 @@ internal fun JourneyState.startId(results: Screen.Results): String {
 internal fun JourneyState.minutesToGetOut(results: Screen.Results): Int =
     timesToGetOut[startId(results)] ?: DEFAULT_MINUTES_TO_GET_OUT
 
-/** This way of [results] as one to follow. Null when the user can no longer leave for it. */
+/**
+ * This way of [results] as one to follow, with the [sooner] departure in place of TfL's first if there is one. Null when
+ * the user can no longer leave for it.
+ */
 internal fun JourneyOption.toFollow(
     results: Screen.Results,
     destination: String,
     timeToGetOut: Duration,
     now: Instant,
+    sooner: Departure? = null,
 ): FollowedJourney? {
     val chosen = results.plannedFor
     val trip = results.trip
-    if (!canLeave(chosen, now)) return null
+    val tracked = sooner?.let { (this as? JourneyOption.Transit)?.alarmFor(it, now) ?: return null }
+    if (tracked == null && !canLeave(chosen, now)) return null
+    val leaveAt = tracked?.leaveAt ?: leaveAt
     return FollowedJourney(
         startedAt = now,
         destination,
@@ -58,6 +65,7 @@ internal fun JourneyOption.toFollow(
         ),
         planned = planned(),
         checkedAt = results.plannedAt,
+        tracked = tracked,
         steps = steps(),
     )
 }

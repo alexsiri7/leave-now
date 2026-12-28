@@ -205,4 +205,27 @@ class FollowJourneyTest {
             assertEquals("$kind", TimeForm(), followed.tripAgain(now + 2.minutes)!!.time)
         }
     }
+
+    @Test
+    fun `a sooner departure is followed with the whole trip, and its alarm can be moved`() {
+        val planned = byTrain().legs.first() as JourneyLeg.Ride
+        val sooner = Departure(
+            listOf("Windrush"), "Victoria", emptyList(), now + 10.minutes,
+            scheduledTime = now + 10.minutes, destinationNaptanId = "B", lineIds = listOf("windrush"),
+        )
+        val routes = mapOf("mildmay" to listOf(LineRoute("", stops.take(2))), "windrush" to listOf(LineRoute("", stops.take(2))))
+        val option = Journey(now, now + 40.minutes, listOf(walk) + byTrain().legs)
+            .judgedWith(briskSettings, emptyList(), LiveDepartures(listOf(sooner), routes, now))
+        val followed = option.toFollow(results(), "Work", 3.minutes, now, sooner)!!.start(now)!!
+
+        assertEquals(now + 4.minutes, followed.leaveAt)
+        assertEquals(now + 1.minutes, followed.alarmAt)
+        assertEquals(now + 2.minutes, followed.changeTimeToGetOut(-1, now).alarmAt)
+        assertEquals(listOf("Windrush", "Southern to Kent"), followed.stepsNow().mapNotNull { it.ride?.name })
+        assertEquals(now + 10.minutes, followed.stepsNow().first { it.ride != null }.startsAt)
+        // To check it, TfL is asked for the way that it planned.
+        assertEquals(planned.departsAt, followed.planned?.ride?.departsAt)
+        assertEquals(listOf("mildmay", "Southern to Kent"), followed.takenLines)
+        assertNull(option.toFollow(results(), "Work", 3.minutes, now + 5.minutes, sooner))
+    }
 }

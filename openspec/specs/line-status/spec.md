@@ -8,12 +8,12 @@ A live countdown is misleading when the line itself is in trouble. The user shou
 
 ### Requirement: Disruption shown where it matters
 
-When TfL reports anything other than good service on a line, the app SHALL show the status and TfL's reason on departures and journeys that use that line. Lines with good service SHALL show nothing.
+When TfL reports anything other than good service on a line, the app SHALL show the status on departures and journeys that use that line, with TfL's reason one tap away and not before. Lines with good service SHALL show nothing.
 
 #### Scenario: Severe delays
 - GIVEN TfL reports severe delays on the Victoria line
 - WHEN the user views departures at a Victoria line station
-- THEN a severe delays badge is shown with TfL's reason
+- THEN a severe delays badge is shown, and a tap on it shows TfL's reason
 
 ### Requirement: Unknown is not good service
 

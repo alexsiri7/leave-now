@@ -243,12 +243,17 @@ internal fun bestFirst(chosen: ChosenTime?, now: Instant): Comparator<JourneyOpt
         .thenBy { if (it.isInTime(chosen)) null else it.arrivesAt }
         .thenByDescending { it.leaveAt }
 
+/** Whether there is still a departure to leave for: TfL's own, or one before it. */
+private fun JourneyOption.isStillOpen(chosen: ChosenTime?, now: Instant): Boolean =
+    canLeave(chosen, now) || this is JourneyOption.Transit && earlier(now).isNotEmpty()
+
 /**
- * The best journey of each way, best way first, as [bestFirst] says. A walk that can be left
+ * The best journey of each way that the user can still leave for, best way first, as [bestFirst] says. A walk that can be left
  * for at any time leaves no earlier than [now], so that its arrival is compared with those of the others as it is.
  */
 internal fun List<JourneyOption>.waysAt(chosen: ChosenTime?, now: Instant): List<JourneyOption> =
     map { it.asOfNow(chosen, now) }
+        .filter { it.isStillOpen(chosen, now) }
         .sortedWith(bestFirst(chosen, now))
         .distinctBy { it.takenLines }
 
