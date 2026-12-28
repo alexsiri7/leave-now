@@ -1,8 +1,8 @@
 package net.interstellarai.leavenow.ui
 
+import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
-import android.app.Application
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.stops.BoardState
 import net.interstellarai.leavenow.stops.DepartureRow
@@ -20,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.time.Duration.Companion.milliseconds
+import java.time.Duration
 import kotlin.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
@@ -49,7 +49,7 @@ class LineStatusNoticesTest {
         assertEquals(setOf("Victoria", "Severe Delays", details), texts)
 
         nodes.first { it.config.getOrNull(SemanticsActions.OnClick) != null }.press()
-        val after = shown.nodesAfter(100.milliseconds).flatMap { it.texts() }.toSet()
+        val after = shown.nodesAfter(Duration.ofMillis(100)).flatMap { it.texts() }.toSet()
         assertEquals(setOf("Victoria", "Severe Delays", reason, string(R.string.line_status_show_less)), after)
     }
 

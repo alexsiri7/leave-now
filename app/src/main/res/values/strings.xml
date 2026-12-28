@@ -198,6 +198,7 @@
     <string name="journey_cannot_make">The time to leave has passed, so you cannot make this.</string>
     <string name="journey_cannot_catch">You cannot catch this if you leave at %s.</string>
     <string name="journey_late">Arrives late.</string>
+    <string name="journey_all_gone">It is too late to leave for any of these. Looking for new ones.</string>
     <string name="journey_sooner">Sooner ones you can catch</string>
     <string name="journey_comes_at">Comes at %s</string>
     <string name="journey_no_earlier">This is the next one that you can catch.</string>

@@ -64,7 +64,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.Alarm
-import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.AlarmTime
 import net.interstellarai.leavenow.alarm.alarmAt
 import net.interstellarai.leavenow.location.Coordinates
@@ -616,6 +615,9 @@ private fun Results(
                         }
                     }
                 }
+                if (ways.isEmpty() && options.isNotEmpty() && status == null) {
+                    item { Text(stringResource(R.string.journey_all_gone)) }
+                }
                 items(ways, key = { it.takenLines.joinToString("\n") }) { way ->
                     OptionCard(
                         way,
@@ -625,7 +627,11 @@ private fun Results(
                         now,
                         onSelect = { viewModel.select(way) },
                         onOpenSettings,
-                        onStartAlarm,
+                        onFollowSooner = { departure ->
+                            way.toFollow(
+                                screen, destination, minutesToGetOut.minutes, Clock.System.now(), sooner = departure,
+                            )?.let(onStartAlarm)
+                        },
                         screen.plannedFor,
                     ) {
                         if (way == selected && followed != null) {
@@ -690,7 +696,7 @@ private fun JourneyMap(
         coveredAbove = with(LocalDensity.current) { controlsHeight.toDp() },
         coveredBelow = mapBehindPanel,
         onChoose = {},
-        subject = screen.plannedAt to option?.takenLines,
+        subject = screen.askedAt to option?.takenLines,
     )
     Row(
         Modifier
@@ -763,7 +769,7 @@ internal fun OptionCard(
     now: Instant,
     onSelect: () -> Unit,
     onOpenSettings: () -> Unit,
-    onStartAlarm: (AlarmSession) -> Unit,
+    onFollowSooner: (Departure) -> Unit,
     chosen: ChosenTime? = null,
     timeToGetOut: @Composable () -> Unit = {},
 ) {
@@ -801,7 +807,7 @@ internal fun OptionCard(
             }
             LineStatusNotices(option.lines(now), statuses)
             if (option is JourneyOption.Transit && live != null) {
-                EarlierDepartures(option, live, now, onOpenSettings, onStartAlarm)
+                EarlierDepartures(option, live, now, onOpenSettings, onFollowSooner)
             }
         }
     }
@@ -901,7 +907,7 @@ private fun EarlierDepartures(
     live: Screen.Results.Live,
     now: Instant,
     onOpenSettings: () -> Unit,
-    onStartAlarm: (AlarmSession) -> Unit,
+    onFollowSooner: (Departure) -> Unit,
 ) {
     val earlier = option.earlier(now)
     if (earlier.isNotEmpty()) {
@@ -913,9 +919,7 @@ private fun EarlierDepartures(
             Modifier.fillMaxWidth(),
             start = { EarlierDeparture(departure, alarm.mode) },
             end = {
-                LeaveInButton(alarm.leaveIn(now).inWholeMinutes) {
-                    option.alarmFor(departure, Clock.System.now())?.let(onStartAlarm)
-                }
+                LeaveInButton(alarm.leaveIn(now).inWholeMinutes) { onFollowSooner(departure) }
             },
         )
     }

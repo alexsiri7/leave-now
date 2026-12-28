@@ -611,15 +611,12 @@ class JourneyOptionTest {
             listOf("best", "leaves earlier", "first to arrive", "less late", "leaves last of all"),
             ways.linesAt(arriveBy("19:00"), now = "17:00"),
         )
-        // None in time can be made any more.
-        assertEquals(
-            listOf("leaves last of all", "best", "leaves earlier", "first to arrive", "less late"),
-            ways.linesAt(arriveBy("19:00"), now = "18:25"),
-        )
+        // It is too late to leave for the others.
+        assertEquals(listOf("leaves last of all"), ways.linesAt(arriveBy("19:00"), now = "18:25"))
     }
 
     @Test
-    fun `without an arrival time the first to arrive is best, and what cannot be made or caught comes last`() {
+    fun `without an arrival time the first to arrive is best, what leaves too soon comes last, and what is gone is not shown`() {
         val ways = listOf(
             way("18:20", "19:00", "slow"),
             way("18:00", "18:40", "gone"),
@@ -627,7 +624,7 @@ class JourneyOptionTest {
             way("18:15", "18:50", "best"),
         )
 
-        assertEquals(listOf("best", "leaves earlier", "slow", "gone"), ways.linesAt(chosen = null, now = "18:05"))
+        assertEquals(listOf("best", "leaves earlier", "slow"), ways.linesAt(chosen = null, now = "18:05"))
         assertEquals(listOf("best", "leaves earlier", "slow", "gone"), ways.linesAt(leaveAt("18:05"), now = "12:00"))
         assertEquals("slow", ways.linesAt(leaveAt("18:16"), now = "12:00").first())
     }
@@ -643,7 +640,7 @@ class JourneyOptionTest {
         fun rides(byBus: JourneyOption) =
             listOf(onFoot, byBus).waysAt(chosen = null, now + 1.minutes).map { it.takenLines }
         assertEquals(listOf(listOf("73"), emptyList()), rides(expected))
-        assertEquals(listOf(emptyList(), listOf("73")), rides(cancelled))
+        assertEquals(listOf(emptyList<String>()), rides(cancelled))
     }
 
     @Test
@@ -659,15 +656,16 @@ class JourneyOptionTest {
     }
 
     @Test
-    fun `the first way is selected until the user chooses one, which stays selected when it sinks`() {
+    fun `the first way is selected until the user chooses one, which stays selected until it is gone`() {
         val ways = listOf(way("18:10", "18:40", "victoria"), way("18:20", "18:50", "73"))
         val untouched = Screen.Results(Trip(to = Place.CurrentLocation), emptyList(), plannedAt = now)
-        val chosen = untouched.copy(chosenLines = listOf("victoria"))
+        val chosen = untouched.copy(chosenLines = listOf("73"))
         fun Screen.Results.selectedAt(time: String) = selectedOf(ways.waysAt(chosen = null, at(time)))?.takenLines
 
         assertEquals(listOf("victoria"), untouched.selectedAt("18:00"))
         assertEquals(listOf("73"), untouched.selectedAt("18:15"))
-        assertEquals(listOf("victoria"), chosen.selectedAt("18:15"))
+        assertEquals(listOf("73"), chosen.selectedAt("18:00"))
+        assertNull(chosen.selectedAt("18:21"))
     }
 
     @Test

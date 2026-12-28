@@ -5,7 +5,6 @@ import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.journey.LiveDepartures
 import net.interstellarai.leavenow.journey.OptionCard
 import net.interstellarai.leavenow.journey.Screen
@@ -43,7 +42,7 @@ class JourneyOptionCardTest {
     @get:Rule
     val shown = ShownTexts()
 
-    private val alarms = mutableListOf<AlarmSession>()
+    private val followed = mutableListOf<Departure>()
 
     /** After a walk of 5 minutes with 1 of buffer. Presses everything once, and gives the texts. */
     private fun shownWithBuses(tfls: Duration, earlier: Duration): List<String> {
@@ -67,7 +66,7 @@ class JourneyOptionCardTest {
         val nodes = shown.nodes {
             OptionCard(
                 option, isSelected = false, Screen.Results.Live(live), statuses = emptyMap(), now,
-                onSelect = {}, onOpenSettings = {}, onStartAlarm = { alarms += it },
+                onSelect = {}, onOpenSettings = {}, onFollowSooner = { followed += it },
             )
         }
         nodes.mapNotNull { it.config.getOrNull(SemanticsActions.OnClick) }.forEach { it.action!!() }
@@ -75,13 +74,13 @@ class JourneyOptionCardTest {
     }
 
     @Test
-    fun `an option says when to leave, and when a sooner departure comes, with one alarm`() {
+    fun `an option says when to leave, and when a sooner departure comes, which one tap follows`() {
         val texts = shownWithBuses(tfls = 12.minutes, earlier = 8.minutes)
 
         val expected = listOf("Leave in 6 min", "Sooner ones you can catch", "Victoria · Stop D", "Leave in 2")
         assertTrue("$texts", texts.containsAll(expected))
         assertTrue("$texts", texts.any { it.startsWith("Comes at ") } && texts.none { "TfL" in it })
-        assertEquals(listOf(listOf("73")), alarms.map { it.followed.departure.lines })
+        assertEquals(listOf(listOf("73")), followed.map { it.lines })
     }
 
     @Test
@@ -90,7 +89,7 @@ class JourneyOptionCardTest {
 
         assertTrue("$texts", "You cannot catch this departure at your pace." in texts)
         assertTrue("$texts", texts.none { it.startsWith("Leave") })
-        assertEquals(emptyList<AlarmSession>(), alarms)
+        assertEquals(emptyList<Departure>(), followed)
     }
 
     /** A time on its own, such as `1:11 PM`. */
@@ -173,7 +172,7 @@ class JourneyOptionCardTest {
             return shown {
                 OptionCard(
                     option, isSelected = true, live = null, statuses = emptyMap(), Instant.parse(now),
-                    onSelect = {}, onOpenSettings = {}, onStartAlarm = {}, chosen,
+                    onSelect = {}, onOpenSettings = {}, onFollowSooner = {}, chosen,
                 )
             }.keys.toList()
         } finally {

@@ -235,6 +235,8 @@ sealed interface Screen {
         /** The [takenLines] of a way. Null until the user chooses one, while the first is selected. */
         val chosenLines: List<String>? = null,
         val live: Map<BoardingStop, Live> = emptyMap(),
+        /** When the user had these planned, which stays the same while the app plans them again by itself. */
+        val askedAt: Instant = plannedAt,
     ) : Screen {
         /** A new one, because every new journey leaves as soon as possible. */
         override val parent = GetTo()
