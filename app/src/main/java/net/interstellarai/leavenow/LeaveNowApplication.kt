@@ -7,12 +7,15 @@ import android.util.Log
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.SystemAlarm
 import net.interstellarai.leavenow.journey.JourneyChecker
+import net.interstellarai.leavenow.journey.Moved
+import net.interstellarai.leavenow.journey.findWhetherMoved
 import net.interstellarai.leavenow.journey.keepChecking
 import net.interstellarai.leavenow.location.CurrentLocation
 import net.interstellarai.leavenow.location.LocationResult
@@ -85,7 +88,12 @@ open class LeaveNowApplication : Application() {
     suspend fun keepCheckingJourney() = keepChecking(alarms, { journey ->
         requireUnlocked()
         journeyChecker.check(journey)
-    })
+    }, moved)
+
+    private val moved = MutableStateFlow<Moved?>(null)
+
+    /** Call when the user opens the app, and cancel it when they leave. */
+    suspend fun findWhetherMoved() = findWhetherMoved(alarms, ::readLocation, moved)
 
     /** None when they cannot be read, as when planning a journey. */
     private suspend fun savedStopsForAlarm(): List<SavedStop> = try {

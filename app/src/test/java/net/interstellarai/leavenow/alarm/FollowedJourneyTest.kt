@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.alarm
 
 import net.interstellarai.leavenow.alarm.FollowedJourney.Sound
+import net.interstellarai.leavenow.location.Coordinates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -134,5 +135,42 @@ class FollowedJourneyTest {
         assertEquals(alarmStart + 10.minutes, checked.wakesToCheckAt(alarmStart))
         assertTrue(checked.needsAwake(alarmStart + 10.minutes))
         assertTrue(checked.copy(tracked = alarmDueIn(90.minutes)).needsAwake(alarmStart))
+    }
+
+    @Test
+    fun `a move is noticed only beyond 200 metres, for the current location, before the alarm sounds`() {
+        val journey = checkedJourney(40.minutes)
+        val within200m = Coordinates(51.499, -0.104)
+        val beyond200m = Coordinates(51.500, -0.104)
+
+        assertFalse(journey.hasMoved(within200m))
+        assertTrue(journey.hasMoved(beyond200m))
+        assertFalse(journey.copy(goal = journey.goal!!.copy(startName = "Home")).hasMoved(beyond200m))
+        assertFalse(journey.tick(journey.alarmAt).hasMoved(beyond200m))
+        assertFalse(journey.tick(journey.alarmAt).silenced(journey.alarmAt)!!.hasMoved(beyond200m))
+        assertFalse(started(40.minutes).hasMoved(beyond200m))
+    }
+
+    @Test
+    fun `starting at a new position keeps a dropped departure and lets go of a live one`() {
+        val newStart = Coordinates(51.5155, -0.104)
+        val live = checkedJourney(40.minutes).copy(tracked = alarmDueIn(40.minutes))
+        val movedLive = live.startingAt(newStart)
+        assertEquals(newStart, movedLive.goal?.start)
+        assertNull(movedLive.tracked)
+        assertEquals(live, live.startingAt(live.goal!!.start))
+
+        val dropped = checkedJourney(40.minutes).copy(tracked = droppedAlarmDueIn(40.minutes))
+        val movedDropped = dropped.startingAt(newStart)
+        assertEquals(newStart, movedDropped.goal?.start)
+        assertEquals(dropped.tracked, movedDropped.tracked)
+    }
+
+    @Test
+    fun `a failed check more than two hours ahead is retried in ten minutes`() {
+        val early = checkedJourney(180.minutes)
+        assertEquals(alarmStart + 60.minutes, early.nextCheckAt(alarmStart))
+        val failedAt = alarmStart + 1.minutes
+        assertEquals(failedAt + 10.minutes, early.checkFailed(failedAt).nextCheckAt(failedAt))
     }
 }

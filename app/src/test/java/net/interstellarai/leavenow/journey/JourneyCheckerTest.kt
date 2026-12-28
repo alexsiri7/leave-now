@@ -8,6 +8,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -18,12 +19,15 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.Cause
+import net.interstellarai.leavenow.alarm.Change
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.alarmStart
 import net.interstellarai.leavenow.alarm.alarmStore
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
 import net.interstellarai.leavenow.alarm.journeyStore
 import net.interstellarai.leavenow.alarm.withGoal
+import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.TflClient
@@ -63,6 +67,7 @@ class JourneyCheckerTest {
     private val planned by lazy { followed.leaveAt + plannedLater }
     private var plannedLater = Duration.ZERO
     private var hold: CompletableDeferred<Unit>? = null
+    private val moved = MutableStateFlow<Moved?>(null)
     private var fails: (Url) -> Boolean = { false }
     private val TestScope.now get() = alarmStart + currentTime.milliseconds
     private val followed = journeyLeavingIn(40.minutes).withGoal()
@@ -112,7 +117,7 @@ class JourneyCheckerTest {
         )
         val checker = JourneyChecker(TflClient(engine), flowOf(briskSettings), { savedStops }, { now })
         val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
-        backgroundScope.launch { keepChecking(alarms, checker::check) { now } }
+        backgroundScope.launch { keepChecking(alarms, checker::check, moved) { now } }
         return alarms
     }
 
@@ -257,6 +262,105 @@ class JourneyCheckerTest {
         hold!!.complete(Unit)
         wait(60.minutes)
         assertEquals(sent, requests.size)
+    }
+
+    private val there = Coordinates(51.5155, -0.104)
+    private val fromThere get() = asked.filter { "51.515500,-0.104000" in it.segments }
+
+    private suspend fun moveThere(alarms: Alarms) =
+        findWhetherMoved(alarms, { LocationResult.Found(there) }, moved)
+
+    @Test
+    fun `Moved since`() = runTest {
+        for (hours in listOf(1, 5)) {
+            requests.clear()
+            suspended = if (hours == 5) setOf("73") else emptySet()
+            val alarms = alarmsWithChecks()
+            val leaves = alarmStart + 60.minutes * hours + 3.minutes
+            journeysFor = { journeys(if ("51.515500,-0.104000" in it.segments) leaves - 20.minutes else leaves) }
+            val journey = journeyLeavingIn(leaves - now, now).withGoal().run { copy(rides = followed.rides) }
+            alarms.start(journey)
+            wait(1.minutes)
+            requests.clear()
+
+            moveThere(alarms)
+            wait(5.seconds)
+            assertEquals(3, fromThere.size)
+            assertEquals(leaves - 20.minutes, alarms.journey.leaveAt)
+            assertEquals(there, alarms.journey.goal?.start)
+            assertEquals(leaves - 23.minutes, alarms.journey.soundsAt)
+            assertEquals(listOf("73"), alarms.journey.takenLines)
+            if (hours == 5) assertTrue(requests.none { "/Status" in it.second.encodedPath })
+            alarms.end()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun `a failed check from the new position keeps the plan, tells its age, and is retried`() = runTest {
+        val alarms = alarmsWithChecks()
+        plannedLater = 200.minutes
+        alarms.start(followed.copy(leaveAt = planned, alarmAt = planned - 3.minutes))
+        wait(1.minutes)
+        assertEquals(0, requests.size)
+
+        fails = { true }
+        moveThere(alarms)
+        wait(5.seconds)
+        assertEquals(planned, alarms.journey.leaveAt)
+        assertEquals(followed.goal!!.start, alarms.journey.goal?.start)
+        assertTrue(alarms.journey.lastCheckFailed)
+        assertEquals(alarmStart, alarms.journey.staleSince(now))
+        assertTrue(fromThere.isNotEmpty())
+
+        fails = { false }
+        requests.clear()
+        wait(10.minutes)
+        assertEquals(3, fromThere.size)
+        assertEquals(there, alarms.journey.goal?.start)
+        assertNull(alarms.journey.staleSince(now))
+    }
+
+    @Test
+    fun `a check from the old start under way at the move does not count`() = runTest {
+        journeysFor = { journeys(if ("51.515500,-0.104000" in it.segments) planned - 10.minutes else planned + 5.minutes) }
+        val alarms = alarmsWithChecks()
+        hold = CompletableDeferred()
+        alarms.start(followed)
+        wait(1.seconds)
+        assertTrue(asked.isNotEmpty() && fromThere.isEmpty())
+
+        moveThere(alarms)
+        runCurrent()
+        assertEquals(3, fromThere.size)
+        hold!!.complete(Unit)
+        wait(5.seconds)
+        assertEquals(planned - 10.minutes, alarms.journey.leaveAt)
+        assertEquals(Change.Kind.LeaveEarlier, alarms.journey.change?.kind)
+        assertEquals(planned, alarms.journey.change?.leaveAtBefore)
+
+        requests.clear()
+        wait(5.minutes)
+        assertEquals(3, asked.size)
+        assertEquals(3, fromThere.size)
+    }
+
+    @Test
+    fun `the live departure from the old start is let go`() = runTest {
+        fun bus(vehicle: String, time: Instant) =
+            """{"lineId": "73", "lineName": "73", "naptanId": "STOP", "vehicleId": "$vehicle",
+            "towards": "END", "destinationNaptanId": "END", "expectedArrival": "$time"}"""
+        arrivals = listOf(bus("A", planned + 6.minutes), bus("B", planned + 26.minutes)).toString()
+        journeysFor = { journeys(if ("51.515500,-0.104000" in it.segments) planned + 20.minutes else planned) }
+        val alarms = alarmsWithChecks()
+        alarms.start(followed)
+        wait(1.minutes)
+        assertEquals("A", alarms.journey.tracked?.followed?.departure?.vehicleId)
+
+        moveThere(alarms)
+        wait(5.seconds)
+        assertEquals("B", alarms.journey.tracked?.followed?.departure?.vehicleId)
+        assertEquals(planned + 21.minutes, alarms.journey.leaveAt)
     }
 
     @Test

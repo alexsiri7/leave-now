@@ -2,17 +2,24 @@ package net.interstellarai.leavenow.journey
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import net.interstellarai.leavenow.alarm.Alarms
+import net.interstellarai.leavenow.alarm.CHECKED_FROM
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.Found
+import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ChosenTime
+import net.interstellarai.leavenow.tfl.Disruption
 import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import net.interstellarai.leavenow.tfl.TflClient
@@ -44,7 +51,7 @@ internal class JourneyChecker(
             settings.first(),
             savedStops(),
             journeys,
-            disruptions = tfl.disruptions(journeys.lineIds() + followed.rides.mapNotNull { it.lineId }),
+            disruptions = disruptions(followed, journeys.lineIds() + followed.rides.mapNotNull { it.lineId }),
         )
         while (true) {
             val decision = decide(followed, answers, now())
@@ -53,12 +60,16 @@ internal class JourneyChecker(
                 Decision.Missing.Soonest -> {
                     val soonest = ways(goal, goal.chosen?.takeIf(::isAhead))
                     val unread = soonest.lineIds() - answers.disruptions.keys
-                    answers.copy(soonest = soonest, disruptions = answers.disruptions + tfl.disruptions(unread))
+                    answers.copy(soonest = soonest, disruptions = answers.disruptions + disruptions(followed, unread))
                 }
                 is Decision.Missing.Live -> answers.copy(live = answers.live + (missing.stop to live(missing.stop, answers)))
             }
         }
     }
+
+    /** Not of one that is hours away, because what stops a line now may be over by then. */
+    private suspend fun disruptions(followed: FollowedJourney, lines: Set<String>): Map<String, List<Disruption>> =
+        if (followed.leaveAt - now() > CHECKED_FROM) emptyMap() else tfl.disruptions(lines)
 
     /** Asking for now would not do: TfL walks at another pace, so it can leave out the followed departure. */
     private fun FollowedJourney.timeToFindAgain(goal: FollowedJourney.Goal): ChosenTime {
@@ -93,6 +104,23 @@ internal class JourneyChecker(
     }
 }
 
+/** Where the user was when they last opened the app, away from the start of the journey that [startedAt] tells. */
+internal data class Moved(val startedAt: Instant, val here: Coordinates)
+
+/** Call only while the user is using the app. Does not read the location unless it can change the followed journey. */
+internal suspend fun findWhetherMoved(
+    alarms: Alarms,
+    readLocation: suspend () -> LocationResult,
+    moved: MutableStateFlow<Moved?>,
+) {
+    if (!alarms.isStored) return
+    // This process may have yet to read it.
+    val startedAt = (alarms.current.first { it != null } as? FollowedJourney)?.takeIf { it.followsUser }?.startedAt ?: return
+    val here = (readLocation() as? LocationResult.Found)?.coordinates ?: return
+    val journey = (alarms.current.value as? FollowedJourney)?.takeIf { it.startedAt == startedAt }
+    moved.value = journey?.takeIf { it.hasMoved(here) }?.let { Moved(startedAt, here) }
+}
+
 /**
  * Checks whichever journey is followed when that is due, until cancelled. Ending the journey cancels a check under way,
  * and none goes on after the time to leave.
@@ -100,33 +128,44 @@ internal class JourneyChecker(
 internal suspend fun keepChecking(
     alarms: Alarms,
     check: suspend (FollowedJourney) -> Found,
+    moved: Flow<Moved?> = flowOf(null),
     now: () -> Instant = Clock.System::now,
 ) = alarms.current
     .map { alarm -> (alarm as? FollowedJourney)?.takeIf { it.goal != null }?.startedAt }
+    .combine(moved) { startedAt, to -> startedAt to to?.takeIf { it.startedAt == startedAt }?.here }
     .distinctUntilChanged()
-    .collectLatest { startedAt ->
+    .collectLatest { (startedAt, here) ->
+        var asked = false
         while (startedAt != null) {
             val journey = alarms.current.value as? FollowedJourney ?: break
             val began = now()
             if (journey.isTimeToLeave(began)) break
-            if (journey.nextCheckAt(began)?.let { it <= began } == true) {
-                val change = withTimeoutOrNull(journey.leaveAt - began) { changeAfter(check, journey, began, now) }
+            val isNewStart = here != null && journey.goal?.start != here && !asked
+            if (isNewStart || journey.nextCheckAt(began)?.let { it <= began } == true) {
+                asked = true
+                val change = withTimeoutOrNull(journey.leaveAt - began) { changeAfter(check, journey, here, began, now) }
                 change?.let { alarms.changeJourney(startedAt, it) }
             }
             delay(1.seconds)
         }
     }
 
+/** The start stays the one that the plan is from until a check from [here] succeeds. */
 private suspend fun changeAfter(
     check: suspend (FollowedJourney) -> Found,
     journey: FollowedJourney,
+    here: Coordinates?,
     began: Instant,
     now: () -> Instant,
-): (FollowedJourney) -> FollowedJourney = try {
-    val found = check(journey);
-    { it.checked(found, began, now()) }
-} catch (_: TflException) {
-    { it.checkFailed(began) }
-} catch (_: IOException) { // The settings, which hold the TfL key, could not be read.
-    { it.checkFailed(began) }
+): (FollowedJourney) -> FollowedJourney {
+    val found = try {
+        check(journey.from(here))
+    } catch (_: TflException) {
+        return { it.checkFailed(began) }
+    } catch (_: IOException) { // The settings, which hold the TfL key, could not be read.
+        return { it.checkFailed(began) }
+    }
+    return { it.from(here).checked(found, began, now()) }
 }
+
+private fun FollowedJourney.from(here: Coordinates?) = if (here == null) this else startingAt(here)

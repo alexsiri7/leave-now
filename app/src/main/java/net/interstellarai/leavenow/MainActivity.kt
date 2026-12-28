@@ -26,7 +26,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.first
@@ -199,6 +201,8 @@ class MainActivity : ComponentActivity() {
         // Not again when Android recreates the screen, or the user returns to it from the recent apps.
         val isFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !isFromHistory) open(intent)
+        // Each time the user opens the app, and never while they do not use it.
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { app.findWhetherMoved() } }
         enableEdgeToEdge()
         setContent {
             LeaveNowTheme {

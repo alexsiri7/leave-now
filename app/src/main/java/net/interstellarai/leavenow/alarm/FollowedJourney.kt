@@ -207,7 +207,8 @@ data class FollowedJourney(
         val interval = tracked?.takeIf { needsOtherWay }?.refreshInterval(now)
             // So that no gap reaches further than the shorter one into the last hour.
             ?: (leaveAt - last - LAST_STRETCH).coerceIn(CHECKED_EVERY_AT_LAST, CHECKED_EVERY)
-        return maxOf(first, last + interval)
+        // One that failed is tried again however early it was, as after the user has moved.
+        return if (lastCheckFailed) last + interval else maxOf(first, last + interval)
     }
 
     /** Null while the phone stays awake for [tracked] anyway. */
@@ -262,6 +263,18 @@ data class FollowedJourney(
         val kind = Change.Kind.LeaveEarlier.takeIf { !noWay && moved.leavesMuchEarlier }
         return moved.telling(kind, Cause(Cause.Kind.Moved, wayNames))
     }
+
+    /** Whether the position of the user can change it: until the alarm sounds, if it starts where they were. */
+    val followsUser: Boolean get() = goal != null && goal.startName == null && sound == Sound.Waiting
+
+    /** Whether the user, who is [here], has moved since it was planned from where they were. */
+    fun hasMoved(here: Coordinates): Boolean =
+        followsUser && goal!!.start.straightLineMetresTo(here) > MOVED_METRES
+
+    /** To check it from [here]. The departure that was followed live may leave from a stop that is no longer on the way. */
+    fun startingAt(here: Coordinates): FollowedJourney =
+        if (goal == null || goal.start == here) this
+        else copy(goal = goal.copy(start = here), tracked = tracked?.takeIf { it.drop != null })
 
     fun checkFailed(began: Instant): FollowedJourney = copy(triedAt = began)
 
@@ -342,7 +355,10 @@ data class FollowedJourney(
     }
 }
 
-private val CHECKED_FROM = 2.hours
+internal val CHECKED_FROM = 2.hours
+
+/** How far the user can be from the start of a journey, followed from where they were, before it is checked again. */
+private const val MOVED_METRES = 200.0
 private val LAST_STRETCH = 1.hours
 private val CHECKED_EVERY = 10.minutes
 private val CHECKED_EVERY_AT_LAST = 5.minutes

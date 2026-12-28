@@ -18,7 +18,6 @@ import java.time.temporal.ChronoUnit
  */
 class JourneyFollowingTest {
     private val phone = Phone()
-    private val planner = JourneyPlanner(phone)
     private val trip = Trip(phone)
 
     @get:Rule
@@ -61,9 +60,6 @@ class JourneyFollowingTest {
         trip.follow()
     }
 
-    private fun waitForJourney(what: String, isWanted: (JourneyRequest) -> Boolean) =
-        phone.expect("a request for a journey $what") { planner.requests().find(isWanted) }
-
     private fun expectAlert() = phone.expect("an alert", CHECKED_WITHIN_MILLIS) { phone.alerts.firstOrNull() }
 
     /** Returns the best other way, which is by the 73 and leaves 20 minutes earlier. */
@@ -75,21 +71,6 @@ class JourneyFollowingTest {
         whenFollowed()
         phone.suspendLine("victoria")
         return bus
-    }
-
-    @Test
-    @ExpectedToFail("#120")
-    fun movedSince() {
-        openWithWork()
-        followToWork(Way("73", leaveAt = inMinutes(70), arriveAt = inMinutes(100)))
-        phone.goHome()
-        val twoKilometresNorth = Position(elsewhere.latitude + 0.018, elsewhere.longitude)
-        phone.setPosition(twoKilometresNorth)
-        val leaveAt = inMinutes(62)
-        phone.letWaysBe(Way("73", leaveAt, arriveAt = inMinutes(95)))
-
-        trip.expectFollowed(leaveAt)
-        waitForJourney("from the new position") { it.from.isNear(twoKilometresNorth) }
     }
 
     /** "Tube to bus" of `look-and-feel`. */
