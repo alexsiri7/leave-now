@@ -78,13 +78,17 @@ class JourneyCheckTest {
         val live: List<Departure> = emptyList(),
     )
 
-    /** Gives [decide] what it asks for until it has decided. */
-    private fun FollowedJourney.checked(now: String, tfl: Tfl): FollowedJourney {
+    /** Gives [decide] what it asks for until it has decided. [meanwhile] happens during the check. */
+    private fun FollowedJourney.checked(
+        now: String,
+        tfl: Tfl,
+        meanwhile: FollowedJourney.() -> FollowedJourney = { this },
+    ): FollowedJourney {
         var answers = Answers(briskSettings, emptyList(), tfl.ways.toList(), disruptions = tfl.disruptions)
         while (true) {
             val decision = decide(this, answers, at(now))
             answers = when (val missing = decision.missing) {
-                null -> return checked(decision.found, at(now), at(now))
+                null -> return meanwhile().checked(decision.found, at(now), at(now))
                 Decision.Missing.Soonest -> answers.copy(soonest = tfl.soonest)
                 is Decision.Missing.Live -> {
                     val departures = tfl.live.filter { missing.stop.naptanId == "STOP${it.lineIds.single()}" }
@@ -315,10 +319,14 @@ class JourneyCheckTest {
 
     @Test
     fun `a bus that comes back later and drops again does not rule out the one after it`() {
-        val back = dropped().checked("17:59", Tfl(bus)).refreshed(listOf(live("73", "18:22", "A")), at("18:00"))
-        val again = back.refreshed(emptyList(), at("18:01")).refreshed(emptyList(), at("18:02"))
+        fun FollowedJourney.comesBack() = refreshed(listOf(live("73", "18:22", "A")), at("18:00"))
         val next = way("73", "18:17", "18:57", timetabled = "18:25")
-        assertEquals(at("18:17"), again.checked("18:02", Tfl(bus, next)).leaveAt)
+        val after = dropped().checked("17:59", Tfl(bus)).comesBack()
+        val during = dropped().checked("17:59", Tfl(bus)) { comesBack() }
+        for (back in listOf(after, during)) {
+            val again = back.refreshed(emptyList(), at("18:01")).refreshed(emptyList(), at("18:02"))
+            assertEquals(at("18:17"), again.checked("18:02", Tfl(bus, next)).leaveAt)
+        }
     }
 
     @Test
@@ -328,10 +336,37 @@ class JourneyCheckTest {
         val followed = follow(train, "17:50").checked("17:55", Tfl(train, live = listOf(listed)))
         fun FollowedJourney.dropped(at: String) = refreshed(emptyList(), at(at)).refreshed(emptyList(), at(at))
 
-        val checked = followed.dropped("17:59").checked("17:59", Tfl(train))
+        val lost = followed.dropped("17:59")
+        val checked = lost.checked("17:59", Tfl(train))
         assertEquals("answered", at("18:04"), checked.nextCheckAt(at("17:59")))
-        val again = checked.refreshed(listOf(listed), at("18:00")).dropped("18:02")
-        assertTrue(again.nextCheckAt(at("18:02"))!! <= at("18:02"))
+
+        val back = mapOf(
+            "in a refresh" to checked.refreshed(listOf(listed), at("18:00")),
+            "in a check" to checked.checked("18:00", Tfl(train, live = listOf(listed))),
+            "during a check" to lost.checked("17:59", Tfl(train)) { refreshed(listOf(listed), at("18:00")) },
+        )
+        for ((how, train) in back) {
+            assertTrue(how, train.dropped("18:02").nextCheckAt(at("18:02"))!! <= at("18:02"))
+        }
+    }
+
+    @Test
+    fun `a train that drops is not taken again after TfL planned only a later one, which can be`() {
+        val train = way("mildmay", "18:10", "18:50", timetabled = "18:17")
+        val later = way("mildmay", "18:25", "19:05", timetabled = "18:32")
+        val live = listOf(live("mildmay", "18:17", scheduled = "18:17"))
+        val followed = follow(train, "17:50").checked("17:52", Tfl(train, live = live)).checked("17:57", Tfl(later, live = live))
+        assertEquals(at("18:10"), followed.leaveAt)
+
+        val dropped = followed.refreshed(emptyList(), at("17:58")).refreshed(emptyList(), at("17:59"))
+        assertEquals(at("18:25"), dropped.checked("17:59", Tfl(train, later)).leaveAt)
+    }
+
+    @Test
+    fun `when a bus drops, one of another line that is timetabled for the same minute is taken`() {
+        val other = way("14", "18:09", "18:55", timetabled = "18:15")
+        val moved = dropped().checked("17:59", Tfl(bus, other))
+        assertEquals(listOf("14") to at("18:09"), moved.takenLines to moved.leaveAt)
     }
 
     @Test

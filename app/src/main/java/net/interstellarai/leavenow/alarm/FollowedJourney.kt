@@ -87,13 +87,20 @@ data class FollowedJourney(
     @Serializable
     data class PlannedRide(val timetabledAt: Instant, val departsAt: Instant)
 
-    /** A followed departure that is gone from the live ones. [time] is as timetabled, or else as last expected. */
+    /**
+     * A followed departure that is gone from the live ones. [session] is the [AlarmSession.startedAt] that it was
+     * followed with, and [time] is as timetabled, or else as last expected.
+     */
     @Serializable
-    data class Drop(val naptanId: String, val line: String, val time: Instant)
+    data class Drop(val session: Instant, val naptanId: String, val line: String, val time: Instant)
 
     /**
      * A [drop] that a check has answered. TfL can go on planning with it, or start to, so [ride] is then not to be taken.
-     * That is its [PlannedRide.timetabledAt], and null until TfL plans it.
+     * That is a [PlannedRide.timetabledAt], and null until TfL plans one that can be it.
+     *
+     * For a bus, Tube or DLR departure it is a guess, made once: the ride that was followed, or else the closest one
+     * that TfL plans. No ID links a planned departure to a live one. So if TfL plans a neighbour first, that one is
+     * refused until it shows live, and the dropped one can be taken again once TfL plans it.
      */
     @Serializable
     data class Ghost(val drop: Drop, val ride: Instant?)
@@ -183,7 +190,7 @@ data class FollowedJourney(
     val dropped: Drop?
         get() = tracked?.takeIf { it.drop != null }?.let { session ->
             val departure = session.followed.departure
-            Drop(session.naptanId, takenLines.first(), departure.scheduledTime ?: departure.time)
+            Drop(session.startedAt, session.naptanId, takenLines.first(), departure.scheduledTime ?: departure.time)
         }
 
     /** [dropped], until a check has answered that. */
@@ -204,7 +211,7 @@ data class FollowedJourney(
     private fun withLive(session: AlarmSession, now: Instant): FollowedJourney {
         val arrival = planned?.arrivesWithRide(session.followed.departure.time) ?: arrivesAt
         // One that comes back can drop again.
-        val left = if (session.drop == null) ghosts.filter { it.drop != dropped } else ghosts
+        val left = if (session.drop == null) ghosts.filter { it.drop.session != session.startedAt } else ghosts
         val moved = copy(tracked = session, ghosts = left).leavingAt(session.leaveAt, arrival, now)
         val kind = Change.Kind.LeaveEarlier.takeIf { !noWay && moved.leavesMuchEarlier }
         return moved.telling(kind, Cause(Cause.Kind.Moved, wayNames))

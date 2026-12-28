@@ -92,10 +92,12 @@ private class JourneyCheck(
 
     private fun newGhost(): Ghost? {
         val drop = followed.newlyDropped ?: return null
+        // The followed ride can be a later one, if TfL no longer planned this one while it was still live.
+        followed.tracked?.followed?.departure?.scheduledTime?.let { return Ghost(drop, it) }
         val followedRide = followed.planned?.ride?.timetabledAt
             // Then the departure came in its place, and TfL may plan another ride for it.
             ?.takeIf { ride -> followed.ghosts.none { it.ride == ride && it.drop.line == drop.line } }
-        return Ghost(drop, followedRide ?: followed.tracked?.followed?.departure?.scheduledTime)
+        return Ghost(drop, followedRide)
     }
 
     /** Null while TfL plans none for it, as when the closest is known to be of another departure. */
