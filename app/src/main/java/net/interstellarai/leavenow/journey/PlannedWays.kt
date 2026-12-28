@@ -18,6 +18,8 @@ private val askedModes = listOf(
     TransportMode.entries,
     listOf(TransportMode.BUS),
     TransportMode.entries - TransportMode.BUS,
+    // On foot alone, which TfL gives only for up to 2 to 3 km.
+    emptyList(),
 )
 
 /** [failure] is why some ways could not be looked up. Null when all were. */
