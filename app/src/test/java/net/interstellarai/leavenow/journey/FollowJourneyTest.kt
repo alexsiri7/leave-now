@@ -138,6 +138,20 @@ class FollowJourneyTest {
     }
 
     @Test
+    fun `its steps lead from the door to the destination, and move with a late first ride`() {
+        val followed = byTrain().followed()!!
+        val steps = followed.stepsNow()
+
+        assertEquals(listOf(null, "Mildmay", "Southern to Kent"), steps.map { it.ride?.name })
+        assertEquals(listOf("King's Cross", "Victoria", "Kent"), steps.map { it.to })
+        assertEquals(listOf(6, 12, 25).map { now + it.minutes }, steps.map { it.startsAt })
+        assertEquals(now + 11.minutes, steps.first().endsAt)
+
+        val late = followed.copy(leaveAt = followed.leaveAt + 4.minutes, arrivesAt = followed.arrivesAt + 4.minutes)
+        assertEquals(listOf(10, 12, 29).map { now + it.minutes }, late.stepsNow().map { it.startsAt })
+    }
+
+    @Test
     fun `a way that cannot be left for any more, or whose first departure is cancelled, cannot be followed`() {
         assertNull(byTrain().followed(at = now + 6.minutes + 1.seconds))
         assertEquals(now + 6.minutes, byTrain(Departure.Status.Expected).followed()?.leaveAt)

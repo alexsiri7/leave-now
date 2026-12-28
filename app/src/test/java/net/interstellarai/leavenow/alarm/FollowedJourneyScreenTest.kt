@@ -76,6 +76,31 @@ class FollowedJourneyScreenTest {
         assertOneButton(stopFollowing, texts)
     }
 
+    /** On a phone, and in a window wide enough for two columns. */
+    private fun assertShowsTripAndAlarm() {
+        val journey = journeyLeavingIn(40.minutes, now).start(now)!!
+        val ride = journey.leaveAt + 5.minutes
+        val steps = listOf(
+            FollowedJourney.Step(null, journey.leaveAt, ride, null, "King's Cross"),
+            FollowedJourney.Step(journey.rides.single(), ride, ride + 20.minutes, "King's Cross", "Victoria"),
+            FollowedJourney.Step(null, ride + 20.minutes, ride + 25.minutes, null, null),
+        )
+        val texts = texts(journey.copy(steps = steps))
+        assertShows(texts, "Walk to King's Cross", "73", "From King's Cross", "Off at Victoria", "Walk to Work", "20 min")
+        assertShows(texts, app.clockTime(journey.leaveAt, london), app.clockTime(ride, london))
+        assertShows(texts, "Alarm at ${app.clockTime(journey.leaveAt - 3.minutes, london)}")
+
+        val sounded = texts(journey.copy(steps = steps, sound = Sound.Stopped))
+        assertShows(sounded, "Alarm went off at ${app.clockTime(journey.alarmAt, london)}")
+    }
+
+    @Test
+    fun `it shows every step of the trip with its time, and the alarm`() = assertShowsTripAndAlarm()
+
+    @Test
+    @Config(qualifiers = "w1000dp-h600dp-mdpi")
+    fun `a wide window shows the same`() = assertShowsTripAndAlarm()
+
     @Test
     fun `within an hour it counts down`() {
         val texts = texts(journeyLeavingIn(59.minutes + 30.seconds, now).start(now)!!)

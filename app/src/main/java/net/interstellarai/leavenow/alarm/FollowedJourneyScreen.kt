@@ -38,6 +38,7 @@ import net.interstellarai.leavenow.ui.LineBadge
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.dayUnlessToday
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** Fills the window with the followed journey until the user goes back to the rest of the app. */
@@ -89,7 +90,7 @@ internal fun FollowedJourneyScreen(
     }
 }
 
-/** What there is to know, the most important first. Scrolls when it is too tall. */
+/** When to leave and the alarm, then the trip. Beside each other in a wide window. Scrolls when it is too tall. */
 @Composable
 private fun Details(
     journey: FollowedJourney,
@@ -97,33 +98,85 @@ private fun Details(
     now: Instant,
     onChangeTimeToGetOut: (byMinutes: Int) -> Unit,
     modifier: Modifier,
-) =
-    BoxWithConstraints(modifier) {
-        val room = maxHeight
-        val width = maxWidth - 40.dp
+) = BoxWithConstraints(modifier) {
+    val room = maxHeight
+    val isWide = maxWidth >= 600.dp && journey.steps.isNotEmpty()
+    val width = (if (isWide) maxWidth / 2 else maxWidth) - 40.dp
+    val whenToLeave = @Composable {
+        TimeToLeave(journey, now, width, room)
+        WhenAlarmSounds(journey, now, onChangeTimeToGetOut)
+        // The first step says it too.
+        if (!journey.noWay && journey.steps.isEmpty()) WalkLabel(journey.walkSeconds)
+        journey.checkAge(LocalResources.current, now)?.let { Text(it) }
+        if (mayBeLate) MayBeLate()
+    }
+    // The title says that there is no way.
+    val trip = @Composable { if (!journey.noWay) TripCard(journey, now) }
+    val column = Modifier.heightIn(min = room).padding(horizontal = 20.dp)
+    val arrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+    if (isWide) {
+        Row(Modifier.verticalScroll(rememberScrollState()).fillMaxWidth()) {
+            Column(column.weight(1f), arrangement, Alignment.CenterHorizontally) { whenToLeave() }
+            Column(column.weight(1f), arrangement) { trip() }
+        }
+    } else {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = room).padding(horizontal = 20.dp),
-            Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().then(column),
+            arrangement,
             Alignment.CenterHorizontally,
         ) {
-            TimeToLeave(journey, now, width, room)
-            WhenAlarmSounds(journey, now, onChangeTimeToGetOut)
-            if (!journey.noWay) WalkLabel(journey.walkSeconds)
-            journey.checkAge(LocalResources.current, now)?.let { Text(it) }
-            if (mayBeLate) MayBeLate()
-            // The title says that there is none.
-            if (!journey.noWay) Column(Modifier.detailsCard(journey.isTimeToLeave(now)), Arrangement.spacedBy(8.dp)) {
-                Text(journey.destination, style = MaterialTheme.typography.titleMedium)
-                if (journey.rides.isNotEmpty()) Rides(journey.rides)
-                Text(LocalContext.current.plannedArrival(journey), style = MaterialTheme.typography.bodyMedium)
+            whenToLeave()
+            trip()
+        }
+    }
+}
+
+/** Where to, every step with its time, and the arrival. */
+@Composable
+private fun TripCard(journey: FollowedJourney, now: Instant) =
+    Column(Modifier.detailsCard(journey.isTimeToLeave(now)), Arrangement.spacedBy(12.dp)) {
+        Text(journey.destination, style = MaterialTheme.typography.titleLarge)
+        val steps = journey.stepsNow()
+        steps.forEach { Step(it, journey.destination) }
+        if (steps.isEmpty() && journey.rides.isNotEmpty()) Rides(journey.rides)
+        Text(LocalContext.current.plannedArrival(journey), style = MaterialTheme.typography.titleMedium)
+    }
+
+@Composable
+private fun Step(step: FollowedJourney.Step, destination: String) = Row(
+    Modifier.fillMaxWidth(),
+    Arrangement.spacedBy(12.dp),
+    Alignment.CenterVertically,
+) {
+    Text(clockTime(step.startsAt, london), style = MaterialTheme.typography.titleMedium)
+    Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+        val ride = step.ride
+        if (ride == null) {
+            Text(stringResource(R.string.journey_step_walk_to, step.to ?: destination))
+        } else {
+            Rides(listOf(ride))
+            step.from?.let { Text(stringResource(R.string.journey_step_from, it)) }
+            step.to?.let {
+                Text(stringResource(R.string.journey_step_off, it), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
+    Text(stringResource(R.string.board_minutes, (step.endsAt - step.startsAt + 30.seconds).inWholeMinutes))
+}
 
-/** Nothing once it has sounded. */
+/** Or when it did. Nothing while it sounds, or once it is time to leave. */
 @Composable
 private fun WhenAlarmSounds(journey: FollowedJourney, now: Instant, onChange: (byMinutes: Int) -> Unit) {
-    val soundsAt = journey.soundsAt ?: return
+    val soundsAt = journey.soundsAt
+    if (soundsAt == null) {
+        if (!journey.isSounding && !journey.isTimeToLeave(now)) {
+            Text(
+                stringResource(R.string.journey_alarm_went_off, clockTime(journey.alarmAt, london)),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        return
+    }
     val minutes = journey.minutesToGetOut
     if (minutes == null) {
         Text(LocalContext.current.alarmAt(soundsAt), style = MaterialTheme.typography.titleMedium)
@@ -151,7 +204,9 @@ private fun TimeToLeave(journey: FollowedJourney, now: Instant, width: Dp, room:
             // However long ago the user chose the journey.
             val whole = minOf(journey.leaveAt - journey.startedAt, COUNTS_DOWN_FROM)
             val left = ((journey.leaveAt - now) / whole).toFloat()
-            Ring(journey.minutesToLeave(now), title, left, minOf(260.dp, width, room * 0.6f))
+            // Smaller above the steps, so that the trip shows without scrolling.
+            val size = if (journey.steps.isEmpty()) 260.dp else 200.dp
+            Ring(journey.minutesToLeave(now), title, left, minOf(size, width, room * 0.6f))
         }
     }
 }

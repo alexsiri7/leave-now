@@ -3,8 +3,10 @@ package net.interstellarai.leavenow.journey
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.stops.DEFAULT_MINUTES_TO_GET_OUT
 import net.interstellarai.leavenow.stops.EVERYWHERE_ELSE
+import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** How far the current location can be from a saved place that the user is at. */
@@ -56,11 +58,31 @@ internal fun JourneyOption.toFollow(
         ),
         planned = planned(),
         checkedAt = results.plannedAt,
+        steps = steps(),
     )
 }
 
 internal fun JourneyOption.followedRides(): List<FollowedJourney.Ride> =
-    legs.filterIsInstance<Ride>().map { FollowedJourney.Ride(it.name, it.line?.mode, it.line?.id) }
+    legs.filterIsInstance<Ride>().map { it.followed() }
+
+private fun Ride.followed() = FollowedJourney.Ride(name, line?.mode, line?.id)
+
+/** From the door to the destination. The first walk is one, however many TfL makes of it. */
+internal fun JourneyOption.steps(): List<FollowedJourney.Step> {
+    val firstRide = legs.firstNotNullOfOrNull { it as? Ride }
+    val firstWalk = FollowedJourney.Step(null, leaveAt, leaveAt + walkSeconds.seconds, null, firstRide?.from?.name)
+        .takeIf { walks.isNotEmpty() }
+    var at = firstRide?.departsAt ?: leaveAt
+    return listOfNotNull(firstWalk) + legs.mapIndexed { index, leg ->
+        val step = when (leg) {
+            is Ride -> FollowedJourney.Step(leg.followed(), leg.departsAt, leg.arrivesAt, leg.from.name, leg.to.name)
+            is JourneyLeg.Walk ->
+                FollowedJourney.Step(null, at, at + leg.duration, null, (legs.getOrNull(index + 1) as? Ride)?.from?.name)
+        }
+        at = step.endsAt
+        step
+    }
+}
 
 /** For an option without live departures. */
 internal fun JourneyOption.planned() = FollowedJourney.Planned(

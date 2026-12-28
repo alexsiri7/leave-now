@@ -48,6 +48,8 @@ data class FollowedJourney(
     val told: Told? = null,
     /** The last one that the user had to be alerted to, while it holds. */
     val change: Change? = null,
+    /** As TfL plans them. Empty for one that an earlier version of the app stored. See [stepsNow]. */
+    val steps: List<Step> = emptyList(),
 ) : Alarm {
     /** [mode] is null when TfL names no line, and [name] is then its description of the ride. */
     @Serializable
@@ -55,6 +57,18 @@ data class FollowedJourney(
         /** What tells it from a ride of another way. */
         val taken get() = lineId ?: name
     }
+
+    /** A ride, or a walk when [ride] is null. */
+    @Serializable
+    data class Step(
+        val ride: Ride?,
+        val startsAt: Instant,
+        val endsAt: Instant,
+        /** Null for a walk. */
+        val from: String?,
+        /** Null for the destination. */
+        val to: String?,
+    )
 
     /** What to ask TfL for. */
     @Serializable
@@ -203,6 +217,20 @@ data class FollowedJourney(
     /** Whether live departures show what the last check did not know: the departure dropped, or makes the user late. */
     private val needsOtherWay get() = newlyDropped != null || !noWay && isLate && told?.isLate == false
 
+    /** The [steps] at the latest known times, with the first walk at the user's own pace. */
+    fun stepsNow(): List<Step> {
+        val late = planned?.let { arrivesAt - it.arrivesAt }?.coerceAtLeast(Duration.ZERO) ?: Duration.ZERO
+        val firstRide = steps.firstOrNull { it.ride != null }
+        val live = tracked?.takeIf { it.drop == null }?.followed?.departure?.time
+        return steps.mapIndexed { index, step ->
+            when {
+                index == 0 && step.ride == null -> step.copy(startsAt = leaveAt, endsAt = leaveAt + walkSeconds.seconds)
+                step === firstRide -> step.copy(startsAt = live ?: step.startsAt, endsAt = step.endsAt + late)
+                else -> step.copy(startsAt = step.startsAt + late, endsAt = step.endsAt + late)
+            }
+        }
+    }
+
     /** The live departure followed until now, once it has dropped. */
     val dropped: Drop?
         get() = tracked?.takeIf { it.drop != null }?.let { session ->
@@ -248,6 +276,7 @@ data class FollowedJourney(
         }
         val moved = checked.copy(
             rides = way.rides,
+            steps = way.steps,
             walkSeconds = way.walkSeconds,
             planned = way.planned,
             tracked = session,
