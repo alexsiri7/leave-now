@@ -297,9 +297,9 @@ class JourneyCheckTest {
         }
 
         val tube = way("victoria", "18:20", "18:58")
-        val byTube = droppedTwice(Tfl(bus)).checked("18:03", Tfl(bus, tube))
+        val byTube = droppedTwice(Tfl(bus)).checked("18:03", Tfl(bus, tube)).checked("18:08", Tfl(delayed, tube))
         assertEquals(listOf("victoria"), byTube.takenLines)
-        assertTrue("after another way", byTube.checked("18:08", Tfl(bus, second, tube, disruptions = suspended)).noWay)
+        assertTrue("after another way", byTube.checked("18:12", Tfl(delayed, second, tube, disruptions = suspended)).noWay)
     }
 
     @Test
