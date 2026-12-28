@@ -24,17 +24,23 @@ import net.interstellarai.leavenow.alarm.alarmStore
 import net.interstellarai.leavenow.alarm.journeyStore
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.End
+import net.interstellarai.leavenow.journey.JourneyState
 import net.interstellarai.leavenow.journey.JourneyViewModel
 import net.interstellarai.leavenow.journey.Place
+import net.interstellarai.leavenow.journey.Screen
+import net.interstellarai.leavenow.journey.Trip
 import net.interstellarai.leavenow.journey.briskSettings
 import net.interstellarai.leavenow.journey.toPlace
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
+import net.interstellarai.leavenow.stops.EVERYWHERE_ELSE
 import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.PlacesInMemory
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedPlaces
 import net.interstellarai.leavenow.tfl.ChosenTime
+import net.interstellarai.leavenow.tfl.Journey
+import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.fixture
@@ -42,6 +48,7 @@ import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.tfl.respondJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -53,7 +60,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.toJavaInstant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w360dp-h1600dp-xhdpi")
@@ -66,13 +75,27 @@ class FollowJourneyOnScreenTest {
     val folder = TemporaryFolder()
 
     private val tellMe = RuntimeEnvironment.getApplication().getString(R.string.journey_tell_me)
+    private val less = "Less time to get out"
+    private val more = "More time to get out"
     private val alarms by lazy { Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }) }
     private val alarm by lazy { AlarmViewModel(alarms, { emptySet() }, {}) }
 
     private val home = SavedPlace(FixedPlace.HOME.id, "Home", "12 EXAMPLE ROAD", 51.5362, -0.1033)
+    private val work = SavedPlace(FixedPlace.WORK.id, "Work", "34 SAMPLE STREET", 51.4941, -0.1738)
+    private val places = PlacesInMemory(home, work)
+
+    /** Several kilometres from every saved place, unless a test moves it. */
+    private var position = Coordinates(51.5, -0.1)
 
     /** To arrive by 08:05 tomorrow, as recorded: by the Piccadilly line at 08:00 or 08:05, or by the 14 at 08:04. */
-    private val journey by lazy {
+    private lateinit var journey: JourneyViewModel
+
+    @Before
+    fun open() {
+        journey = openedJourney()
+    }
+
+    private fun openedJourney(): JourneyViewModel {
         val tomorrow = LocalDate.now(london).plusDays(1)
         val recorded = fixture("journey-coordinates").replace("2026-12-22T", "${tomorrow}T")
         val engine = MockEngine(
@@ -81,12 +104,12 @@ class FollowJourneyOnScreenTest {
                 addHandler { respondJson(if ("/Journey/" in it.url.encodedPath) recorded else "[]") }
             },
         )
-        JourneyViewModel(
+        return JourneyViewModel(
             TflClient(engine),
-            { LocationResult.Found(Coordinates(51.5, -0.1)) },
+            { LocationResult.Found(position) },
             flowOf(briskSettings),
             flowOf(emptyList()),
-            SavedPlaces(PlacesInMemory(home)) { true },
+            SavedPlaces(places) { true },
             LineStatuses({ emptyMap() }),
         ).apply {
             chooseTimeKind(ChosenTime.Kind.ArriveBy)
@@ -99,10 +122,11 @@ class FollowJourneyOnScreenTest {
 
     private fun settle() = shadowOf(Looper.getMainLooper()).idle()
 
-    private fun ways(): List<SemanticsNode> = shown.nodes {
+    /** As [fixed] has them, or else the journey itself. */
+    private fun ways(fixed: JourneyState? = null): List<SemanticsNode> = shown.nodes {
         val state by journey.state.collectAsState()
         CompositionLocalProvider(LocalInspectionMode provides true) {
-            JourneyScreen(state, journey, {}, {}, alarm::start)
+            JourneyScreen(fixed ?: state, journey, {}, {}, alarm::start)
         }
     }
 
@@ -123,19 +147,95 @@ class FollowJourneyOnScreenTest {
         assertTrue("$texts", texts.containsAll(listOf(timeToLeave, "14", "Work")))
     }
 
-    @Test
-    fun `from the saved Home the alarm is 3 minutes before the time to leave, and from elsewhere 10`() {
-        for ((from, before) in listOf(Place.CurrentLocation to 10.minutes, home.toPlace() to 3.minutes)) {
-            journey.pickPlace(End.From)
-            journey.choosePlace(from)
-            settle()
-            ways().single { it.text == tellMe }.press()
+    private fun startFrom(place: Place) {
+        journey.pickPlace(End.From)
+        journey.choosePlace(place)
+        settle()
+    }
 
-            val followed = alarms.current.value as FollowedJourney
-            assertEquals("$from", followed.leaveAt - before, followed.soundsAt)
-            alarm.end()
-            settle()
-        }
+    private fun List<SemanticsNode>.alarmAt() = mapNotNull { it.text }.single { it.startsWith("Alarm at ") }.clockTime()
+
+    /** Without AM or PM. */
+    private fun String.clockTime() = Regex("""\d+:\d\d""").find(this)!!.value
+
+    /** The button, whose description is on the icon within. */
+    private fun List<SemanticsNode>.button(description: String) =
+        single { it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf(description) }.parent!!
+
+    private val SemanticsNode.isEnabled get() = SemanticsProperties.Disabled !in config
+
+    private fun tapTimes(times: Int, description: String) {
+        val button = ways().button(description)
+        repeat(times) { button.press() }
+        settle()
+    }
+
+    /** "At a party" and "Current location is home" of `journey-following`. */
+    @Test
+    fun `from the current location the alarm is 10 minutes before the time to leave, and 3 when that is Home`() {
+        val nodes = ways()
+        val selected = nodes.single { it.config.getOrNull(SemanticsProperties.Selected) == true }
+        assertEquals("7:37", selected.texts().single { it.startsWith("Leave tomorrow at ") }.clockTime())
+        assertEquals("7:27", nodes.alarmAt())
+
+        position = Coordinates(home.latitude + 0.00036, home.longitude)
+        startFrom(Place.CurrentLocation)
+        assertEquals("7:34", ways().alarmAt())
+    }
+
+    /** "Remembered for a place" of `journey-following`. */
+    @Test
+    fun `a time changed to 5 minutes from Work is followed, and used for the next journey from Work alone`() {
+        startFrom(work.toPlace())
+        assertEquals("7:27", ways().alarmAt())
+        tapTimes(5, less)
+        assertEquals("7:32", ways().alarmAt())
+        ways().single { it.text == tellMe }.press()
+        val followed = alarms.current.value as FollowedJourney
+        assertEquals(followed.leaveAt - 5.minutes, followed.soundsAt)
+
+        journey = openedJourney()
+        assertEquals("7:27", ways().alarmAt())
+        startFrom(work.toPlace())
+        assertEquals("7:32", ways().alarmAt())
+    }
+
+    @Test
+    fun `the time to get out stays between 0 and 60 minutes`() {
+        tapTimes(12, less)
+        val least = ways()
+        assertEquals("7:37", least.alarmAt())
+        assertEquals(listOf(false, true), listOf(less, more).map { least.button(it).isEnabled })
+
+        tapTimes(62, more)
+        val most = ways()
+        assertEquals("6:37", most.alarmAt())
+        assertEquals(listOf(true, false), listOf(less, more).map { most.button(it).isEnabled })
+    }
+
+    @Test
+    fun `with less left than the time to get out, the alarm is at the time to leave`() {
+        val leaveAt = Clock.System.now() + 20.minutes
+        val chosen = ChosenTime(ChosenTime.Kind.LeaveAt, leaveAt.toJavaInstant().atZone(london).toLocalDateTime())
+        val walk = Journey(leaveAt, leaveAt + 15.minutes, listOf(JourneyLeg.Walk("Walk to Work", 525.0, 15.minutes)))
+        val state = JourneyState(
+            savedPlaces = emptyList(),
+            timesToGetOut = mapOf(EVERYWHERE_ELSE to 45),
+            settings = briskSettings,
+            screen = Screen.Results(Trip(to = work.toPlace()), listOf(walk), Clock.System.now(), chosen),
+        )
+
+        assertEquals(chosen.at.format(DateTimeFormatter.ofPattern("h:mm")), ways(state).alarmAt())
+    }
+
+    @Test
+    fun `while the saved places are locked, the time to get out cannot be changed`() {
+        val locked = journey.state.value.copy(savedPlaces = null, savedPlacesLocked = true)
+        val nodes = ways(locked)
+
+        assertEquals(listOf(false, false), listOf(less, more).map { nodes.button(it).isEnabled })
+        val why = RuntimeEnvironment.getApplication().getString(R.string.places_locked)
+        assertTrue(nodes.any { it.text == why })
     }
 
     private fun SemanticsNode.texts(): List<String> = listOfNotNull(text) + children.flatMap { it.texts() }

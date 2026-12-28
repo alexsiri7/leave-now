@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * The places that are offered before they are set and cannot be renamed. Their titles are not string resources, because
@@ -51,8 +52,34 @@ interface SavedPlaceDao {
         return isFree
     }
 
+    /** With its time to get out, because Home and Work keep their IDs when they are set again. */
+    @Transaction
+    suspend fun remove(id: String) {
+        deletePlace(id)
+        deleteTimeToGetOut(id)
+    }
+
     @Query("DELETE FROM saved_place WHERE id = :id")
-    suspend fun remove(id: String)
+    suspend fun deletePlace(id: String)
+
+    @Query("DELETE FROM time_to_get_out WHERE placeId = :placeId")
+    suspend fun deleteTimeToGetOut(placeId: String)
+
+    @Query("SELECT * FROM time_to_get_out")
+    fun observeTimesToGetOut(): Flow<List<TimeToGetOut>>
+
+    @Query("SELECT minutes FROM time_to_get_out WHERE placeId = :placeId")
+    suspend fun minutesToGetOut(placeId: String): Int?
+
+    @Upsert
+    suspend fun put(time: TimeToGetOut)
+
+    /** From what is stored, so that no tap of several is lost. */
+    @Transaction
+    suspend fun changeTimeToGetOut(placeId: String, byMinutes: Int) {
+        val minutes = (minutesToGetOut(placeId) ?: defaultMinutesToGetOut(placeId)) + byMinutes
+        put(TimeToGetOut(placeId, minutes.coerceIn(MINUTES_TO_GET_OUT)))
+    }
 }
 
 enum class SaveResult { Saved, NameTaken, NotEncrypted }
@@ -72,4 +99,10 @@ class SavedPlaces(private val dao: SavedPlaceDao, private val isEncrypted: suspe
     }
 
     suspend fun remove(id: String) = dao.remove(id)
+
+    /** In minutes, by the ID of the place or [EVERYWHERE_ELSE]. Only those that the user changed. */
+    val timesToGetOut: Flow<Map<String, Int>>
+        get() = dao.observeTimesToGetOut().map { times -> times.associate { it.placeId to it.minutes } }
+
+    suspend fun changeTimeToGetOut(placeId: String, byMinutes: Int) = dao.changeTimeToGetOut(placeId, byMinutes)
 }

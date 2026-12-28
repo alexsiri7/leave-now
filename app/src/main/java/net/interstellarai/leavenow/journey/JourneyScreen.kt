@@ -28,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -65,6 +67,7 @@ import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.Alarm
 import net.interstellarai.leavenow.alarm.AlarmSession
+import net.interstellarai.leavenow.alarm.alarmAt
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.TRAFALGAR_SQUARE
 import net.interstellarai.leavenow.map.LondonMap
@@ -74,6 +77,7 @@ import net.interstellarai.leavenow.stops.Field
 import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.Freshness
 import net.interstellarai.leavenow.stops.LeaveInButton
+import net.interstellarai.leavenow.stops.MINUTES_TO_GET_OUT
 import net.interstellarai.leavenow.stops.RemoveButton
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SearchField
@@ -565,6 +569,10 @@ private fun Results(
     LaunchedEffect(status) {
         if (status == PlanningStatus.TimeUnreadable || status == PlanningStatus.TimePassed) choosingTime = true
     }
+    val minutesToGetOut = state.minutesToGetOut(screen)
+    fun toFollow(at: Instant) = selected?.toFollow(destination, minutesToGetOut.minutes, screen.plannedFor, at)
+    // Started, because less than the time to get out may be left.
+    val followed = toFollow(now)?.start(now)
     val keyboard = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(-mapBehindPanel)) {
         JourneyMap(screen, selected, destination, viewModel, Modifier.weight(3f))
@@ -589,6 +597,7 @@ private fun Results(
                         TextButton({ choosingTime = !choosingTime }) { Text(plannedFor(screen.plannedFor, now)) }
                         Status(status, onOpenSettings)
                         if (choosingTime) TimeChooser(screen.trip.time, viewModel)
+                        if (state.savedPlacesLocked) Text(stringResource(R.string.places_locked))
                     }
                 }
                 itemsIndexed(options) { index, option ->
@@ -602,18 +611,51 @@ private fun Results(
                         onOpenSettings,
                         onStartAlarm,
                         screen.plannedFor,
-                    )
+                    ) {
+                        if (index == screen.selected && followed != null) {
+                            TimeToGetOut(
+                                minutesToGetOut,
+                                followed.alarmAt,
+                                canChange = state.savedPlaces != null,
+                                viewModel::changeTimeToGetOut,
+                            )
+                        }
+                    }
                 }
             }
-            val timeToGetOut = timeToGetOut(screen.trip.from, state.savedPlaces)
-            fun toFollow(at: Instant) = selected?.toFollow(destination, timeToGetOut, screen.plannedFor, at)
-            if (toFollow(now) != null) {
+            if (followed != null) {
                 Button(
                     { toFollow(Clock.System.now())?.let(onStartAlarm) },
                     Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.journey_tell_me)) }
             }
         }
+    }
+}
+
+/** When the alarm would sound, between the buttons that change it. */
+@Composable
+private fun TimeToGetOut(minutes: Int, alarmAt: Instant, canChange: Boolean, onChange: (byMinutes: Int) -> Unit) = Row(
+    Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    FilledTonalIconButton({ onChange(-1) }, enabled = canChange && minutes > MINUTES_TO_GET_OUT.first) {
+        Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.journey_less_time_to_get_out))
+    }
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            LocalContext.current.alarmAt(alarmAt),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            stringResource(R.string.journey_time_to_get_out, minutes),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    FilledTonalIconButton({ onChange(1) }, enabled = canChange && minutes < MINUTES_TO_GET_OUT.last) {
+        Icon(painterResource(R.drawable.ic_add), stringResource(R.string.journey_more_time_to_get_out))
     }
 }
 
@@ -711,6 +753,7 @@ internal fun OptionCard(
     onOpenSettings: () -> Unit,
     onStartAlarm: (AlarmSession) -> Unit,
     chosen: ChosenTime? = null,
+    timeToGetOut: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     // The phone's own for a journey that leaves now.
@@ -739,6 +782,7 @@ internal fun OptionCard(
                 }
             }
             LegBar(option.walkSeconds.seconds.takeIf { option.walks.isNotEmpty() }, option.legs)
+            timeToGetOut()
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FirstWalk(option)
                 if (isSelected) option.legs.forEach { Leg(it, zone) }

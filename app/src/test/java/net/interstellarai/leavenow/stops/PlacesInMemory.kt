@@ -11,5 +11,12 @@ class PlacesInMemory(vararg places: SavedPlace) : SavedPlaceDao {
     override fun observeAll(): Flow<List<SavedPlace>> = stored.map { it.values.toList() }
     override suspend fun all() = stored.value.values.toList()
     override suspend fun put(place: SavedPlace) = stored.update { it + (place.id to place) }
-    override suspend fun remove(id: String) = stored.update { it - id }
+    override suspend fun deletePlace(id: String) = stored.update { it - id }
+
+    private val times = MutableStateFlow(emptyMap<String, TimeToGetOut>())
+
+    override fun observeTimesToGetOut(): Flow<List<TimeToGetOut>> = times.map { it.values.toList() }
+    override suspend fun minutesToGetOut(placeId: String) = times.value[placeId]?.minutes
+    override suspend fun put(time: TimeToGetOut) = times.update { it + (time.placeId to time) }
+    override suspend fun deleteTimeToGetOut(placeId: String) = times.update { it - placeId }
 }
