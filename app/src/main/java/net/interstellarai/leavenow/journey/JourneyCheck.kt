@@ -79,6 +79,9 @@ private class JourneyCheck(
         val works = option.canLeave(chosen, now) &&
             (chosen?.kind != ChosenTime.Kind.ArriveBy || option.isInTime(chosen))
         val canBeMade = option.canBeMade(chosen, now)
+
+        /** Then it is another departure, that comes in place of the one that dropped. */
+        val isEarlierThanDropped get() = planned.isGhost && option.leaveAt < planned.option.leaveAt
     }
 
     private val planned = answers.journeys.map { judged(it, chosen) } +
@@ -131,13 +134,21 @@ private class JourneyCheck(
     fun decide(): Decision {
         val working = candidates.filter { it.planned.isFollowedWay && it.works }
         // A live departure is worth more than a later one that is only planned.
-        val followedWay = working.find { it.isFollowed } ?: working.best(chosen.takeUnless { leavesBeforeChosen(working) })
+        val followedWay = working.find { it.isFollowed } ?: bestOfFollowedWay(working)
         val best = followedWay ?: candidates.filter { it.canBeMade }.best(chosen)
         return Decision(Found(best?.toWay(), cause(works = followedWay != null), ghosts), missing(best, followedWay))
     }
 
-    /** From a new start the ride that the user chose can leave before the time they chose, which then no longer counts. */
-    private fun leavesBeforeChosen(working: List<Candidate>) = working.any { it.planned.isFollowedRide && !it.canBeMade }
+    /**
+     * The followed ride can have to be left for before the chosen time, as after a longer walk from a new start or when
+     * it runs early. That time then no longer rules out this ride, nor a later one that arrives before it.
+     */
+    private fun bestOfFollowedWay(working: List<Candidate>): Candidate? {
+        val own = working.find { it.planned.isFollowedRide && !it.canBeMade && !it.isEarlierThanDropped }
+            ?: return working.best(chosen)
+        return working.filter { it.canBeMade || it.planned.ride!!.timetabledAt >= own.planned.ride!!.timetabledAt }
+            .best(chosen = null)
+    }
 
     private fun List<Candidate>.best(chosen: ChosenTime?) = minWithOrNull(compareBy(bestFirst(chosen, now)) { it.option })
 
