@@ -467,7 +467,8 @@ class Phone {
      */
     fun scroll(direction: Direction, share: Float = 1f): Boolean {
         val before = nodes().map { it.bounds.top }
-        findAll(By.pkg(APP).scrollable(true)).firstOrNull()?.scroll(direction, share)
+        // Not a row within it, such as the kinds of way.
+        findAll(By.pkg(APP).scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.scroll(direction, share)
         return nodes().map { it.bounds.top } != before
     }
 
