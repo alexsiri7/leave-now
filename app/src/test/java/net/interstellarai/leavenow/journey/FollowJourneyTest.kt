@@ -181,11 +181,13 @@ class FollowJourneyTest {
     }
 
     @Test
-    fun `a time to leave at that has passed is planned again as soon as possible`() {
-        val chosen = ChosenTime(ChosenTime.Kind.LeaveAt, LocalDateTime.parse("2026-12-22T07:21"))
-        val followed = byTrain().followed(chosen = chosen)!!
+    fun `a chosen time that has passed is planned again as soon as possible`() {
+        for (kind in ChosenTime.Kind.entries) {
+            val chosen = ChosenTime(kind, LocalDateTime.parse("2026-12-22T07:21"))
+            val followed = byTrain().followed(chosen = chosen)!!
 
-        assertEquals(chosen, followed.tripAgain(now)!!.time.toChosenTime())
-        assertEquals(TimeForm(), followed.tripAgain(now + 2.minutes)!!.time)
+            assertEquals(chosen, followed.tripAgain(now)!!.time.toChosenTime())
+            assertEquals("$kind", TimeForm(), followed.tripAgain(now + 2.minutes)!!.time)
+        }
     }
 }

@@ -14,7 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -123,7 +123,8 @@ class AlarmService : Service() {
 
     private suspend fun soundWhenTriggered() = alarms.current
         .map { alarm -> alarm?.takeIf { it.isSounding } }
-        .distinctUntilChanged()
+        // Not for each change of a followed journey, which would start the time that it sounds again.
+        .distinctUntilChangedBy { it?.startedAt }
         .collectLatest { sounding ->
             when (sounding) {
                 null -> sound.stop()

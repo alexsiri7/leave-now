@@ -76,6 +76,14 @@ class FollowedJourneyTest {
         assertNull("from an earlier version", started(90.minutes).nextCheckAt(alarmStart))
     }
 
+    @Test
+    fun `it is as old as the live departure when only that is not refreshed`() {
+        val journey = checkedJourney(40.minutes).copy(triedAt = alarmStart, tracked = alarmDueIn(40.minutes))
+        assertNull(journey.staleSince(alarmStart + 2.minutes))
+        assertEquals("no answer", alarmStart, journey.refreshFailed(alarmStart + 1.minutes).staleSince(alarmStart + 1.minutes))
+        assertEquals("a late one", alarmStart, journey.staleSince(alarmStart + 3.minutes))
+    }
+
     private fun FollowedJourney.movedTo(leaveIn: Duration, now: Instant = alarmStart): FollowedJourney {
         val planned = FollowedJourney.Planned(alarmStart, alarmStart + leaveIn + 30.minutes, ride = null)
         val way = Found.Way(rides, walkSeconds, alarmStart + leaveIn, planned, tracked = null)

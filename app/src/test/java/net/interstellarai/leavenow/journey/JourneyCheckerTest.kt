@@ -17,13 +17,17 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.interstellarai.leavenow.alarm.Alarms
+import net.interstellarai.leavenow.alarm.Cause
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.alarmStart
 import net.interstellarai.leavenow.alarm.alarmStore
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
 import net.interstellarai.leavenow.alarm.journeyStore
 import net.interstellarai.leavenow.alarm.withGoal
+import net.interstellarai.leavenow.stops.SavedStop
+import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.TflClient
+import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.respondJson
 import net.interstellarai.leavenow.tfl.toLondonTime
 import org.junit.Assert.assertEquals
@@ -52,7 +56,10 @@ class JourneyCheckerTest {
 
     private val requests = mutableListOf<Pair<Long, Url>>()
     private val asked get() = requests.map { it.second }.filter { "/Journey/" in it.encodedPath }
-    private var suspended = false
+    private var suspended = emptySet<String>()
+    private var savedStops = emptyList<SavedStop>()
+    private var journeysFor: (Url) -> String = { journeys(planned) }
+    private var arrivals = "[]"
     private val planned by lazy { followed.leaveAt + plannedLater }
     private var plannedLater = Duration.ZERO
     private var hold: CompletableDeferred<Unit>? = null
@@ -61,20 +68,25 @@ class JourneyCheckerTest {
     private val followed = journeyLeavingIn(40.minutes).withGoal()
         .run { copy(rides = listOf(rides.single().copy(lineId = "73"))) }
 
-    /** A walk of 4 minutes at the user's pace, and the bus that [followed] is for. */
-    private fun journeys(leaveAt: Instant): String {
+    /** A walk of 4 minutes at the user's pace, unless TfL starts [atStop], and by default the bus that [followed] is for. */
+    private fun journeys(leaveAt: Instant, line: String = "73", mode: String = "bus", atStop: Boolean = false): String {
         val departs = (leaveAt + 5.minutes).toLondonTime()
         val arrives = departs.plusMinutes(25)
         val start = departs.minusMinutes(7)
-        fun point(id: String) = """{"commonName": "$id", "individualStopId": "$id"}"""
-        return """{"journeys": [{"startDateTime": "$start", "arrivalDateTime": "$arrives", "legs": [
-            {"mode": {"id": "walking"}, "instruction": {"summary": "Walk"}, "distance": ${240 * 1.75},
+        fun point(id: String) = """{"commonName": "$id", "naptanId": "$id", "individualStopId": "$id"}"""
+        val walk = """{"mode": {"id": "walking"}, "instruction": {"summary": "Walk"}, "distance": ${240 * 1.75},
              "departureTime": "$start", "arrivalTime": "$departs",
-             "departurePoint": ${point("HERE")}, "arrivalPoint": ${point("STOP")}},
-            {"mode": {"id": "bus"}, "instruction": {"summary": "73"},
-             "routeOptions": [{"lineIdentifier": {"id": "73", "name": "73"}}],
+             "departurePoint": ${point("HERE")}, "arrivalPoint": ${point("STOP")}},""".takeUnless { atStop }.orEmpty()
+        return """{"journeys": [{"startDateTime": "$start", "arrivalDateTime": "$arrives", "legs": [$walk
+            {"mode": {"id": "$mode"}, "instruction": {"summary": "$line"},
+             "routeOptions": [{"lineIdentifier": {"id": "$line", "name": "$line"}}],
              "departureTime": "$departs", "arrivalTime": "$arrives",
              "departurePoint": ${point("STOP")}, "arrivalPoint": ${point("END")}}]}]}"""
+    }
+
+    private fun statuses(lines: List<String>) = lines.joinToString(prefix = "[", postfix = "]") {
+        """{"id": "$it", "lineStatuses": [{"statusSeverity": ${if (it in suspended) 2 else 10},
+            "statusSeverityDescription": "Suspended"}]}"""
     }
 
     private fun TestScope.alarmsWithChecks(): Alarms {
@@ -87,17 +99,18 @@ class JourneyCheckerTest {
                     hold?.await()
                     when {
                         fails(url) -> respondError(HttpStatusCode.ServiceUnavailable)
-                        "/Journey/" in url.encodedPath -> respondJson(journeys(planned))
-                        "/Status" in url.encodedPath -> respondJson(
-                            """[{"id": "73", "lineStatuses": [{"statusSeverity": ${if (suspended) 2 else 10},
-                                "statusSeverityDescription": "Suspended"}]}]""",
+                        "/Journey/" in url.encodedPath -> respondJson(journeysFor(url))
+                        "/Status" in url.encodedPath -> respondJson(statuses(url.segments[1].split(",")))
+                        "/Route/" in url.encodedPath -> respondJson(
+                            """{"stopPointSequences": [],
+                                "orderedLineRoutes": [{"name": "There", "naptanIds": ["STOP", "END"]}]}""",
                         )
-                        else -> respondJson("[]")
+                        else -> respondJson(arrivals)
                     }
                 }
             },
         )
-        val checker = JourneyChecker(TflClient(engine), flowOf(briskSettings), { emptyList() }, { now })
+        val checker = JourneyChecker(TflClient(engine), flowOf(briskSettings), { savedStops }, { now })
         val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }, { now })
         backgroundScope.launch { keepChecking(alarms, checker::check) { now } }
         return alarms
@@ -139,7 +152,7 @@ class JourneyCheckerTest {
         assertEquals(List(3) { listOf("Arriving", "20261222", "0830") }, asked.map { it.time() })
 
         requests.clear()
-        suspended = true
+        suspended = setOf("73")
         wait(5.minutes)
         assertEquals(List(3) { listOf(null, null, null) }, asked.drop(3).map { it.time() })
         assertTrue(alarms.journey.noWay)
@@ -153,16 +166,80 @@ class JourneyCheckerTest {
         val before = alarms.journey
 
         // The others would say that nothing goes there any more.
-        suspended = true
+        suspended = setOf("73")
         fails = { "/Journey/" in it.encodedPath && it.parameters["mode"] == "bus,walking" }
         wait(11.minutes)
-        assertEquals(before.copy(triedAt = alarmStart + 10.minutes, lastCheckFailed = true), alarms.journey)
+        assertEquals(before.copy(triedAt = alarmStart + 10.minutes), alarms.journey)
         assertEquals(12.minutes, now - alarms.journey.staleSince(now)!!)
 
         fails = { false }
-        suspended = false
+        suspended = emptySet()
         wait(4.minutes)
         assertNull(alarms.journey.staleSince(now))
+    }
+
+    @Test
+    fun `a train is followed live, by where the trains of its line call`() = runTest {
+        journeysFor = { journeys(planned, "victoria", "tube") }
+        fun train(vehicle: String, to: String, time: Instant) = """{"lineId": "victoria", "lineName": "Victoria",
+            "naptanId": "STOP", "vehicleId": "$vehicle", "towards": "$to", "destinationNaptanId": "$to",
+            "expectedArrival": "$time"}"""
+        // TfL plans the one 5 minutes after the time to leave.
+        val trains = listOf(train("1", "ELSEWHERE", planned + 5.minutes), train("2", "END", planned + 8.minutes))
+        arrivals = trains.toString()
+        val alarms = alarmsWithChecks()
+        alarms.start(followed.copy(rides = listOf(FollowedJourney.Ride("victoria", TransportMode.TUBE, "victoria"))))
+        wait(1.minutes)
+
+        assertEquals("2", alarms.journey.tracked?.followed?.departure?.vehicleId)
+        // With the walk of 4 minutes, a minute and a half into the station and a minute of buffer.
+        assertEquals(planned + 8.minutes - 390.seconds, alarms.journey.leaveAt)
+    }
+
+    @Test
+    fun `a followed line that is suspended is reported so, also once TfL plans without it`() = runTest {
+        journeysFor = { journeys(planned, "14") }
+        suspended = setOf("73")
+        val alarms = alarmsWithChecks()
+        alarms.start(followed)
+        wait(1.minutes)
+
+        assertEquals(listOf("14"), alarms.journey.takenLines)
+        assertEquals(Cause(Cause.Kind.Stopped, "73", "Suspended"), alarms.journey.change?.cause)
+    }
+
+    @Test
+    fun `a suspended line that TfL plans only for as soon as possible is not taken`() = runTest {
+        journeysFor = { if (it.parameters["timeIs"] == null) journeys(planned, "14") else journeys(planned) }
+        suspended = setOf("73", "14")
+        val alarms = alarmsWithChecks()
+        alarms.start(followed.withGoal(arriveBy = followed.arrivesAt))
+        wait(1.minutes)
+
+        assertTrue(alarms.journey.noWay)
+    }
+
+    @Test
+    fun `with a time to leave at still ahead, the other ways are for that time`() = runTest {
+        journeysFor = { journeys(planned, "14") }
+        val chosen = ChosenTime(ChosenTime.Kind.LeaveAt, (followed.leaveAt - 10.minutes).toLondonTime())
+        val alarms = alarmsWithChecks()
+        alarms.start(followed.copy(goal = followed.goal!!.copy(chosen = chosen)))
+        wait(1.minutes)
+
+        assertEquals(List(3) { listOf("Departing", "20261222", "0750") }, asked.drop(3).map { it.time() })
+    }
+
+    @Test
+    fun `the exact walk to a saved stop counts in a check too`() = runTest {
+        journeysFor = { journeys(planned, atStop = true) }
+        savedStops = listOf(SavedStop("STOP", "Stop", 51.4975, -0.104, TransportMode.BUS, exactWalkSeconds = 600, 0))
+        val alarms = alarmsWithChecks()
+        alarms.start(followed)
+        wait(1.minutes)
+
+        assertEquals(600, alarms.journey.walkSeconds)
+        assertEquals(planned + 5.minutes - 660.seconds, alarms.journey.leaveAt)
     }
 
     @Test

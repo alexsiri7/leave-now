@@ -3,7 +3,6 @@ package net.interstellarai.leavenow.journey
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.stops.EVERYWHERE_ELSE
 import net.interstellarai.leavenow.stops.defaultMinutesToGetOut
-import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -78,8 +77,8 @@ internal val Ride.timetabledAt: Instant get() = scheduledDeparture ?: departsAt
 /** To plan it again, from where the user is now if it started at the current location. Null when that is not known. */
 internal fun FollowedJourney.tripAgain(now: Instant): Trip? {
     val goal = goal ?: return null
-    // A time to leave at that has passed cannot be planned for. One to arrive by is what the user still wants.
-    val chosen = goal.chosen?.takeUnless { it.kind == ChosenTime.Kind.LeaveAt && it.hasPassed(now) }
+    // One that has passed cannot be planned for.
+    val chosen = goal.chosen?.takeUnless { it.hasPassed(now) }
     return Trip(
         from = goal.startName?.let { Place.Named(it, goal.start) } ?: Place.CurrentLocation,
         to = Place.Named(destination, goal.end),

@@ -39,7 +39,6 @@ data class FollowedJourney(
     val checkedAt: Instant? = null,
     /** When the last check began. Null before the first. */
     val triedAt: Instant? = null,
-    val lastCheckFailed: Boolean = false,
     override val tracked: AlarmSession? = null,
     val ghosts: List<Ghost> = emptyList(),
     /** Whether the last check found no way at all. The times are then those of the last way there was. */
@@ -51,7 +50,10 @@ data class FollowedJourney(
 ) : Alarm {
     /** [mode] is null when TfL names no line, and [name] is then its description of the ride. */
     @Serializable
-    data class Ride(val name: String, val mode: TransportMode?, val lineId: String? = null)
+    data class Ride(val name: String, val mode: TransportMode?, val lineId: String? = null) {
+        /** What tells it from a ride of another way. */
+        val taken get() = lineId ?: name
+    }
 
     /** What to ask TfL for. */
     @Serializable
@@ -85,7 +87,7 @@ data class FollowedJourney(
     @Serializable
     data class PlannedRide(val timetabledAt: Instant, val departsAt: Instant)
 
-    /** A departure that TfL plans with, although it dropped from the live ones. */
+    /** A departure that dropped from the live ones, by its live time or as TfL still plans with it. */
     @Serializable
     data class Ghost(val line: String, val timetabledAt: Instant)
 
@@ -101,8 +103,10 @@ data class FollowedJourney(
 
     override val isSounding get() = sound == Sound.Sounding
 
-    /** As the journey planner's options tell one way from another. */
-    val takenLines: List<String> get() = rides.map { it.lineId ?: it.name }
+    /** What makes two journeys the same way. */
+    val takenLines: List<String> get() = rides.map { it.taken }
+
+    val lastCheckFailed get() = triedAt != null && triedAt != checkedAt
 
     /** Null when the user chose no time to arrive by. */
     val arriveBy: Instant? get() = goal?.chosen?.takeIf { it.kind == ChosenTime.Kind.ArriveBy }?.instant
@@ -166,11 +170,14 @@ data class FollowedJourney(
         nextCheckAt(now)?.takeIf { it > now && it < leaveAt && tracked?.isActive != true }
 
     /** Whether live departures show what the last check did not know: the departure dropped, or makes the user late. */
-    private val needsOtherWay get() = droppedRide?.let { it !in ghosts } == true || isLate && told?.isLate == false
+    private val needsOtherWay get() = dropped?.let { it !in ghosts } == true || isLate && told?.isLate == false
 
-    /** The planned first ride, once the live departure for it has dropped. */
-    val droppedRide: Ghost?
-        get() = planned?.ride?.takeIf { tracked?.drop != null }?.let { Ghost(takenLines.first(), it.timetabledAt) }
+    /** The live departure followed until now, once it has dropped. */
+    val dropped: Ghost?
+        get() = tracked?.takeIf { it.drop != null }?.asGhost()
+
+    private fun AlarmSession.asGhost() =
+        followed.departure.let { Ghost(takenLines.first(), it.scheduledTime ?: it.time) }
 
     /** Since when TfL has said nothing newer about the way or its departure. Null while the last answers came. */
     fun staleSince(now: Instant): Instant? = listOfNotNull(
@@ -186,18 +193,20 @@ data class FollowedJourney(
     /** The next check, not this, tells of a drop or of being late, because it finds what to take instead. */
     private fun withLive(session: AlarmSession, now: Instant): FollowedJourney {
         val arrival = planned?.arrivesWithRide(session.followed.departure.time) ?: arrivesAt
-        val moved = copy(tracked = session).leavingAt(session.leaveAt, arrival, now)
+        // One that comes back can drop again.
+        val left = if (session.drop == null) ghosts - session.asGhost() else ghosts
+        val moved = copy(tracked = session, ghosts = left).leavingAt(session.leaveAt, arrival, now)
         val kind = Change.Kind.LeaveEarlier.takeIf { !noWay && moved.leavesMuchEarlier }
-        return moved.telling(kind, Cause(Cause.Kind.Moved, wayNames), now)
+        return moved.telling(kind, Cause(Cause.Kind.Moved, wayNames))
     }
 
-    fun checkFailed(began: Instant): FollowedJourney = copy(triedAt = began, lastCheckFailed = true)
+    fun checkFailed(began: Instant): FollowedJourney = copy(triedAt = began)
 
     /** As the check that [began] then [found] it. */
     fun checked(found: Found, began: Instant, now: Instant): FollowedJourney {
-        val checked = copy(checkedAt = began, triedAt = began, lastCheckFailed = false, ghosts = found.ghosts)
+        val checked = copy(checkedAt = began, triedAt = began, ghosts = found.ghosts)
         val way = found.way
-            ?: return checked.copy(noWay = true).telling(Change.Kind.NoWay.takeIf { !noWay }, found.cause, now)
+            ?: return checked.copy(noWay = true).telling(Change.Kind.NoWay.takeIf { !noWay }, found.cause)
         // It may have been refreshed during the check.
         val session = way.tracked?.let { new ->
             tracked?.takeIf { it.startedAt == new.startedAt }
@@ -220,7 +229,7 @@ data class FollowedJourney(
             moved.leavesMuchEarlier -> Change.Kind.LeaveEarlier
             else -> null
         }
-        return moved.telling(kind, found.cause, now)
+        return moved.telling(kind, found.cause)
     }
 
     val wayNames: String get() = rides.joinToString { it.name }
@@ -240,21 +249,21 @@ data class FollowedJourney(
     }
 
     /** With an alert of this [kind], or none for null. Then the user knows of no time that is earlier than before. */
-    private fun telling(kind: Change.Kind?, cause: Cause, now: Instant): FollowedJourney {
+    private fun telling(kind: Change.Kind?, cause: Cause): FollowedJourney {
         val before = told ?: Told(leaveAt, isLate)
         return when (kind) {
             null -> copy(
                 told = Told(maxOf(before.leaveAt, leaveAt), before.isLate && isLate),
                 change = change?.takeIf { it.holdsFor(this) },
             )
-            Change.Kind.NoWay -> copy(change = Change(now, kind, cause, before.leaveAt))
+            Change.Kind.NoWay -> copy(change = Change(kind, cause, before.leaveAt))
             Change.Kind.LeaveEarlier -> copy(
                 told = Told(leaveAt, before.isLate && isLate),
-                change = Change(now, kind, cause, before.leaveAt),
+                change = Change(kind, cause, before.leaveAt),
             )
             Change.Kind.TakeOther, Change.Kind.ArriveLate -> copy(
                 told = Told(leaveAt, isLate),
-                change = Change(now, kind, cause, before.leaveAt),
+                change = Change(kind, cause, before.leaveAt),
             )
         }
     }

@@ -6,7 +6,6 @@ import kotlin.time.Instant
 /** What the user has to be alerted to. What to do now is what the journey itself says. */
 @Serializable
 data class Change(
-    val at: Instant,
     val kind: Kind,
     val cause: Cause,
     /** The time to leave that the user knew. */

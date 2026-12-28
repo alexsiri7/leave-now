@@ -72,7 +72,7 @@ class StoredAlarmTest {
     @Test
     fun `where a followed journey starts and ends is read back, and is not in plain text`() = runTest {
         val journey = journeyLeavingIn(40.minutes).withGoal(arriveBy = alarmStart + 80.minutes).start(alarmStart)!!
-            .copy(tracked = session, change = Change(alarmStart, Change.Kind.NoWay, Cause(Cause.Kind.Late, "73"), alarmStart))
+            .copy(tracked = session, change = Change(Change.Kind.NoWay, Cause(Cause.Kind.Late, "73"), alarmStart))
         journeyStore(folder.root, cipher).write(journey)
 
         assertEquals(journey, journeyStore(folder.root, cipher).read())

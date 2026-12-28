@@ -356,6 +356,23 @@ class AlarmServiceTest {
 
     @Test
     @Config(application = ReadableAlarmApplication::class)
+    fun `new times for a journey do not make its alarm sound for longer`() {
+        store(dueJourney())
+        val service = service(Intent())
+        waitUntil { vibrates }
+        repeat(7) {
+            val startedAt = journey!!.startedAt
+            change { changeJourney(startedAt) { it.copy(arrivesAt = it.arrivesAt + 1.minutes) } }
+            passes(seconds = 60)
+        }
+
+        assertFalse(vibrates)
+        assertEquals(FollowedJourney.Sound.Unanswered, journey?.sound)
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
     fun `a followed journey lets the phone sleep, and its notification says all there is to know and cancels it`() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         val followed = journeyLeavingIn(50.minutes, startedAt = Clock.System.now())
@@ -440,8 +457,9 @@ class AlarmServiceTest {
         val before = chosen.start(start)!!
         return before.copy(
             leaveAt = before.leaveAt - 20.minutes,
+            checkedAt = Clock.System.now(),
             triedAt = Clock.System.now(),
-            change = Change(Clock.System.now(), kind, Cause(Cause.Kind.Stopped, "Victoria", "Suspended"), before.leaveAt),
+            change = Change(kind, Cause(Cause.Kind.Stopped, "Victoria", "Suspended"), before.leaveAt),
         ).change()
     }
 
@@ -515,7 +533,7 @@ class AlarmServiceTest {
         passes(seconds = 3)
         assertNull(changeAlert)
 
-        val later = Change(Clock.System.now(), Change.Kind.ArriveLate, Cause(Cause.Kind.Late, "73"), journey!!.leaveAt)
+        val later = Change(Change.Kind.ArriveLate, Cause(Cause.Kind.Late, "73"), journey!!.leaveAt)
         change { changeJourney(startedAt) { it.copy(change = later) } }
         waitUntil { changeAlert?.title == "You will arrive late" && journey?.change?.isTold == true }
         service.destroy()
@@ -527,6 +545,21 @@ class AlarmServiceTest {
         passes(seconds = 3)
         assertNull(changeAlert)
         next.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `the alert that still shows takes new times, without alerting again`() {
+        store(changed(Change.Kind.TakeOther))
+        val service = service(Intent())
+        waitUntil { journey?.change?.isTold == true && changeAlert != null }
+        val leaveAt = journey!!.leaveAt + 5.minutes
+        val startedAt = journey!!.startedAt
+        change { changeJourney(startedAt) { it.copy(leaveAt = leaveAt) } }
+
+        waitUntil { clock(leaveAt) in changeAlert!!.text }
+        assertTrue(changeAlert!!.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        service.destroy()
     }
 
     @Test

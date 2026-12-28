@@ -133,7 +133,7 @@ class JourneyCheckTest {
         assertEquals(at("18:01"), followed.alarmAt)
         assertFalse(followed.isLate)
         val cause = Cause(Cause.Kind.Stopped, "Victoria", "Suspended")
-        assertEquals(Change(at("17:32"), Change.Kind.TakeOther, cause, leaveAtBefore = at("18:24")), followed.change)
+        assertEquals(Change(Change.Kind.TakeOther, cause, leaveAtBefore = at("18:24")), followed.change)
     }
 
     @Test
@@ -254,6 +254,54 @@ class JourneyCheckTest {
 
         assertEquals(at("18:00"), moved.checked("17:59", Tfl(earlier, bus)).leaveAt)
         assertEquals("it is back", at("18:10"), moved.checked("17:59", Tfl(bus, live = listOf(live("73", "18:17")))).leaveAt)
+    }
+
+    /** The bus at 18:32, that came in place of the one that dropped, is gone too, after a check at 17:59. */
+    private fun droppedTwice(tfl: Tfl): FollowedJourney {
+        val next = live("73", "18:32", "B")
+        val moved = dropped(others = arrayOf(next)).checked("17:59", Tfl(*tfl.ways, live = listOf(next)))
+        assertEquals(next, moved.tracked?.followed?.departure)
+        return moved.refreshed(emptyList(), at("18:01")).refreshed(emptyList(), at("18:03"))
+    }
+
+    @Test
+    fun `when the next bus drops too, that is checked at once, and it is not taken again either`() {
+        val second = way("73", "18:24", "19:04", timetabled = "18:30")
+        for (tfl in listOf(Tfl(bus), Tfl(bus, second), Tfl(second, bus))) {
+            val dropped = droppedTwice(tfl)
+            assertTrue("checked at once", dropped.nextCheckAt(at("18:03"))!! <= at("18:03"))
+
+            val checked = dropped.checked("18:03", tfl)
+            assertTrue(checked.noWay)
+            assertEquals(Cause.Kind.Dropped, checked.change?.cause?.kind)
+            assertEquals("once", at("18:08"), checked.nextCheckAt(at("18:03")))
+
+            val third = live("73", "18:47", "C")
+            assertEquals(at("18:40"), checked.checked("18:08", Tfl(*tfl.ways, live = listOf(third))).leaveAt)
+        }
+        assertTrue("planned only since", droppedTwice(Tfl(bus)).checked("18:03", Tfl(bus, second)).noWay)
+    }
+
+    @Test
+    fun `a train that comes back and drops again is checked at once again`() {
+        val train = way("mildmay", "18:10", "18:50", timetabled = "18:17")
+        val listed = live("mildmay", "18:17", scheduled = "18:17")
+        val followed = follow(train, "17:50").checked("17:55", Tfl(train, live = listOf(listed)))
+        fun FollowedJourney.dropped(at: String) = refreshed(emptyList(), at(at)).refreshed(emptyList(), at(at))
+
+        val checked = followed.dropped("17:59").checked("17:59", Tfl(train))
+        assertEquals("answered", at("18:04"), checked.nextCheckAt(at("17:59")))
+        val again = checked.refreshed(listOf(listed), at("18:00")).dropped("18:02")
+        assertTrue(again.nextCheckAt(at("18:02"))!! <= at("18:02"))
+    }
+
+    @Test
+    fun `leaving later without an alert, then earlier, is measured from the later time`() {
+        val later = follow(way("73", "18:24", "18:50"), "17:32").checked("17:40", Tfl(way("73", "18:28", "18:54")))
+        assertSilent(later)
+
+        val earlier = later.checked("17:45", Tfl(way("73", "18:25", "18:51")))
+        assertEquals(Change.Kind.LeaveEarlier to at("18:28"), earlier.change?.run { kind to leaveAtBefore })
     }
 
     @Test

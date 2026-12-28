@@ -128,7 +128,7 @@ class FollowedJourneyScreenTest {
     @Test
     fun `it says how late the journey arrives, and how long ago it was checked when that fails`() {
         val journey = journeyLeavingIn(40.minutes, now).let { it.withGoal(arriveBy = it.arrivesAt - 8.minutes) }
-            .copy(checkedAt = now - 12.minutes - 5.seconds, lastCheckFailed = true)
+            .copy(checkedAt = now - 12.minutes - 5.seconds, triedAt = now)
         val late = "Planned arrival ${app.clockTime(journey.arrivesAt, london)}, 8 min late"
 
         assertShows(texts(journey), late, "Last checked 12 min ago")

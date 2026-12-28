@@ -58,14 +58,14 @@ private class JourneyCheck(
 ) {
     private val chosen = followed.goal?.chosen
     private val stopped = answers.disruptions.filterValues { all -> all.any { it.stopsLine } }
-    private val ghosts = (followed.ghosts + listOfNotNull(followed.droppedRide)).distinct()
 
     private inner class Planned(val option: JourneyOption) {
         val ride = (option as? JourneyOption.Transit)?.ride
         val stop = ride?.boardingStop
         val isFollowedWay = option.takenLines == followed.takenLines
         val runs = option.takenLines.none { it in stopped }
-        val isGhost = ride != null && Ghost(option.takenLines.first(), ride.timetabledAt) in ghosts
+        val asGhost = ride?.let { Ghost(option.takenLines.first(), it.timetabledAt) }
+        val isGhost get() = asGhost in ghosts
     }
 
     /** [option] has the times of [live], if there is one. */
@@ -81,6 +81,20 @@ private class JourneyCheck(
     private val planned = answers.journeys.map { judged(it, chosen) } +
         // A walk is then not timed back from a chosen arrival.
         (answers.soonest.orEmpty() - answers.journeys.toSet()).map { judged(it, chosen = null) }
+
+    private val ghosts = (followed.ghosts + newGhosts()).distinct()
+
+    /** The departure that dropped since the last check, and the ride that TfL plans for it. */
+    private fun newGhosts(): List<Ghost> {
+        val dropped = followed.dropped?.takeIf { it !in followed.ghosts } ?: return emptyList()
+        val departure = followed.tracked!!.followed.departure
+        val followedRide = followed.planned?.ride?.let { Ghost(dropped.line, it.timetabledAt) }
+            // Then the departure came in its place, and TfL may plan another ride for it.
+            ?.takeIf { it !in followed.ghosts }
+        val ride = followedRide ?: planned.filter { it.isFollowedWay && it.ride?.fits(departure) == true }
+            .minByOrNull { (it.ride!!.departsAt - departure.time).absoluteValue }?.asGhost
+        return listOfNotNull(dropped, ride)
+    }
 
     private fun judged(journey: Journey, chosen: ChosenTime?): Planned {
         val option = journey.judgedWith(answers.settings, answers.savedStops, live = null, chosen)
@@ -130,7 +144,7 @@ private class JourneyCheck(
                 val status = stopped.getValue(halted.lineId!!).first { it.stopsLine }.status
                 return Cause(Cause.Kind.Stopped, halted.name, status)
             }
-            followed.droppedRide != null -> Cause.Kind.Dropped
+            followed.dropped != null -> Cause.Kind.Dropped
             works -> Cause.Kind.Moved
             planned.none { it.isFollowedWay } -> Cause.Kind.NotPlanned
             // TfL has cancelled it.
@@ -166,15 +180,20 @@ private class JourneyCheck(
         }
     }
 
+    private fun Ride.fits(departure: Departure) =
+        if (departure.scheduledTime != null) departure.scheduledTime == timetabledAt else isCloseTo(departure)
+
+    private fun Ride.isCloseTo(departure: Departure) =
+        departure.time in departsAt - FITS_EARLY_BY..departsAt + FITS_LATE_BY
+
     /** Of those that no timetable tells apart. In place of a [Planned.isGhost], the next one however late it is. */
     private fun closest(planned: Planned, ride: Ride, served: List<Departure>): Departure? {
         val buffer = answers.settings.bufferSeconds
         val near = served.filter { it.status == Departure.Status.Expected }
             .filter { isCatchable(it.time - now, planned.option.walkSeconds, buffer) }
-            .filter { it.time >= ride.departsAt - FITS_EARLY_BY }
-        if (planned.isGhost) return near.minByOrNull { it.time }
+        if (planned.isGhost) return near.filter { it.time >= ride.departsAt - FITS_EARLY_BY }.minByOrNull { it.time }
         return near.filter { it.scheduledTime == null || ride.scheduledDeparture == null }
-            .filter { it.time <= ride.departsAt + FITS_LATE_BY }
+            .filter { ride.isCloseTo(it) }
             .minByOrNull { (it.time - ride.departsAt).absoluteValue }
     }
 
