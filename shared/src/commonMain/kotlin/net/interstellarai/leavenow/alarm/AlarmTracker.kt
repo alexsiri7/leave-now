@@ -24,18 +24,26 @@ suspend fun track(
     .distinctUntilChanged()
     .collectLatest { startedAt ->
         while (startedAt != null) {
-            val session = alarms.current.value?.tracked ?: break
-            val askedByTfl = try {
-                alarms.refreshed(startedAt, loadDepartures(session.naptanId, session.mode))
-                Duration.ZERO
-            } catch (e: TflException) {
-                alarms.refreshFailed(startedAt)
-                (e.failure as? TflFailure.RateLimited)?.retryAfterSeconds?.seconds ?: Duration.ZERO
-            } catch (_: IOException) { // The settings, which hold the TfL key, could not be read.
-                alarms.refreshFailed(startedAt)
-                Duration.ZERO
-            }
+            val askedByTfl = refresh(alarms, loadDepartures) ?: break
             val interval = alarms.current.value?.tracked?.refreshInterval(now()) ?: break
             delay(maxOf(interval, askedByTfl))
         }
     }
+
+/** Asks about the followed departure once. Returns how long TfL asks to wait, or null when none is followed. */
+suspend fun refresh(
+    alarms: Alarms,
+    loadDepartures: suspend (naptanId: String, mode: TransportMode) -> List<Departure>,
+): Duration? {
+    val session = alarms.current.value?.tracked?.takeIf { it.isActive } ?: return null
+    return try {
+        alarms.refreshed(session.startedAt, loadDepartures(session.naptanId, session.mode))
+        Duration.ZERO
+    } catch (e: TflException) {
+        alarms.refreshFailed(session.startedAt)
+        (e.failure as? TflFailure.RateLimited)?.retryAfterSeconds?.seconds ?: Duration.ZERO
+    } catch (_: IOException) { // The settings, which hold the TfL key, could not be read.
+        alarms.refreshFailed(session.startedAt)
+        Duration.ZERO
+    }
+}

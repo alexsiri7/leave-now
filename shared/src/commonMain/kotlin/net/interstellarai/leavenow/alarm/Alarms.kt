@@ -21,12 +21,15 @@ import kotlin.time.Instant
  * tracking and the phone's alarm only [tick] it, so whichever comes first triggers it and the other changes nothing.
  */
 class Alarms(
-    /** Only what an earlier version of the app stored. Nothing is written to it. */
-    private val sessions: StoredValue<AlarmSession>,
+    /** Only what an earlier version of the app stored, if any did. Nothing is written to it. */
+    private val sessions: StoredValue<AlarmSession>?,
     private val journeys: StoredValue<FollowedJourney>,
     private val trips: StoredValue<ActiveTrip>,
-    /** Replaces the time of the alarm that the phone itself keeps; null for none. Returns false if the phone refuses. */
-    private val setSystemAlarm: suspend (Instant?) -> Boolean,
+    /**
+     * Has the phone itself keep an alarm for [Alarm.soundsAt] in place of any other, or none for null. Returns false if
+     * the phone refuses.
+     */
+    private val setSystemAlarm: suspend (Alarm?) -> Boolean,
     private val now: () -> Instant = Clock.System::now,
     /** Replaces the time at which the phone wakes the app to check a followed journey; null for none. */
     private val setCheckAlarm: (Instant?) -> Unit = {},
@@ -46,10 +49,10 @@ class Alarms(
     /** Whether there is an alarm, including one that [restore] has not read yet. */
     val isSet: StateFlow<Boolean> = mutableIsSet.asStateFlow()
 
-    val isStored: Boolean get() = sessions.exists() || journeys.exists() || trips.exists()
+    val isStored: Boolean get() = sessions?.exists() == true || journeys.exists() || trips.exists()
 
     /** Whether the alarm is for a followed journey, including one that [restore] has not read yet. */
-    val followsJourney: Boolean get() = journeys.exists() || sessions.exists()
+    val followsJourney: Boolean get() = journeys.exists() || sessions?.exists() == true
 
     /** Whether it is a trip, including one that [restore] has not read yet. */
     val followsTrip: Boolean get() = trips.exists()
@@ -63,7 +66,7 @@ class Alarms(
     suspend fun restore(): Alarm? = changing {
         if (restored) return@changing null
         // More than one is there if the process died while one replaced the other.
-        val stored = listOfNotNull(sessions.read()?.toJourney(), journeys.read(), trips.read()).maxByOrNull { it.startedAt }
+        val stored = listOfNotNull(sessions?.read()?.toJourney(), journeys.read(), trips.read()).maxByOrNull { it.startedAt }
         restored = true
         when {
             stored == null -> null
@@ -171,7 +174,7 @@ class Alarms(
     }
 
     private suspend fun clear() {
-        sessions.delete()
+        sessions?.delete()
         journeys.delete()
         trips.delete()
         publish(null)
@@ -181,12 +184,12 @@ class Alarms(
     private suspend fun store(alarm: Alarm) = when (alarm) {
         is FollowedJourney -> {
             journeys.write(alarm)
-            sessions.delete()
+            sessions?.delete()
             trips.delete()
         }
         is ActiveTrip -> {
             trips.write(alarm)
-            sessions.delete()
+            sessions?.delete()
             journeys.delete()
         }
     }
@@ -201,7 +204,7 @@ class Alarms(
     }
 
     private suspend fun publish(alarm: Alarm?) {
-        mutableMayBeLate.value = !setSystemAlarm(alarm?.soundsAt)
+        mutableMayBeLate.value = !setSystemAlarm(alarm)
         setCheckAlarm((alarm as? FollowedJourney)?.wakesToCheckAt(now()))
         mutableCurrent.value = alarm
         mutableIsSet.value = alarm != null

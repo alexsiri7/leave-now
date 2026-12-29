@@ -59,7 +59,7 @@ open class LeaveNowApplication : Application() {
             EncryptedFile("alarm", AlarmSession.serializer(), directory, cipher),
             EncryptedFile("followed_journey", FollowedJourney.serializer(), directory, cipher),
             EncryptedFile("trip", ActiveTrip.serializer(), directory, cipher),
-            SystemAlarm(this)::set,
+            { SystemAlarm(this).set(it?.soundsAt) },
             setCheckAlarm = SystemAlarm(this)::setCheck,
         )
     }

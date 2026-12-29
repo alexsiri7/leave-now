@@ -14,7 +14,6 @@ import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.alarm.AlarmViewModel.Active
 import net.interstellarai.leavenow.alarm.AlarmViewModel.Problem
 import net.interstellarai.leavenow.alarm_needs_exact_alarms
-import net.interstellarai.leavenow.alarm_needs_notifications
 import net.interstellarai.leavenow.alarm_not_set
 import net.interstellarai.leavenow.alarm_not_stored
 import net.interstellarai.leavenow.alarm_replace
@@ -24,7 +23,6 @@ import net.interstellarai.leavenow.alarm_replaces_trip
 import net.interstellarai.leavenow.alarm_time_to_leave_passed
 import net.interstellarai.leavenow.cancel
 import net.interstellarai.leavenow.close
-import net.interstellarai.leavenow.trip_needs_notifications
 import net.interstellarai.leavenow.trip_not_started
 import net.interstellarai.leavenow.trip_not_stored
 import org.jetbrains.compose.resources.StringResource
@@ -84,7 +82,7 @@ private fun NotAllowed(isTrip: Boolean, missing: Set<AlarmPermission>, onDismiss
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (AlarmPermission.Notifications in missing) {
-                    Text(stringResource(if (isTrip) Res.string.trip_needs_notifications else Res.string.alarm_needs_notifications))
+                    Text(stringResource(if (isTrip) tripNeedsNotifications else alarmNeedsNotifications))
                 }
                 if (AlarmPermission.ExactAlarms in missing) Text(stringResource(Res.string.alarm_needs_exact_alarms))
             }

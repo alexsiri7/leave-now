@@ -44,9 +44,11 @@ class ProtectedFile(private val name: String) : SmallFile {
         return directory.URLByAppendingPathComponent(name) ?: throw StorageException(Exception("No place for $name"))
     }
 
+    override fun exists() = files.fileExistsAtPath(location().path.orEmpty())
+
     override fun read(): String? {
+        if (!exists()) return null
         val location = location()
-        if (!files.fileExistsAtPath(location.path.orEmpty())) return null
         val data = orStorageException { error -> NSData.dataWithContentsOfURL(location, 0u, error) }
         return NSString.create(data, NSUTF8StringEncoding)?.toString()
             ?: throw StorageException(Exception("$name is no text"))
@@ -58,6 +60,10 @@ class ProtectedFile(private val name: String) : SmallFile {
             ?: throw StorageException(Exception("$name cannot be written as text"))
         val options = NSDataWritingAtomic or NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication
         orStorageException { error -> data.writeToURL(location, options, error).takeIf { it } }
+    }
+
+    override fun delete() {
+        if (exists()) orStorageException { error -> files.removeItemAtURL(location(), error).takeIf { it } }
     }
 
     /** [ask] returns null when it fails. */
