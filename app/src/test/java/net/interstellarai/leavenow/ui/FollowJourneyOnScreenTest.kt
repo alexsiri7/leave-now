@@ -15,6 +15,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.toJavaLocalDateTime
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.ActiveTrip
 import net.interstellarai.leavenow.alarm.AlarmViewModel
@@ -272,7 +273,7 @@ class FollowJourneyOnScreenTest {
         )
 
         val nodes = ways(state)
-        assertEquals(chosen.at.format(DateTimeFormatter.ofPattern("h:mm")), nodes.alarmAt())
+        assertEquals(chosen.at.toJavaLocalDateTime().format(DateTimeFormatter.ofPattern("h:mm")), nodes.alarmAt())
         assertTrue(nodes.any { it.text == atLeaving })
     }
 
