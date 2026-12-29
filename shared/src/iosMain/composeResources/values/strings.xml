@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Those that only the iPhone app says. -->
+<resources>
+    <string name="location_open_iphone_settings">Open iPhone settings</string>
+    <string name="not_on_iphone_yet">The iPhone app cannot follow a journey or set an alarm yet.</string>
+</resources>

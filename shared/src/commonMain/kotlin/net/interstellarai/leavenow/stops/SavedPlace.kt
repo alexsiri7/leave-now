@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
 
 /**
  * The places that are offered before they are set and cannot be renamed. Their titles are not string resources, because
@@ -20,6 +21,7 @@ enum class FixedPlace(val id: String, val title: String) {
 
 /** An address under the user's name for it. Do not log it: it shows where the user is and lives. */
 @Entity(tableName = "saved_place")
+@Serializable
 data class SavedPlace(
     /** That of a [FixedPlace], or a random one. */
     @PrimaryKey val id: String,

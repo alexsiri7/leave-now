@@ -1,7 +1,5 @@
 package net.interstellarai.leavenow.settings
 
-import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,14 +24,37 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.Res
+import net.interstellarai.leavenow.back
+import net.interstellarai.leavenow.buffer_error
+import net.interstellarai.leavenow.buffer_explanation
+import net.interstellarai.leavenow.buffer_label
+import net.interstellarai.leavenow.buffer_title
+import net.interstellarai.leavenow.key_explanation
+import net.interstellarai.leavenow.key_label
+import net.interstellarai.leavenow.key_not_stored
+import net.interstellarai.leavenow.key_title
 import net.interstellarai.leavenow.location.AllowLocation
 import net.interstellarai.leavenow.location.preciseLocationAllowed
+import net.interstellarai.leavenow.location_allowed
+import net.interstellarai.leavenow.location_missing
+import net.interstellarai.leavenow.location_title
+import net.interstellarai.leavenow.pace_brisk
+import net.interstellarai.leavenow.pace_leisurely
+import net.interstellarai.leavenow.pace_normal
+import net.interstellarai.leavenow.pace_title
+import net.interstellarai.leavenow.save
+import net.interstellarai.leavenow.settings_refused
+import net.interstellarai.leavenow.settings_title
+import net.interstellarai.leavenow.speed_error
+import net.interstellarai.leavenow.speed_label
+import net.interstellarai.leavenow.ui.BackHandler
 import net.interstellarai.leavenow.ui.written
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SettingsScreen(form: SettingsForm, viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
@@ -42,8 +63,8 @@ fun SettingsScreen(form: SettingsForm, viewModel: SettingsViewModel, modifier: M
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         Arrangement.spacedBy(12.dp),
     ) {
-        TextButton(viewModel::back) { Text(stringResource(R.string.back)) }
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
+        TextButton(viewModel::back) { Text(stringResource(Res.string.back)) }
+        Text(stringResource(Res.string.settings_title), style = MaterialTheme.typography.headlineSmall)
         Paces(form, viewModel)
         Buffer(form, viewModel)
         Key(viewModel.key, form.keyNotStored)
@@ -54,7 +75,7 @@ fun SettingsScreen(form: SettingsForm, viewModel: SettingsViewModel, modifier: M
 
 @Composable
 private fun Paces(form: SettingsForm, viewModel: SettingsViewModel) {
-    SectionTitle(R.string.pace_title)
+    SectionTitle(Res.string.pace_title)
     Column(Modifier.selectableGroup(), Arrangement.spacedBy(4.dp)) {
         PaceProfile.entries.forEach { profile ->
             val name = stringResource(profile.label)
@@ -73,9 +94,9 @@ private fun Paces(form: SettingsForm, viewModel: SettingsViewModel) {
             NumberField(
                 value = form.metresPerSecond.getValue(profile),
                 onValueChange = { viewModel.changeSpeed(profile, it) },
-                label = stringResource(R.string.speed_label, name),
+                label = stringResource(Res.string.speed_label, name),
                 error = stringResource(
-                    R.string.speed_error,
+                    Res.string.speed_error,
                     written(ACCEPTED_METRES_PER_SECOND.start),
                     written(ACCEPTED_METRES_PER_SECOND.endInclusive),
                 ).takeIf { form.showErrors && !form.speedIsValid(profile) },
@@ -86,24 +107,24 @@ private fun Paces(form: SettingsForm, viewModel: SettingsViewModel) {
 }
 
 private val PaceProfile.label
-    @StringRes get() = when (this) {
-        PaceProfile.Normal -> R.string.pace_normal
-        PaceProfile.Brisk -> R.string.pace_brisk
-        PaceProfile.Leisurely -> R.string.pace_leisurely
+    get() = when (this) {
+        PaceProfile.Normal -> Res.string.pace_normal
+        PaceProfile.Brisk -> Res.string.pace_brisk
+        PaceProfile.Leisurely -> Res.string.pace_leisurely
     }
 
 @Composable
 private fun Buffer(form: SettingsForm, viewModel: SettingsViewModel) {
-    SectionTitle(R.string.buffer_title)
-    Text(stringResource(R.string.buffer_explanation))
+    SectionTitle(Res.string.buffer_title)
+    Text(stringResource(Res.string.buffer_explanation))
     NumberField(
         value = form.bufferSeconds,
         onValueChange = viewModel::changeBuffer,
-        label = stringResource(R.string.buffer_label),
+        label = stringResource(Res.string.buffer_label),
         error = stringResource(
-            R.string.buffer_error,
-            ACCEPTED_BUFFER_SECONDS.first,
-            ACCEPTED_BUFFER_SECONDS.last,
+            Res.string.buffer_error,
+            written(ACCEPTED_BUFFER_SECONDS.first),
+            written(ACCEPTED_BUFFER_SECONDS.last),
         ).takeIf { form.showErrors && !form.bufferIsValid },
         keyboardType = KeyboardType.Number,
     )
@@ -111,13 +132,13 @@ private fun Buffer(form: SettingsForm, viewModel: SettingsViewModel) {
 
 @Composable
 private fun Key(state: TextFieldState, notStored: Boolean) {
-    SectionTitle(R.string.key_title)
-    Text(stringResource(R.string.key_explanation))
+    SectionTitle(Res.string.key_title)
+    Text(stringResource(Res.string.key_explanation))
     OutlinedSecureTextField(
         state = state,
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.key_label)) },
-        supportingText = if (notStored) { { Text(stringResource(R.string.key_not_stored)) } } else null,
+        label = { Text(stringResource(Res.string.key_label)) },
+        supportingText = if (notStored) { { Text(stringResource(Res.string.key_not_stored)) } } else null,
         isError = notStored,
         // The default shows each character briefly as it is typed.
         textObfuscationMode = TextObfuscationMode.Hidden,
@@ -128,24 +149,24 @@ private fun Key(state: TextFieldState, notStored: Boolean) {
 @Composable
 private fun Save(refused: Boolean, onSave: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(onSave) { Text(stringResource(R.string.save)) }
-        if (refused) Text(stringResource(R.string.settings_refused), color = MaterialTheme.colorScheme.error)
+        Button(onSave) { Text(stringResource(Res.string.save)) }
+        if (refused) Text(stringResource(Res.string.settings_refused), color = MaterialTheme.colorScheme.error)
     }
 }
 
 @Composable
 private fun LocationAccess() {
-    SectionTitle(R.string.location_title)
+    SectionTitle(Res.string.location_title)
     if (preciseLocationAllowed()) {
-        Text(stringResource(R.string.location_allowed))
+        Text(stringResource(Res.string.location_allowed))
     } else {
-        Text(stringResource(R.string.location_missing))
+        Text(stringResource(Res.string.location_missing))
         AllowLocation()
     }
 }
 
 @Composable
-private fun SectionTitle(@StringRes text: Int) =
+private fun SectionTitle(text: StringResource) =
     Text(stringResource(text), style = MaterialTheme.typography.titleMedium)
 
 @Composable

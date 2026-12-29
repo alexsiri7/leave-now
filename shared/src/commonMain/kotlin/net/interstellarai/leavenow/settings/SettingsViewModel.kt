@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.storage.StorageCipherException
 
-class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
+class SettingsViewModel(private val store: SettingsStorage) : ViewModel() {
     private val mutableForm = MutableStateFlow<SettingsForm?>(null)
 
     /** Null while settings are closed. */

@@ -11,9 +11,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** The phone could not encrypt or decrypt stored data. */
-class StorageCipherException(cause: Exception) : Exception(cause)
-
 /** Encrypts data for storage, as the IV followed by the ciphertext and its tag. */
 class StorageCipher(private val secretKey: () -> SecretKey) {
     fun encrypt(plain: ByteArray): ByteArray = orCipherException {

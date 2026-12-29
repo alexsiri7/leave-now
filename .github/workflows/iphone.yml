@@ -5,7 +5,7 @@ on:
     paths:
       - shared/**
       - iphone/**
-      - scripts/iphone-picture.sh
+      - scripts/iphone-test.sh
       - gradle/**
       - gradlew
       - "*.gradle.kts"
@@ -34,20 +34,12 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      - name: Build the app
-        run: |
-          brew install xcodegen
-          cd iphone
-          xcodegen
-          xcodebuild -project LeaveNow.xcodeproj -scheme LeaveNow -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Run the app and go through it
+        run: scripts/iphone-test.sh
 
-      - name: Open it and take a picture
-        run: scripts/iphone-picture.sh iphone/build/Build/Products/Debug-iphonesimulator/LeaveNow.app iphone.png
-
-      - name: Upload the picture
+      - name: Upload the pictures of it
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: iphone-picture
-          path: iphone.png
+          name: iphone-pictures
+          path: iphone/build/pictures
