@@ -3,7 +3,6 @@ package net.interstellarai.leavenow.screens
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.performClick
 import net.interstellarai.leavenow.location.Coordinates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -100,7 +99,7 @@ class PlacesOnScreenTest : OnScreen() {
         tap("Edit Gym")
         tap("Remove")
         find("Remove this place?")
-        find(saying("Remove") and hasAnyAncestor(isDialog())).performClick()
+        tap(saying("Remove") and hasAnyAncestor(isDialog()))
         waitFor("the opening screen without Gym") { "Get to" in words() && "Gym" !in words() }
         open()
         find("Home")

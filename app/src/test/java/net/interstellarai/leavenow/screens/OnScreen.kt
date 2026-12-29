@@ -231,14 +231,16 @@ abstract class OnScreen : WithRecordedMap() {
     protected fun findPart(ofWords: String) = find(hasText(ofWords, substring = true) and !hasSetTextAction())
 
     /** Not by its place on the screen, which can change under the tap while the page still loads. */
-    protected fun tap(words: String) {
-        val button = find(words)
+    protected fun tap(matcher: SemanticsMatcher) {
+        val button = find(matcher)
         if (SemanticsActions.OnClick in button.fetchSemanticsNode().config) {
             button.performSemanticsAction(SemanticsActions.OnClick)
         } else {
             button.performClick()
         }
     }
+
+    protected fun tap(words: String) = tap(saying(words))
 
     /** Into the field with this [label], or the first without one. */
     protected fun type(text: String, label: String? = null) =
@@ -253,7 +255,7 @@ abstract class OnScreen : WithRecordedMap() {
     protected fun chooseAddress(address: Address) {
         findPart("Address of ")
         search(address.typed)
-        findPart(address.shown).performClick()
+        tap(hasText(address.shown, substring = true) and !hasSetTextAction())
     }
 
     /** From the screen that opens the app, to the ways to get to the place. */
