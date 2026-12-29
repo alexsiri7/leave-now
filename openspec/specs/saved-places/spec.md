@@ -8,7 +8,7 @@ Most trips start or end at the same few addresses. The user keeps them once, und
 
 ### Requirement: Keep addresses under a name
 
-The user SHALL be able to save any address, stop or place found by a search under a name of their own, change its name or its address, and remove it. Home and Work are fixed places: they SHALL be offered before they are set, MUST NOT be renamed, and are offered as not set again once removed. Names SHALL be unique among saved places, ignoring case, and no other place can be named Home or Work. A new place that the user names Home or Work SHALL be saved as that one if it is not set. Saved places SHALL be separate from saved stops: they have no departures and MUST NOT appear as stops.
+The user SHALL be able to save any address, stop or place found by a search under a name of their own, change its name or its address, and remove it. Home and Work are fixed places: they SHALL be offered before they are set, MUST NOT be renamed, and are offered as not set again once removed. Names SHALL be unique among saved places, ignoring case, and no other place can be named Home or Work. A new place that the user names Home or Work SHALL be saved as that one if it is not set.
 
 #### Scenario: Setting home
 - GIVEN Home has not been set

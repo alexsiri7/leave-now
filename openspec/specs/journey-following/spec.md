@@ -8,7 +8,7 @@ The user has chosen a way to get somewhere and wants to forget about it until it
 
 ### Requirement: Be told when to leave
 
-The user SHALL be able to follow the selected way of a journey with one tap, whether it leaves now, leaves at a chosen time or arrives by one. The app SHALL then show the time to leave, the time of the alarm, the way and the arrival, also in a persistent notification from which the user can cancel. One followed journey or departure alarm SHALL be active at a time. Following a journey SHALL ask before it replaces either, and starting a departure alarm SHALL ask before it replaces a followed journey. Of the rules in `leave-alarm`, only those that this capability names apply to a followed journey.
+The user SHALL be able to follow the selected way of a journey with one tap, whether it leaves now, leaves at a chosen time or arrives by one. The app SHALL then show the time to leave, the time of the alarm, the way and the arrival, also in a persistent notification from which the user can cancel. One followed journey or trip SHALL be active at a time. Following a journey SHALL ask before it replaces another. Of the rules in `leave-alarm`, only those that this capability names apply to a followed journey.
 
 #### Scenario: Hours ahead
 - GIVEN it is 16:15 and the selected way leaves at 18:24 to arrive by 19:00

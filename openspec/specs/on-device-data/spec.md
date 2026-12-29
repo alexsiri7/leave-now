@@ -2,16 +2,16 @@
 
 ## Purpose
 
-This is a personal app for one person commuting in London. It has no accounts, no server of its own and no adverts, so where the user lives, works and walks is stored only on their phone. The one service that learns a position or an address is TfL, and only when the app asks it for a search, a walk or a journey.
+This is a personal app for one person commuting in London. It has no accounts, no server of its own and no adverts, so where the user lives, works and walks is stored only on their phone. The one service that learns a position or an address is TfL, and only when the app asks it for a search or a journey.
 
 ## Requirements
 
 ### Requirement: Everything is stored on the device
 
-Saved stops, saved places, walk times, settings, alarms and followed journeys SHALL be stored only on the device and SHALL survive restarts and app updates. The app MUST NOT include analytics, advertising or an account.
+Saved places, walk settings, alarms and followed journeys SHALL be stored only on the device and SHALL survive restarts and app updates. Saved stops of an earlier version SHALL remain in the database, though the app no longer shows them. The app MUST NOT include analytics, advertising or an account.
 
 #### Scenario: Restart
-- GIVEN saved stops and a changed pace
+- GIVEN saved places and a changed pace
 - WHEN the phone restarts
 - THEN both are unchanged
 
@@ -20,7 +20,7 @@ Saved stops, saved places, walk times, settings, alarms and followed journeys SH
 The app SHALL send journey, address and stop requests only to TfL's API, over HTTPS.
 
 #### Scenario: A day's use
-- GIVEN the app is used to search, view departures and run an alarm
+- GIVEN the app is used to search, plan a journey and follow it
 - WHEN its own network requests are inspected
 - THEN every one goes to TfL's API
 
@@ -49,8 +49,8 @@ The user SHALL be able to enter their TfL API key in settings. The key MUST NOT 
 
 #### Scenario: No key entered
 - GIVEN no key has been entered
-- WHEN the user opens a saved stop
-- THEN departures are requested without a key
+- WHEN the user searches or plans a journey
+- THEN requests go to TfL without a key
 
 #### Scenario: Key stored by an earlier version
 - GIVEN an earlier version stored the key as plain text and the phone can encrypt it
@@ -62,23 +62,23 @@ The user SHALL be able to enter their TfL API key in settings. The key MUST NOT 
 - WHEN the user saves another setting without touching the key
 - THEN the stored key is kept and works again once the phone can decrypt it
 
-### Requirement: Saved stops are stored encrypted
+### Requirement: Saved stops of an earlier version are kept encrypted
 
-The database that holds saved stops SHALL be encrypted, with a key protected by Android Keystore. The one exception is a plain database from an earlier version that the phone cannot convert: it SHALL be kept and stay in use, and converting it tried again at the next start. An encrypted database that cannot be unlocked MUST NOT be deleted or replaced. Alarm, followed-journey and walk-recording data SHALL be kept in the same private storage, excluded from backup. Followed-journey data can hold the position of a saved place, so it SHALL also be encrypted, with a key protected by Android Keystore.
+The database that holds saved places and any saved stops of an earlier version SHALL be encrypted, with a key protected by Android Keystore. The one exception is a plain database from an earlier version that the phone cannot convert: it SHALL be kept and stay in use, and converting it tried again at the next start. An encrypted database that cannot be unlocked MUST NOT be deleted or replaced. Alarm and followed-journey data SHALL be kept in the same private storage, excluded from backup. Followed-journey data can hold the position of a saved place, so it SHALL also be encrypted, with a key protected by Android Keystore.
 
 #### Scenario: Stops saved by an earlier version
 - GIVEN an earlier version saved stops in a plain database and the phone can encrypt it
-- WHEN the updated app first reads the saved stops
+- WHEN the updated app first opens the database
 - THEN every stop is unchanged and the plain database is gone
 
 #### Scenario: Database cannot be unlocked
 - GIVEN an encrypted database that the phone temporarily cannot unlock
 - WHEN the user opens the app
-- THEN the app says so and deletes nothing, and the saved stops are back once the phone can unlock it
+- THEN the app says so and deletes nothing, and what was stored is back once the phone can unlock it
 
 ### Requirement: Saved places are stored encrypted
 
-Saved places SHALL be stored encrypted in the same database as saved stops and excluded from backup. The exception for a plain database does not cover them: while the phone cannot encrypt that database, the app MUST NOT save a place and SHALL say why. Adding them to the app MUST NOT change or lose any saved stop.
+Saved places SHALL be stored encrypted in the same database as any saved stops of an earlier version and excluded from backup. The exception for a plain database does not cover them: while the phone cannot encrypt that database, the app MUST NOT save a place and SHALL say why. Adding them to the app MUST NOT change or lose any saved stop.
 
 #### Scenario: Updating from a version without saved places
 - GIVEN stops saved by a version of the app that had no saved places
@@ -89,7 +89,6 @@ Saved places SHALL be stored encrypted in the same database as saved stops and e
 - GIVEN a plain database of saved stops that the phone cannot convert
 - WHEN the user tries to save a place
 - THEN the app says that it cannot be stored safely and does not save it
-- AND the saved stops still work
 
 #### Scenario: Places cannot be unlocked
 - GIVEN saved places that the phone temporarily cannot unlock
@@ -108,26 +107,26 @@ The places that the user searched for and chose SHALL be stored only on the devi
 
 ### Requirement: Location only on demand
 
-The app SHALL read the phone's location only while the user is using the app, when it needs a distance or a walk to a stop, shows the user's position on a map, plans a journey that the user starts or ends at the current location, or checks whether the user has moved since following one from there, or follows a trip that the user has started. During such a trip it MAY read the location while the phone's screen is off or another app is open, from when the user starts it until it ends, and SHALL show a notification for as long as it does. It MUST NOT request background location. If location is refused, saved stops with an exact walk time SHALL work fully.
+The app SHALL read the phone's location only while the user is using the app, when it shows the user's position on a map, plans a journey that the user starts or ends at the current location, or checks whether the user has moved since following one from there, or follows a trip that the user has started. During such a trip it MAY read the location while the phone's screen is off or another app is open, from when the user starts it until it ends, and SHALL show a notification for as long as it does. It MUST NOT request background location.
 
 #### Scenario: Location refused
-- GIVEN location permission is refused and a saved stop has an exact walk time
-- WHEN the user starts an alarm there
-- THEN the alarm works
+- GIVEN location permission is refused
+- WHEN the user chooses a destination
+- THEN the app asks where the journey starts and plans from there without location
 
-### Requirement: The position is sent only for a walk or a journey
+### Requirement: The position is sent only for a journey
 
-The app SHALL send the user's position only to TfL, and only to get the walk to a stop that is open or has an active alarm, or to plan or follow a journey that starts or ends at the current location. Showing the screen that opens the app, or the saved stops and their map, MUST NOT send it. Following a trip on the way MUST NOT send it either: where the user is on the trip SHALL be worked out on the phone. The app's own explanation of location SHALL say when TfL gets the position.
+The app SHALL send the user's position only to TfL, and only to plan or follow a journey that starts or ends at the current location. Showing the screen that opens the app MUST NOT send it. Following a trip on the way MUST NOT send it either: where the user is on the trip SHALL be worked out on the phone. The app's own explanation of location SHALL say when TfL gets the position.
 
 #### Scenario: Opening the app
-- GIVEN location is allowed, and stops and places are saved
-- WHEN the user opens the app, opens the saved stops and looks around the map without opening a stop
+- GIVEN location is allowed and places are saved
+- WHEN the user opens the app and looks at the saved places without planning a journey
 - THEN no request contains the user's position
 
 #### Scenario: Reading the explanation
 - GIVEN location is allowed
 - WHEN the user reads about location in settings
-- THEN it says that TfL gets the position for the walk to a stop and for a journey from or to where the user is, and again while such a journey is followed
+- THEN it says that TfL gets the position for a journey from or to where the user is, and again while such a journey is followed
 
 ### Requirement: Safety buffer setting
 
