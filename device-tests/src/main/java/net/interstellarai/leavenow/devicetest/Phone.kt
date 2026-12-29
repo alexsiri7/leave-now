@@ -69,11 +69,19 @@ class Phone {
         put(FakeTflSettings.WAY, FakeTflSettings.way(bus, WALK_SECONDS, departsAt, arriveAt))
     }
 
+    /**
+     * Not a setting: Android writes those to its disk only after a delay, and a restart can come first. Android can open
+     * this file as soon as it has started, even before it unlocks the user's storage.
+     */
+    private val followedLeaveAtFile
+        get() = instrumentation.context.createDeviceProtectedStorageContext().filesDir.resolve("followed-leave-at")
+
     /** When the user must leave for the journey followed before a restart of the phone, which keeps it. */
     var followedLeaveAt: LocalDateTime
-        get() = LocalDateTime.parse(shell("settings get global ${FakeTflSettings.key("followed_leave_at")}").trim())
-        set(time) {
-            shell("settings put global ${FakeTflSettings.key("followed_leave_at")} $time")
+        get() = LocalDateTime.parse(followedLeaveAtFile.readText())
+        set(time) = followedLeaveAtFile.outputStream().use {
+            it.write("$time".toByteArray())
+            it.fd.sync()
         }
 
     fun setPosition(position: Position) =
@@ -267,7 +275,7 @@ class Phone {
         private val MAP = Pattern.compile("Map of .+")
         private val TEST_SETTINGS =
             with(FakeTflSettings) {
-                listOf(OFFLINE, BUSES, POSITION, WAY, "followed_leave_at")
+                listOf(OFFLINE, BUSES, POSITION, WAY)
             }
 
         /**
