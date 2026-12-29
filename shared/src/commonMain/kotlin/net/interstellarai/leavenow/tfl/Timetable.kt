@@ -33,7 +33,7 @@ private const val SECONDS_IN_DAY = 24 * 60 * 60L
 
 /** From the start of this day, by the clock. */
 private fun LocalDate.secondsUntil(time: LocalDateTime): Long =
-    (time.date.toEpochDays().toLong() - toEpochDays().toLong()) * SECONDS_IN_DAY + time.time.toSecondOfDay()
+    (time.date.toEpochDays() - toEpochDays()) * SECONDS_IN_DAY + time.time.toSecondOfDay()
 
 @Serializable
 data class TimetableResponse(val timetable: Routes? = null) {
