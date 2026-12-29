@@ -3,7 +3,7 @@ name: LeaveNow
 options:
   deploymentTarget:
     # The first with AlarmKit, whose alarms sound on silent too.
-    iOS: "26.0"
+    iOS: "26.1"
 packages:
   MapLibre:
     url: https://github.com/maplibre/maplibre-gl-native-distribution
@@ -26,6 +26,10 @@ targets:
       properties:
         CFBundleDisplayName: Leave Now
         UILaunchScreen: {}
+        NSAlarmKitUsageDescription: To sound when it is time to leave, also on silent.
+        # To check a followed journey.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [net.interstellarai.leavenow.check]
         NSLocationWhenInUseUsageDescription: To plan a journey from or to where you are, and to show that on the map.
         # Compose refuses to start without it.
         CADisableMinimumFrameDurationOnPhone: true

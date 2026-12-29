@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Those that only the iPhone app says. -->
 <resources>
-    <string name="location_allowed_iphone">Precise location is allowed. It is read while you use the app, to show where you are on the map, or when a journey starts or ends where you are. TfL gets it only for such a journey.</string>
+    <string name="location_allowed_iphone">Precise location is allowed. It is read while you use the app, to show where you are on the map, when a journey starts or ends where you are, or when you open the app while you follow a journey from where you were. TfL gets it only for a journey from or to where you are, and again while you follow such a journey.</string>
     <string name="location_open_iphone_settings">Open iPhone settings</string>
-    <string name="not_on_iphone_yet">The iPhone app cannot follow a journey or set an alarm yet.</string>
+    <string name="alarm_allow_alarms">Allow alarms</string>
+    <string name="alarm_needs_notifications_iphone">Notifications are not allowed. One tells you when the journey has changed, such as when you need to leave earlier.</string>
+    <string name="trip_needs_notifications_iphone">Notifications are not allowed. During a trip, they tell you when to get off, and when your next ride is coming.</string>
 </resources>

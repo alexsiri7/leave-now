@@ -20,6 +20,8 @@ final class PlanJourneyTests: XCTestCase {
         expect("Nothing found.")
         keepPicture("nothing-found")
 
+        // By the time that is suggested, an hour away, there is time to answer the iPhone's questions.
+        tap(labelled("Arrive by"))
         clearSearch()
         search("Stratford")
         tap(result("Stratford"))
@@ -34,9 +36,7 @@ final class PlanJourneyTests: XCTestCase {
         // Compose does not name a button to iOS while it is off the screen.
         app.swipeUp()
         tap(labelled("Allow location"))
-        let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        XCTAssertTrue(question.waitForExistence(timeout: 20))
-        question.buttons["Allow While Using App"].tap()
+        answer("Allow While Using App")
         XCTAssertTrue(app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Precise location is allowed'")).firstMatch
             .waitForExistence(timeout: 20))
@@ -49,9 +49,27 @@ final class PlanJourneyTests: XCTestCase {
         expect("Start trip")
         checkMap()
 
-        // What the user chose is still there after the app was closed.
+        follow()
+
+        // The alarm goes on without the app.
+        let soundsAt = moveAlarmClose()
         app.terminate()
+        let stop = springboard.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'stop'")).firstMatch
+        XCTAssertTrue(
+            stop.waitForExistence(timeout: soundsAt.timeIntervalSinceNow + 60), "No alarm\n\(springboard.debugDescription)"
+        )
+        XCTAssertGreaterThan(Date(), soundsAt.addingTimeInterval(-61))
+        keepPicture("alarm")
+        stop.tap()
+        // A simulator can lose a tap.
+        if !stop.waitForNonExistence(timeout: 5) { stop.tap() }
+
         app.launch()
+        expect("Stop following")
+        keepPicture("alarm-stopped")
+        tap(labelled("Stop following"))
+
+        // What the user chose is still there.
         expect("Recent")
         XCTAssertTrue(result("Stratford").waitForExistence(timeout: 20))
         keepPicture("recent")
@@ -77,6 +95,40 @@ final class PlanJourneyTests: XCTestCase {
         XCTAssertGreaterThan(moved.difference(from: opened), 0.02, "The map does not move")
         sleep(5)
         XCTAssertLessThan(mapPicture().difference(from: moved), 0.01, "The map does not stay where it was moved")
+    }
+
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    /// The iPhone's own question.
+    private func answer(_ button: String) {
+        let answer = springboard.alerts.firstMatch.buttons[button]
+        XCTAssertTrue(answer.waitForExistence(timeout: 20), "No question\n\(springboard.debugDescription)")
+        answer.tap()
+    }
+
+    private func follow() {
+        tap(labelled("Tell me when to leave"))
+        keepPicture("may-notify")
+        tap(labelled("Allow notifications"))
+        answer("Allow")
+        tap(labelled("Allow alarms"))
+        answer("Allow")
+        expect("Stop following")
+        keepPicture("followed")
+    }
+
+    /// Adds to the time to get out until the alarm is a minute or two away. Returns when it sounds, to the minute.
+    private func moveAlarmClose() -> Date {
+        let alarm = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Alarm at '")).firstMatch
+        let earlier = labelled("More time to get out")
+        while earlier.exists, earlier.isEnabled { earlier.tap() }
+        keepPicture("alarm-close")
+        // Such as "Alarm at 4:45 PM", by the clock in London.
+        let numbers = alarm.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap(Int.init)
+        let hour = numbers[0] % 12 + (alarm.label.hasSuffix("PM") ? 12 : 0)
+        var london = Calendar(identifier: .gregorian)
+        london.timeZone = TimeZone(identifier: "Europe/London")!
+        return london.date(bySettingHour: hour, minute: numbers[1], second: 0, of: Date())!
     }
 
     /// Compose's text field is a text view to iOS.
