@@ -1,8 +1,8 @@
 package net.interstellarai.leavenow.storage
 
 /**
- * Holds at most one text, which only this phone can read. For small ones: it is read and written at once. All may throw
- * a [StorageException].
+ * Holds at most one text, which only this phone can read. For small ones: it is read and written at once. All but
+ * [exists] may throw a [StorageException].
  */
 interface SmallFile {
     fun exists(): Boolean

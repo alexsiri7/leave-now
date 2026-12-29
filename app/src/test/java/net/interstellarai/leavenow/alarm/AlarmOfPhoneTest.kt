@@ -28,9 +28,13 @@ class AlarmOfPhoneTest {
         override var at: Instant? = null
         var isAllowed = true
         var timesSet = 0
+        var title: String? = null
 
         override suspend fun set(at: Instant, title: String): Boolean {
-            if (isAllowed) this.at = at
+            if (isAllowed) {
+                this.at = at
+                this.title = title
+            }
             timesSet++
             return isAllowed
         }
@@ -46,13 +50,14 @@ class AlarmOfPhoneTest {
     }
     private var process: Job? = null
     private val journeyFile = FileInMemory()
+    private val acceptedFile = FileInMemory()
     private val journey = journeyLeavingIn(20.minutes).withGoal()
 
     private val TestScope.now get() = alarmStart + currentTime.milliseconds
 
     /** Each call stands for a new process. */
     private fun TestScope.opened(): Alarms {
-        val ofPhone = AlarmOfPhone(phone, words) { now }
+        val ofPhone = AlarmOfPhone(phone, words, ValueInFile(acceptedFile, AcceptedAlarm.serializer())) { now }
         val alarms = Alarms(
             sessions = null,
             ValueInFile(journeyFile, FollowedJourney.serializer()),
@@ -147,5 +152,89 @@ class AlarmOfPhoneTest {
         advanceTimeBy(2.seconds)
         assertFalse(alarms.mayBeLate.value)
         assertEquals(journey.alarmAt, phone.at)
+    }
+
+    @Test
+    fun `while the phone refuses it, the journey does not count as stopped, and the user is told, also in a new process`() = runTest {
+        phone.isAllowed = false
+        opened().start(journey)
+        advanceTimeBy(18.minutes)
+        process?.cancel()
+
+        val alarms = opened()
+        advanceTimeBy(10.seconds)
+        assertEquals(FollowedJourney.Sound.Sounding, alarms.sound)
+        assertTrue(alarms.mayBeLate.value)
+
+        phone.isAllowed = true
+        advanceTimeBy(5.seconds)
+        assertEquals(FollowedJourney.Sound.Sounding, alarms.sound)
+        assertTrue("${phone.at}", phone.at!! in now - 5.seconds..now)
+        assertFalse(alarms.mayBeLate.value)
+    }
+
+    @Test
+    fun `one that the phone no longer allows does not count as stopped by the user`() = runTest {
+        opened().start(journey)
+        process?.cancel()
+        phone.isAllowed = false
+        phone.at = null
+
+        val alarms = opened()
+        advanceTimeBy(18.minutes)
+        assertEquals(FollowedJourney.Sound.Sounding, alarms.sound)
+        assertTrue(alarms.mayBeLate.value)
+    }
+
+    @Test
+    fun `a journey that is due as it starts has its own alarm at once, also in place of one that sounds`() = runTest {
+        val alarms = opened()
+        alarms.start(journeyLeavingIn(3.minutes).withGoal())
+        advanceTimeBy(1.minutes)
+        assertEquals(FollowedJourney.Sound.Sounding, alarms.sound)
+        assertEquals(alarmStart + 1.seconds, phone.at)
+
+        val other = journeyLeavingIn(3.minutes, now).withGoal().copy(destination = "Kew")
+        val startedAt = now
+        alarms.start(other)
+        advanceTimeBy(1.minutes)
+        assertEquals(FollowedJourney.Sound.Sounding, alarms.sound)
+        assertEquals(startedAt + 1.seconds, phone.at)
+        assertEquals("alarm_leave_at_for${other.leaveAt}, Kew", phone.title)
+    }
+
+    @Test
+    fun `the alarm of another journey does not go on when the phone refuses that of the new one`() = runTest {
+        val alarms = opened()
+        alarms.start(journey)
+        phone.isAllowed = false
+        advanceTimeBy(1.seconds)
+        alarms.start(journey)
+
+        assertNull(phone.at)
+        assertTrue(alarms.mayBeLate.value)
+    }
+
+    @Test
+    fun `the phone's alarm says when to leave and where to, until there is no way`() = runTest {
+        val alarms = opened()
+        alarms.start(journey)
+        assertEquals("alarm_leave_at_for${journey.leaveAt}, ${journey.destination}", phone.title)
+
+        alarms.changeJourney(alarms.current.value!!.startedAt) { it.copy(noWay = true) }
+        assertEquals("journey_no_way${journey.destination}", phone.title)
+        assertEquals(journey.alarmAt, phone.at)
+    }
+
+    @Test
+    fun `a journey that nobody ends is over by itself`() = runTest {
+        val alarms = opened()
+        alarms.start(journey)
+        advanceTimeBy(20.minutes + UNANSWERED_FOR - 1.seconds)
+        assertTrue(alarms.current.value != null)
+
+        advanceTimeBy(3.seconds)
+        assertNull(alarms.current.value)
+        assertNull(acceptedFile.content)
     }
 }

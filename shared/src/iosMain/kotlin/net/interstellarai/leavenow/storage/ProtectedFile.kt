@@ -24,6 +24,8 @@ import platform.Foundation.dataUsingEncoding
 import platform.Foundation.dataWithContentsOfURL
 import platform.Foundation.writeToURL
 
+private const val DIRECTORY = "private"
+
 /**
  * A file of the app that the iPhone encrypts, with a key that is there from the first time the phone is unlocked after
  * a restart. It stays out of backups.
@@ -35,7 +37,7 @@ class ProtectedFile(private val name: String) : SmallFile {
     private fun location(): NSURL {
         val directory = orStorageException { error ->
             files.URLForDirectory(NSApplicationSupportDirectory, NSUserDomainMask, null, create = true, error)
-        }.URLByAppendingPathComponent("private", isDirectory = true) ?: throw StorageException(Exception("No place for $name"))
+        }.URLByAppendingPathComponent(DIRECTORY, isDirectory = true) ?: throw StorageException(Exception("No place for $name"))
         orStorageException { error ->
             files.createDirectoryAtURL(directory, withIntermediateDirectories = true, attributes = null, error).takeIf { it }
         }
@@ -44,11 +46,18 @@ class ProtectedFile(private val name: String) : SmallFile {
         return directory.URLByAppendingPathComponent(name) ?: throw StorageException(Exception("No place for $name"))
     }
 
-    override fun exists() = files.fileExistsAtPath(location().path.orEmpty())
+    /** Without making the directory, which can fail. */
+    override fun exists(): Boolean {
+        val support = files.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask).firstOrNull() as? NSURL
+        return support?.URLByAppendingPathComponent("$DIRECTORY/$name").exists
+    }
+
+    private val NSURL?.exists get() = this?.path?.let(files::fileExistsAtPath) == true
 
     override fun read(): String? {
-        if (!exists()) return null
+        // Throws when it cannot be reached, so that this is not taken for nothing stored.
         val location = location()
+        if (!location.exists) return null
         val data = orStorageException { error -> NSData.dataWithContentsOfURL(location, 0u, error) }
         return NSString.create(data, NSUTF8StringEncoding)?.toString()
             ?: throw StorageException(Exception("$name is no text"))
@@ -63,7 +72,8 @@ class ProtectedFile(private val name: String) : SmallFile {
     }
 
     override fun delete() {
-        if (exists()) orStorageException { error -> files.removeItemAtURL(location(), error).takeIf { it } }
+        val location = location()
+        if (location.exists) orStorageException { error -> files.removeItemAtURL(location, error).takeIf { it } }
     }
 
     /** [ask] returns null when it fails. */
