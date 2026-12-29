@@ -168,6 +168,11 @@ class Alarms(
         }
     }
 
+    /** Finds out whether the phone still keeps the alarm, for [mayBeLate]. */
+    suspend fun setAgain() = changing {
+        current.value?.let { publish(it) }
+    }
+
     suspend fun end() = changing {
         restored = true
         clear()

@@ -14,6 +14,9 @@ import kotlin.time.Instant
 
 /** An alarm that the phone itself keeps and sounds, whether the app runs or not, as an iPhone does. */
 interface PhoneAlarm {
+    /** The user can withdraw this at any time. One that the phone has accepted may then be gone, or make no sound. */
+    val isAllowed: Boolean
+
     /** When it sounds, or since when it has. Null when there is none, as once the user has stopped it. */
     val at: Instant?
 
@@ -63,7 +66,7 @@ class AlarmOfPhone(
 
     /** False when it has yet to sound for that, as when a change leaves less than the time to get out. */
     private suspend fun hasSounded(journey: FollowedJourney): Boolean =
-        isFor(journey) && phone.at.let { it == null || it <= now() + 1.seconds }
+        phone.isAllowed && isFor(journey) && phone.at.let { it == null || it <= now() + 1.seconds }
 
     private suspend fun isFor(journey: FollowedJourney): Boolean = accepted()?.journey == journey.startedAt
 
@@ -73,7 +76,7 @@ class AlarmOfPhone(
         }
         val wanted = AcceptedAlarm(journey.startedAt, title)
         val isSet = phone.at?.let { (it - at).absoluteValue < 1.seconds } == true
-        if (isSet && accepted() == wanted) return true
+        if (phone.isAllowed && isSet && accepted() == wanted) return true
         if (phone.set(at, title)) {
             keep(wanted)
             return true
@@ -112,6 +115,7 @@ class AlarmOfPhone(
     suspend fun keepUp(alarms: Alarms) {
         while (true) {
             alarms.tick()
+            if (!phone.isAllowed && !alarms.mayBeLate.value) alarms.setAgain()
             val journey = alarms.current.value as? FollowedJourney
             if (journey?.isSounding == true && isFor(journey)) {
                 val since = phone.at
