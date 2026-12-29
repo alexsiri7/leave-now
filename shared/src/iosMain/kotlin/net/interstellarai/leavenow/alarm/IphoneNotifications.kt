@@ -20,9 +20,14 @@ import platform.UserNotifications.UNNotificationSound
 import platform.UserNotifications.UNUserNotificationCenter
 import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
 import platform.darwin.NSObject
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 
 private const val CHANGED = "changed"
 private const val OTHER_WAYS = "other_ways"
+
+/** What the ids of a trip's alerts start with. */
+private const val TRIP = "trip:"
 
 /** Make it before the app has finished launching, or a tap that launches the app gets lost. */
 class IphoneNotifications(private val words: Words, private val onOtherWays: () -> Unit) {
@@ -77,10 +82,44 @@ class IphoneNotifications(private val words: Words, private val onOtherWays: () 
             setSound(UNNotificationSound.defaultSound)
             setCategoryIdentifier(CHANGED)
         }
-        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(CHANGED, content, trigger = null)) {
-            if (it != null) logWarning("IphoneNotifications", "Not shown: ${it.domain} ${it.code}")
-        }
+        show(CHANGED, content)
     }
 
     fun hideChanged() = center.removeDeliveredNotificationsWithIdentifiers(listOf(CHANGED))
+
+    /** Vibrates or sounds as the phone's settings say: an app cannot ask for the one without the other. */
+    fun showAlert(trip: ActiveTrip, alert: ActiveTrip.Alert) {
+        val says = trip.tripAlert(alert, words) ?: return
+        val content = UNMutableNotificationContent().apply {
+            setTitle(says.title)
+            says.text?.let(::setBody)
+            setSound(UNNotificationSound.defaultSound)
+        }
+        show(idOf(trip, alert), content)
+    }
+
+    suspend fun shownAlerts(trip: ActiveTrip): Set<ActiveTrip.Alert> {
+        val shown = shownIds()
+        return trip.possibleAlerts().filter { idOf(trip, it) in shown }.toSet()
+    }
+
+    suspend fun hideAlertsExcept(trip: ActiveTrip?) {
+        val keep = trip?.let { t -> t.possibleAlerts().filter(t::isCurrent).map { idOf(t, it) } }.orEmpty().toSet()
+        val old = shownIds().filter { it.startsWith(TRIP) && it !in keep }
+        if (old.isNotEmpty()) center.removeDeliveredNotificationsWithIdentifiers(old)
+    }
+
+    private suspend fun shownIds(): Set<String> = suspendCoroutine { answer ->
+        center.getDeliveredNotificationsWithCompletionHandler { shown ->
+            answer.resume(shown.orEmpty().mapNotNull { (it as? UNNotification)?.request?.identifier }.toSet())
+        }
+    }
+
+    private fun idOf(trip: ActiveTrip, alert: ActiveTrip.Alert) =
+        "$TRIP${trip.startedAt.toEpochMilliseconds()}:${alert.step}:${alert.moment}"
+
+    private fun show(id: String, content: UNMutableNotificationContent) =
+        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(id, content, trigger = null)) {
+            if (it != null) logWarning("IphoneNotifications", "Not shown: ${it.domain} ${it.code}")
+        }
 }

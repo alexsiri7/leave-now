@@ -38,8 +38,8 @@ import net.interstellarai.leavenow.key_label
 import net.interstellarai.leavenow.key_not_stored
 import net.interstellarai.leavenow.key_title
 import net.interstellarai.leavenow.location.AllowLocation
-import net.interstellarai.leavenow.location.locationAllowedText
 import net.interstellarai.leavenow.location.preciseLocationAllowed
+import net.interstellarai.leavenow.location_allowed
 import net.interstellarai.leavenow.location_missing
 import net.interstellarai.leavenow.location_title
 import net.interstellarai.leavenow.pace_brisk
@@ -164,7 +164,7 @@ private fun Save(problem: StringResource?, onSave: () -> Unit) {
 private fun LocationAccess() {
     SectionTitle(Res.string.location_title)
     if (preciseLocationAllowed()) {
-        Text(stringResource(locationAllowedText))
+        Text(stringResource(Res.string.location_allowed))
     } else {
         Text(stringResource(Res.string.location_missing))
         AllowLocation()

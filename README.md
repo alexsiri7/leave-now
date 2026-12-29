@@ -25,7 +25,7 @@ A unit test in `app/src/test` can carry the same mark, from `trip/ExpectedToFail
 
 ### iPhone
 
-The iPhone app plans journeys, and has the map, the settings and the saved places. It follows a journey and sets its alarm with AlarmKit, so the alarm sounds on silent and without the app. While the app is not open, the iPhone alone decides when it may check the journey again. A trip is only followed while the app is open.
+The iPhone app plans journeys, and has the map, the settings and the saved places. It follows a journey and sets its alarm with AlarmKit, so the alarm sounds on silent and without the app. While the app is not open, the iPhone alone decides when it may check the journey again. A trip that the user starts is followed until it ends, also with the screen off, if precise location is allowed; without that, only while the app is open.
 
 Needs a Mac with Apple silicon, Xcode 26.1 or newer, JDK 21, the Android SDK and [XcodeGen](https://github.com/yonaskolb/XcodeGen), which makes the Xcode project from `iphone/project.yml`:
 
