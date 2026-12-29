@@ -14,7 +14,7 @@ data class StopOption(
 )
 
 @Serializable
-internal data class StopPoint(
+data class StopPoint(
     val id: String,
     val commonName: String,
     val lat: Double,
@@ -29,23 +29,23 @@ internal data class StopPoint(
 )
 
 @Serializable
-internal data class LineModeGroup(val modeName: String, val lineIdentifier: List<String> = emptyList())
+data class LineModeGroup(val modeName: String, val lineIdentifier: List<String> = emptyList())
 
 @Serializable
-internal data class NamedLine(val id: String, val name: String)
+data class NamedLine(val id: String, val name: String)
 
 @Serializable
-internal data class AdditionalProperty(val key: String, val value: String = "")
+data class AdditionalProperty(val key: String, val value: String = "")
 
 /** TfL may answer with a parent of [requestedId], so only what is under that ID counts. */
-internal fun StopPoint.optionsFor(requestedId: String): List<StopOption> {
+fun StopPoint.optionsFor(requestedId: String): List<StopOption> {
     val stops = selfAndDescendants()
     val busStops = stops.filter { it.isBusStop }
     return stops.find { it.id == requestedId }?.selfAndDescendants().orEmpty().flatMap { it.options(busStops) }
 }
 
 /** Names by line ID. Finds the stop by [requestedId], for the same reason as [optionsFor]. */
-internal fun StopPoint.lineNamesFor(requestedId: String, mode: TransportMode): Map<String, String> {
+fun StopPoint.lineNamesFor(requestedId: String, mode: TransportMode): Map<String, String> {
     val stop = selfAndDescendants().find { it.id == requestedId } ?: return emptyMap()
     val names = stop.lines.associate { it.id to it.name }
     return stop.lineModeGroups.filter { it.modeName == mode.tflId }

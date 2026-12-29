@@ -1,7 +1,9 @@
 package net.interstellarai.leavenow.walk
 
-import java.math.BigDecimal
-import java.math.RoundingMode
+import kotlin.jvm.JvmInline
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.round
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -21,7 +23,10 @@ sealed interface WalkDistance {
     data class StraightLine(override val metres: Double) : WalkDistance
 }
 
-private val STREET_METRES_PER_STRAIGHT_LINE_METRE = BigDecimal("1.25")
+private const val STREET_METRES_PER_STRAIGHT_LINE_METRE = 1.25
+
+/** Far more than floating point is off by, and far less than a user can tell. */
+private const val ROUNDING_ERROR_SECONDS = 1e-6
 
 /**
  * Rounded up, so the user is never told they have longer than they do.
@@ -30,14 +35,16 @@ private val STREET_METRES_PER_STRAIGHT_LINE_METRE = BigDecimal("1.25")
  */
 fun walkSeconds(distance: WalkDistance, pace: Pace, entryOverheadSeconds: Int): Int {
     require(entryOverheadSeconds >= 0) { "Entry overhead must be 0 s or more, was $entryOverheadSeconds" }
-    // Decimal, because in binary floating point 69 m at 1.15 m/s comes to just over 60 s and rounds up to 61.
-    val metres = BigDecimal.valueOf(distance.metres)
     val streetMetres = when (distance) {
-        is WalkDistance.Street -> metres
-        is WalkDistance.StraightLine -> metres * STREET_METRES_PER_STRAIGHT_LINE_METRE
+        is WalkDistance.Street -> distance.metres
+        is WalkDistance.StraightLine -> distance.metres * STREET_METRES_PER_STRAIGHT_LINE_METRE
     }
-    val walking = streetMetres.divide(BigDecimal.valueOf(pace.metresPerSecond), 0, RoundingMode.CEILING)
-    return Math.addExact(walking.intValueExact(), entryOverheadSeconds)
+    val exact = streetMetres / pace.metresPerSecond
+    // In binary floating point 69 m at 1.15 m/s comes to just over 60 s, which would round up to 61.
+    val walking = if (abs(exact - round(exact)) < ROUNDING_ERROR_SECONDS) round(exact) else ceil(exact)
+    val seconds = walking + entryOverheadSeconds
+    if (seconds > Int.MAX_VALUE) throw ArithmeticException("A walk of $seconds s is too long")
+    return seconds.toInt()
 }
 
 /** Null when the stop has no exact walk time and the distance is unknown, such as when location is refused. */
@@ -53,4 +60,4 @@ fun isCatchable(timeLeft: Duration, walkSeconds: Int, bufferSeconds: Int): Boole
     timeLeft >= walkSeconds.seconds + bufferSeconds.seconds
 
 /** Rounded up, like the walk time itself. */
-internal fun wholeMinutes(walkSeconds: Int): Int = (walkSeconds + 59) / 60
+fun wholeMinutes(walkSeconds: Int): Int = (walkSeconds + 59) / 60

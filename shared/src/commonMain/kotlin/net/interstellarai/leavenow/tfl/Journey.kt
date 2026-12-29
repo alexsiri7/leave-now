@@ -1,10 +1,9 @@
 package net.interstellarai.leavenow.tfl
 
+import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import net.interstellarai.leavenow.location.Coordinates
-import java.time.LocalDateTime
-import java.time.ZoneId
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -83,10 +82,10 @@ data class Stop(
 data class LineRoute(val name: String, val stops: List<Stop>)
 
 @Serializable
-internal data class ItineraryResult(val journeys: List<PlannedJourney>)
+data class ItineraryResult(val journeys: List<PlannedJourney>)
 
 @Serializable
-internal data class PlannedJourney(
+data class PlannedJourney(
     val startDateTime: String,
     val arrivalDateTime: String,
     val legs: List<PlannedLeg>,
@@ -103,10 +102,10 @@ internal data class PlannedJourney(
 }
 
 /** TfL's mode for a leg on foot. */
-internal const val WALKING = "walking"
+const val WALKING = "walking"
 
 @Serializable
-internal data class PlannedLeg(
+data class PlannedLeg(
     val mode: Identifier,
     val instruction: Instruction,
     val departureTime: String,
@@ -207,8 +206,6 @@ internal data class PlannedLeg(
     }
 }
 
-internal val london = ZoneId.of("Europe/London")
-
 /** Journey times come without a zone, unlike every other time from TfL. */
 private fun londonTime(time: String): Instant = LocalDateTime.parse(time).toLondonInstant()
 
@@ -219,7 +216,7 @@ private fun stationOfPlatform(id: String) =
     platformId.matchEntire(id)?.destructured?.let { (area, station) -> "${area}G$station" }
 
 @Serializable
-internal data class DisambiguationResult(val fromLocationDisambiguation: Disambiguation? = null) {
+data class DisambiguationResult(val fromLocationDisambiguation: Disambiguation? = null) {
     @Serializable
     data class Disambiguation(val disambiguationOptions: List<Option> = emptyList())
 
@@ -232,7 +229,7 @@ internal data class DisambiguationResult(val fromLocationDisambiguation: Disambi
 }
 
 @Serializable
-internal data class RouteSequence(
+data class RouteSequence(
     val orderedLineRoutes: List<OrderedRoute>,
     val stopPointSequences: List<StopPointSequence>,
 ) {
