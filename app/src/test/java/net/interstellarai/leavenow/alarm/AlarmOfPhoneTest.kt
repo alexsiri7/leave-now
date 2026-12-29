@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.alarm
 
+import android.app.Application
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -17,12 +18,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class AlarmOfPhoneTest {
     private val phone = object : PhoneAlarm {
         override var at: Instant? = null
@@ -213,6 +219,49 @@ class AlarmOfPhoneTest {
 
         assertNull(phone.at)
         assertTrue(alarms.mayBeLate.value)
+    }
+
+    @Test
+    fun `when the phone refuses another time, its alarm at the earlier one stays, and the user is told`() = runTest {
+        val alarms = opened()
+        alarms.start(journey)
+        phone.isAllowed = false
+        alarms.changeTimeToGetOut(2)
+
+        assertEquals(journey.alarmAt, phone.at)
+        assertTrue(alarms.mayBeLate.value)
+    }
+
+    @Test
+    fun `the alarm is set and ends as usual while what the phone accepted cannot be stored`() = runTest {
+        acceptedFile.isBroken = true
+        val alarms = opened()
+        alarms.start(journey)
+        assertEquals(journey.alarmAt, phone.at)
+        assertFalse(alarms.mayBeLate.value)
+
+        alarms.end()
+        assertNull(phone.at)
+        assertNull(alarms.current.value)
+    }
+
+    @Test
+    fun `that the user stopped it is known as soon as what the phone accepted can be read`() = runTest {
+        opened().start(journey)
+        process?.cancel()
+        advanceTimeBy(18.minutes)
+        phone.at = null
+        phone.isAllowed = false
+        acceptedFile.isBroken = true
+
+        val alarms = opened()
+        advanceTimeBy(5.seconds)
+        assertEquals(FollowedJourney.Sound.Sounding, alarms.sound)
+
+        acceptedFile.isBroken = false
+        advanceTimeBy(5.seconds)
+        assertEquals(FollowedJourney.Sound.Stopped, alarms.sound)
+        assertFalse(alarms.mayBeLate.value)
     }
 
     @Test

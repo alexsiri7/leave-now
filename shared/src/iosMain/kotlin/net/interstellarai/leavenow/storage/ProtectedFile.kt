@@ -34,22 +34,26 @@ private const val DIRECTORY = "private"
 class ProtectedFile(private val name: String) : SmallFile {
     private val files get() = NSFileManager.defaultManager
 
+    private val NSURL.directory get() = URLByAppendingPathComponent(DIRECTORY, isDirectory = true)
+    private val NSURL.file get() = directory?.URLByAppendingPathComponent(name)
+
     private fun location(): NSURL {
-        val directory = orStorageException { error ->
+        val support = orStorageException { error ->
             files.URLForDirectory(NSApplicationSupportDirectory, NSUserDomainMask, null, create = true, error)
-        }.URLByAppendingPathComponent(DIRECTORY, isDirectory = true) ?: throw StorageException(Exception("No place for $name"))
+        }
+        val directory = support.directory ?: throw StorageException(Exception("No place for $name"))
         orStorageException { error ->
             files.createDirectoryAtURL(directory, withIntermediateDirectories = true, attributes = null, error).takeIf { it }
         }
         // Of all that is in it. Before anything is written, so that a write either succeeds or changes nothing.
         orStorageException { error -> directory.setResourceValue(true, NSURLIsExcludedFromBackupKey, error).takeIf { it } }
-        return directory.URLByAppendingPathComponent(name) ?: throw StorageException(Exception("No place for $name"))
+        return support.file ?: throw StorageException(Exception("No place for $name"))
     }
 
     /** Without making the directory, which can fail. */
     override fun exists(): Boolean {
         val support = files.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask).firstOrNull() as? NSURL
-        return support?.URLByAppendingPathComponent("$DIRECTORY/$name").exists
+        return support?.file.exists
     }
 
     private val NSURL?.exists get() = this?.path?.let(files::fileExistsAtPath) == true
