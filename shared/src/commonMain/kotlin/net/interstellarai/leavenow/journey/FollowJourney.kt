@@ -17,7 +17,7 @@ import kotlin.time.Instant
 private const val AT_PLACE_METRES = 150.0
 
 /** The ID of the saved place where the journey starts, or [EVERYWHERE_ELSE]. Worked out here, so nothing is sent. */
-internal fun JourneyState.startId(results: Screen.Results): String {
+fun JourneyState.startId(results: Screen.Results): String {
     val places = savedPlaces.orEmpty()
     val start = when (val from = results.trip.from) {
         Place.CurrentLocation -> results.position?.let { here ->
@@ -31,14 +31,14 @@ internal fun JourneyState.startId(results: Screen.Results): String {
 }
 
 /** From hearing the alarm to being out of the door. */
-internal fun JourneyState.minutesToGetOut(results: Screen.Results): Int =
+fun JourneyState.minutesToGetOut(results: Screen.Results): Int =
     timesToGetOut[startId(results)] ?: DEFAULT_MINUTES_TO_GET_OUT
 
 /**
  * This way of [results] as one to follow, with [departure] in place of the one that TfL chose if it is given. Null when the
  * user can no longer leave for it.
  */
-internal fun JourneyOption.toFollow(
+fun JourneyOption.toFollow(
     results: Screen.Results,
     destination: String,
     timeToGetOut: Duration,
@@ -74,13 +74,13 @@ internal fun JourneyOption.toFollow(
     )
 }
 
-internal fun JourneyOption.followedRides(): List<FollowedJourney.Ride> =
+fun JourneyOption.followedRides(): List<FollowedJourney.Ride> =
     legs.filterIsInstance<Ride>().map { it.followed() }
 
-internal fun Ride.followed() = FollowedJourney.Ride(name, line?.mode, line?.id)
+fun Ride.followed() = FollowedJourney.Ride(name, line?.mode, line?.id)
 
 /** From the door to the destination. The first walk is one, however many TfL makes of it. */
-internal fun JourneyOption.steps(): List<FollowedJourney.Step> {
+fun JourneyOption.steps(): List<FollowedJourney.Step> {
     val firstRide = legs.firstNotNullOfOrNull { it as? Ride }
     val walkPaths = walks.mapNotNull { it.path }
     val firstWalk = FollowedJourney.Step(null, leaveAt, leaveAt + walkSeconds.seconds, null, firstRide?.from?.name, walkPaths)
@@ -103,7 +103,7 @@ internal fun JourneyOption.steps(): List<FollowedJourney.Step> {
 }
 
 /** To start at once. [at] is where the [destination] is. */
-internal fun JourneyOption.toTrip(destination: String, at: Coordinates, startsAtUser: Boolean, now: Instant): ActiveTrip {
+fun JourneyOption.toTrip(destination: String, at: Coordinates, startsAtUser: Boolean, now: Instant): ActiveTrip {
     val steps = steps()
     // Of a way for later, only how long each part takes counts. A departure soon is one to wait for.
     val early = (steps.first().startsAt - now).takeIf { it > WAITS_AT_MOST } ?: Duration.ZERO
@@ -116,7 +116,7 @@ internal fun JourneyOption.toTrip(destination: String, at: Coordinates, startsAt
     )
 }
 
-internal fun JourneyOption.toTrip(results: Screen.Results, destination: String, now: Instant): ActiveTrip = toTrip(
+fun JourneyOption.toTrip(results: Screen.Results, destination: String, now: Instant): ActiveTrip = toTrip(
     destination,
     results.trip.to.coordinates(results.position),
     startsAtUser = results.trip.from == Place.CurrentLocation,
@@ -126,17 +126,17 @@ internal fun JourneyOption.toTrip(results: Screen.Results, destination: String, 
 private val WAITS_AT_MOST = 1.hours
 
 /** For an option without live departures. */
-internal fun JourneyOption.planned() = FollowedJourney.Planned(
+fun JourneyOption.planned() = FollowedJourney.Planned(
     startsAt,
     arrivesAt,
     (this as? JourneyOption.Transit)?.ride?.let { FollowedJourney.PlannedRide(it.timetabledAt, it.departsAt) },
 )
 
 /** What tells it from others of its line. */
-internal val Ride.timetabledAt: Instant get() = scheduledDeparture ?: departsAt
+val Ride.timetabledAt: Instant get() = scheduledDeparture ?: departsAt
 
 /** To plan it again, from where the user is now if it started at the current location. Null when that is not known. */
-internal fun FollowedJourney.tripAgain(now: Instant): Trip? {
+fun FollowedJourney.tripAgain(now: Instant): Trip? {
     val goal = goal ?: return null
     // One that has passed cannot be planned for.
     val chosen = goal.chosen?.takeUnless { it.hasPassed(now) }

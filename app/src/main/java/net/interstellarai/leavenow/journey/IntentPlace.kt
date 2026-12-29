@@ -5,14 +5,6 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.toQuery
 import java.net.URLDecoder
 
-/** A place from another app, which can hold anything. Do not log it. */
-sealed interface ReceivedPlace {
-    /** To search for. When it [isCut], what is missing could name another place. */
-    data class Text(val text: String, val isCut: Boolean = false) : ReceivedPlace
-
-    data class Position(val name: String, val coordinates: Coordinates) : ReceivedPlace
-}
-
 /** Null when this opens the app for anything else. */
 internal fun Intent.receivedPlace(): ReceivedPlace? = when (action) {
     Intent.ACTION_VIEW -> dataString?.let(::receivedLocation)

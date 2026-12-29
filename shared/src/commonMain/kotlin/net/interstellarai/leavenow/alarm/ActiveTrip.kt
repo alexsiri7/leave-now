@@ -187,7 +187,7 @@ data class ActiveTrip(
     }
 
     /** Where the stop before the alighting one is, picking the route whose stop before is nearest the ride's end. */
-    internal fun stopBefore(routes: Map<String, List<LineRoute>>): Coordinates? {
+    fun stopBefore(routes: Map<String, List<LineRoute>>): Coordinates? {
         val (from, to) = stopsOf(current) ?: return null
         val alighting = step.paths.flatMap { it.points }.lastOrNull() ?: return null
         return routes[step.ride?.lineId].orEmpty().mapNotNull { route ->
@@ -364,7 +364,7 @@ private fun List<Stop>.firstMatching(target: Stop, fromIndex: Int = 0): Int? {
 }
 
 /** Whether it still tells where the user is. */
-internal fun Fix.isRecent(now: Instant) = now - at <= RECENT
+fun Fix.isRecent(now: Instant) = now - at <= RECENT
 
 private fun FollowedJourney.Step.placeOf(position: Coordinates): PlaceOnPath? =
     paths.flatMap { it.points }.placeOf(position)

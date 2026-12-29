@@ -21,8 +21,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.datetime.LocalTime
 import net.interstellarai.leavenow.R
-import java.time.LocalTime
 
 /** The hour and the minute, each on a wheel to spin. */
 @Composable
@@ -30,9 +30,9 @@ internal fun TimeWheels(time: LocalTime, onChange: (LocalTime) -> Unit) = Column
     val shown by rememberUpdatedState(time)
     Text(stringResource(R.string.journey_time), style = MaterialTheme.typography.bodySmall)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Wheel(0..23, time.hour, stringResource(R.string.journey_hour)) { onChange(shown.withHour(it)) }
+        Wheel(0..23, time.hour, stringResource(R.string.journey_hour)) { onChange(LocalTime(it, shown.minute)) }
         Text(":", style = MaterialTheme.typography.titleLarge)
-        Wheel(0..59, time.minute, stringResource(R.string.journey_minute)) { onChange(shown.withMinute(it)) }
+        Wheel(0..59, time.minute, stringResource(R.string.journey_minute)) { onChange(LocalTime(shown.hour, it)) }
     }
 }
 

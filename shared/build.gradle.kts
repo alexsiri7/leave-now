@@ -29,6 +29,8 @@ kotlin {
             api(libs.kotlinx.datetime)
             api(libs.kotlinx.serialization.json)
             api(libs.ktor.client.core)
+            api(libs.lifecycle.viewmodel)
+            api(libs.room.common)
             implementation(libs.compose.multiplatform.runtime)
         }
         iosMain.dependencies {

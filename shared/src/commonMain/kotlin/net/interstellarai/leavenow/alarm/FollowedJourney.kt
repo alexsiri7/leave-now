@@ -246,7 +246,7 @@ data class FollowedJourney(
     }
 
     /** Null while the phone stays awake for [tracked] anyway. */
-    internal fun wakesToCheckAt(now: Instant): Instant? =
+    fun wakesToCheckAt(now: Instant): Instant? =
         nextCheckAt(now)?.takeIf { it > now && it < leaveAt && tracked?.isActive != true }
 
     /** Whether live departures show what the last check did not know: the departure dropped, or makes the user late. */

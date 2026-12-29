@@ -188,7 +188,7 @@ sealed interface JourneyOption {
 }
 
 /** Those of every ride, then those of the earlier departures. */
-internal fun JourneyOption.lines(now: Instant): List<Line> {
+fun JourneyOption.lines(now: Instant): List<Line> {
     val ofRides = legs.filterIsInstance<Ride>().mapNotNull { it.line }
     val mode = (this as? JourneyOption.Transit)?.ride?.service?.mode ?: return ofRides.withoutRepeats()
     return (ofRides + earlier(now).flatMap { it.linesOf(mode) }).withoutRepeats()
@@ -196,12 +196,12 @@ internal fun JourneyOption.lines(now: Instant): List<Line> {
 
 private fun List<Line>.withoutRepeats() = distinctBy { it.id ?: it.name }
 
-internal val Ride.boardingStop get() = service?.let { BoardingStop(from.ids.first(), it.mode) }
+val Ride.boardingStop get() = service?.let { BoardingStop(from.ids.first(), it.mode) }
 
-internal val Journey.firstRide get() = legs.firstNotNullOfOrNull { it as? Ride }
+val Journey.firstRide get() = legs.firstNotNullOfOrNull { it as? Ride }
 
 /** [chosen] is the time that it was planned for. Null means now. */
-internal fun Journey.judgedWith(
+fun Journey.judgedWith(
     settings: Settings,
     live: LiveDepartures?,
     chosen: ChosenTime? = null,
@@ -238,7 +238,7 @@ enum class Mark {
     Late,
 }
 
-internal fun JourneyOption.marks(chosen: ChosenTime, now: Instant): List<Mark> = listOfNotNull(
+fun JourneyOption.marks(chosen: ChosenTime, now: Instant): List<Mark> = listOfNotNull(
     Mark.CannotMake.takeIf { leaveAt < now },
     when (chosen.kind) {
         ChosenTime.Kind.LeaveAt -> Mark.CannotCatch.takeIf { leaveAt < chosen.instant }
@@ -247,37 +247,37 @@ internal fun JourneyOption.marks(chosen: ChosenTime, now: Instant): List<Mark> =
 )
 
 /** What makes two journeys the same way: the lines of every ride, in order. Empty for a walk. */
-internal val JourneyOption.takenLines: List<String>
+val JourneyOption.takenLines: List<String>
     get() = legs.takenLines
 
-internal val Journey.takenLines: List<String>
+val Journey.takenLines: List<String>
     get() = legs.takenLines
 
 private val List<JourneyLeg>.takenLines get() = filterIsInstance<Ride>().map { it.followed().taken }
 
 /** Whether it can also be left for later than its [JourneyOption.leaveAt], and then arrives as much later. */
-internal fun JourneyOption.leavesAnyTime(chosen: ChosenTime?) = this is JourneyOption.WalkOnly && chosen == null
+fun JourneyOption.leavesAnyTime(chosen: ChosenTime?) = this is JourneyOption.WalkOnly && chosen == null
 
 /** Whether the user can still leave for it. [chosen] is the time that it was planned for, and null for now. */
-internal fun JourneyOption.canLeave(chosen: ChosenTime?, now: Instant): Boolean {
+fun JourneyOption.canLeave(chosen: ChosenTime?, now: Instant): Boolean {
     if (leavesAnyTime(chosen)) return true
     val firstDeparture = (this as? JourneyOption.Transit)?.tflChoice
     return leaveAt >= now && (firstDeparture == null || firstDeparture.status == Departure.Status.Expected)
 }
 
 /** Whether the user can leave for it, and need not do so before the time they chose. [chosen] is as in [canLeave]. */
-internal fun JourneyOption.canBeMade(chosen: ChosenTime?, now: Instant): Boolean =
+fun JourneyOption.canBeMade(chosen: ChosenTime?, now: Instant): Boolean =
     canLeave(chosen, now) && (chosen == null || Mark.CannotCatch !in marks(chosen, now))
 
 /** False without a chosen arrival. */
-internal fun JourneyOption.isInTime(chosen: ChosenTime?): Boolean =
+fun JourneyOption.isInTime(chosen: ChosenTime?): Boolean =
     chosen?.kind == ChosenTime.Kind.ArriveBy && arrivesAt <= chosen.instant
 
 /**
  * Those that the user can still make, then those in time for a chosen arrival, the last to leave first, then the first
  * to arrive. [chosen] is as in [canLeave].
  */
-internal fun bestFirst(chosen: ChosenTime?, now: Instant): Comparator<JourneyOption> =
+fun bestFirst(chosen: ChosenTime?, now: Instant): Comparator<JourneyOption> =
     compareByDescending<JourneyOption> { it.canBeMade(chosen, now) }
         .thenByDescending { it.isInTime(chosen) }
         // Among those in time, how early they arrive does not count.
@@ -291,7 +291,7 @@ private val ASKED_BEFORE = 5.minutes
 enum class WayFilter { All, Walk, Bus, Train }
 
 /** Whether it is a way of this kind. One with both buses and trains is only among all of them. */
-internal fun WayFilter.shows(option: JourneyOption): Boolean {
+fun WayFilter.shows(option: JourneyOption): Boolean {
     val isBus = option.legs.filterIsInstance<Ride>().map { it.line?.mode == TransportMode.BUS }
     return when (this) {
         WayFilter.All -> true
@@ -314,18 +314,18 @@ private fun JourneyOption.withNextDeparture(now: Instant): JourneyOption? {
  * be left for at any time leaves no earlier than [now], so that its arrival is compared with those of the others as it
  * is. A way that TfL gives no journey for any more goes on with its next live departure.
  */
-internal fun List<JourneyOption>.waysAt(chosen: ChosenTime?, now: Instant): List<JourneyOption> {
+fun List<JourneyOption>.waysAt(chosen: ChosenTime?, now: Instant): List<JourneyOption> {
     val (open, gone) = map { it.asOfNow(chosen, now) }.partition { it.canLeave(chosen, now) }
     val lines = open.map { it.takenLines }.toSet()
     val goingOn = gone.filter { it.takenLines !in lines }.mapNotNull { it.withNextDeparture(now) }
     return (open + goingOn).sortedWith(bestFirst(chosen, now)).distinctBy { it.takenLines }
 }
 
-internal fun JourneyOption.asOfNow(chosen: ChosenTime?, now: Instant): JourneyOption =
+fun JourneyOption.asOfNow(chosen: ChosenTime?, now: Instant): JourneyOption =
     if (this is JourneyOption.WalkOnly && leavesAnyTime(chosen)) copy(leaveAt = maxOf(leaveAt, now)) else this
 
 /** Whether [departure] takes the user where this leg does. [routes] and [timetables] are as in [LiveDepartures]. */
-internal fun Ride.isServedBy(
+fun Ride.isServedBy(
     departure: Departure,
     routes: Map<String, List<LineRoute>>,
     timetables: Map<String, Timetable> = emptyMap(),
@@ -364,7 +364,7 @@ private fun Ride.callsAtTurnhamGreen(
 }
 
 /** Where the user boards, or the stop before when that is Turnham Green. Null for a leg to and from elsewhere. */
-internal fun Ride.timetableStart(piccadilly: List<LineRoute>): String? = piccadilly.firstNotNullOfOrNull { route ->
+fun Ride.timetableStart(piccadilly: List<LineRoute>): String? = piccadilly.firstNotNullOfOrNull { route ->
     val there = route.stops.indexOfFirst { TURNHAM_GREEN in it.ids }
     val board = route.stops.indexOfFirst(from::isSamePlaceAs)
     val alight = route.stops.indexOfLast(to::isSamePlaceAs)
@@ -399,8 +399,8 @@ private fun Departure.callsAt(stop: Stop, after: Stop, routes: List<LineRoute>):
     return taken.isNotEmpty() && endingThere.ifEmpty { possible }.all { (_, calls) -> calls.any(stop::isSamePlaceAs) }
 }
 
-internal const val PICCADILLY = "piccadilly"
-internal const val TURNHAM_GREEN = "940GZZLUTNG"
+const val PICCADILLY = "piccadilly"
+const val TURNHAM_GREEN = "940GZZLUTNG"
 
 /**
  * Nothing links a live train to its timetabled one, so every one that it could be has to call. A wide window

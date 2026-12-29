@@ -1,6 +1,11 @@
 package net.interstellarai.leavenow.journey
 
-import kotlinx.datetime.toJavaLocalDateTime
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.atTime
+import kotlinx.datetime.format
+import kotlinx.datetime.format.Padding
+import kotlinx.datetime.format.char
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.FixedPlace
@@ -12,12 +17,6 @@ import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
-import java.time.format.ResolverStyle
-import java.util.Locale
 import kotlin.time.Instant
 
 data class JourneyState(
@@ -83,35 +82,28 @@ data class TimeForm(
 ) {
     constructor(chosen: ChosenTime) : this(
         chosen.kind,
-        chosen.at.toJavaLocalDateTime().format(enteredDate),
-        chosen.at.toJavaLocalDateTime().format(enteredTime),
+        chosen.at.date.format(enteredDate),
+        chosen.at.time.format(enteredTime),
     )
 
     /** Null to leave now, and when the [date] or the [time] cannot be read. */
     fun toChosenTime(): ChosenTime? {
         if (kind == null) return null
-        return try {
-            ChosenTime(kind, LocalDate.parse(date.trim(), enteredDate).atTime(LocalTime.parse(time.trim(), enteredTime)))
-        } catch (_: DateTimeParseException) {
-            null
-        }
+        val date = enteredDate.parseOrNull(date.trim()) ?: return null
+        return ChosenTime(kind, date.atTime(enteredTimeOrNull() ?: return null))
     }
 }
 
-internal fun TimeForm.enteredTimeOrNull(): LocalTime? = try {
-    LocalTime.parse(time.trim(), enteredTime)
-} catch (_: DateTimeParseException) {
-    null
-}
+fun TimeForm.enteredTimeOrNull(): LocalTime? = enteredTime.parseOrNull(time.trim())
 
-internal fun LocalTime.toEntered(): String = "%02d:%02d".format(Locale.ROOT, hour, minute)
+fun LocalTime.toEntered(): String = format(LocalTime.Format { hour(); char(':'); minute() })
 
-internal val enteredDate = DateTimeFormatter.ofPattern("d/M/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
-private val enteredTime = DateTimeFormatter.ofPattern("H:mm", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
+val enteredDate = LocalDate.Format { day(Padding.NONE); char('/'); monthNumber(Padding.NONE); char('/'); year() }
+private val enteredTime = LocalTime.Format { hour(Padding.NONE); char(':'); minute() }
 
-internal val SavedPlace.coordinates get() = Coordinates(latitude, longitude)
+val SavedPlace.coordinates get() = Coordinates(latitude, longitude)
 
-internal fun SavedPlace.toPlace() = Place.Named(name, coordinates)
+fun SavedPlace.toPlace() = Place.Named(name, coordinates)
 
 /** One search, of stops and of addresses. Each is null until TfL answers. */
 data class PlaceSearch(
@@ -150,10 +142,10 @@ data class PlaceSearch(
 }
 
 /** Whether the user has typed something that they have not asked to search for. */
-internal val Screen.Searching.isTyping get() = query.isNotBlank() && search?.isAsked != true
+val Screen.Searching.isTyping get() = query.isNotBlank() && search?.isAsked != true
 
 /** Whether a word in one of [texts] starts with [typed]. */
-internal fun startsWord(typed: String, vararg texts: String): Boolean = texts.any { text ->
+fun startsWord(typed: String, vararg texts: String): Boolean = texts.any { text ->
     text.indices.any { start ->
         (start == 0 || !text[start - 1].isLetterOrDigit()) && text.startsWith(typed.trim(), start, ignoreCase = true)
     }
@@ -175,14 +167,14 @@ sealed interface Lookup<out T> {
     data class Failed(val failure: TflFailure) : Lookup<Nothing>
 }
 
-internal suspend fun <T> lookup(find: suspend () -> List<T>): Lookup<T> = try {
+suspend fun <T> lookup(find: suspend () -> List<T>): Lookup<T> = try {
     Lookup.Found(find())
 } catch (e: TflException) {
     Lookup.Failed(e.failure)
 }
 
 /** Empty unless TfL answered. */
-internal fun <T> Lookup<T>?.found(): List<T> = (this as? Lookup.Found)?.results.orEmpty()
+fun <T> Lookup<T>?.found(): List<T> = (this as? Lookup.Found)?.results.orEmpty()
 
 sealed interface Screen {
     /** Where back leads; null when back leaves the app. */

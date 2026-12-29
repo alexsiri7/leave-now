@@ -98,7 +98,7 @@ private fun NewPlan(journey: FollowedJourney, timesBefore: List<Instant>) = Colu
 
 private fun FollowedJourney.Step.barPart(): BarPart {
     val duration = endsAt - startsAt
-    return if (ride == null) BarPart.Walk(duration) else BarPart.Ride(duration, ride.name, ride.mode)
+    return ride?.let { BarPart.Ride(duration, it.name, it.mode) } ?: BarPart.Walk(duration)
 }
 
 /**

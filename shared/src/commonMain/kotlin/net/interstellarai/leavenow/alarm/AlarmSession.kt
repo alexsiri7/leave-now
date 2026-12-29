@@ -114,13 +114,13 @@ private const val DROPPED_AFTER = 2
 private val GONE_WITHIN = 60.seconds
 
 /** The longest [AlarmSession.refreshInterval] plus the 30 seconds that a request may take. */
-internal val FRESH_FOR = 150.seconds
+val FRESH_FOR = 150.seconds
 
 /**
  * What an earlier version of the app stored for a departure alone, as the journey that takes its place. It sounds at the
  * time to leave and follows the departure, but nothing says where the user goes from there, so TfL plans nothing for it.
  */
-internal fun AlarmSession.toJourney(): FollowedJourney {
+fun AlarmSession.toJourney(): FollowedJourney {
     val departure = followed.departure
     val line = departure.lines.joinToString("/")
     return FollowedJourney(

@@ -12,7 +12,7 @@ import kotlin.time.Duration.Companion.seconds
 private val MOVES_WITHIN = 120.seconds
 
 /** Finds in a new answer the departure that was [followed] in an earlier one. See `docs/tfl-api.md`. */
-internal fun List<Departure>.findFollowed(followed: Departure, mode: TransportMode): Departure? =
+fun List<Departure>.findFollowed(followed: Departure, mode: TransportMode): Departure? =
     filter { it.couldBe(followed, mode) }.minWithOrNull(
         compareByDescending<Departure> { it.hasVehicleOf(followed) }
             .thenByDescending { it.sharesPlatformWith(followed) }
@@ -32,7 +32,7 @@ private fun Departure.couldBe(followed: Departure, mode: TransportMode): Boolean
 }
 
 /** TfL can leave out in one answer what it gave in another. The lines stay those the user chose. */
-internal fun Departure.keepingWhatIsKnownOf(earlier: Departure) = copy(
+fun Departure.keepingWhatIsKnownOf(earlier: Departure) = copy(
     lines = earlier.lines,
     lineIds = earlier.lineIds,
     destination = destination ?: earlier.destination,

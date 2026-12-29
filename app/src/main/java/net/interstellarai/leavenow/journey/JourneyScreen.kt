@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalTime
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.Alarm
 import net.interstellarai.leavenow.alarm.AlarmTime
@@ -108,7 +109,6 @@ import net.interstellarai.leavenow.ui.dayUnlessToday
 import net.interstellarai.leavenow.ui.leaveAtText
 import net.interstellarai.leavenow.ui.mapBehindPanel
 import net.interstellarai.leavenow.walk.wholeMinutes
-import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.time.Clock
@@ -231,7 +231,7 @@ private fun TimeChooser(form: TimeForm, viewModel: JourneyViewModel, label: @Com
     if (form.kind == null) return@Column
     val date = @Composable { Field(form.date, viewModel::changeDate, stringResource(R.string.journey_date), null) }
     val time = @Composable {
-        TimeWheels(form.enteredTimeOrNull() ?: LocalTime.MIDNIGHT) { viewModel.changeTime(it.toEntered()) }
+        TimeWheels(form.enteredTimeOrNull() ?: LocalTime(0, 0)) { viewModel.changeTime(it.toEntered()) }
     }
     if (LocalDensity.current.fontScale >= 1.5f) {
         date()
@@ -671,9 +671,9 @@ private fun Results(
                         // Below the fields, which would move while the user types.
                         Status(status, onOpenSettings)
                         if (state.savedPlacesLocked) Text(stringResource(R.string.places_locked))
-                        if (screen.missing != null) {
+                        screen.missing?.let {
                             Text(stringResource(R.string.journey_ways_missing))
-                            Status(PlanningStatus.Failed(screen.missing), onOpenSettings)
+                            Status(PlanningStatus.Failed(it), onOpenSettings)
                         }
                         if (ways.isEmpty()) {
                             val why = when {
