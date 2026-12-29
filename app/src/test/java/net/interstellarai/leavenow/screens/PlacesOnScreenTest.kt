@@ -80,7 +80,8 @@ class PlacesOnScreenTest : OnScreen() {
         tap("Change address")
         chooseAddress(Address.MOCK_LANE)
         tap("Save")
-        find("Edit Home")
+        // "Edit Home" is also the title of the page being left, so it would not show that the address is saved.
+        find("Get to")
         open()
 
         goToStop("Other Stop")
