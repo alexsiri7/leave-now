@@ -662,6 +662,13 @@ class TflClientTest {
     }
 
     @Test
+    fun `running out of memory is not TfL's failure`() {
+        val tfl = TflClient(MockEngine { throw OutOfMemoryError("made up") })
+
+        assertThrows(OutOfMemoryError::class.java) { runBlocking { tfl.searchStops("Mare Street") } }
+    }
+
+    @Test
     fun `does not follow a redirect`() {
         var calls = 0
         val error = failureOf(

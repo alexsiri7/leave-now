@@ -1,16 +1,17 @@
 package net.interstellarai.leavenow.tfl
 
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import java.time.LocalDateTime
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-import kotlin.time.toJavaInstant
-import kotlin.time.toKotlinInstant
 
 /** When the user wants to travel. [at] is London time, to the minute. */
 @Serializable
@@ -30,6 +31,8 @@ data class ChosenTime(val kind: Kind, @Serializable(IsoText::class) val at: Loca
     }
 }
 
-internal fun Instant.toLondonTime(): LocalDateTime = toJavaInstant().atZone(london).toLocalDateTime()
+fun Instant.toLondonTime(): LocalDateTime = toLocalDateTime(londonZone)
 
-internal fun LocalDateTime.toLondonInstant(): Instant = atZone(london).toInstant().toKotlinInstant()
+fun LocalDateTime.toLondonInstant(): Instant = toInstant(londonZone)
+
+val londonZone = TimeZone.of("Europe/London")

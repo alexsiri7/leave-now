@@ -1,12 +1,12 @@
 package net.interstellarai.leavenow.tfl
 
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.minus
 import kotlinx.serialization.Serializable
-import java.time.DayOfWeek
-import java.time.format.TextStyle
-import java.time.temporal.ChronoUnit.SECONDS
-import java.util.Locale
 import kotlin.time.Instant
-import kotlin.time.toJavaInstant
 
 /** The trains that TfL's timetable has leaving one station, in one direction. */
 data class Timetable(val trains: List<Train>) {
@@ -20,17 +20,23 @@ data class Timetable(val trains: List<Train>) {
 
     /** Both ends included. */
     fun leavingBetween(first: Instant, last: Instant): List<Train> {
-        val (from, to) = listOf(first, last).map { it.toJavaInstant().atZone(london).toLocalDateTime() }
+        val (from, to) = listOf(first, last).map { it.toLondonTime() }
         // A train after midnight can belong to the day before.
-        return setOf(from.toLocalDate().minusDays(1), from.toLocalDate(), to.toLocalDate()).flatMap { day ->
-            val seconds = day.atStartOfDay().let { it.until(from, SECONDS)..it.until(to, SECONDS) }
+        return setOf(from.date.minus(1, DateTimeUnit.DAY), from.date, to.date).flatMap { day ->
+            val seconds = day.secondsUntil(from)..day.secondsUntil(to)
             trains.filter { day.dayOfWeek in it.days && it.leavesAtMinute * 60L in seconds }
         }
     }
 }
 
+private const val SECONDS_IN_DAY = 24 * 60 * 60L
+
+/** From the start of this day, by the clock. */
+private fun LocalDate.secondsUntil(time: LocalDateTime): Long =
+    (time.date.toEpochDays() - toEpochDays()) * SECONDS_IN_DAY + time.time.toSecondOfDay()
+
 @Serializable
-internal data class TimetableResponse(val timetable: Routes? = null) {
+data class TimetableResponse(val timetable: Routes? = null) {
     @Serializable
     data class Routes(val routes: List<Route>)
 
@@ -67,7 +73,7 @@ internal data class TimetableResponse(val timetable: Routes? = null) {
 /** Names seen: `Monday - Thursday`, `Friday`, `Saturday (also Good Friday)`, `Sunday` and `Daily`. */
 private fun daysOf(schedule: String): Set<DayOfWeek> {
     val name = schedule.substringBefore('(')
-    val named = DayOfWeek.entries.filter { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) in name }
+    val named = DayOfWeek.entries.filter { it.name.lowercase().replaceFirstChar(Char::uppercase) in name }
     // A name without a day could be for any.
     if (named.isEmpty()) return DayOfWeek.entries.toSet()
     return if ('-' in name) DayOfWeek.entries.filter { it in named.first()..named.last() }.toSet() else named.toSet()

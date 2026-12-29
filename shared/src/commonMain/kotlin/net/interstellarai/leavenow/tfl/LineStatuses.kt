@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -27,7 +26,7 @@ class LineStatuses(
     val state: StateFlow<Map<String, LineStatus>> = mutableState.asStateFlow()
 
     /** When TfL last answered, by line ID, also for a line that the answer left out. */
-    private val readAt = ConcurrentHashMap<String, Instant>()
+    private val readAt = MutableStateFlow(emptyMap<String, Instant>())
 
     /** Until cancelled, which a screen does as soon as it is not visible. */
     suspend fun keepUpToDate(lineIds: Flow<Set<String>>) = lineIds.distinctUntilChanged().collectLatest { ids ->
@@ -42,12 +41,12 @@ class LineStatuses(
         val answer = try {
             load(ids)
         } catch (e: TflException) {
-            ids.forEach(readAt::remove)
+            readAt.update { it - ids }
             mutableState.update { statuses -> statuses + ids.associateWith { LineStatus.Unavailable } }
             return e.failure
         }
         val at = now()
-        ids.forEach { readAt[it] = at }
+        readAt.update { it + ids.associateWith { at } }
         mutableState.update { statuses ->
             statuses + ids.associateWith { id -> answer[id]?.let(LineStatus::Reported) ?: LineStatus.Unavailable }
         }
@@ -58,7 +57,7 @@ class LineStatuses(
 
     /** Zero for an answer from the future too, which only a changed clock can give. */
     private fun freshFor(id: String): Duration {
-        val age = now() - (readAt[id] ?: return Duration.ZERO)
+        val age = now() - (readAt.value[id] ?: return Duration.ZERO)
         return if (age.isNegative()) Duration.ZERO else (REUSED_FOR - age).coerceAtLeast(Duration.ZERO)
     }
 }

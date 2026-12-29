@@ -18,16 +18,16 @@ import io.ktor.http.isSuccess
 import io.ktor.utils.io.exhausted
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.io.IOException
 import kotlinx.io.readString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.TRAFALGAR_SQUARE
 import net.interstellarai.leavenow.location.toQuery
-import java.io.IOException
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -63,16 +63,16 @@ class TflClient(
     private val appKey: suspend () -> String? = { null },
 ) {
     /** When each request of the last minute was sent, oldest first. */
-    private val sent = ArrayDeque<TimeMark>()
+    private val sent = MutableStateFlow(emptyList<TimeMark>())
 
     /** Names by line ID, by stop and mode. The lines at a stop do not change while the app runs. */
-    private val lineNames = ConcurrentHashMap<Pair<String, TransportMode>, Map<String, String>>()
+    private val lineNames = MutableStateFlow(emptyMap<Pair<String, TransportMode>, Map<String, String>>())
 
     /** By line. A line's usual routes do not change while the app runs. */
-    private val routes = ConcurrentHashMap<String, List<LineRoute>>()
+    private val routes = MutableStateFlow(emptyMap<String, List<LineRoute>>())
 
     /** By line and stations. */
-    private val timetables = ConcurrentHashMap<List<String>, Timetable>()
+    private val timetables = MutableStateFlow(emptyMap<List<String>, Timetable>())
 
     private val http = HttpClient(engine) {
         expectSuccess = false
@@ -90,10 +90,8 @@ class TflClient(
     }
 
     /** What counts towards TfL's limit, whoever asked for it. */
-    fun requestsInLastMinute(): Int = synchronized(sent) {
-        while (sent.firstOrNull()?.let { it.elapsedNow() >= 1.minutes } == true) sent.removeFirst()
-        sent.size
-    }
+    fun requestsInLastMinute(): Int =
+        sent.updateAndGet { marks -> marks.dropWhile { it.elapsedNow() >= 1.minutes } }.size
 
     suspend fun searchStops(query: String): List<StopSearchResult> =
         fetch<SearchResponse, _>({ response -> response.matches.map { it.toSearchResult() } }) {
@@ -200,8 +198,8 @@ class TflClient(
     }
 
     private fun HttpRequestBuilder.travelTime(time: ChosenTime) {
-        parameter("date", time.at.format(DateTimeFormatter.BASIC_ISO_DATE))
-        parameter("time", time.at.format(HOUR_AND_MINUTE))
+        parameter("date", time.at.date.toString().replace("-", ""))
+        parameter("time", twoDigits(time.at.hour) + twoDigits(time.at.minute))
         parameter(
             "timeIs",
             when (time.kind) {
@@ -215,7 +213,7 @@ class TflClient(
     suspend fun routes(lineId: String): List<LineRoute> {
         // Like a stop's ID, this comes from a response.
         if (!LINE_ID.matches(lineId)) throw TflException(TflFailure.Unexpected)
-        return routes[lineId] ?: send(
+        return routes.value[lineId] ?: send(
             request = {
                 url { appendPathSegments("Line", lineId, "Route", "Sequence", "all") }
                 parameter("serviceTypes", "Regular")
@@ -226,7 +224,7 @@ class TflClient(
                 HttpStatusCode.NotFound -> emptyList()
                 else -> tflJson.decodeFromString<RouteSequence>(response.text()).toRoutes()
             }
-        }.also { routes[lineId] = it }
+        }.also { found -> routes.update { it + (lineId to found) } }
     }
 
     /** The trains from one station towards another, also those that do not call there. Empty when TfL has none. */
@@ -235,9 +233,9 @@ class TflClient(
             throw TflException(TflFailure.Unexpected)
         }
         val key = listOf(lineId, from, to)
-        return timetables[key] ?: fetch<TimetableResponse, _>({ it.toTimetable() }) {
+        return timetables.value[key] ?: fetch<TimetableResponse, _>({ it.toTimetable() }) {
             url { appendPathSegments("Line", lineId, "Timetable", from, "to", to) }
-        }.also { timetables[key] = it }
+        }.also { found -> timetables.update { it + (key to found) } }
     }
 
     /** By line ID; empty for good service. A line that TfL says nothing about is missing. */
@@ -264,9 +262,9 @@ class TflClient(
         }
 
     private suspend fun lineNames(id: String, mode: TransportMode): Map<String, String> =
-        lineNames[id to mode] ?: stopPoint(id) { it.lineNamesFor(id, mode) }
+        lineNames.value[id to mode] ?: stopPoint(id) { it.lineNamesFor(id, mode) }
             .ifEmpty { throw TflException(TflFailure.Unexpected) }
-            .also { lineNames[id to mode] = it }
+            .also { found -> lineNames.update { it + ((id to mode) to found) } }
 
     private suspend fun <R> stopPoint(id: String, convert: (StopPoint) -> R): R =
         fetch<StopPoint, _>(convert) { stopPointUrl(id) }
@@ -289,7 +287,7 @@ class TflClient(
         read: suspend (HttpResponse) -> R,
     ): R {
         val key = appKey()?.ifBlank { null }
-        synchronized(sent) { sent += timeSource.markNow() }
+        sent.update { it + timeSource.markNow() }
         val failure = try {
             return http.prepareGet {
                 request()
@@ -306,17 +304,19 @@ class TflClient(
             throw e
         } catch (_: IOException) {
             TflFailure.Unreachable
-        } catch (_: Exception) {
-            TflFailure.Unexpected
-        // Decoding a stop recurses into its children.
-        } catch (_: StackOverflowError) {
+        } catch (e: Throwable) {
+            // Decoding a stop recurses into its children.
+            if (e !is Exception && !e.isStackOverflow()) throw e
             TflFailure.Unexpected
         }
         throw TflException(failure)
     }
 }
 
-internal val tflJson = Json { ignoreUnknownKeys = true }
+/** Native code has no such error to catch. */
+expect fun Throwable.isStackOverflow(): Boolean
+
+val tflJson = Json { ignoreUnknownKeys = true }
 
 /** The largest answer seen, the routes of the N9 bus, is 666 kB. A bigger body than this could exhaust memory. */
 private const val MAX_RESPONSE_BYTES = 2L * 1024 * 1024
@@ -339,7 +339,7 @@ private val refusedInPath = Regex("[:<>*%+\\\\/?#]")
 
 private fun String.asPlace() = replace(refusedInPath, " ").trim()
 
-private val HOUR_AND_MINUTE = DateTimeFormatter.ofPattern("HHmm", Locale.ROOT)
+private fun twoDigits(number: Int) = number.toString().padStart(2, '0')
 
 private val JOURNEY_MODES = TransportMode.entries.map { it.tflId } + WALKING
 
@@ -361,7 +361,7 @@ private fun HttpResponse.failure(keySent: Boolean): TflFailure? = when {
 private data class SearchResponse(val matches: List<MatchedStop>)
 
 @Serializable
-internal data class MatchedStop(
+data class MatchedStop(
     val id: String,
     val name: String,
     /** TfL's own mode IDs, which can include modes the app does not cover. */
@@ -372,7 +372,7 @@ internal data class MatchedStop(
     val icsId: String? = null,
 )
 
-internal fun MatchedStop.toSearchResult() = StopSearchResult(
+fun MatchedStop.toSearchResult() = StopSearchResult(
     id,
     name,
     modes.toStopService(),
@@ -385,5 +385,5 @@ internal fun MatchedStop.toSearchResult() = StopSearchResult(
 private const val NATIONAL_RAIL = "national-rail"
 
 /** From TfL's own mode IDs. */
-internal fun List<String>.toStopService() =
+fun List<String>.toStopService() =
     StopService(TransportMode.entries.filter { it.tflId in this }, NATIONAL_RAIL in this)

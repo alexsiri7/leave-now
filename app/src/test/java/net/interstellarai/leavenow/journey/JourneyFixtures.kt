@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.journey
 
+import kotlinx.datetime.toJavaLocalDateTime
 import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.location.Coordinates
@@ -46,7 +47,7 @@ fun journeysToLeaveFor(
     atStop: Boolean = false,
     walkMinutes: Int = 4,
 ): String {
-    val departs = (leaveAt + 5.minutes).toLondonTime()
+    val departs = (leaveAt + 5.minutes).toLondonTime().toJavaLocalDateTime()
     val arrives = departs.plusMinutes(25)
     // TfL walks more slowly.
     val start = departs.minusMinutes(walkMinutes + 3L)
