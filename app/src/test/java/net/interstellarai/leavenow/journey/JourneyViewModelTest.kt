@@ -654,6 +654,66 @@ class JourneyViewModelTest {
         }
     }
 
+    @Test
+    fun `what the user types is searched for once they pause, and what was found before stays until then`() =
+        runTest(main) {
+            val journey = searched("British Museum", museumStop, fixture("address-named-place"))
+            journey.changeQuery("")
+            assertNull((journey.screen as Screen.Searching).search)
+            requests.clear()
+
+            journey.changeQuery("Br")
+            advanceTimeBy(5.seconds)
+            assertEquals(0, requests.size)
+            for (length in 3.."British Museum".length) {
+                journey.changeQuery("British Museum".take(length))
+                advanceTimeBy(100.milliseconds)
+            }
+            assertEquals(0, requests.size)
+            advanceTimeBy(1.seconds)
+            assertEquals(2, requests.size)
+            assertEquals(listOf("490003794O"), journey.search.stops.results().map { it.id })
+            assertFalse(journey.search.isAsked)
+
+            journey.changeQuery("British Museum station")
+            assertEquals(1, journey.search.stops.results().size)
+            journey.back()
+            advanceTimeBy(5.seconds)
+            assertEquals(2, requests.size)
+        }
+
+    @Test
+    fun `a place that was searched for and chosen is a recent one, until it is named and saved`() = runTest(main) {
+        places = PlacesInMemory(gym)
+        val journey = opened()
+        journey.choosePlace(gym.toPlace())
+        journey.back()
+        journey.choosePlace(Place.CurrentLocation)
+        journey.back()
+        journey.choosePlace(museum, "Museum, Camden")
+        journey.back()
+        runCurrent()
+        val recent = RecentPlace("Museum", "Museum, Camden", 51.5187, -0.1249)
+        assertEquals(listOf(recent), journey.state.value.unsavedRecentPlaces)
+
+        journey.nameRecent(recent)
+        journey.changeName("work")
+        journey.savePlace()
+        runCurrent()
+        assertEquals(Screen.GetTo(), journey.screen)
+        assertEquals(SavedPlace("work", "Work", "Museum, Camden", 51.5187, -0.1249), places.all().last())
+        assertEquals(emptyList<RecentPlace>(), journey.state.value.unsavedRecentPlaces)
+
+        journey.choosePlace(tower)
+        journey.back()
+        runCurrent()
+        journey.nameRecent(journey.state.value.unsavedRecentPlaces.single())
+        journey.removePlace()
+        runCurrent()
+        assertEquals(emptyList<RecentPlace>(), journey.state.value.unsavedRecentPlaces)
+        assertEquals(2, places.all().size)
+    }
+
     private fun JourneyViewModel.searchFor(text: String) {
         changeQuery(text)
         search()

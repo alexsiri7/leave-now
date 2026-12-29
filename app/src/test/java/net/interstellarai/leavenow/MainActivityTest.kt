@@ -103,7 +103,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun `an address that arrives closes My stops`() {
+    fun `an address that arrives closes the saved stops`() {
         shown.nodesOf(MainActivity::class.java)
         // By its search, because the map that it opens on cannot load here.
         ViewModelProvider(shown.opened)[StopsViewModel::class.java].openSearch()

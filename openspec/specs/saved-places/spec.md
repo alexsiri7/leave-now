@@ -8,7 +8,7 @@ Most trips start or end at the same few addresses. The user keeps them once, und
 
 ### Requirement: Keep addresses under a name
 
-The user SHALL be able to save any address, stop or place found by a search under a name of their own, change its name or its address, and remove it. Home and Work are fixed places: they SHALL be offered before they are set, MUST NOT be renamed, and are offered as not set again once removed. Names SHALL be unique among saved places, ignoring case, and no other place can be named Home or Work, set or not. Saved places SHALL be separate from saved stops: they have no departures and MUST NOT appear as stops.
+The user SHALL be able to save any address, stop or place found by a search under a name of their own, change its name or its address, and remove it. Home and Work are fixed places: they SHALL be offered before they are set, MUST NOT be renamed, and are offered as not set again once removed. Names SHALL be unique among saved places, ignoring case, and no other place can be named Home or Work. A new place that the user names Home or Work SHALL be saved as that one if it is not set. Saved places SHALL be separate from saved stops: they have no departures and MUST NOT appear as stops.
 
 #### Scenario: Setting home
 - GIVEN Home has not been set
@@ -21,7 +21,7 @@ The user SHALL be able to save any address, stop or place found by a search unde
 - THEN Gym is listed with Home and Work
 
 #### Scenario: A name that is taken
-- GIVEN Work has not been set
+- GIVEN Work is set
 - WHEN the user tries to save another place as "work"
 - THEN the app says that the name is taken and saves nothing
 
@@ -37,7 +37,7 @@ The user SHALL be able to save any address, stop or place found by a search unde
 
 ### Requirement: Saved places are offered for a journey
 
-Saved places SHALL be listed on the screen that opens the app, Home and Work first, and choosing one there SHALL make it the destination. When the user changes the start or end of a journey, saved places SHALL be offered before anything is typed, ahead of saved stops, Home and Work first. Choosing one SHALL settle that end of the journey without a search. Choosing Home or Work before it is set SHALL let the user set it and then use it for that end.
+Saved places SHALL be listed on the screen that opens the app, Home and Work first, and choosing one there SHALL make it the destination. When the user changes the start or end of a journey, saved places SHALL be offered before anything is typed, ahead of recent places, Home and Work first. Choosing one SHALL settle that end of the journey without a search. Choosing Home or Work before it is set SHALL let the user set it and then use it for that end.
 
 #### Scenario: Opening the app
 - GIVEN Home, Work and a place named "Gym" are set
@@ -53,3 +53,26 @@ Saved places SHALL be listed on the screen that opens the app, Home and Work fir
 - GIVEN Work has not been set
 - WHEN the user chooses Work as the end of a journey and picks an address for it
 - THEN Work is saved and is the end of that journey
+
+### Requirement: Recent places can be used again and named
+
+The places that the user searched for and chose SHALL be listed below the saved places wherever those are offered, the latest first and each once. Choosing one SHALL settle that end of the journey without a search. On the screen that opens the app, the user SHALL be able to give one a name, which saves it as a place. One that is saved MUST NOT be listed as recent too.
+
+#### Scenario: Going there again
+- GIVEN the user searched for the British Museum and went there
+- WHEN they open the app again
+- THEN the British Museum is listed as recent, and choosing it shows the ways there with no search made
+
+#### Scenario: Naming a recent place
+- GIVEN a recent place at 34 Sample Street, and Work not set
+- WHEN the user names it "Work"
+- THEN Work is saved with that address, and the place is no longer listed as recent
+
+### Requirement: Places are suggested while typing
+
+While the user types in the search for one end of a journey, the app SHALL list the saved and recent places with a word that starts with the text, and below them the stops, addresses and places that TfL finds for it once the user pauses. The user SHALL be able to choose any of them without asking for the search.
+
+#### Scenario: Half a name
+- GIVEN a recent place named "British Museum"
+- WHEN the user types "mus"
+- THEN the British Museum is listed at once, before TfL answers

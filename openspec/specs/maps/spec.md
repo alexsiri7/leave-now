@@ -62,6 +62,15 @@ An open stop, and an active alarm, SHALL show the walk from the user's position 
 - WHEN the user opens the stop
 - THEN the map shows the stop
 
+### Requirement: A map can be moved
+
+The user SHALL be able to drag and zoom every map. On a page that scrolls, a drag that starts on the map SHALL move the map and not the page.
+
+#### Scenario: Dragging the map of a trip
+- GIVEN the page of a followed journey, which scrolls
+- WHEN the user drags up or down on its map
+- THEN the map moves and the page does not
+
 ### Requirement: A journey is drawn
 
 The selected journey option SHALL be drawn on a map, leg by leg, in each line's colour, with walks looking different from rides. A leg without a path from TfL SHALL be drawn as a straight line that looks different from a path.

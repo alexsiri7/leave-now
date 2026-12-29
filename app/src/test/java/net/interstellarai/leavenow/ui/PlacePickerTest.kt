@@ -19,6 +19,7 @@ import net.interstellarai.leavenow.journey.Lookup
 import net.interstellarai.leavenow.journey.Place
 import net.interstellarai.leavenow.journey.PlaceSearch
 import net.interstellarai.leavenow.journey.PlanningStatus
+import net.interstellarai.leavenow.journey.RecentPlace
 import net.interstellarai.leavenow.journey.Screen
 import net.interstellarai.leavenow.journey.TimeForm
 import net.interstellarai.leavenow.journey.Trip
@@ -87,7 +88,7 @@ class PlacePickerTest {
             SavedPlaces(PlacesInMemory()) { true },
             LineStatuses({ emptyMap() }),
         )
-        JourneyScreen(state, viewModel, {}, {}, {})
+        JourneyScreen(state, viewModel, {}, {})
     }
 
     private val picking =
@@ -107,7 +108,6 @@ class PlacePickerTest {
 
         val inOrder = listOf(
             string(R.string.journey_get_to),
-            string(R.string.my_stops),
             string(R.string.journey_search_label),
             string(R.string.journey_by),
             string(R.string.journey_as_soon_as_possible),
@@ -124,14 +124,42 @@ class PlacePickerTest {
         assertEquals(listOf("Edit Work", "Edit Gym"), editButtons(nodes))
     }
 
+    private val museum = RecentPlace("British Museum", "British Museum, Camden Town (London)", 51.5187, -0.1249)
+
+    @Test
+    @Config(qualifiers = "w320dp-h1600dp-xhdpi")
+    fun `the opening screen lists the recent places that are not saved, each to be named`() {
+        val recentGym = RecentPlace("56 MOCK LANE", gym.address, gym.latitude, gym.longitude)
+        val state = JourneyState(savedPlaces = listOf(gym), recentPlaces = listOf(recentGym, museum))
+        val nodes = shown.nodes { Journey(state) }
+        val texts = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }
+
+        val recent = listOf(
+            string(R.string.places_recent), museum.name, museum.address, string(R.string.place_name_it),
+        )
+        assertEquals(recent, texts.dropWhile { it != recent.first() })
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h1600dp-xhdpi")
+    fun `what the user types is looked for in the places first, and the time stays below`() {
+        val state = JourneyState(savedPlaces = listOf(gym, work), recentPlaces = listOf(museum))
+        fun rows(typed: String) = shown { Journey(state.copy(screen = Screen.GetTo(query = typed))) }.keys
+            .intersect(setOf("Home", "Gym", "Work", museum.name, string(R.string.journey_by)))
+
+        assertEquals(setOf(museum.name, string(R.string.journey_by)), rows("mus"))
+        assertEquals(setOf("Gym", string(R.string.journey_by)), rows("Mock"))
+        assertEquals(setOf(string(R.string.journey_by)), rows("ock"))
+    }
+
     private fun editButtons(nodes: List<SemanticsNode>) =
         nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.single() }
             .filter { it.startsWith("Edit ") }
 
     @Test
     @Config(qualifiers = "w320dp-h1600dp-xhdpi")
-    fun `for an end, the places come before the stops, and cannot be changed`() {
-        val state = JourneyState(listOf(savedStop), savedPlaces = listOf(gym, work), screen = picking)
+    fun `for an end, the places come first and then the recent ones, and cannot be changed`() {
+        val state = JourneyState(savedPlaces = listOf(gym, work), recentPlaces = listOf(museum), screen = picking)
         val nodes = shown.nodes { Journey(state) }
         val texts = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }
 
@@ -145,9 +173,11 @@ class PlacePickerTest {
                 work.address,
                 "Gym",
                 gym.address,
-                savedStop.name,
+                string(R.string.places_recent),
+                museum.name,
+                museum.address,
             ),
-            texts.dropWhile { it != current }.take(8),
+            texts.dropWhile { it != current },
         )
         assertEquals(emptyList<String>(), editButtons(nodes))
     }

@@ -153,7 +153,10 @@
     <string name="trip_needs_notifications">Notifications are not allowed. During a trip, one shows the current step and lets you end the trip. Others vibrate when to get off, and when your next ride is coming.</string>
 
     <string name="journey_get_to">Get to</string>
-    <string name="my_stops">My stops</string>
+    <string name="places_recent">Recent</string>
+    <string name="place_name_it">Name it</string>
+    <string name="place_name_it_of">Name %s, to save it</string>
+    <string name="place_forget_question">Remove this place from the recent ones?</string>
     <string name="journey_by">by</string>
     <string name="journey_from">From</string>
     <string name="journey_to">To</string>

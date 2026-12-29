@@ -26,6 +26,8 @@ data class JourneyState(
     val savedPlaces: List<SavedPlace>? = null,
     /** Whether the database that holds them could not be unlocked. */
     val savedPlacesLocked: Boolean = false,
+    /** The latest first. */
+    val recentPlaces: List<RecentPlace> = emptyList(),
     /** As in [SavedPlaces.timesToGetOut]. Read with [savedPlaces]. */
     val timesToGetOut: Map<String, Int> = emptyMap(),
     /** Null until read. */
@@ -34,6 +36,10 @@ data class JourneyState(
     /** How planning from [screen] goes. Null when there is nothing to say. */
     val status: PlanningStatus? = null,
 ) {
+    /** Without those that the user has saved since. */
+    val unsavedRecentPlaces: List<RecentPlace>
+        get() = recentPlaces.filter { recent -> savedPlaces.orEmpty().none { it.coordinates == recent.coordinates } }
+
     /**
      * Every journey in TfL's order, because another by the same lines can take over a way. [waysAt] gives what to show.
      * Empty until the settings are read.
@@ -103,6 +109,8 @@ internal fun SavedPlace.toPlace() = Place.Named(name, coordinates)
 data class PlaceSearch(
     private val stopsFound: Lookup<StopSearchResult>? = null,
     private val addressesFound: Lookup<AddressResult>? = null,
+    /** False for one that the app makes by itself while the user types. */
+    val isAsked: Boolean = true,
 ) {
     /** One of those that read the same and are beside each other, such as the bus stops of a station. */
     val stops: Lookup<StopSearchResult>? = if (stopsFound is Lookup.Found) {
@@ -125,9 +133,23 @@ data class PlaceSearch(
     /** Whether TfL answered both, or failed to. */
     val isFinished get() = stops != null && addresses != null
 
+    /** With what TfL has answered so far, for a search that is given up. Null if that is nothing. */
+    fun soFar(): PlaceSearch? =
+        if (stopsFound == null) null else copy(addressesFound = addressesFound ?: Lookup.Found(emptyList()))
+
     /** Whether only its position tells [stop] from another of the [stops]. */
     fun readsLikeAnother(stop: StopSearchResult) =
         stops is Lookup.Found && stops.results.count { it.readsLike(stop) } > 1
+}
+
+/** Whether the user has typed something that they have not asked to search for. */
+internal val Screen.Searching.isTyping get() = query.isNotBlank() && search?.isAsked != true
+
+/** Whether a word in one of [texts] starts with [typed]. */
+internal fun startsWord(typed: String, vararg texts: String): Boolean = texts.any { text ->
+    text.indices.any { start ->
+        (start == 0 || !text[start - 1].isLetterOrDigit()) && text.startsWith(typed.trim(), start, ignoreCase = true)
+    }
 }
 
 private fun StopSearchResult.readsLike(other: StopSearchResult) =
@@ -214,6 +236,8 @@ sealed interface Screen {
         val place: SavedPlace,
         /** Whether it is in the database, in whatever form. */
         val isSaved: Boolean,
+        /** The one that this is made from, if any. */
+        val recent: RecentPlace? = null,
         val name: String = place.name,
         val problem: Problem? = null,
     ) : Screen {

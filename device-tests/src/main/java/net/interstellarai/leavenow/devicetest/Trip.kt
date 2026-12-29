@@ -143,6 +143,20 @@ class Trip(private val phone: Phone) {
     fun expectWayBy(line: String): UiObject2 = phone.expectInList(By.pkg(APP).textContains(line))
 
     /** The selected way. */
+    /** From anywhere, with location allowed from then on. Returns when the user must leave, to the minute or later. */
+    fun followToWork(leaveInMinutes: Long): LocalDateTime {
+        phone.allowLocation()
+        phone.setPosition(Position(51.4975, -0.1040))
+        open()
+        setPlace("Work", Address.SAMPLE_STREET)
+        // Only now, because getting here can take a slow emulator minutes.
+        val leaveAt = LocalDateTime.now(LONDON).plusMinutes(leaveInMinutes)
+        phone.letWaysBe(Way("73", leaveAt, arriveAt = leaveAt.plusMinutes(30)))
+        choose("Work")
+        follow()
+        return leaveAt
+    }
+
     fun follow() {
         phone.expect(By.text(TripWords.TELL_ME)).click()
         phone.expect("a followed journey") {
