@@ -121,10 +121,10 @@ fun mapStyle(colours: MapColours): String {
          "glyphs": "asset://map/glyphs/{fontstack}/{range}.pbf",
          "sources": {
            "london": {"type": "vector", "url": "pmtiles://asset://map/london.pmtiles"},
-           "$LINES": {"type": "geojson", "data": ${linesGeoJson(emptyList()).toJson()}},
-           "$POSITION": {"type": "geojson", "data": ${positionGeoJson(null).toJson()}},
-           "$NAMES": {"type": "geojson", "data": ${namesGeoJson(emptyList(), emptyList(), null).toJson()}},
-           "$MARKERS": {"type": "geojson", "data": ${markersGeoJson(emptyList()).toJson()}}
+           "$LINES": {"type": "geojson", "data": ${linesGeoJson(emptyList())}},
+           "$POSITION": {"type": "geojson", "data": ${positionGeoJson(null)}},
+           "$NAMES": {"type": "geojson", "data": ${namesGeoJson(emptyList(), emptyList(), null)}},
+           "$MARKERS": {"type": "geojson", "data": ${markersGeoJson(emptyList())}}
          },
          "layers": [
            {"id": "ground", "type": "background", "paint": {"background-color": "${colours.ground.toCss()}"}},

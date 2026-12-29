@@ -44,6 +44,8 @@ final class PlanJourneyTests: XCTestCase {
         tap(labelled("Current location"))
         expect("Tell me when to leave")
         expect("Start trip")
+        // Nothing on the page tells when the map is drawn.
+        sleep(10)
         keepPicture("ways")
 
         // What the user chose is still there after the app was closed.

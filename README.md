@@ -25,7 +25,7 @@ A unit test in `app/src/test` can carry the same mark, from `trip/ExpectedToFail
 
 ### iPhone
 
-The iPhone app plans journeys, and has the settings and the saved places. It has no map yet, and cannot follow a journey or set an alarm.
+The iPhone app plans journeys, and has the map, the settings and the saved places. It cannot follow a journey or set an alarm yet.
 
 Needs a Mac with Apple silicon, Xcode 26, JDK 21, the Android SDK and [XcodeGen](https://github.com/yonaskolb/XcodeGen), which makes the Xcode project from `iphone/project.yml`:
 
@@ -39,7 +39,7 @@ Then run the `LeaveNow` scheme on an iPhone simulator. Xcode builds the shared c
 
 ## Dependencies
 
-Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them. Nor does it cover the tools, such as LLVM, that the Kotlin compiler for the iPhone downloads itself from `download.jetbrains.com`.
+Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them. Nor does it cover the tools, such as LLVM, that the Kotlin compiler for the iPhone downloads itself from `download.jetbrains.com`. The iPhone's MapLibre comes through Xcode, which checks it against the checksum in the revision that `iphone/project.yml` pins.
 
 After adding or updating a dependency, run this on Linux:
 

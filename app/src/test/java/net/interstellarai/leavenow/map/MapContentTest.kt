@@ -48,7 +48,7 @@ class MapContentTest {
                     "properties": {"colour": "#C81E1A", "label": "${label.imageId}"},
                     "geometry": {"type": "Point", "coordinates": [-0.1058, 51.5322]}}]}""",
             ),
-            Json.parseToJsonElement(markersGeoJson(listOf(MapMarker(angel, red, label))).toJson()),
+            markersGeoJson(listOf(MapMarker(angel, red, label))),
         )
         assertEquals(
             Json.parseToJsonElement(
@@ -56,18 +56,16 @@ class MapContentTest {
                     "properties": {"colour": "#000000", "look": "Dashes"},
                     "geometry": {"type": "LineString", "coordinates": [[-0.1058, 51.5322], [-0.0209, 51.5051]]}}]}""",
             ),
-            Json.parseToJsonElement(
-                linesGeoJson(listOf(MapLine(listOf(angel, canaryWharf), Color.Black, MapLine.Look.Dashes))).toJson(),
-            ),
+            linesGeoJson(listOf(MapLine(listOf(angel, canaryWharf), Color.Black, MapLine.Look.Dashes))),
         )
     }
 
     @Test
     fun `only a line with an edge says so, because the style draws one for each that does`() {
         val line = MapLine(listOf(angel, canaryWharf), Color.Black, MapLine.Look.Solid)
-        val features = linesGeoJson(listOf(line, line.copy(edge = Color.White))).features()!!
+        val features = linesGeoJson(listOf(line, line.copy(edge = Color.White))).features()
 
-        assertEquals(listOf(null, "#FFFFFF"), features.map { it.getStringProperty("edge") })
+        assertEquals(listOf(null, "#FFFFFF"), features.map { it.property("edge") })
     }
 
     @Test
@@ -77,16 +75,16 @@ class MapContentTest {
         val unnamed = MapMarker(bank, Color.Black, label = null)
         val markers = listOf(unnamed.copy(at = angel, name = "Angel"), unnamed, unnamed.copy(canaryWharf, name = "Wharf"))
 
-        val features = namesGeoJson(markers, lines, position = bank).features()!!
+        val features = namesGeoJson(markers, lines, position = bank).features()
         assertEquals(
             listOf("Angel" to "west", null to null, "Wharf" to "east", null to null, null to null),
-            features.map { it.getStringProperty("name") to it.getStringProperty("side") },
+            features.map { it.property("name") to it.property("side") },
         )
         assertEquals(
             listOf("Point", "Point", "Point", "LineString", "Point"),
-            features.map { it.geometry()!!.type() },
+            features.map { it.getValue("geometry").jsonObject.string("type") },
         )
-        assertEquals(0, namesGeoJson(listOf(unnamed), lines, position = bank).features()!!.size)
+        assertEquals(0, namesGeoJson(listOf(unnamed), lines, position = bank).features().size)
     }
 
     @Test
@@ -101,6 +99,8 @@ class MapContentTest {
         }
     }
 
+    private fun JsonObject.features() = getValue("features").jsonArray.map { it.jsonObject }
+    private fun JsonObject.property(name: String) = getValue("properties").jsonObject.string(name)
     private fun style(colours: MapColours) = Json.parseToJsonElement(mapStyle(colours)).jsonObject
     private fun JsonObject.layers() = getValue("layers").jsonArray.map { it.jsonObject }
     private fun JsonObject.string(key: String) = get(key)?.jsonPrimitive?.content

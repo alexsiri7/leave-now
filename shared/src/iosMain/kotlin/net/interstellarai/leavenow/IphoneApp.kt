@@ -13,12 +13,14 @@ import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.window.ComposeUIViewController
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.coroutines.flow.first
@@ -29,6 +31,8 @@ import net.interstellarai.leavenow.journey.JourneyViewModel
 import net.interstellarai.leavenow.journey.RecentPlace
 import net.interstellarai.leavenow.journey.RecentPlaces
 import net.interstellarai.leavenow.location.readLocation
+import net.interstellarai.leavenow.map.IphoneMaps
+import net.interstellarai.leavenow.map.LocalMaps
 import net.interstellarai.leavenow.settings.SettingsInFile
 import net.interstellarai.leavenow.settings.SettingsScreen
 import net.interstellarai.leavenow.settings.SettingsViewModel
@@ -42,7 +46,9 @@ import net.interstellarai.leavenow.ui.LeaveNowTheme
 import org.jetbrains.compose.resources.stringResource
 
 @Suppress("unused", "FunctionName") // Called from Swift.
-fun MainViewController() = ComposeUIViewController { LeaveNowTheme { Pages(IphoneApp) } }
+fun MainViewController(maps: IphoneMaps) = ComposeUIViewController {
+    CompositionLocalProvider(LocalMaps provides maps) { LeaveNowTheme { Pages(IphoneApp) } }
+}
 
 /** What lives as long as the app does. */
 private object IphoneApp {
@@ -77,7 +83,8 @@ private fun Pages(app: IphoneApp) {
     // Without the top, because the map of a journey goes on under the status bar.
     val insets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     Scaffold(contentWindowInsets = insets) { padding ->
-        Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
+        // Clipped, so that the panel over a map casts no shadow below itself.
+        Box(Modifier.padding(padding).clipToBounds().consumeWindowInsets(padding).imePadding()) {
             when (val openForm = form) {
                 null -> JourneyScreen(state, app.journey, app.settings::open, onStartAlarm = { cannotFollow = true })
                 else -> SettingsScreen(openForm, app.settings, Modifier.statusBarsPadding())

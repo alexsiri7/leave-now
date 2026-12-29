@@ -5,6 +5,7 @@ on:
     paths:
       - shared/**
       - iphone/**
+      - app/src/main/assets/map/**
       - scripts/iphone-test.sh
       - gradle/**
       - gradlew
