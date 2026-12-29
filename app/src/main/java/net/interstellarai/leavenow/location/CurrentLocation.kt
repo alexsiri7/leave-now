@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.nanoseconds
-import kotlin.time.Instant
 import com.google.android.gms.location.LocationResult as LocationResults
 
 private const val TIME_LIMIT_MILLIS = 15_000L
@@ -32,21 +31,6 @@ private const val TIME_LIMIT_MILLIS = 15_000L
 fun Context.hasPreciseLocation() =
     checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-sealed interface LocationResult {
-    data class Found(val coordinates: Coordinates) : LocationResult
-
-    /** The user has not allowed precise location. */
-    data object Refused : LocationResult
-
-    /** No fix in time, location is switched off, or Play services is missing. */
-    data object Unavailable : LocationResult
-}
-
-/** Where the phone was [at] a time. */
-data class Fix(val position: Coordinates, val at: Instant)
-
-/** One that is further out would not tell a step of a trip from the next. */
-internal const val ACCEPTED_METRES = 100f
 private const val READ_EVERY_MILLIS = 10_000L
 private const val READ_EVERY_MILLIS_AT_MOST = 5_000L
 

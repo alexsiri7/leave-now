@@ -18,9 +18,6 @@ import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
 
-/** The database cannot be opened without its key. Nothing was deleted, so a later start may succeed. */
-class DatabaseLockedException(cause: Exception) : RuntimeException(cause)
-
 /** Separate from [EncryptedOpenHelperFactory] because SQLCipher's native library loads only on Android. */
 interface DatabaseEncryption {
     fun copyEncrypted(plain: File, encrypted: File, key: ByteArray)

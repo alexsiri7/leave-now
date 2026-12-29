@@ -23,10 +23,10 @@ private val askedModes = listOf(
 )
 
 /** [failure] is why some ways could not be looked up. Null when all were. */
-internal data class PlannedWays(val journeys: List<Journey>, val failure: TflFailure?)
+data class PlannedWays(val journeys: List<Journey>, val failure: TflFailure?)
 
 /** For now when [time] is null. */
-internal suspend fun TflClient.plannedWays(from: Coordinates, to: Coordinates, time: ChosenTime?): PlannedWays {
+suspend fun TflClient.plannedWays(from: Coordinates, to: Coordinates, time: ChosenTime?): PlannedWays {
     val answers = coroutineScope {
         askedModes.map { modes -> async { lookup { journeys(from, to, time, modes) } } }.awaitAll()
     }

@@ -1,6 +1,5 @@
 package net.interstellarai.leavenow.journey
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -14,6 +13,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.format
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import net.interstellarai.leavenow.journey.Screen.EditPlace
 import net.interstellarai.leavenow.journey.Screen.FindAddress
 import net.interstellarai.leavenow.journey.Screen.GetTo
@@ -22,6 +26,7 @@ import net.interstellarai.leavenow.journey.Screen.Results
 import net.interstellarai.leavenow.journey.Screen.Searching
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
+import net.interstellarai.leavenow.logWarning
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.DatabaseLockedException
 import net.interstellarai.leavenow.stops.FixedPlace
@@ -37,17 +42,15 @@ import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.keepRefreshing
-import net.interstellarai.leavenow.tfl.london
-import java.time.LocalDateTime
-import java.time.temporal.ChronoUnit
-import java.util.UUID
+import net.interstellarai.leavenow.tfl.toLondonTime
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlin.time.toJavaInstant
+import kotlin.uuid.Uuid
 
 /** Do not log its places: they show where the user is and lives. */
 class JourneyViewModel(
@@ -81,7 +84,7 @@ class JourneyViewModel(
                     mutableState.update { it.copy(savedPlaces = places, timesToGetOut = times) }
                 }
             } catch (e: DatabaseLockedException) {
-                Log.w("JourneyViewModel", "Saved places cannot be unlocked", e)
+                logWarning("JourneyViewModel", "Saved places cannot be unlocked", e)
                 mutableState.update { it.copy(savedPlacesLocked = true) }
             }
         }
@@ -209,14 +212,15 @@ class JourneyViewModel(
     /** Null to leave now. */
     fun chooseTimeKind(kind: ChosenTime.Kind?) = changeTimeForm(planAfter = null) {
         if (kind == null || it.time.isNotBlank()) return@changeTimeForm it.copy(kind = kind)
-        val start = now().toJavaInstant().atZone(london).toLocalDateTime().soon(kind)
-        TimeForm(kind, start.format(enteredDate), start.toLocalTime().toEntered())
+        val start = now().toLondonTime().soon(kind)
+        TimeForm(kind, start.date.format(enteredDate), start.time.toEntered())
     }
 
     /** What the user starts from: the next five minutes, or an hour later to arrive by. */
     private fun LocalDateTime.soon(kind: ChosenTime.Kind): LocalDateTime {
-        val next = truncatedTo(ChronoUnit.MINUTES).plusMinutes(5L - minute % 5)
-        return if (kind == ChosenTime.Kind.ArriveBy) next.plusHours(1) else next
+        // On the clock, whatever the zone: as UTC, no hour is skipped or repeated.
+        val next = LocalDateTime(year, month, day, hour, minute).toInstant(TimeZone.UTC) + (5 - minute % 5).minutes
+        return (if (kind == ChosenTime.Kind.ArriveBy) next + 1.hours else next).toLocalDateTime(TimeZone.UTC)
     }
 
     fun changeDate(date: String) = changeTimeForm(TYPING_PAUSE) { it.copy(date = date) }
@@ -266,7 +270,7 @@ class JourneyViewModel(
     /** Lets the user give [place] a name, which makes it a saved one. */
     fun nameRecent(place: RecentPlace) {
         val opening = state.value.screen as? GetTo ?: return
-        val unnamed = SavedPlace(UUID.randomUUID().toString(), "", place.address, place.latitude, place.longitude)
+        val unnamed = SavedPlace(Uuid.random().toString(), "", place.address, place.latitude, place.longitude)
         show(EditPlace(opening, unnamed, isSaved = false, place))
     }
 
@@ -292,7 +296,7 @@ class JourneyViewModel(
                 ),
             )
             else -> {
-                val place = SavedPlace(UUID.randomUUID().toString(), name = "", address, latitude, longitude)
+                val place = SavedPlace(Uuid.random().toString(), name = "", address, latitude, longitude)
                 show(EditPlace(finding.left(), place, isSaved = false))
             }
         }
@@ -542,7 +546,7 @@ private fun Screen.left() = if (this is Searching && search?.isFinished == false
 private val Screen.opening: Screen get() = parent?.opening ?: this
 
 /** Coordinates rather than an ID: TfL does not accept an interchange's, and leaves out the walk from a stop's. */
-internal fun Place.coordinates(here: Coordinates?): Coordinates = when (this) {
+fun Place.coordinates(here: Coordinates?): Coordinates = when (this) {
     Place.CurrentLocation -> checkNotNull(here) { "Location not read" }
     is Place.Named -> coordinates
 }

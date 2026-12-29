@@ -1,6 +1,5 @@
 package net.interstellarai.leavenow.journey
 
-import android.util.Log
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -10,6 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.logWarning
 import net.interstellarai.leavenow.storage.StorageException
 
 /** One that the user searched for and chose. Do not log it: it shows where the user goes. */
@@ -59,7 +59,7 @@ class RecentPlaces(
             isRead = true
             (sinceStart + stored).distinctBy { it.coordinates }.take(RECENT_PLACES_KEPT)
         } catch (e: StorageException) {
-            Log.w("RecentPlaces", "Recent places cannot be read", e)
+            logWarning("RecentPlaces", "Recent places cannot be read", e)
             sinceStart
         }
         current.value = places
@@ -73,10 +73,10 @@ class RecentPlaces(
             write(places)
             true
         } catch (e: StorageException) {
-            Log.w("RecentPlaces", "Recent places cannot be stored", e)
+            logWarning("RecentPlaces", "Recent places cannot be stored", e)
             false
         }
     }
 }
 
-internal const val RECENT_PLACES_KEPT = 8
+const val RECENT_PLACES_KEPT = 8

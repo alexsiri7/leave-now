@@ -10,9 +10,6 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 
-/** The value could not be read or stored. What was stored before is still there, so a later try may succeed. */
-class StorageException(cause: Exception) : Exception(cause)
-
 /**
  * Holds at most one value, encrypted because the stop in it shows where the user lives. What was stored is lost if the
  * [name] or the place changes.

@@ -34,4 +34,4 @@ sealed interface Alarm {
 }
 
 /** How long it sounds, and how long it says to leave now, while nobody ends it. */
-internal val UNANSWERED_FOR = 5.minutes
+val UNANSWERED_FOR = 5.minutes

@@ -87,7 +87,7 @@ class JourneyViewModelTest {
     @After
     fun resetMain() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel(): JourneyViewModel {
+    private fun TestScope.viewModel(start: Instant = this@JourneyViewModelTest.start): JourneyViewModel {
         val engine = MockEngine(
             MockEngineConfig().apply {
                 dispatcher = main
@@ -1234,6 +1234,14 @@ class JourneyViewModelTest {
         journey.chooseTimeKind(ChosenTime.Kind.ArriveBy)
 
         assertEquals(TimeForm(ChosenTime.Kind.ArriveBy, "22/12/2026", "08:30"), (journey.screen as Screen.GetTo).time)
+    }
+
+    @Test
+    fun `a suggested time after midnight is tomorrow's`() = runTest(main) {
+        val journey = viewModel(start = Instant.parse("2026-12-22T23:57:00Z"))
+        journey.chooseTimeKind(ChosenTime.Kind.LeaveAt)
+
+        assertEquals(TimeForm(ChosenTime.Kind.LeaveAt, "23/12/2026", "00:00"), (journey.screen as Screen.GetTo).time)
     }
 
     @Test
