@@ -164,8 +164,10 @@ internal fun startsWord(typed: String, vararg texts: String): Boolean = texts.an
 private fun StopSearchResult.readsLike(other: StopSearchResult) =
     name == other.name && service == other.service && towards == other.towards
 
-private fun StopSearchResult.isBeside(other: StopSearchResult) = coordinates != null && other.coordinates != null &&
-    coordinates.straightLineMetresTo(other.coordinates) <= BESIDE_METRES
+private fun StopSearchResult.isBeside(other: StopSearchResult): Boolean {
+    val (here, there) = (coordinates ?: return false) to (other.coordinates ?: return false)
+    return here.straightLineMetresTo(there) <= BESIDE_METRES
+}
 
 /** Stops of one name at one station were up to 149 m apart, and those of different places 417 m or more. */
 private const val BESIDE_METRES = 200.0

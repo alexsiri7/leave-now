@@ -359,7 +359,7 @@ internal fun Ride.isServedBy(
     routes: Map<String, List<LineRoute>>,
     timetables: Map<String, Timetable> = emptyMap(),
 ): Boolean {
-    if (service == null) return false
+    val service = service ?: return false
     if (service.mode == TransportMode.BUS && service.lineId in departure.lineIds) {
         // A bus stop serves one direction, so an unknown one is no reason to doubt it.
         return departure.direction == null || service.direction == null ||
@@ -417,7 +417,8 @@ private fun List<LineRoute>.allGoOn(from: Stop, to: Stop): Boolean {
  * because a wrong branch costs more than a missed train.
  */
 private fun Departure.callsAt(stop: Stop, after: Stop, routes: List<LineRoute>): Boolean {
-    val end = Stop(listOfNotNull(destinationNaptanId), destination?.substringBefore(VIA) ?: return false)
+    val destination = destination ?: return false
+    val end = Stop(listOfNotNull(destinationNaptanId), destination.substringBefore(VIA))
     val branch = destination.substringAfter(VIA, "").ifEmpty { null }?.let { branchNames[it] ?: it }
     val taken = routes.flatMap { route -> route.callsBetween(after, end).map { route to it } }
     val onBranch = taken.filter { (route, _) -> branch != null && route.name.endsWith(VIA + branch) }
