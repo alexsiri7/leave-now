@@ -77,3 +77,12 @@ During a trip with a change, once the user is off the ride before, the phone SHA
 - GIVEN a trip that changes from the Victoria line to the 73 bus, and a user waiting at the stop of the 73
 - WHEN TfL expects the bus there in 2 minutes
 - THEN the phone vibrates once and says that the 73 is coming
+
+### Requirement: On an iPhone, a trip runs by its location
+
+An iPhone keeps the app running after the user leaves it only while a trip reads the location. There, a trip that the user has started with precise location allowed SHALL be followed until it ends, also with the screen off. Without precise location it SHALL be followed while the app is open, and brought up to date when the user opens the app. In place of the notification with the current step, the iPhone's own sign that the app reads the location SHALL be on. The notifications to get off and for the next ride SHALL vibrate or sound as the phone's settings say, because an app cannot choose only to vibrate.
+
+#### Scenario: Phone in the pocket
+- GIVEN a trip on the 73 bus on an iPhone, with precise location allowed and the screen off
+- WHEN the user's position reaches the stop before Oxford Circus, where they get off
+- THEN a notification says to get off next at Oxford Circus

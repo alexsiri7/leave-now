@@ -107,7 +107,7 @@ The places that the user searched for and chose SHALL be stored only on the devi
 
 ### Requirement: Location only on demand
 
-The app SHALL read the phone's location only while the user is using the app, when it shows the user's position on a map, plans a journey that the user starts or ends at the current location, or checks whether the user has moved since following one from there, or follows a trip that the user has started. During such a trip it MAY read the location while the phone's screen is off or another app is open, from when the user starts it until it ends, and SHALL show a notification for as long as it does. It MUST NOT request background location.
+The app SHALL read the phone's location only while the user is using the app, when it shows the user's position on a map, plans a journey that the user starts or ends at the current location, or checks whether the user has moved since following one from there, or follows a trip that the user has started. During such a trip it MAY read the location while the phone's screen is off or another app is open, from when the user starts it until it ends, and SHALL show a notification for as long as it does, or on an iPhone, the iPhone's own sign of it. It MUST NOT request background location.
 
 #### Scenario: Location refused
 - GIVEN location permission is refused

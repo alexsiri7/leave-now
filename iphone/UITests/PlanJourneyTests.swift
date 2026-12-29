@@ -8,8 +8,14 @@ final class PlanJourneyTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app.resetAuthorizationStatus(for: .location)
-        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 51.508, longitude: -0.128))
+        moveTo(start)
     }
+
+    private let start = CLLocation(latitude: 51.508, longitude: -0.128)
+    /// As TfL has it.
+    private let stratford = CLLocation(latitude: 51.541508, longitude: -0.00241)
+
+    private func moveTo(_ place: CLLocation) { XCUIDevice.shared.location = XCUILocation(location: place) }
 
     override func tearDown() { keepPicture("end") }
 
@@ -73,6 +79,8 @@ final class PlanJourneyTests: XCTestCase {
         expect("Recent")
         XCTAssertTrue(result("Stratford").waitForExistence(timeout: 20))
         keepPicture("recent")
+
+        followTrip()
     }
 
     private func mapPicture() -> MapPicture { MapPicture(XCUIScreen.main.screenshot().image.cgImage!) }
@@ -115,6 +123,34 @@ final class PlanJourneyTests: XCTestCase {
         answer("Allow")
         expect("Stop following")
         keepPicture("followed")
+    }
+
+    /// The iPhone suspends an app soon after the user leaves it, but not while that follows a trip.
+    private func followTrip() {
+        tap(result("Stratford"))
+        // The app waits 30 seconds for TfL. A person would then also try again.
+        if !labelled("Start trip").waitForExistence(timeout: 40),
+           app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'reach TfL'")).firstMatch.exists {
+            tap(result("Stratford"))
+        }
+        tap(labelled("Start trip"))
+        expect("End trip")
+        let next = labelled("Next step")
+        while next.exists, next.isEnabled { next.tap() }
+        keepPicture("trip")
+        XCUIDevice.shared.press(.home)
+        // An app without anything to do is suspended well before this.
+        sleep(45)
+        keepPicture("trip-in-background")
+        // The trip ends at its destination. Back at the start, the app cannot tell that they were there unless it saw it.
+        moveTo(stratford)
+        sleep(20)
+        moveTo(start)
+        sleep(20)
+        app.activate()
+        // Behind it is the way that it was started from.
+        expect("Start trip")
+        XCTAssertFalse(labelled("End trip").exists)
     }
 
     /// Adds to the time to get out until the alarm is a minute or two away. Returns when it sounds, to the minute.
