@@ -1,5 +1,5 @@
 # leave-now
-Personal Android and iPhone app for London public transport: live departures judged by your own walking speed, and an alarm when it is time to leave
+Personal Android app for London public transport: live departures judged by your own walking speed, and an alarm when it is time to leave
 
 ## Building
 
@@ -25,6 +25,8 @@ A unit test in `app/src/test` can carry the same mark, from `trip/ExpectedToFail
 
 ### iPhone
 
+The iPhone app is only a start: its one page searches for a stop and plans the way there from Trafalgar Square. It has no departures and no alarm yet.
+
 Needs a Mac with Apple silicon, Xcode 26, JDK 21, the Android SDK and [XcodeGen](https://github.com/yonaskolb/XcodeGen), which makes the Xcode project from `iphone/project.yml`:
 
 ```bash
@@ -37,7 +39,7 @@ Then run the `LeaveNow` scheme on an iPhone simulator. Xcode builds the shared c
 
 ## Dependencies
 
-Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them.
+Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them. Nor does it cover the tools, such as LLVM, that the Kotlin compiler for the iPhone downloads itself from `download.jetbrains.com`.
 
 After adding or updating a dependency, run this on Linux:
 

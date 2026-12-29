@@ -8,7 +8,7 @@ struct LeaveNowApp: App {
     }
 }
 
-/// All pages are shared with the Android app, in Kotlin.
+/// The page is in Kotlin, in `shared`.
 struct SharedApp: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController { IphoneAppKt.MainViewController() }
 
