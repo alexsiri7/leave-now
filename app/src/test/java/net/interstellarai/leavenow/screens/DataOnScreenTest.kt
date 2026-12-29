@@ -51,19 +51,20 @@ class DataOnScreenTest : OnScreen() {
     }
 
     @Test
-    fun `typing without searching - no request contains what was typed`() {
+    fun `typing without a pause - no request contains what was typed`() {
         fun requestsWithText() = app.requests.filter { "Exam" in it.decoded }
         open()
         type("12 Exam")
-        // Longer than an app that searches while the user types would wait.
-        passes(seconds = 5)
         // Clears the field.
         goBack()
         waitFor("the text to go") { nodes(hasText("12 Exam")).isEmpty() }
+        // Longer than the pause after which the app asks for suggestions.
+        passes(seconds = 5)
         assertEquals(emptyList<Url>(), requestsWithText())
 
         // Otherwise a text that this test cannot recognise would pass for one that is not sent.
-        search("12 Exam")
+        type("12 Exam")
+        passes(seconds = 5)
         waitFor("a request with the text") { requestsWithText().isNotEmpty() }
     }
 

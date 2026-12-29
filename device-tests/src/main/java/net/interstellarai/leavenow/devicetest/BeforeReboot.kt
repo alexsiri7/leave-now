@@ -1,10 +1,8 @@
 package net.interstellarai.leavenow.devicetest
 
-import androidx.test.uiautomator.By
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import java.time.LocalDateTime
 
 /**
  * Not tests by themselves: scripts/device-tests.sh restarts the phone after each. It then runs [AfterReboot] for
@@ -26,24 +24,13 @@ class BeforeReboot {
     /** "Phone restarted" of `openspec/specs/journey-following/spec.md`. */
     @Test
     fun followJourney() {
-        phone.allowLocation()
-        phone.setPosition(Position(51.4975, -0.1040))
-        val trip = Trip(phone)
-        trip.open()
-        trip.setPlace("Work", Address("34 Sample St", "34 SAMPLE STREET"))
         // The alarm is due 3 minutes before. Until then the phone has time to restart.
-        val leaveAt = LocalDateTime.now(LONDON).plusMinutes(15)
-        phone.followedLeaveAt = leaveAt
-        phone.letWayBe("73", leaveAt, arriveAt = leaveAt.plusMinutes(30))
-        trip.choose("Work")
-        trip.follow()
+        phone.followedLeaveAt = Trip(phone).followToWork(leaveInMinutes = 15)
     }
 
     @Test
     fun startAlarm() {
-        // With a walk this long the alarm still sounds, at once, if the phone takes over two minutes to restart.
-        phone.openBoard(leaveInSeconds = 120, walkSeconds = 1800)
-        phone.setAlarm()
-        phone.find(By.text("Cancel alarm"))
+        // The alarm is due 3 minutes before. It still sounds, at once, if the phone takes longer than that to restart.
+        Trip(phone).followToWork(leaveInMinutes = 6)
     }
 }

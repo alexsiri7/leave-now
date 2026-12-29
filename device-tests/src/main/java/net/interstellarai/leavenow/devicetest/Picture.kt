@@ -30,8 +30,8 @@ class Picture(private val pixels: IntArray, private val width: Int, private val 
         return all.count { contrast(it, middle) > 10 } >= 0.03 * all.size
     }
 
-    /** Whether something on it, of any shape, is in the red that marks a bus stop. */
-    fun showsStop(): Boolean = redThings().any { min(it.width(), it.height()) >= 4 * density }
+    /** Whether something on it, of any shape, is in the red that marks a bus. */
+    fun showsRed(): Boolean = redThings().any { min(it.width(), it.height()) >= 4 * density }
 
     /** How large each is, and where on this area. */
     private fun redThings(): List<Rect> {

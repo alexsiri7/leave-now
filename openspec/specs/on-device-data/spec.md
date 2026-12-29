@@ -26,11 +26,11 @@ The app SHALL send journey, address and stop requests only to TfL's API, over HT
 
 ### Requirement: An address is sent only for a search or a journey
 
-The app SHALL send an address, or the position of a saved place, only when the user searches for it, opens it from another app with Leave Now, plans a journey that starts or ends there, or follows such a journey. For a followed journey it SHALL stop at the time to leave or when the user cancels. The text being typed MUST NOT be sent before the user asks for the search. The name the user gave a saved place MUST NOT be sent. Addresses, saved places, searches and text received from other apps MUST NOT appear in logs.
+The app SHALL send an address, or the position of a saved place, only when the user searches for it, opens it from another app with Leave Now, plans a journey that starts or ends there, or follows such a journey. For a followed journey it SHALL stop at the time to leave or when the user cancels. While the user types in a search, the app MAY send the text to TfL to suggest places, once it has at least 3 letters and the user pauses. It SHALL look for places that the user saved or used recently on the device alone. The name the user gave a saved place MUST NOT be sent. Addresses, saved places, searches and text received from other apps MUST NOT appear in logs.
 
-#### Scenario: Typing without searching
+#### Scenario: Typing without a pause
 - GIVEN the user is choosing the end of a journey
-- WHEN they type part of an address and go back without searching
+- WHEN they type part of an address and go back at once
 - THEN no request contains what they typed
 
 #### Scenario: Looking at saved places
@@ -96,6 +96,15 @@ Saved places SHALL be stored encrypted in the same database as saved stops and e
 - WHEN the user chooses the end of a journey
 - THEN the app says that saved places cannot be read, rather than offering to set Home and Work again
 - AND they are back once the phone can unlock them
+
+### Requirement: Recent places are stored encrypted
+
+The places that the user searched for and chose SHALL be stored only on the device, encrypted with a key protected by Android Keystore, and excluded from backup. The app SHALL keep at most the 8 latest, let the user remove one, and MUST NOT log them.
+
+#### Scenario: Removing a recent place
+- GIVEN a recent place
+- WHEN the user removes it
+- THEN it is no longer listed, also after the app restarts
 
 ### Requirement: Location only on demand
 

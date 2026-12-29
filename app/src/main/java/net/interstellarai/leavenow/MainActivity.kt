@@ -32,6 +32,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.alarm.ACTION_OTHER_WAYS
@@ -114,14 +115,14 @@ class MainActivity : ComponentActivity() {
     private val journey: JourneyViewModel by viewModels {
         viewModelFactory {
             initializer {
-                val savedStops = stops.state.map { it.savedStops.orEmpty() }
                 JourneyViewModel(
                     app.tfl,
                     app::readLocation,
                     app.settings.settings,
-                    savedStops,
+                    savedStops = flowOf(emptyList()),
                     app.savedPlaces,
                     app.lineStatuses,
+                    app.recentPlaces,
                 )
             }
         }
@@ -265,7 +266,7 @@ class MainActivity : ComponentActivity() {
             openForm != null -> SettingsScreen(openForm, settings, Modifier.statusBarsPadding())
             stopsState.screen != null ->
                 StopsScreen(stops, home, board, walkRecording, settings::open, alarm::start, onPlanJourney = stops::back)
-            else -> JourneyScreen(journeyState, journey, stops::open, settings::open, alarm::start)
+            else -> JourneyScreen(journeyState, journey, settings::open, alarm::start)
         }
     }
 }

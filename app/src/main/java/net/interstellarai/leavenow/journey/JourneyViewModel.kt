@@ -42,6 +42,7 @@ import net.interstellarai.leavenow.tfl.london
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -55,6 +56,7 @@ class JourneyViewModel(
     savedStops: Flow<List<SavedStop>>,
     private val savedPlaces: SavedPlaces,
     private val lineStatuses: LineStatuses,
+    private val recentPlaces: RecentPlaces = RecentPlaces({ null }, {}),
     private val now: () -> Instant = Clock.System::now,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(JourneyState())
@@ -71,6 +73,9 @@ class JourneyViewModel(
     init {
         viewModelScope.launch { settings.collect { latest -> mutableState.update { it.copy(settings = latest) } } }
         viewModelScope.launch { savedStops.collect { latest -> mutableState.update { it.copy(savedStops = latest) } } }
+        viewModelScope.launch {
+            recentPlaces.all.collect { latest -> mutableState.update { it.copy(recentPlaces = latest) } }
+        }
         viewModelScope.launch {
             try {
                 combine(savedPlaces.all, savedPlaces.timesToGetOut, ::Pair).collect { (places, times) ->
@@ -102,7 +107,16 @@ class JourneyViewModel(
     fun changeQuery(query: String) {
         // The journey under way would take the place of the search that is being typed.
         dropPlanning()
-        updateScreen<Searching> { it.with(query = query) }
+        searching?.cancel()
+        val typed = query.trim()
+        val isLongEnough = typed.length >= TYPED_ENOUGH
+        // What was found for the text before stays until there is something for this one.
+        updateScreen<Searching> { it.with(query, it.search?.takeIf { isLongEnough }?.soFar()) }
+        if (!isLongEnough) return
+        searching = viewModelScope.launch {
+            delay(SEARCH_PAUSE)
+            find(typed, isAsked = false)
+        }
     }
 
     /** From another app: plans the way there from here, now, or searches for it when it could be more than one place. */
@@ -128,16 +142,26 @@ class JourneyViewModel(
         dropPlanning()
         searching?.cancel()
         updateScreen<Searching> { it.with(search = PlaceSearch()) }
-        searching = viewModelScope.launch {
+        searching = viewModelScope.launch { find(query, isAsked = true, goIfCertain) }
+    }
+
+    private suspend fun find(query: String, isAsked: Boolean, goIfCertain: Boolean = false) {
+        var found = PlaceSearch(isAsked = isAsked)
+        fun add(change: (PlaceSearch) -> PlaceSearch) {
+            found = change(found)
+            // Until there are stops, what was found for the text before stays.
+            if (isAsked || found.stops != null) updateScreen<Searching> { it.with(search = found) }
+        }
+        coroutineScope {
             // Apart, because addresses can take much longer than stops.
             launch {
                 // One without coordinates cannot be chosen, so it must not hide an address.
                 val stops = lookup { tfl.searchStops(query).filter { it.coordinates != null } }
-                updateSearch { it.copy(stopsFound = stops) }
+                add { it.copy(stopsFound = stops) }
             }
             launch {
                 val addresses = lookup { tfl.searchAddresses(query) }
-                updateSearch { it.copy(addressesFound = addresses) }
+                add { it.copy(addressesFound = addresses) }
                 val only = addresses.found().singleOrNull()
                 if (goIfCertain && only?.isAtPostcode == true && isUntouched(query)) {
                     choosePlace(Place.Named(only.name, only.coordinates))
@@ -152,17 +176,28 @@ class JourneyViewModel(
         return screen is GetTo && screen.query == query && screen.time == TimeForm() && status == null
     }
 
-    private fun updateSearch(change: (PlaceSearch) -> PlaceSearch) =
-        updateScreen<Searching> { it.with(search = it.search?.let(change)) }
-
     /** Plans [trip] at once, whatever is on the screen. */
     fun open(trip: Trip) {
         show(GetTo(trip.time))
         plan(trip)
     }
 
-    /** Plans the journey at once. */
-    fun choosePlace(place: Place) = when (val screen = state.value.screen) {
+    /** Plans the journey at once. [address] is what TfL calls the place, if that is more than its name. */
+    fun choosePlace(place: Place, address: String? = null) {
+        val screen = state.value.screen
+        if (place is Place.Named && (screen is GetTo || screen is PickPlace)) keepAsRecent(place, address)
+        goTo(place)
+    }
+
+    private fun keepAsRecent(place: Place.Named, address: String?) {
+        val (latitude, longitude) = place.coordinates
+        if (state.value.savedPlaces.orEmpty().any { it.toPlace() == place }) return
+        viewModelScope.launch {
+            recentPlaces.add(RecentPlace(place.name, address ?: place.name, latitude, longitude))
+        }
+    }
+
+    private fun goTo(place: Place) = when (val screen = state.value.screen) {
         is GetTo -> plan(Trip(to = place, time = screen.time))
         is PickPlace -> plan(screen.trip.with(screen.end, place))
         is FindAddress, is EditPlace, is Results -> Unit
@@ -219,6 +254,13 @@ class JourneyViewModel(
         show(EditPlace(opening, place, isSaved = true))
     }
 
+    /** Lets the user give [place] a name, which makes it a saved one. */
+    fun nameRecent(place: RecentPlace) {
+        val opening = state.value.screen as? GetTo ?: return
+        val unnamed = SavedPlace(UUID.randomUUID().toString(), "", place.address, place.latitude, place.longitude)
+        show(EditPlace(opening, unnamed, isSaved = false, place))
+    }
+
     fun changeAddress() {
         val edit = state.value.screen as? EditPlace ?: return
         show(FindAddress(edit))
@@ -251,7 +293,7 @@ class JourneyViewModel(
         when (savedPlaces.save(place)) {
             SaveResult.Saved -> {
                 show(parent)
-                choosePlace(place.toPlace())
+                goTo(place.toPlace())
             }
             SaveResult.NotEncrypted -> updateScreen<FindAddress> { it.copy(isRefused = true) }
             SaveResult.NameTaken -> error("No other place can have the name of a fixed one")
@@ -262,7 +304,7 @@ class JourneyViewModel(
 
     fun savePlace() {
         val edit = state.value.screen as? EditPlace ?: return
-        val place = edit.place.copy(name = edit.name.trim())
+        val place = edit.place.copy(name = edit.name.trim()).let { if (edit.isSaved) it else it.asFixedIfFree() }
         fun refuse(problem: EditPlace.Problem) = updateScreen<EditPlace> { it.copy(problem = problem) }
         if (place.name.isEmpty()) return refuse(EditPlace.Problem.NameMissing)
         launchSaving {
@@ -274,10 +316,17 @@ class JourneyViewModel(
         }
     }
 
+    /** A new place that the user calls Home or Work is that one, unless it is set. */
+    private fun SavedPlace.asFixedIfFree(): SavedPlace {
+        val fixed = FixedPlace.entries.find { it.title.equals(name, ignoreCase = true) } ?: return this
+        val isSet = state.value.savedPlaces?.any { it.id == fixed.id } != false
+        return if (isSet) this else copy(id = fixed.id, name = fixed.title)
+    }
+
     fun removePlace() {
         val edit = state.value.screen as? EditPlace ?: return
         launchSaving {
-            savedPlaces.remove(edit.place.id)
+            if (edit.recent != null) recentPlaces.remove(edit.recent) else savedPlaces.remove(edit.place.id)
             updateScreen<EditPlace> { it.opening }
         }
     }
@@ -470,6 +519,12 @@ private val PLANNED_EVERY = 1.minutes
 
 /** So that half a time is not planned for. */
 private val TYPING_PAUSE = 1.seconds
+
+/** Before what the user types is searched for, so that not every letter asks TfL. */
+private val SEARCH_PAUSE = 600.milliseconds
+
+/** Fewer letters say too little to search for. */
+private const val TYPED_ENOUGH = 3
 
 /** For a user who may come back. An unfinished search would never finish, because leaving gives up on it. */
 private fun Screen.left() = if (this is Searching && search?.isFinished == false) with(search = null) else this

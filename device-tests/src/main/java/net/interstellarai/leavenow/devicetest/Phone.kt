@@ -17,7 +17,6 @@ import org.junit.rules.Timeout
 import net.interstellarai.leavenow.FakeTflSettings
 import java.time.LocalDateTime
 import java.util.regex.Pattern
-import kotlin.math.min
 
 const val APP = "net.interstellarai.leavenow"
 
@@ -34,7 +33,6 @@ class Phone {
 
     /** Pending in Android's alarm manager. */
     val systemAlarmIsSet get() = Regex("""Alarm\{.* ${Regex.escape(APP)}\}""") in shell("dumpsys alarm")
-    val alarmServiceRuns get() = "ServiceRecord{" in shell("dumpsys activity services $APP/.alarm.AlarmService")
     val soundsAnAlarm
         get() = shell("dumpsys audio").lines().any { "usage=USAGE_ALARM" in it && "state:started" in it }
 
@@ -64,10 +62,6 @@ class Phone {
 
     private fun put(setting: String, value: String) =
         shell("settings put global ${FakeTflSettings.key(setting)} $value")
-
-    /** At every stop. */
-    fun letBusArrive(line: String, inSeconds: Int) =
-        put(FakeTflSettings.BUSES, FakeTflSettings.buses(line to inSeconds))
 
     /** For every journey: by [bus] from `Test Stop`, with a walk of 5 minutes and the app's buffer. Times are London's. */
     fun letWayBe(bus: String, leaveAt: LocalDateTime, arriveAt: LocalDateTime) {
@@ -215,41 +209,15 @@ class Phone {
         return Picture(pixels, screen.width, density, Rect(0, 0, screen.width, screen.height))
     }
 
-    /**
-     * What [look] finds on the part of the map that a panel with [panel] in it leaves free. The lowest words that match
-     * are the panel's, because a marker on the map may say the same.
-     */
-    fun <T : Any> expectOnMap(what: String, panel: Pattern, look: (Picture) -> T?): T {
+    /** What [look] finds on the map. */
+    fun <T : Any> expectOnMap(what: String, look: (Picture) -> T?): T {
         find(By.pkg(APP).desc(MAP))
-        return expect("$what on the map") { visibleMap(panel)?.let { look(screenshot().within(it)) } }
+        return expect("$what on the map") {
+            nodes().find { it.says(MAP) }?.bounds?.takeIf { it.height() > 0 }?.let { look(screenshot().within(it)) }
+        }
     }
-
-    private fun visibleMap(panel: Pattern): Rect? {
-        val shown = nodes()
-        val map = shown.find { it.says(MAP) }?.bounds ?: return null
-        val panelTop = shown.filter { it.says(panel) }.maxOfOrNull { it.bounds.top } ?: return null
-        return Rect(map.left, map.top, map.right, min(map.bottom, panelTop - dp(24))).takeIf { it.height() > 0 }
-    }
-
-    private fun dp(length: Int) = (length * density).toInt()
 
     fun tap(text: String) = find(By.text(text)).click()
-
-    /**
-     * Taps until [next] is on the screen and returns it. Android drops a tap on a window that is shown but not ready
-     * for touches yet.
-     */
-    private fun tapUntil(next: BySelector, button: BySelector): UiObject2 {
-        repeat(PATIENCE_MILLIS.toInt() / 10_000) {
-            try {
-                device.findObject(button)?.click()
-            } catch (_: StaleObjectException) {
-                // The screen changed in between, perhaps to the one with [next].
-            }
-            look(next, 10_000)?.let { return it }
-        }
-        return find(next)
-    }
 
     fun shows(text: String): Boolean {
         forgetScreen()
@@ -281,39 +249,9 @@ class Phone {
 
     private fun tapDescription(description: String) = find(By.desc(description)).click()
 
-    /** Of the first departure on an open stop. A screen reader also hears when that means leaving. */
-    private val setAlarmButton = By.desc(Pattern.compile("Set alarm.*"))
-
-    fun setAlarm() = find(setAlarmButton).click()
-
-    /** Leaves the board of a stop open where the only bus must be left for in [leaveInSeconds]. */
-    fun openBoard(leaveInSeconds: Int, walkSeconds: Int = 60) {
-        openApp()
-        saveTestStop(walkSeconds)
-        // Only now, because getting here can take a slow emulator minutes.
-        val beforeBuffer = System.currentTimeMillis() + (leaveInSeconds + walkSeconds) * 1000L
-        put(FakeTflSettings.ARRIVAL_BEFORE_BUFFER, "$beforeBuffer")
-        tapUntil(setAlarmButton, By.textStartsWith(TEST_STOP))
-    }
-
     private fun findAll(selector: BySelector): List<UiObject2> {
         forgetScreen()
         return device.findObjects(selector)
-    }
-
-    /** From the screen that opens the app. */
-    fun showSavedStops() = tapUntil(By.text("Add stop"), By.text("My stops"))
-
-    /** From the screen that opens the app, to the saved stops. */
-    fun saveTestStop(walkSeconds: Int) {
-        showSavedStops()
-        tapUntil(By.clazz("android.widget.EditText"), By.text("Add stop")).text = "Test"
-        tapUntil(By.text(TEST_STOP), By.text("Search"))
-        tapUntil(By.text("Save stop"), By.text(TEST_STOP))
-        val (nameField, walkField) = device.findObjects(By.clazz("android.widget.EditText"))
-        nameField.text = TEST_STOP // The app proposes the stop's name with its direction.
-        walkField.text = walkSeconds.toString()
-        tapUntil(By.text("Add stop"), By.text("Save"))
     }
 
     companion object {
@@ -324,14 +262,12 @@ class Phone {
         private const val PATIENCE_MILLIS = 60_000L
         private const val SETTLED_AFTER_MILLIS = 3_000L
 
-        /** The one that the test's TfL knows. */
-        const val TEST_STOP = "Test Stop"
         private const val WALK_SECONDS = 300L
         private const val BUFFER_SECONDS = 60L
         private val MAP = Pattern.compile("Map of .+")
         private val TEST_SETTINGS =
             with(FakeTflSettings) {
-                listOf(OFFLINE, ARRIVAL_BEFORE_BUFFER, BUSES, POSITION, WAY, "followed_leave_at")
+                listOf(OFFLINE, BUSES, POSITION, WAY, "followed_leave_at")
             }
 
         /**

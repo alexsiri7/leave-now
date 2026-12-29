@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import io.ktor.client.engine.mock.MockEngine
@@ -41,6 +42,7 @@ import net.interstellarai.leavenow.map.recorded
 import net.interstellarai.leavenow.stops.CopyWithoutEncrypting
 import net.interstellarai.leavenow.stops.DatabaseEncryption
 import net.interstellarai.leavenow.stops.LeaveNowDatabase
+import net.interstellarai.leavenow.stops.StopsViewModel
 import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.ui.ShownTexts
 import org.junit.After
@@ -241,8 +243,10 @@ abstract class OnScreen : WithRecordedMap() {
         tap("Search")
     }
 
+    /** Nothing in the app opens them any more, so this asks as its button did. */
     protected fun openSavedStops() {
-        tap("My stops")
+        ui.waitForIdle()
+        activity.onActivity { ViewModelProvider(it)[StopsViewModel::class.java].open() }
         find("Add stop")
     }
 

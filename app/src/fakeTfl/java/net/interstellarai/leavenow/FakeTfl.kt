@@ -5,7 +5,6 @@ import android.provider.Settings
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import net.interstellarai.leavenow.location.Coordinates
-import net.interstellarai.leavenow.settings.DEFAULT_BUFFER_SECONDS
 import net.interstellarai.leavenow.settings.PaceProfile
 import net.interstellarai.leavenow.tfl.TransportMode
 import java.io.IOException
@@ -13,7 +12,6 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 private val BUS = TransportMode.BUS.tflId
@@ -119,23 +117,13 @@ internal class FakeTfl(private val settings: ContentResolver) {
         }
     """
 
-    /** Those in `buses`, as `line@time`. Without it one bus, which any of those replaces, or none beside `way`. */
+    /** Those in `buses`, as `line@time`. */
     private fun arrivals(stopId: String): String {
-        val buses = setting(FakeTflSettings.BUSES)?.split(",")?.mapIndexed { index, bus ->
+        val buses = setting(FakeTflSettings.BUSES)?.split(",").orEmpty().mapIndexed { index, bus ->
             val (line, millis) = bus.split("@")
             bus(stopId, "LTZ100$index", line, Instant.fromEpochMilliseconds(millis.toLong()))
         }
-        // Built only when needed, because a test that sets `buses` need not set this one.
-        val shown = buses ?: if (setting(FakeTflSettings.WAY) == null) listOf(onlyBus(stopId)) else emptyList()
-        return shown.joinToString(prefix = "[", postfix = "]")
-    }
-
-    private fun onlyBus(stopId: String): String {
-        val beforeBuffer = checkNotNull(setting(FakeTflSettings.ARRIVAL_BEFORE_BUFFER)) { "The test has set no bus" }.toLong()
-        return bus(
-            stopId, "LTZ1505", "73",
-            Instant.fromEpochMilliseconds(beforeBuffer) + DEFAULT_BUFFER_SECONDS.seconds,
-        )
+        return buses.joinToString(prefix = "[", postfix = "]")
     }
 
     private fun bus(stopId: String, vehicleId: String, line: String, arrival: Instant) = """

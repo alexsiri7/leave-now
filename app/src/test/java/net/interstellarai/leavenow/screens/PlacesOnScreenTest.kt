@@ -56,13 +56,20 @@ class PlacesOnScreenTest : OnScreen() {
 
     @Test
     fun `a name that is taken - the app says so and saves nothing`() {
+        setPlaceAndGo("Work", Address.SAMPLE_STREET)
+        open()
+
         tryToAddPlace("work", Address.MOCK_LANE)
         find(hasText("That name is taken. Choose another."))
         open()
 
         find("Home")
+        find("Edit Work")
         assertEquals(listOf("Work"), words().filter { it.equals("work", ignoreCase = true) })
-        assertEquals(2, words().count { it == "Not set" })
+        assertEquals(listOf("Edit Work"), words().filter { it.startsWith("Edit ") })
+        // Work keeps its address, and Home is the one still to set.
+        findPart(Address.SAMPLE_STREET.shown)
+        assertEquals(1, words().count { it == "Not set" })
     }
 
     @Test

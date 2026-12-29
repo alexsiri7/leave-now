@@ -112,7 +112,7 @@ class AddressFromAnotherAppTest {
 
     private fun nodes(journey: JourneyViewModel): List<SemanticsNode> = shown.nodes {
         val state by journey.state.collectAsState()
-        CompositionLocalProvider(LocalInspectionMode provides true) { JourneyScreen(state, journey, {}, {}, {}) }
+        CompositionLocalProvider(LocalInspectionMode provides true) { JourneyScreen(state, journey, {}, {}) }
     }
 
     private val journeysAskedFor get() = requests.filter { it.segments.getOrNull(2) == HERE }

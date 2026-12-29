@@ -77,6 +77,20 @@ class Trip(private val phone: Phone) {
     /** The test's TfL plans a journey by that and the DLR, unless the test sets the way. */
     fun expectWayByNorthernLine() = phone.expectInList(By.pkg(APP).textContains("Northern"))
 
+    /** From anywhere, with location allowed from then on. Returns when the user must leave, to the minute or later. */
+    fun followToWork(leaveInMinutes: Long): LocalDateTime {
+        phone.allowLocation()
+        phone.setPosition(Position(51.4975, -0.1040))
+        open()
+        setPlace("Work", Address("34 Sample St", "34 SAMPLE STREET"))
+        // Only now, because getting here can take a slow emulator minutes.
+        val leaveAt = LocalDateTime.now(LONDON).plusMinutes(leaveInMinutes)
+        phone.letWayBe("73", leaveAt, arriveAt = leaveAt.plusMinutes(30))
+        choose("Work")
+        follow()
+        return leaveAt
+    }
+
     /** The selected way. */
     fun follow() {
         phone.find(By.text(TELL_ME)).click()

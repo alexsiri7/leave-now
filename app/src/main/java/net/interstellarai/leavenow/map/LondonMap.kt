@@ -1,8 +1,10 @@
 package net.interstellarai.leavenow.map
 
+import android.annotation.SuppressLint
 import android.graphics.PointF
 import android.graphics.RectF
 import android.util.DisplayMetrics
+import android.view.MotionEvent
 import android.view.View
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -230,6 +232,7 @@ private fun rememberMapView(loadColour: Color, scrollsWithPage: Boolean): MapVie
             onCreate(null)
             // Its own description is about MapLibre.
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            if (scrollsWithPage) keepDragsFromPage()
         }
     }
     DisposableEffect(view) { onDispose(view::onDestroy) }
@@ -242,6 +245,13 @@ private fun rememberMapView(loadColour: Color, scrollsWithPage: Boolean): MapVie
         onPauseOrDispose { view.onPause() }
     }
     return view
+}
+
+/** A drag that starts on this view moves what is in it. Otherwise the page around it would scroll instead. */
+@SuppressLint("ClickableViewAccessibility") // Only passes the touches on.
+internal fun View.keepDragsFromPage() = setOnTouchListener { view, event ->
+    if (event.actionMasked == MotionEvent.ACTION_DOWN) view.parent?.requestDisallowInterceptTouchEvent(true)
+    false
 }
 
 private fun MapCamera.toBounds() = LatLngBounds.Builder()

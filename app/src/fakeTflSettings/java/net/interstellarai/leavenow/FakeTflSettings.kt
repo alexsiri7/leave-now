@@ -13,7 +13,6 @@ internal object FakeTflSettings {
     const val BUSES = "buses"
     const val WAY = "way"
     const val NO_PATH = "no_path"
-    const val ARRIVAL_BEFORE_BUFFER = "arrival_before_buffer"
 
     fun answer(stopId: String) = "answer_$stopId"
 
