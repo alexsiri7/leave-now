@@ -29,6 +29,7 @@ import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.End
 import net.interstellarai.leavenow.journey.JourneyState
 import net.interstellarai.leavenow.journey.JourneyViewModel
+import net.interstellarai.leavenow.journey.RecentPlaces
 import net.interstellarai.leavenow.journey.Place
 import net.interstellarai.leavenow.journey.Screen
 import net.interstellarai.leavenow.journey.Trip
@@ -115,6 +116,7 @@ class FollowJourneyOnScreenTest {
             flowOf(briskSettings),
             flowOf(emptyList()),
             SavedPlaces(places) { true },
+            RecentPlaces({ null }, {}),
             LineStatuses({ emptyMap() }),
         ).apply {
             chooseTimeKind(ChosenTime.Kind.ArriveBy)

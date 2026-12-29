@@ -62,10 +62,14 @@ class PlanningOnScreenTest : OnScreen() {
         assertTrue(request.isFor("Departing", time))
     }
 
-    private fun planFor(kind: String, time: LocalDateTime) {
+    private fun chooseTime(kind: String, time: LocalDateTime) {
         change("time")
         enterTime(kind, time)
         tap("Done")
+    }
+
+    private fun planFor(kind: String, time: LocalDateTime) {
+        chooseTime(kind, time)
         tap("Plan again")
     }
 
@@ -73,11 +77,15 @@ class PlanningOnScreenTest : OnScreen() {
     fun `the time has passed - the page with the ways says so, and lets the user choose another`() {
         open()
         goToStop("Other Stop")
+        val passed = thisMinute.minusDays(1)
+        chooseTime("Leave at", passed)
+        // Choosing "Leave at" has planned for a time near now already.
         val planned = app.requests.count { "/Journey/" in it.encodedPath }
-        planFor("Leave at", thisMinute.minusDays(1))
+        tap("Plan again")
 
         findPart("That time has passed")
         assertEquals(planned, app.requests.count { "/Journey/" in it.encodedPath })
+        assertTrue(app.requests.none { it.parameters["date"] == passed.format("yyyyMMdd") })
         val time = thisMinute.plusHours(1)
         enterTime("Leave at", time)
         tap("Plan again")

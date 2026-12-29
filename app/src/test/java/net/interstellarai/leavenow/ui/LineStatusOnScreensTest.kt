@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.flowOf
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
+import net.interstellarai.leavenow.journey.RecentPlaces
 import net.interstellarai.leavenow.journey.Place
 import net.interstellarai.leavenow.journey.briskSettings
 import net.interstellarai.leavenow.location.Coordinates
@@ -122,6 +123,7 @@ class LineStatusOnScreensTest {
             flowOf(briskSettings),
             flowOf(emptyList()),
             SavedPlaces(PlacesInMemory()) { true },
+            RecentPlaces({ null }, {}),
             statuses,
         )
         journey.choosePlace(Place.Named("Tower", Coordinates(51.5078, -0.078)))

@@ -30,6 +30,7 @@ class RecentPlaces(
     private val write: suspend (List<RecentPlace>) -> Unit,
 ) {
     private val lock = Mutex()
+    private var isRead = false
     private val current = MutableStateFlow<List<RecentPlace>?>(null)
 
     val all: Flow<List<RecentPlace>> = flow {
@@ -37,29 +38,44 @@ class RecentPlaces(
         emitAll(current.filterNotNull())
     }
 
-    suspend fun add(place: RecentPlace) = change { places ->
-        (listOf(place) + places.filter { it.coordinates != place.coordinates }).take(RECENT_PLACES_KEPT)
+    suspend fun add(place: RecentPlace) = lock.withLock {
+        val places = load().filter { it.coordinates != place.coordinates }
+        val changed = (listOf(place) + places).take(RECENT_PLACES_KEPT)
+        current.value = changed
+        store(changed)
     }
 
-    suspend fun remove(place: RecentPlace) = change { it - place }
+    /** Still listed when that could not be stored, because it would come back. */
+    suspend fun remove(place: RecentPlace) = lock.withLock {
+        val changed = load() - place
+        if (store(changed)) current.value = changed
+    }
 
-    private suspend fun change(change: (List<RecentPlace>) -> List<RecentPlace>) = lock.withLock {
-        val changed = change(load())
-        current.value = changed
-        try {
-            write(changed)
+    private suspend fun load(): List<RecentPlace> {
+        val sinceStart = current.value.orEmpty()
+        if (isRead) return sinceStart
+        val places = try {
+            val stored = read().orEmpty()
+            isRead = true
+            (sinceStart + stored).distinctBy { it.coordinates }.take(RECENT_PLACES_KEPT)
+        } catch (e: StorageException) {
+            Log.w("RecentPlaces", "Recent places cannot be read", e)
+            sinceStart
+        }
+        current.value = places
+        return places
+    }
+
+    /** Not over places that could not be read, which a later try may read. */
+    private suspend fun store(places: List<RecentPlace>): Boolean {
+        if (!isRead) return false
+        return try {
+            write(places)
+            true
         } catch (e: StorageException) {
             Log.w("RecentPlaces", "Recent places cannot be stored", e)
+            false
         }
-    }
-
-    private suspend fun load(): List<RecentPlace> = current.value ?: stored().also { current.value = it }
-
-    private suspend fun stored() = try {
-        read().orEmpty()
-    } catch (e: StorageException) {
-        Log.w("RecentPlaces", "Recent places cannot be read", e)
-        emptyList()
     }
 }
 

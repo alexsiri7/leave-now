@@ -128,7 +128,7 @@ When choosing the start or end of a journey, one search SHALL find stops and sta
 
 ### Requirement: Choose when to travel
 
-The user SHALL be able to plan a journey that leaves now, leaves at a chosen date and time, or arrives by one. Leaving now, to arrive as soon as possible, SHALL be the default for every new journey. A chosen time SHALL be London time, whatever the phone's time zone. The app MUST NOT plan for a time that has passed, and SHALL say so instead. The results SHALL show which time they were planned for, and the user SHALL be able to change it there and plan again with the same start and end.
+The user SHALL be able to plan a journey that leaves now, leaves at a chosen date and time, or arrives by one. Leaving now, to arrive as soon as possible, SHALL be the default for every new journey. A chosen time SHALL be London time, whatever the phone's time zone. The hour and the minute SHALL be chosen by spinning them, from a time that is near. The app MUST NOT plan for a time that has passed, and SHALL say so instead. The results SHALL show which time they were planned for, and the user SHALL be able to change it there and plan again with the same start and end.
 
 #### Scenario: Arriving by a time
 - GIVEN a start, an end and an arrival time of 09:00 tomorrow

@@ -82,9 +82,6 @@ data class TimeForm(
     val date: String = "",
     val time: String = "",
 ) {
-    /** Whether the user has yet to enter the time. */
-    val isUnfinished get() = kind != null && time.isBlank()
-
     constructor(chosen: ChosenTime) : this(chosen.kind, chosen.at.format(enteredDate), chosen.at.format(enteredTime))
 
     /** Null to leave now, and when the [date] or the [time] cannot be read. */
@@ -97,6 +94,14 @@ data class TimeForm(
         }
     }
 }
+
+internal fun TimeForm.enteredTimeOrNull(): LocalTime? = try {
+    LocalTime.parse(time.trim(), enteredTime)
+} catch (_: DateTimeParseException) {
+    null
+}
+
+internal fun LocalTime.toEntered(): String = "%02d:%02d".format(Locale.ROOT, hour, minute)
 
 internal val enteredDate = DateTimeFormatter.ofPattern("d/M/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 private val enteredTime = DateTimeFormatter.ofPattern("H:mm", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
@@ -133,9 +138,8 @@ data class PlaceSearch(
     /** Whether TfL answered both, or failed to. */
     val isFinished get() = stops != null && addresses != null
 
-    /** With what TfL has answered so far, for a search that is given up. Null if that is nothing. */
-    fun soFar(): PlaceSearch? =
-        if (stopsFound == null) null else copy(addressesFound = addressesFound ?: Lookup.Found(emptyList()))
+    /** What to show for other text until TfL answers for that. Null if TfL has not answered for this either. */
+    fun soFar(): PlaceSearch? = if (stopsFound == null) null else copy(isAsked = false)
 
     /** Whether only its position tells [stop] from another of the [stops]. */
     fun readsLikeAnother(stop: StopSearchResult) =

@@ -15,6 +15,7 @@ import net.interstellarai.leavenow.journey.End
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyState
 import net.interstellarai.leavenow.journey.JourneyViewModel
+import net.interstellarai.leavenow.journey.RecentPlaces
 import net.interstellarai.leavenow.journey.Lookup
 import net.interstellarai.leavenow.journey.Place
 import net.interstellarai.leavenow.journey.PlaceSearch
@@ -78,6 +79,8 @@ class PlacePickerTest {
     private fun Picker(search: PlaceSearch) =
         Journey(JourneyState(screen = picking.copy(query = "High Street", search = search)))
 
+    private lateinit var shownModel: JourneyViewModel
+
     @Composable
     private fun Journey(state: JourneyState) {
         val viewModel = JourneyViewModel(
@@ -86,8 +89,10 @@ class PlacePickerTest {
             flowOf(briskSettings),
             flowOf(emptyList()),
             SavedPlaces(PlacesInMemory()) { true },
+            RecentPlaces({ null }, {}),
             LineStatuses({ emptyMap() }),
         )
+        shownModel = viewModel
         JourneyScreen(state, viewModel, {}, {})
     }
 
@@ -147,9 +152,40 @@ class PlacePickerTest {
         fun rows(typed: String) = shown { Journey(state.copy(screen = Screen.GetTo(query = typed))) }.keys
             .intersect(setOf("Home", "Gym", "Work", museum.name, string(R.string.journey_by)))
 
+        val toPick = shown { Journey(state.copy(screen = picking.copy(query = "mock"))) }.keys
+        assertEquals(setOf("Gym"), toPick intersect setOf("Home", "Gym", museum.name))
         assertEquals(setOf(museum.name, string(R.string.journey_by)), rows("mus"))
         assertEquals(setOf("Gym", string(R.string.journey_by)), rows("Mock"))
         assertEquals(setOf(string(R.string.journey_by)), rows("ock"))
+    }
+
+    @Test
+    fun `a chosen result is a recent place with its locality`() {
+        val found = PlaceSearch(Lookup.Found(emptyList()), Lookup.Found(listOf(street)))
+        shown.nodes { Picker(found) }.single { it.text == street.name }.press()
+
+        assertEquals(listOf("HIGH STREET, Barnet"), shownModel.state.value.recentPlaces.map { it.address })
+    }
+
+    @Test
+    fun `a recent place can be removed where it is named`() {
+        fun offersRemoval(recent: RecentPlace?) = string(R.string.remove) in
+            shown { Journey(JourneyState(screen = Screen.EditPlace(Screen.GetTo(), gym, isSaved = false, recent))) }
+
+        assertTrue(offersRemoval(museum))
+        assertFalse(offersRemoval(null))
+    }
+
+    @Test
+    fun `the field stays on the screen while the user types, and makes room for what they searched for`() {
+        fun showsField(isAsked: Boolean): Boolean {
+            val stops = Lookup.Found(List(50) { stop.copy(name = "Stop $it") })
+            return shown.nodes { Picker(PlaceSearch(stops, Lookup.Found(emptyList()), isAsked)) }
+                .any { SemanticsActions.SetText in it.config }
+        }
+
+        assertTrue(showsField(isAsked = false))
+        assertFalse(showsField(isAsked = true))
     }
 
     private fun editButtons(nodes: List<SemanticsNode>) =

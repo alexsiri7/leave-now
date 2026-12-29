@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.flowOf
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
+import net.interstellarai.leavenow.journey.RecentPlaces
 import net.interstellarai.leavenow.journey.briskSettings
 import net.interstellarai.leavenow.journey.receivedPlace
 import net.interstellarai.leavenow.location.Coordinates
@@ -101,6 +102,7 @@ class AddressFromAnotherAppTest {
             flowOf(briskSettings),
             flowOf(emptyList()),
             SavedPlaces(PlacesInMemory()) { true },
+            RecentPlaces({ null }, {}),
             LineStatuses({ emptyMap() }),
         ).apply {
             open(intent.receivedPlace()!!)

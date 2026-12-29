@@ -2,6 +2,9 @@ package net.interstellarai.leavenow.ui
 
 import android.app.Application
 import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.NumberPicker
 import android.provider.Settings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -24,6 +27,7 @@ import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.journey.End
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
+import net.interstellarai.leavenow.journey.RecentPlaces
 import net.interstellarai.leavenow.journey.Screen
 import net.interstellarai.leavenow.journey.briskSettings
 import net.interstellarai.leavenow.journey.toPlace
@@ -124,6 +128,7 @@ class ChooseWayOnScreenTest {
             flowOf(briskSettings),
             flowOf(emptyList()),
             SavedPlaces(PlacesInMemory(home, work)) { true },
+            RecentPlaces({ null }, {}),
             LineStatuses({ emptyMap() }),
         ).apply {
             chooseTimeKind(kind)
@@ -279,6 +284,32 @@ class ChooseWayOnScreenTest {
 
         planned.press(context.getString(R.string.journey_time_done))
         assertTrue(shown.nodesAfter(Duration.ZERO).none { it.text == field })
+    }
+
+    private fun wheels(view: View = shown.opened.window.decorView): List<NumberPicker> = when (view) {
+        is NumberPicker -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { wheels(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    @Test
+    fun `the hour and the minute are on wheels, and the ways are planned for where they stop`() {
+        val journey = planned(ChosenTime.Kind.ArriveBy, "19:05", ranked(Way("tube", "victoria", "18:24", "18:50")))
+        nodes(journey)
+        // Which opens them.
+        journey.changeTime("x")
+        shown.nodesAfter(Duration.ofSeconds(2))
+        journey.changeTime("19:05")
+        shown.nodesAfter(Duration.ofSeconds(2))
+        val (hour, minute) = wheels()
+        assertEquals(listOf(19, 5), listOf(hour.value, minute.value))
+
+        requests.clear()
+        shadowOf(hour).onValueChangeListener.onValueChange(hour, 19, 20)
+        shown.nodesAfter(Duration.ZERO)
+        shadowOf(minute).onValueChangeListener.onValueChange(minute, 5, 40)
+        shown.nodesAfter(Duration.ofSeconds(2))
+        assertEquals(setOf("2040"), requests.map { it.parameters["time"] }.toSet())
     }
 
     @Test

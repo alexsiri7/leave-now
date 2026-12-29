@@ -6,6 +6,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
+import android.widget.NumberPicker
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -316,7 +317,30 @@ abstract class OnScreen : WithRecordedMap() {
     protected fun enterTime(kind: String, time: LocalDateTime) {
         tap(kind)
         type(time.format("dd/MM/yyyy"), label = "Date")
-        type(time.format("HH:mm"), label = "London time")
+        spin(time.hour, time.minute)
+    }
+
+    /** Stops the wheels of the time there. Robolectric cannot spin them by touch. */
+    private fun spin(hour: Int, minute: Int) {
+        var wheels = emptyList<NumberPicker>()
+        waitFor("the wheels of the time") {
+            activity.onActivity { wheels = it.window.decorView.wheels() }
+            wheels.size == 2
+        }
+        for ((wheel, value) in wheels.zip(listOf(hour, minute))) {
+            activity.onActivity {
+                val old = wheel.value
+                wheel.value = value
+                if (old != value) shadowOf(wheel).onValueChangeListener.onValueChange(wheel, old, value)
+            }
+            ui.waitForIdle()
+        }
+    }
+
+    private fun View.wheels(): List<NumberPicker> = when (this) {
+        is NumberPicker -> listOf(this)
+        is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).wheels() }
+        else -> emptyList()
     }
 
     /** Oldest first. Not those for a walk alone. */

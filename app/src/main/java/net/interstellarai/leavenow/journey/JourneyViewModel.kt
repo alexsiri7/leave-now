@@ -39,6 +39,8 @@ import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.keepRefreshing
 import net.interstellarai.leavenow.tfl.london
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -55,8 +57,8 @@ class JourneyViewModel(
     settings: Flow<Settings>,
     savedStops: Flow<List<SavedStop>>,
     private val savedPlaces: SavedPlaces,
+    private val recentPlaces: RecentPlaces,
     private val lineStatuses: LineStatuses,
-    private val recentPlaces: RecentPlaces = RecentPlaces({ null }, {}),
     private val now: () -> Instant = Clock.System::now,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(JourneyState())
@@ -95,7 +97,7 @@ class JourneyViewModel(
         val parent = screen.parent ?: return
         show(parent)
         // Leaving gave up on planning for the time that is entered there.
-        if (parent is Results && !parent.isForEnteredTime && !parent.trip.time.isUnfinished) plan(parent.trip)
+        if (parent is Results && !parent.isForEnteredTime) plan(parent.trip)
     }
 
     /** For the journey that is shown. */
@@ -130,7 +132,8 @@ class JourneyViewModel(
             // Listed, so that the user can choose it again when it could not be planned.
             val place = AddressResult(name, locality = null, AddressResult.Kind.Place, coordinates)
             show(GetTo(query = name, search = PlaceSearch(Lookup.Found(emptyList()), Lookup.Found(listOf(place)))))
-            choosePlace(Place.Named(name, coordinates))
+            // Not a recent one, because the user did not search for it.
+            goTo(Place.Named(name, coordinates))
         }
     }
 
@@ -150,7 +153,9 @@ class JourneyViewModel(
         fun add(change: (PlaceSearch) -> PlaceSearch) {
             found = change(found)
             // Until there are stops, what was found for the text before stays.
-            if (isAsked || found.stops != null) updateScreen<Searching> { it.with(search = found) }
+            if (!isAsked && found.stops == null) return
+            // Planning can have opened another screen since, which asks for the start.
+            updateScreen<Searching> { if (it.query.trim() == query) it.with(search = found) else it }
         }
         coroutineScope {
             // Apart, because addresses can take much longer than stops.
@@ -164,7 +169,8 @@ class JourneyViewModel(
                 add { it.copy(addressesFound = addresses) }
                 val only = addresses.found().singleOrNull()
                 if (goIfCertain && only?.isAtPostcode == true && isUntouched(query)) {
-                    choosePlace(Place.Named(only.name, only.coordinates))
+                    val address = listOfNotNull(only.name, only.locality).joinToString()
+                    choosePlace(Place.Named(only.name, only.coordinates), address)
                 }
             }
         }
@@ -191,7 +197,7 @@ class JourneyViewModel(
 
     private fun keepAsRecent(place: Place.Named, address: String?) {
         val (latitude, longitude) = place.coordinates
-        if (state.value.savedPlaces.orEmpty().any { it.toPlace() == place }) return
+        if (state.value.savedPlaces.orEmpty().any { it.coordinates == place.coordinates }) return
         viewModelScope.launch {
             recentPlaces.add(RecentPlace(place.name, address ?: place.name, latitude, longitude))
         }
@@ -205,8 +211,15 @@ class JourneyViewModel(
 
     /** Null to leave now. */
     fun chooseTimeKind(kind: ChosenTime.Kind?) = changeTimeForm(planAfter = null) {
-        val today = now().toJavaInstant().atZone(london).toLocalDate()
-        it.copy(kind = kind, date = if (kind == null) it.date else it.date.ifBlank { today.format(enteredDate) })
+        if (kind == null || it.time.isNotBlank()) return@changeTimeForm it.copy(kind = kind)
+        val start = now().toJavaInstant().atZone(london).toLocalDateTime().soon(kind)
+        TimeForm(kind, start.format(enteredDate), start.toLocalTime().toEntered())
+    }
+
+    /** What the user starts from: the next five minutes, or an hour later to arrive by. */
+    private fun LocalDateTime.soon(kind: ChosenTime.Kind): LocalDateTime {
+        val next = truncatedTo(ChronoUnit.MINUTES).plusMinutes(5L - minute % 5)
+        return if (kind == ChosenTime.Kind.ArriveBy) next.plusHours(1) else next
     }
 
     fun changeDate(date: String) = changeTimeForm(TYPING_PAUSE) { it.copy(date = date) }
@@ -228,7 +241,6 @@ class JourneyViewModel(
             it.copy(screen = screen)
         }
         val trip = (state.value.screen as? Results)?.trip ?: return
-        if (trip.time.isUnfinished) return
         // Not in a job of its own, which could take the place of the one that asks TfL and that must stay cancellable.
         if (planAfter == null) return plan(trip)
         planning = viewModelScope.launch {
