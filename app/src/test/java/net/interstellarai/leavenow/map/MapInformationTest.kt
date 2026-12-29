@@ -27,7 +27,7 @@ class MapInformationTest : WithRecordedMap() {
     @Test
     fun `finding the credit - a map's information credits OpenStreetMap contributors`() {
         val london = MapCamera(Coordinates(51.4, -0.2), Coordinates(51.6, 0.0))
-        val map = shown.nodes { LondonMap(london, emptyList(), emptyList(), null, "Map", 0.dp, 0.dp, {}) }
+        val map = shown.nodes { LondonMap(london, emptyList(), emptyList(), null, "Map", 0.dp, 0.dp) }
 
         map.single { it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf("Map information") }.press()
         val texts = shown.nodesOfAllWindows().mapNotNull { it.text }

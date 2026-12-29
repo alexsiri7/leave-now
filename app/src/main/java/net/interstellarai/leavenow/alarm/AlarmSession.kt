@@ -10,10 +10,10 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** One alarm for a departure, from start to finish. Serialisable, so that it can outlive the app's process. */
+/** The live departure that the alarm of a journey follows, from start to finish. Serialisable, so that it can outlive the app's process. */
 @Serializable
 data class AlarmSession(
-    override val startedAt: Instant,
+    val startedAt: Instant,
     val naptanId: String,
     val mode: TransportMode,
     /** As TfL last predicted it. */
@@ -23,7 +23,7 @@ data class AlarmSession(
     val state: State = State.Monitoring(),
     /** True from a failed refresh until one succeeds. */
     val lastRefreshFailed: Boolean = false,
-) : Alarm {
+) {
     @Serializable
     data class Sighting(val departure: Departure, val readAt: Instant)
 
@@ -50,12 +50,6 @@ data class AlarmSession(
 
     val isActive get() = state !is State.Triggered
 
-    override val soundsAt: Instant? get() = leaveAt.takeIf { isActive }
-
-    override val isSounding get() = !isActive
-
-    override val tracked get() = this
-
     /** Also once triggered. */
     val drop: State.Dropped?
         get() = when (state) {
@@ -74,11 +68,6 @@ data class AlarmSession(
     /** Whether the user should be told how old the prediction is. */
     fun isStale(now: Instant): Boolean = lastRefreshFailed || predictionAge(now) > FRESH_FOR
 
-    override fun start(now: Instant): AlarmSession? = if (isOver(now)) null else tick(now)
-
-    /** Whether there is no longer any point in leaving for the departure. */
-    override fun isOver(now: Instant): Boolean = now - followed.departure.time > 1.minutes
-
     fun refreshInterval(now: Instant): Duration {
         val leaveIn = leaveIn(now)
         return when {
@@ -88,11 +77,11 @@ data class AlarmSession(
         }
     }
 
-    /** Call when [leaveIn] may have reached zero. Triggers once, unless [followNext] then moves the alarm. */
-    override fun tick(now: Instant): AlarmSession =
+    /** Call when [leaveIn] may have reached zero. Triggers once. */
+    fun tick(now: Instant): AlarmSession =
         if (isActive && leaveIn(now) <= Duration.ZERO) copy(state = State.Triggered(drop)) else this
 
-    override fun refreshed(departures: List<Departure>, now: Instant): AlarmSession {
+    fun refreshed(departures: List<Departure>, now: Instant): AlarmSession {
         if (!isActive) return this
         val seen = departures.findFollowed(followed.departure, mode)
         val refreshed = when (seen?.status) {
@@ -121,16 +110,8 @@ data class AlarmSession(
         return State.Dropped(next?.let { Sighting(it, now) })
     }
 
-    override fun refreshFailed(now: Instant): AlarmSession =
+    fun refreshFailed(now: Instant): AlarmSession =
         if (isActive) copy(lastRefreshFailed = true).tick(now) else this
-
-    /**
-     * Moves the alarm to the departure offered after a drop, even once triggered, as a new alarm. Null without an
-     * offer that the user can still catch.
-     */
-    fun followNext(now: Instant): AlarmSession? = drop?.next
-        ?.takeIf { isCatchable(it.departure.time - now, walkSeconds, bufferSeconds) }
-        ?.let { copy(startedAt = now, followed = it, state = State.Monitoring()) }
 }
 
 private const val DROPPED_AFTER = 2
@@ -140,3 +121,22 @@ private val GONE_WITHIN = 60.seconds
 
 /** The longest [AlarmSession.refreshInterval] plus the 30 seconds that a request may take. */
 internal val FRESH_FOR = 150.seconds
+
+/**
+ * What an earlier version of the app stored for a departure alone, as the journey that takes its place. It sounds at the
+ * time to leave and follows the departure, but nothing says where the user goes from there, so TfL plans nothing for it.
+ */
+internal fun AlarmSession.toJourney(): FollowedJourney {
+    val departure = followed.departure
+    val line = departure.lines.joinToString("/")
+    return FollowedJourney(
+        startedAt,
+        destination = departure.destination ?: line,
+        leaveAt,
+        arrivesAt = departure.time,
+        alarmAt = leaveAt,
+        walkSeconds,
+        rides = listOf(FollowedJourney.Ride(line, mode, departure.lineIds.firstOrNull())),
+        tracked = this,
+    )
+}

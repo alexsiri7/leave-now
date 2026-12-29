@@ -22,8 +22,8 @@ class MapsTest {
     fun stop() = phone.startAfresh()
 
     /**
-     * "No network" of `openspec/specs/maps/spec.md`, on the map of a followed journey, because nothing opens the saved
-     * stops any more. MapLibre's native code, which draws the map, runs on Android only.
+     * "No network" of `openspec/specs/maps/spec.md`, on the map of a followed journey. MapLibre's native code, which
+     * draws the map, runs on Android only.
      */
     @Test
     fun noNetwork() {

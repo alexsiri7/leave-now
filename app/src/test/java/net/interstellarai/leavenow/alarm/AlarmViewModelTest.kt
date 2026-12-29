@@ -34,6 +34,7 @@ class AlarmViewModelTest {
     val folder = TemporaryFolder()
 
     private val session = alarmDueIn(6.minutes)
+    private val trackedJourney = session.toJourney()
     private var missing = emptySet<AlarmPermission>()
     private var now = alarmStart
     private var serviceStarts = 0
@@ -56,10 +57,10 @@ class AlarmViewModelTest {
             val viewModel = viewModel(alarms)
             serviceStarts = 0
             missing = setOf(permission)
-            viewModel.start(session)
+            viewModel.start(trackedJourney)
             viewModel.checkPermissions()
 
-            assertEquals(Problem.NotAllowed(session, missing), viewModel.problem.value)
+            assertEquals(Problem.NotAllowed(trackedJourney, missing), viewModel.problem.value)
             assertNull(viewModel.current.value)
             assertFalse(alarms.isStored)
             assertEquals(0, serviceStarts)
@@ -67,7 +68,7 @@ class AlarmViewModelTest {
             missing = emptySet()
             viewModel.checkPermissions()
             assertNull(viewModel.problem.value)
-            assertEquals(session, viewModel.current.value)
+            assertEquals(session, alarms.session)
             assertEquals(1, serviceStarts)
             viewModel.end()
         }
@@ -91,7 +92,7 @@ class AlarmViewModelTest {
     fun `a dismissed request does not start later`() {
         val viewModel = viewModel(alarms())
         missing = setOf(AlarmPermission.ExactAlarms)
-        viewModel.start(session)
+        viewModel.start(trackedJourney)
         viewModel.dismissProblem()
         missing = emptySet()
         viewModel.checkPermissions()
@@ -100,25 +101,11 @@ class AlarmViewModelTest {
     }
 
     @Test
-    fun `a request whose departure went before it was allowed starts nothing, and says so`() {
-        val viewModel = viewModel(alarms())
-        missing = setOf(AlarmPermission.ExactAlarms)
-        viewModel.start(session)
-        now += 60.minutes
-        missing = emptySet()
-        viewModel.checkPermissions()
-
-        assertEquals(Problem.DepartureGone, viewModel.problem.value)
-        assertNull(viewModel.current.value)
-        assertEquals(0, serviceStarts)
-    }
-
-    @Test
     fun `an alarm that cannot be stored is reported and not shown as set`() {
         val viewModel = viewModel(alarms(StorageCipher { throw KeyStoreException() }))
-        viewModel.start(session)
+        viewModel.start(trackedJourney)
 
-        assertEquals(Problem.NotStored(session), viewModel.problem.value)
+        assertEquals(Problem.NotStored(trackedJourney), viewModel.problem.value)
         assertNull(viewModel.current.value)
         assertEquals(0, serviceStarts)
     }
@@ -130,7 +117,7 @@ class AlarmViewModelTest {
         runTest {
             val alarms = alarms()
             val viewModel = viewModel(alarms)
-            viewModel.start(session)
+            viewModel.start(trackedJourney)
             assertTrue(viewModel.alarmFillsScreen)
 
             viewModel.leaveScreen()
@@ -148,7 +135,7 @@ class AlarmViewModelTest {
     fun `after back, the alarm fills the screen again once it triggers, until the user goes back again`() = runTest {
         val alarms = alarms()
         val viewModel = viewModel(alarms)
-        viewModel.start(session)
+        viewModel.start(trackedJourney)
         viewModel.leaveScreen()
         now += 6.minutes
         alarms.tick()
@@ -161,55 +148,34 @@ class AlarmViewModelTest {
     @Test
     fun `after back, a new alarm fills the screen`() {
         val viewModel = viewModel(alarms())
-        viewModel.start(session)
+        viewModel.start(trackedJourney)
         viewModel.leaveScreen()
-        viewModel.start(alarmDueIn(8.minutes, startedAt = alarmStart + 1.minutes))
+        now += 1.minutes
+        viewModel.start(alarmDueIn(8.minutes, startedAt = now).toJourney())
+        viewModel.replace()
 
         assertTrue(viewModel.alarmFillsScreen)
     }
 
     private val journey = journeyLeavingIn(40.minutes)
-    private val AlarmViewModel.leaveAt
-        get() = when (val alarm = current.value) {
-            is AlarmSession -> alarm.leaveAt
-            is FollowedJourney -> alarm.leaveAt
-            is ActiveTrip, null -> null
-        }
+    private val AlarmViewModel.leaveAt get() = (current.value as? FollowedJourney)?.leaveAt
 
     @Test
-    fun `following a journey asks before it replaces an alarm or a journey, and only agreeing replaces it`() {
-        for ((active, replaced) in listOf(session to Active.Departure, journeyLeavingIn(20.minutes) to Active.Journey)) {
-            val viewModel = viewModel(alarms())
-            viewModel.start(active)
-            val before = viewModel.current.value
-
-            viewModel.start(journey)
-            assertEquals(Problem.WouldReplace(journey, replaced), viewModel.problem.value)
-            viewModel.dismissProblem()
-            viewModel.replace()
-            assertEquals(before, viewModel.current.value)
-
-            viewModel.start(journey)
-            viewModel.replace()
-            assertNull(viewModel.problem.value)
-            assertEquals(journey.leaveAt, viewModel.leaveAt)
-            viewModel.end()
-        }
-    }
-
-    @Test
-    fun `an alarm for a departure asks before it replaces a journey, and not before it replaces another alarm`() {
+    fun `following a journey asks before it replaces a journey, and only agreeing replaces it`() {
         val viewModel = viewModel(alarms())
-        viewModel.start(journey)
-        viewModel.start(session)
-        assertEquals(Problem.WouldReplace(session, Active.Journey), viewModel.problem.value)
-        assertEquals(journey.leaveAt, viewModel.leaveAt)
+        viewModel.start(journeyLeavingIn(20.minutes))
+        val before = viewModel.current.value
 
+        viewModel.start(journey)
+        assertEquals(Problem.WouldReplace(journey, Active.Journey), viewModel.problem.value)
+        viewModel.dismissProblem()
         viewModel.replace()
-        assertEquals(session.leaveAt, viewModel.leaveAt)
-        viewModel.start(alarmDueIn(8.minutes))
+        assertEquals(before, viewModel.current.value)
+
+        viewModel.start(journey)
+        viewModel.replace()
         assertNull(viewModel.problem.value)
-        assertEquals(alarmStart + 8.minutes, viewModel.leaveAt)
+        assertEquals(journey.leaveAt, viewModel.leaveAt)
     }
 
     @Test
@@ -224,7 +190,7 @@ class AlarmViewModelTest {
         viewModel.goOn(trip)
         assertNull(viewModel.problem.value)
         assertEquals(trip, viewModel.current.value)
-        for (other in listOf(session, journey, trip)) {
+        for (other in listOf(journey, trip)) {
             viewModel.start(other)
             assertEquals(Problem.WouldReplace(other, Active.Trip), viewModel.problem.value)
         }
@@ -244,12 +210,19 @@ class AlarmViewModelTest {
     }
 
     @Test
-    fun `a journey that has yet to be read is not replaced without asking`() {
+    fun `a journey that has yet to be read is not replaced without asking`() = runTest {
         viewModel(alarms()).start(journey)
 
         val later = viewModel(alarms())
-        later.start(session)
-        assertEquals(Problem.WouldReplace(session, Active.Journey), later.problem.value)
+        later.start(trackedJourney)
+        assertEquals(Problem.WouldReplace(trackedJourney, Active.Journey), later.problem.value)
+
+        // Also an alarm for a departure that an earlier version stored.
+        folder.root.listFiles()?.forEach { it.delete() }
+        alarmStore(folder.root).write(session)
+        val afterUpdate = viewModel(alarms())
+        afterUpdate.start(journey)
+        assertEquals(Problem.WouldReplace(journey, Active.Journey), afterUpdate.problem.value)
     }
 
     @Test

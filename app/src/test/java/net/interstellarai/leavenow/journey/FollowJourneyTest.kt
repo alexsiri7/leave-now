@@ -112,7 +112,7 @@ class FollowJourneyTest {
             )
         }
         return Journey(now, now + 40.minutes, listOf(walk, mildmay, train))
-            .judgedWith(briskSettings, emptyList(), LiveDepartures(departures, mapOf("mildmay" to listOf(route)), now))
+            .judgedWith(briskSettings, LiveDepartures(departures, mapOf("mildmay" to listOf(route)), now))
     }
 
     /** To Work from the current location. */
@@ -171,7 +171,7 @@ class FollowJourneyTest {
 
     @Test
     fun `a walk that leaves now leaves when it starts, however long a question held that up after the tap`() {
-        val option = walkOnly.judgedWith(briskSettings, emptyList(), live = null)
+        val option = walkOnly.judgedWith(briskSettings, live = null)
         val start = now + 7.minutes
         val followed = option.followed(at = now + 2.minutes)!!.start(start)!!
 
@@ -184,7 +184,7 @@ class FollowJourneyTest {
     @Test
     fun `a walk for a chosen time is refused once that has passed`() {
         val chosen = ChosenTime(ChosenTime.Kind.LeaveAt, LocalDateTime.parse("2026-12-22T07:20"))
-        val option = walkOnly.judgedWith(briskSettings, emptyList(), live = null, chosen)
+        val option = walkOnly.judgedWith(briskSettings, live = null, chosen)
         val followed = option.followed(chosen = chosen)!!
 
         assertNull(followed.start(now + 2.minutes))
@@ -224,7 +224,7 @@ class FollowJourneyTest {
         )
         val routes = mapOf("mildmay" to listOf(LineRoute("", stops.take(2))), "windrush" to listOf(LineRoute("", stops.take(2))))
         val option = Journey(now, now + 40.minutes, listOf(walk) + byTrain().legs)
-            .judgedWith(briskSettings, emptyList(), LiveDepartures(listOf(sooner), routes, now))
+            .judgedWith(briskSettings, LiveDepartures(listOf(sooner), routes, now))
         val followed = option.toFollow(results(), "Work", 3.minutes, now, sooner)!!.start(now)!!
 
         assertEquals(now + 4.minutes, followed.leaveAt)
@@ -246,7 +246,7 @@ class FollowJourneyTest {
         )
         val routes = mapOf("mildmay" to listOf(LineRoute("", stops.take(2))))
         val option = Journey(now, now + 40.minutes, listOf(walk) + byTrain().legs)
-            .judgedWith(briskSettings, emptyList(), LiveDepartures(listOf(later), routes, now))
+            .judgedWith(briskSettings, LiveDepartures(listOf(later), routes, now))
         val followed = option.toFollow(results(), "Work", 3.minutes, now, later)!!.start(now)!!
 
         assertEquals(now + 22.minutes, followed.leaveAt)
@@ -266,7 +266,7 @@ class FollowJourneyTest {
         )
         val later = Departure(listOf("73"), "Victoria", emptyList(), now + 21.minutes, lineIds = listOf("73"))
         val option = Journey(now, now + 20.minutes, listOf(walk, ride))
-            .judgedWith(briskSettings, emptyList(), LiveDepartures(listOf(later), emptyMap(), now)) as JourneyOption.Transit
+            .judgedWith(briskSettings, LiveDepartures(listOf(later), emptyMap(), now)) as JourneyOption.Transit
         val followed = option.toFollow(results(), "Work", 3.minutes, now, later)!!
 
         assertEquals(FollowedJourney.PlannedRide(later.time, later.time), followed.planned?.ride)

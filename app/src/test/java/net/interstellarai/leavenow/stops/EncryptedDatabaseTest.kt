@@ -5,7 +5,6 @@ import android.content.Context
 import android.database.SQLException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.testSecretKey
@@ -94,7 +93,7 @@ class EncryptedDatabaseTest {
     @Test
     fun `a plain database left behind by an interrupted deletion does not replace the encrypted one`() {
         val work = home.copy(naptanId = "b", name = "Work")
-        withDatabase { it.save(work) }
+        withDatabase { it.insertSavedStop(work) }
         saveInPlainDatabase(home)
 
         assertEquals(listOf(work), storedStops())
@@ -108,7 +107,7 @@ class EncryptedDatabaseTest {
         val work = home.copy(naptanId = "b", name = "Work")
 
         keystoreFails = true
-        withDatabase { it.save(work) }
+        withDatabase { it.insertSavedStop(work) }
         assertEquals(listOf(home, work), storedStops())
         assertTrue(plainFile.exists())
 
@@ -126,7 +125,7 @@ class EncryptedDatabaseTest {
 
         keystoreFails = true
         assertEquals(SaveResult.NotEncrypted to emptyList<SavedPlace>(), saveGym())
-        withDatabase { it.save(work) }
+        withDatabase { it.insertSavedStop(work) }
 
         keystoreFails = false
         assertEquals(SaveResult.Saved to listOf(gym), saveGym())
@@ -138,7 +137,7 @@ class EncryptedDatabaseTest {
 
     @Test
     fun `stops that cannot be unlocked are back once the phone can unlock them`() {
-        withDatabase { it.save(home) }
+        withDatabase { it.insertSavedStop(home) }
 
         keystoreFails = true
         assertThrows(DatabaseLockedException::class.java) { storedStops() }
@@ -151,22 +150,22 @@ class EncryptedDatabaseTest {
     fun `a new install that cannot encrypt stores nothing`() {
         keystoreFails = true
 
-        assertThrows(DatabaseLockedException::class.java) { withDatabase { it.save(home) } }
+        assertThrows(DatabaseLockedException::class.java) { withDatabase { it.insertSavedStop(home) } }
 
         assertFalse(plainFile.exists())
         assertFalse(encryptedFile.exists())
     }
 
-    private fun storedStops() = withDatabase { it.observeAll().first() }
+    private fun storedStops() = withDatabase { it.savedStopRows() }
 
-    private fun <T> withDatabase(use: suspend (SavedStopDao) -> T): T =
-        openDatabase().use { use(it.savedStops()) }
+    private fun <T> withDatabase(use: suspend (LeaveNowDatabase) -> T): T =
+        openDatabase().use(use)
 
     private fun openDatabase() = LeaveNowDatabase.open(context, cipher) { encryption }
 
     private fun saveInPlainDatabase(stop: SavedStop) =
         Room.databaseBuilder(context, LeaveNowDatabase::class.java, plainFile.name).build()
-            .use { it.savedStops().save(stop) }
+            .use { it.insertSavedStop(stop) }
 
     private fun <T> LeaveNowDatabase.use(use: suspend (LeaveNowDatabase) -> T): T = try {
         runBlocking { use(this@use) }

@@ -152,20 +152,18 @@ class AlarmSessionTest {
     }
 
     @Test
-    fun `a ghost bus is dropped after two refreshes and the alarm can move to the next one`() {
+    fun `a ghost bus is dropped after two refreshes`() {
         val now = sixMinutesBefore + 60.seconds
         val next = nextBus.copy(time = now + 14.minutes)
         val departures = withoutBus.replacing(nextBus, next)
 
         val missedOnce = followBus().refreshed(departures, sixMinutesBefore + 30.seconds)
         assertEquals(State.Monitoring(missed = 1), missedOnce.state)
+        assertEquals(null, missedOnce.drop)
 
         val dropped = missedOnce.refreshed(departures, now)
         assertEquals(State.Dropped(Sighting(next, now)), dropped.state)
-
-        val moved = dropped.followNext(now)!!
-        assertEquals(State.Monitoring(), moved.state)
-        assertEquals(14.minutes, moved.leaveIn(now))
+        assertEquals(State.Dropped(Sighting(next, now)), dropped.drop)
     }
 
     @Test
@@ -183,7 +181,7 @@ class AlarmSessionTest {
         assertEquals(dropped, dropped.tick(bus.time - 1.seconds))
         val triggered = dropped.tick(bus.time)
         assertEquals(State.Triggered(dropped.state as State.Dropped), triggered.state)
-        assertEquals(dropped.followNext(bus.time), triggered.followNext(bus.time))
+        assertEquals(dropped.drop, triggered.drop)
     }
 
     @Test
@@ -224,7 +222,7 @@ class AlarmSessionTest {
         val dropped = droppedBus(withoutBus.filterNot { "87" in it.lines })
 
         assertEquals(State.Dropped(next = null), dropped.state)
-        assertEquals(null, dropped.followNext(sixMinutesBefore))
+        assertEquals(State.Dropped(next = null), dropped.drop)
     }
 
     @Test
@@ -236,14 +234,6 @@ class AlarmSessionTest {
             .refreshed(departures, now + 60.seconds)
 
         assertEquals("LF67EYA", (dropped.state as State.Dropped).next?.departure?.vehicleId)
-    }
-
-    @Test
-    fun `an offered bus that can no longer be caught is not followed`() {
-        val dropped = droppedBus()
-
-        assertEquals(nextBus, dropped.followNext(nextBus.time - 1.seconds)?.followed?.departure)
-        assertEquals(null, dropped.followNext(nextBus.time + 1.seconds))
     }
 
     @Test
@@ -341,7 +331,7 @@ class AlarmSessionTest {
         assertEquals(triggered, triggered.tick(bus.time + 1.minutes))
         assertEquals(triggered, triggered.refreshed(buses.later(5.minutes), bus.time))
         assertEquals(triggered, triggered.refreshFailed(bus.time))
-        assertEquals(null, triggered.followNext(bus.time))
+        assertEquals(null, triggered.drop)
     }
 
     @Test

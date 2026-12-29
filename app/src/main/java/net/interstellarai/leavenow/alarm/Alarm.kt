@@ -4,7 +4,7 @@ import net.interstellarai.leavenow.tfl.Departure
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-/** The one thing that the app does for the user at a time: an alarm for a departure, a followed journey or a trip. */
+/** The one thing that the app does for the user at a time: a followed journey or a trip. */
 sealed interface Alarm {
     /** Tells this alarm from any other. */
     val startedAt: Instant

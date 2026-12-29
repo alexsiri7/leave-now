@@ -24,14 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import net.interstellarai.leavenow.R
 
 internal val mapButtonSize = 48.dp
@@ -94,27 +87,6 @@ internal fun MapPanel(modifier: Modifier = Modifier, content: @Composable Column
         )
         content()
     }
-}
-
-/** One text, so that a screen reader reads the number with its unit. Zero [minutes] is less than one. */
-@Composable
-internal fun TimeToLeave(minutes: Long, modifier: Modifier = Modifier) {
-    val text =
-        if (minutes == 0L) stringResource(R.string.leave_in_under_a_minute) else stringResource(R.string.board_minutes, minutes)
-    Text(
-        withLargeNumber(text),
-        modifier,
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.labelLarge.copy(lineHeight = TextUnit.Unspecified),
-    )
-}
-
-/** [text] must have a number in it. */
-internal fun withLargeNumber(text: String): AnnotatedString = buildAnnotatedString {
-    append(text)
-    // Not found by the number itself, which some languages write in digits of their own.
-    val digits = SpanStyle(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-    addStyle(digits, text.indexOfFirst { it.isDigit() || it == '<' }, text.indexOfLast(Char::isDigit) + 1)
 }
 
 /** Says that something is wrong, such as a disruption, with a sign as well as by colour. */

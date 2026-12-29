@@ -73,20 +73,20 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.TRAFALGAR_SQUARE
 import net.interstellarai.leavenow.map.LondonMap
 import net.interstellarai.leavenow.map.cameraAround
-import net.interstellarai.leavenow.stops.Failure
-import net.interstellarai.leavenow.stops.Field
+import net.interstellarai.leavenow.ui.Failure
+import net.interstellarai.leavenow.ui.Field
 import net.interstellarai.leavenow.stops.FixedPlace
-import net.interstellarai.leavenow.stops.Freshness
-import net.interstellarai.leavenow.stops.LeaveInButton
-import net.interstellarai.leavenow.stops.RemoveButton
+import net.interstellarai.leavenow.ui.Freshness
+import net.interstellarai.leavenow.ui.LeaveInButton
+import net.interstellarai.leavenow.ui.RemoveButton
 import net.interstellarai.leavenow.stops.SavedPlace
-import net.interstellarai.leavenow.stops.SearchField
-import net.interstellarai.leavenow.stops.StopRow
-import net.interstellarai.leavenow.stops.Title
-import net.interstellarai.leavenow.stops.TitleWithBack
+import net.interstellarai.leavenow.ui.SearchField
+import net.interstellarai.leavenow.ui.StopRow
+import net.interstellarai.leavenow.ui.Title
+import net.interstellarai.leavenow.ui.TitleWithBack
 import net.interstellarai.leavenow.stops.fixed
-import net.interstellarai.leavenow.stops.label
-import net.interstellarai.leavenow.stops.whyNoTime
+import net.interstellarai.leavenow.ui.label
+import net.interstellarai.leavenow.ui.whyNoTime
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
@@ -792,7 +792,6 @@ private fun JourneyMap(
         description = stringResource(R.string.journey_map, destination),
         coveredAbove = with(LocalDensity.current) { controlsHeight.toDp() },
         coveredBelow = mapBehindPanel,
-        onChoose = {},
         subject = screen.askedAt to option?.takenLines,
     )
     Row(

@@ -78,17 +78,13 @@ internal class FakeTfl(private val settings: ContentResolver) {
         if (setting(FakeTflSettings.OFFLINE) == "1") throw IOException("Offline")
         val path = url.encodedPath
         val stop = stops.find { "/${it.id}" in path }
-        val told = stop?.let { setting(FakeTflSettings.answer(it.id)) }
         return when {
             path.endsWith("/Search") -> HttpStatusCode.OK to search(url.parameters["query"].orEmpty())
-            path.endsWith("/Arrivals") && told == "error" -> HttpStatusCode.InternalServerError to ""
             path.endsWith("/Arrivals") ->
-                HttpStatusCode.OK to if (stop == null || told == "none") "[]" else arrivals(stop.id)
+                HttpStatusCode.OK to if (stop == null) "[]" else arrivals(stop.id)
             path.startsWith("/Journey/") -> journeyAnswer(url)
             path.startsWith("/Line/") && path.endsWith("/Status") -> HttpStatusCode.OK to statuses(url.segments[1])
-            // The routes of a line, which TfL may not know.
-            path.startsWith("/Line/") -> HttpStatusCode.NotFound to ""
-            else -> HttpStatusCode.OK to details(stop ?: stops.first())
+            else -> HttpStatusCode.NotFound to ""
         }
     }
 
@@ -108,14 +104,6 @@ internal class FakeTfl(private val settings: ContentResolver) {
         val status = """{"statusSeverity": 10, "statusSeverityDescription": "Good Service"}"""
         """{"id": "$it", "lineStatuses": [$status]}"""
     }
-
-    private fun details(stop: Place) = """
-        {
-            "id": "${stop.id}", "commonName": "${stop.name}", "modes": ["bus"],
-            "lineModeGroups": [{"modeName": "bus", "lineIdentifier": ["73"]}],
-            "lat": ${stop.at.latitude}, "lon": ${stop.at.longitude}
-        }
-    """
 
     /** Those in `buses`, as `line@time`. */
     private fun arrivals(stopId: String): String {

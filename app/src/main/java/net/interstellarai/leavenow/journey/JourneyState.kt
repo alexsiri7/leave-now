@@ -5,7 +5,6 @@ import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedPlaces
-import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Journey
@@ -21,7 +20,6 @@ import java.util.Locale
 import kotlin.time.Instant
 
 data class JourneyState(
-    val savedStops: List<SavedStop> = emptyList(),
     /** Null until read. */
     val savedPlaces: List<SavedPlace>? = null,
     /** Whether the database that holds them could not be unlocked. */
@@ -45,7 +43,7 @@ data class JourneyState(
      * Empty until the settings are read.
      */
     fun options(results: Screen.Results): List<JourneyOption> = settings?.let { settings ->
-        results.journeys.map { it.judgedWith(settings, savedStops, results.liveFor(it)?.loaded, results.plannedFor) }
+        results.journeys.map { it.judgedWith(settings, results.liveFor(it)?.loaded, results.plannedFor) }
     }.orEmpty()
 }
 

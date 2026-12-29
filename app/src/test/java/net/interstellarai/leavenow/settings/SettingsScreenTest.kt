@@ -39,7 +39,7 @@ class SettingsScreenTest {
 
         val texts = shown { SettingsScreen(form, settings) }.keys
         val sentence = texts.flatMap { it.split(". ") }.single { it.startsWith("TfL gets") }
-        for (use in listOf("walk to a stop", "a journey from or to where you are", "again while you follow such a journey")) {
+        for (use in listOf("a journey from or to where you are", "again while you follow such a journey")) {
             assertTrue("$use in $sentence", use in sentence)
         }
         val trip = texts.flatMap { it.split(". ") }.single { "during a trip" in it }

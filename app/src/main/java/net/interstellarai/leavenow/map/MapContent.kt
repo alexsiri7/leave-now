@@ -76,10 +76,9 @@ fun cameraAround(places: List<Coordinates>, position: Coordinates?): MapCamera {
 internal fun Color.toCss() = "#%06X".format(toArgb() and 0xFFFFFF)
 
 internal fun markersGeoJson(markers: List<MapMarker>): FeatureCollection = FeatureCollection.fromFeatures(
-    markers.mapIndexed { index, marker ->
+    markers.map { marker ->
         Feature.fromGeometry(marker.at.toPoint()).apply {
             addStringProperty(COLOUR, marker.colour.toCss())
-            addNumberProperty(INDEX, index)
             marker.label?.let { addStringProperty(LABEL, it.imageId) }
         }
     },

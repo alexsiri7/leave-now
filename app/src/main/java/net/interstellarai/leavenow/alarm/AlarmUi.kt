@@ -44,7 +44,6 @@ fun AlarmProblem(viewModel: AlarmViewModel) {
         } else {
             NotSet(R.string.alarm_not_stored, viewModel::dismissProblem)
         }
-        Problem.DepartureGone -> NotSet(R.string.alarm_departure_gone, viewModel::dismissProblem)
         Problem.TimeToLeavePassed -> NotSet(R.string.alarm_time_to_leave_passed, viewModel::dismissProblem)
         null -> Unit
     }
@@ -63,7 +62,6 @@ private fun NotSet(@StringRes reason: Int, onDismiss: () -> Unit, @StringRes tit
 @Composable
 private fun WouldReplace(active: Active, onReplace: () -> Unit, onDismiss: () -> Unit) {
     val isActive = when (active) {
-        Active.Departure -> R.string.alarm_replaces_alarm
         Active.Journey -> R.string.alarm_replaces_journey
         Active.Trip -> R.string.alarm_replaces_trip
     }

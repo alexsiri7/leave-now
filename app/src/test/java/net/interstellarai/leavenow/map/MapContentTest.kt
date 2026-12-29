@@ -45,7 +45,7 @@ class MapContentTest {
         assertEquals(
             Json.parseToJsonElement(
                 """{"type": "FeatureCollection", "features": [{"type": "Feature",
-                    "properties": {"colour": "#C81E1A", "index": 0, "label": "${label.imageId}"},
+                    "properties": {"colour": "#C81E1A", "label": "${label.imageId}"},
                     "geometry": {"type": "Point", "coordinates": [-0.1058, 51.5322]}}]}""",
             ),
             Json.parseToJsonElement(markersGeoJson(listOf(MapMarker(angel, red, label))).toJson()),

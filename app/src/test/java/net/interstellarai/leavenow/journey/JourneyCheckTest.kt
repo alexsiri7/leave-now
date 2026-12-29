@@ -64,7 +64,7 @@ class JourneyCheckTest {
 
     private fun follow(way: Journey, now: String, chosen: ChosenTime? = null, minutesToGetOut: Int = 3): FollowedJourney {
         val results = Screen.Results(Trip(to = work), listOf(way), at(now), chosen, position = here)
-        val option = way.judgedWith(briskSettings, emptyList(), live = null, chosen)
+        val option = way.judgedWith(briskSettings, live = null, chosen)
         return option.toFollow(results, "Work", minutesToGetOut.minutes, at(now))!!.start(at(now))!!
     }
 
@@ -84,7 +84,7 @@ class JourneyCheckTest {
         tfl: Tfl,
         meanwhile: FollowedJourney.() -> FollowedJourney = { this },
     ): FollowedJourney {
-        var answers = Answers(briskSettings, emptyList(), tfl.ways.toList(), disruptions = tfl.disruptions)
+        var answers = Answers(briskSettings, tfl.ways.toList(), disruptions = tfl.disruptions)
         while (true) {
             val decision = decide(this, answers, at(now))
             answers = when (val missing = decision.missing) {

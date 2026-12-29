@@ -105,5 +105,5 @@ fun tripByBus(startedAt: Instant = alarmStart): ActiveTrip {
 /** Finds no bus and no position. */
 fun emptyTripMap() = TripMapViewModel({ emptyList() }, { emptyList() }, { 0 }, { LocationResult.Unavailable })
 
-/** What the tests of an alarm for a departure are about. */
-val Alarms.session get() = current.value as AlarmSession?
+/** The live departure tracked by the active alarm, if any. */
+val Alarms.session get() = current.value?.tracked

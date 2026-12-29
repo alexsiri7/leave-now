@@ -48,11 +48,11 @@ class LeaveNowDatabaseTest {
         val place = SavedPlace("home", "Home", "12 EXAMPLE ROAD, Camden (London)", 51.5402, -0.1431)
 
         withDatabase {
-            assertEquals(expected, it.savedStops().observeAll().first())
+            assertEquals(expected, it.savedStopRows())
             assertEquals(SaveResult.Saved, SavedPlaces(it.savedPlaces(), it::isEncrypted).save(place))
         }
         withDatabase {
-            assertEquals(expected, it.savedStops().observeAll().first())
+            assertEquals(expected, it.savedStopRows())
             assertEquals(listOf(place), it.savedPlaces().observeAll().first())
         }
     }
@@ -78,12 +78,12 @@ class LeaveNowDatabaseTest {
         val places = listOf(SavedPlace("work", "Work", "34 SAMPLE STREET", 51.514, -0.139))
 
         withDatabase {
-            assertEquals(stops, it.savedStops().observeAll().first())
+            assertEquals(stops, it.savedStopRows())
             assertEquals(places, it.savedPlaces().observeAll().first())
             SavedPlaces(it.savedPlaces(), it::isEncrypted).changeTimeToGetOut("work", 2)
         }
         withDatabase {
-            assertEquals(stops, it.savedStops().observeAll().first())
+            assertEquals(stops, it.savedStopRows())
             assertEquals(places, it.savedPlaces().observeAll().first())
             assertEquals(mapOf("work" to 5), SavedPlaces(it.savedPlaces(), it::isEncrypted).timesToGetOut.first())
         }

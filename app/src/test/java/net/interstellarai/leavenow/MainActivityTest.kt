@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.alarm.Cause
@@ -16,7 +15,6 @@ import net.interstellarai.leavenow.alarm.ReadableAlarmApplication
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
 import net.interstellarai.leavenow.alarm.otherWaysIntent
 import net.interstellarai.leavenow.alarm.withGoal
-import net.interstellarai.leavenow.stops.StopsViewModel
 import net.interstellarai.leavenow.ui.ShownTexts
 import net.interstellarai.leavenow.ui.entered
 import net.interstellarai.leavenow.ui.leaveAtText
@@ -100,17 +98,6 @@ class MainActivityTest {
     fun `selected text does not come back when the user returns to the app from the recent apps`() {
         val again = Intent(selected).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
         assertEquals(listOf(""), shown.nodesOf(MainActivity::class.java, again).entered())
-    }
-
-    @Test
-    fun `an address that arrives closes the saved stops`() {
-        shown.nodesOf(MainActivity::class.java)
-        // By its search, because the map that it opens on cannot load here.
-        ViewModelProvider(shown.opened)[StopsViewModel::class.java].openSearch()
-        assertTrue(app.getString(R.string.search_stops) in shown.nodesAfter(Duration.ZERO).texts())
-
-        val texts = shown.nodesAfter(gym).texts()
-        assertTrue("$texts", toGym in texts)
     }
 
     @Test

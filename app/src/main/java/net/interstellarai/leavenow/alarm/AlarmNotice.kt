@@ -24,7 +24,6 @@ data class AlarmNotice(
 )
 
 fun Alarm.notice(context: Context, now: Instant, mayBeLate: Boolean): AlarmNotice = when (this) {
-    is AlarmSession -> countdown(now, mayBeLate).notice(context.resources)
     is FollowedJourney -> AlarmNotice(
         title(context, now),
         listOfNotNull(
@@ -62,14 +61,6 @@ internal fun ActiveTrip.stepTitle(resources: Resources): String {
 }
 
 internal val Duration.inWholeMinutesRounded: Long get() = (this + 30.seconds).inWholeMinutes
-
-fun Countdown.notice(resources: Resources) = AlarmNotice(
-    title(resources),
-    arrival(resources),
-    warnings(resources),
-    isTimeToLeave = minutesToLeave == null,
-    soundStopsAlone = false,
-)
 
 /** When to leave, by the clock until it counts down. With no way left, that instead. */
 internal fun FollowedJourney.title(context: Context, now: Instant): String = when {

@@ -69,7 +69,7 @@ class OnTheWayTest {
         ride(TransportMode.TUBE, "victoria", "Victoria", tubeStations, departsAt, arrivesAt)
 
     private fun way(startsAt: Instant, arrivesAt: Instant, vararg legs: JourneyLeg): JourneyOption =
-        Journey(startsAt, arrivesAt, legs.toList()).judgedWith(briskSettings, emptyList(), live = null)
+        Journey(startsAt, arrivesAt, legs.toList()).judgedWith(briskSettings, live = null)
 
     /** Home by the 73 at 08:10, at Oxford Circus at 08:22, and then on foot. */
     private val homeByBus = way(

@@ -59,7 +59,7 @@ private fun DisruptionNotice(lines: List<String>, mode: TransportMode, status: L
 
 /** Says nothing about a status that is unavailable or not read yet, which [LineStatusNotices] does. */
 @Composable
-internal fun DisruptionLabels(statuses: List<LineStatus?>) =
+private fun DisruptionLabels(statuses: List<LineStatus?>) =
     statuses.filterIsInstance<LineStatus.Reported>()
         .flatMap { it.disruptions }
         .map(Disruption::status).distinct()

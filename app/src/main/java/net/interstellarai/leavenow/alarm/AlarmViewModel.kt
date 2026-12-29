@@ -16,7 +16,7 @@ class AlarmViewModel(
     private val startService: () -> Unit,
 ) : ViewModel() {
     /** What is active already. */
-    enum class Active { Departure, Journey, Trip }
+    enum class Active { Journey, Trip }
 
     /** Why the alarm or trip that the user asked for is not started. */
     sealed interface Problem {
@@ -25,7 +25,6 @@ class AlarmViewModel(
         /** Until the user agrees to replace what there is. */
         data class WouldReplace(val requested: Alarm, val active: Active) : Problem
         data class NotStored(val requested: Alarm) : Problem
-        data object DepartureGone : Problem
         data object TimeToLeavePassed : Problem
     }
 
@@ -58,14 +57,12 @@ class AlarmViewModel(
         get() = when {
             alarms.followsTrip -> Active.Trip
             alarms.followsJourney -> Active.Journey
-            alarms.isStored -> Active.Departure
             else -> null
         }
 
     private fun start(requested: Alarm, mayReplace: Boolean) {
         val missing = missingPermissions().filterTo(mutableSetOf()) { requested !is ActiveTrip || it != AlarmPermission.ExactAlarms }
-        // One alarm for a departure replaces another without asking.
-        val replaced = active?.takeUnless { mayReplace || it == Active.Departure && requested is AlarmSession }
+        val replaced = active?.takeUnless { mayReplace }
         mutableProblem.value = when {
             missing.isNotEmpty() -> Problem.NotAllowed(requested, missing)
             replaced != null -> Problem.WouldReplace(requested, replaced)
@@ -74,19 +71,12 @@ class AlarmViewModel(
         if (mutableProblem.value != null) return
         viewModelScope.launch {
             try {
-                if (alarms.start(requested)) startService() else mutableProblem.value = requested.tooLate
+                if (alarms.start(requested)) startService() else mutableProblem.value = Problem.TimeToLeavePassed
             } catch (_: StorageException) {
                 mutableProblem.value = Problem.NotStored(requested)
             }
         }
     }
-
-    private val Alarm.tooLate
-        get() = when (this) {
-            is AlarmSession -> Problem.DepartureGone
-            // A trip can always start.
-            is FollowedJourney, is ActiveTrip -> Problem.TimeToLeavePassed
-        }
 
     /** Call when the user may have changed what is allowed. */
     fun checkPermissions() {
@@ -124,10 +114,6 @@ class AlarmViewModel(
     /** How long before leaving the alarm of the followed journey sounds. */
     fun changeTimeToGetOut(byMinutes: Int) {
         viewModelScope.launch { alarms.changeTimeToGetOut(byMinutes) }
-    }
-
-    fun followNext() {
-        viewModelScope.launch { alarms.followNext() }
     }
 
     /** Shows the rest of the app without ending the alarm. */

@@ -60,14 +60,6 @@ sealed interface JourneyLeg {
     )
 }
 
-/** A walk along the streets, asked for [from] where the user was. */
-data class StreetWalk(
-    val from: Coordinates,
-    val metres: Double,
-    /** From the street nearest to [from]. Empty when TfL gives none that can be read. */
-    val path: List<Coordinates>,
-)
-
 /** TfL can know one station by several IDs, so two that share an ID or a name are the same place. */
 data class Stop(
     /** The one that live departures accept comes first. Empty when TfL gives none. */
@@ -92,14 +84,6 @@ internal data class PlannedJourney(
     val legs: List<PlannedLeg>,
 ) {
     fun toJourney() = Journey(londonTime(startDateTime), londonTime(arrivalDateTime), legs.map { it.toJourneyLeg() })
-
-    /** Null unless it is a walk all the way, and TfL says how long. */
-    fun toStreetWalk(from: Coordinates): StreetWalk? {
-        if (legs.isEmpty() || legs.any { it.mode.id != WALKING }) return null
-        val metres = legs.sumOf { it.distance ?: return null }
-        val paths = legs.map { it.path?.toCoordinates().orEmpty() }
-        return StreetWalk(from, metres, if (paths.any { it.isEmpty() }) emptyList() else paths.flatten())
-    }
 }
 
 /** TfL's mode for a leg on foot. */

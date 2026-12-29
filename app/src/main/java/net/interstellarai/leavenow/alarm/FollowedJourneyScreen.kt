@@ -51,7 +51,7 @@ import net.interstellarai.leavenow.map.MapLine
 import net.interstellarai.leavenow.map.MapMarker
 import net.interstellarai.leavenow.map.MarkerLabel
 import net.interstellarai.leavenow.map.cameraAround
-import net.interstellarai.leavenow.stops.WalkLabel
+import net.interstellarai.leavenow.ui.WalkLabel
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.ui.LineBadge
@@ -305,7 +305,6 @@ internal fun TripMap(
         },
         coveredAbove = 0.dp,
         coveredBelow = 0.dp,
-        onChoose = {},
         modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)),
         subject = subject,
         scrollsWithPage = true,

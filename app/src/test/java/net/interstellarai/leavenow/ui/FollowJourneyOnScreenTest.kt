@@ -114,7 +114,6 @@ class FollowJourneyOnScreenTest {
             TflClient(engine),
             { LocationResult.Found(position) },
             flowOf(briskSettings),
-            flowOf(emptyList()),
             SavedPlaces(places) { true },
             RecentPlaces({ null }, {}),
             LineStatuses({ emptyMap() }),

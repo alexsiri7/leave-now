@@ -153,9 +153,6 @@ class TflClient(
         }
     }
 
-    /** Resolves any search result to the stops that live departures accept. */
-    suspend fun stopOptions(id: String): List<StopOption> = stopPoint(id) { it.optionsFor(id) }
-
     /** Soonest first. Empty when TfL predicts none. */
     suspend fun departures(id: String, mode: TransportMode): List<Departure> = when (mode) {
         TransportMode.BUS, TransportMode.TUBE, TransportMode.DLR ->
@@ -174,13 +171,6 @@ class TflClient(
             if (!STOP_OR_VEHICLE_ID.matches(vehicleId)) throw TflException(TflFailure.Unexpected)
             url { appendPathSegments("Vehicle", vehicleId, "Arrivals") }
         }
-
-    /** Every line of [mode] that serves the stop, also one without departures. */
-    suspend fun lines(id: String, mode: TransportMode): List<Line> = when (mode) {
-        TransportMode.DLR -> mapOf("dlr" to "DLR")
-        TransportMode.ELIZABETH_LINE -> mapOf(ELIZABETH_LINE_ID to ELIZABETH_LINE_NAME)
-        TransportMode.BUS, TransportMode.TUBE, TransportMode.OVERGROUND -> lineNames(id, mode)
-    }.map { (lineId, name) -> Line(mode, name, lineId) }
 
     /**
      * For now when [time] is null. The rides are only [by] these, and walks are always allowed. Empty when TfL finds
@@ -201,18 +191,6 @@ class TflClient(
         when (response.status) {
             HttpStatusCode.MultipleChoices, HttpStatusCode.NotFound -> emptyList()
             else -> tflJson.decodeFromString<ItineraryResult>(response.text()).journeys.map { it.toJourney() }
-        }
-    }
-
-    /** Null when TfL has none, as for one of more than about 2 to 3 km. */
-    suspend fun walk(from: Coordinates, to: Coordinates): StreetWalk? = send(
-        request = { journeyUrl(from.toQuery(), to.toQuery(), listOf(WALKING)) },
-        alsoAccepted = setOf(HttpStatusCode.NotFound),
-    ) { response ->
-        when (response.status) {
-            HttpStatusCode.NotFound -> null
-            else -> tflJson.decodeFromString<ItineraryResult>(response.text())
-                .journeys.firstOrNull()?.toStreetWalk(from)
         }
     }
 

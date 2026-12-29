@@ -11,16 +11,14 @@ import net.interstellarai.leavenow.R
 
 private const val COUNTDOWN_CHANNEL = "countdown"
 private const val ALARM_CHANNEL = "alarm"
-private const val DROPPED_CHANNEL = "dropped"
 private const val CHANGED_CHANNEL = "changed"
 
 internal const val SOUNDING_ID = 2
 private const val MISSED_ID = 3
-internal const val DROPPED_ID = 4
 internal const val CHANGED_ID = 5
 
 /**
- * Only the alerts of a drop and of a change make a sound of their own, as the phone's settings allow. The alarm is left
+ * Only the alert of a change makes a sound of their own, as the phone's settings allow. The alarm is left
  * to [AlarmSound], so that nothing sounds twice.
  */
 class AlarmNotifications(private val context: Context) {
@@ -31,10 +29,11 @@ class AlarmNotifications(private val context: Context) {
             listOf(
                 channel(COUNTDOWN_CHANNEL, R.string.alarm_channel_countdown, NotificationManager.IMPORTANCE_LOW),
                 channel(ALARM_CHANNEL, R.string.alarm_channel_alarm, NotificationManager.IMPORTANCE_HIGH),
-                alerting(DROPPED_CHANNEL, R.string.alarm_channel_dropped),
                 alerting(CHANGED_CHANNEL, R.string.alarm_channel_changed),
             ),
         )
+        // An earlier version's, which the phone's settings would go on listing.
+        manager.deleteNotificationChannel("dropped")
     }
 
     private fun alerting(id: String, @StringRes name: Int) =
@@ -73,23 +72,6 @@ class AlarmNotifications(private val context: Context) {
     )
 
     fun hideSounding() = manager.cancel(SOUNDING_ID)
-
-    fun showDropped(alert: DropAlert) {
-        val notification = builder(DROPPED_CHANNEL)
-            .setContentTitle(alert.title(context.resources))
-            .setContentText(alert.text(context.resources))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-        if (alert.next is DropAlert.Next.Catchable) {
-            notification.addAction(action(R.string.alarm_follow_next, AlarmService.followNextIntent(context)))
-        }
-        manager.notify(DROPPED_ID, notification.addAction(endAction(R.string.alarm_cancel)).build())
-    }
-
-    /** False once the user has dismissed it. */
-    val showsDropped get() = manager.activeNotifications.any { it.id == DROPPED_ID }
-
-    fun hideDropped() = manager.cancel(DROPPED_ID)
 
     /** [isNew] makes it alert, also when it takes the place of an earlier one. */
     fun showChanged(alert: ChangeAlert, isNew: Boolean) {
