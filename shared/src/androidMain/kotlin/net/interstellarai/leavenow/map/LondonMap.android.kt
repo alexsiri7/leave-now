@@ -98,14 +98,13 @@ actual fun LondonMap(
     val density = LocalDensity.current
     var movedByUser by remember(view, subject) { mutableStateOf(false) }
     MapTouches(map, onMove = { movedByUser = true })
-    val labelled = markers.any { it.label != null }
-    val named = markers.any { it.name != null }
-    LaunchedEffect(map, subject, camera, labelled, named, coveredAbove, coveredBelow) {
+    val shownWith = markers.shownWith()
+    LaunchedEffect(map, subject, camera, shownWith, coveredAbove, coveredBelow) {
         // Posted, so that the view has its size, which decides the zoom.
         view.post {
             val openMap = map
             if (openMap == null || movedByUser) return@post
-            val edges = density.mapEdges(markers, coveredAbove, coveredBelow, view.width, view.height)
+            val edges = density.mapEdges(shownWith, coveredAbove, coveredBelow, view.width, view.height)
             openMap.moveCamera(
                 with(edges) { CameraUpdateFactory.newLatLngBounds(camera.toBounds(), left, top, right, bottom) },
             )

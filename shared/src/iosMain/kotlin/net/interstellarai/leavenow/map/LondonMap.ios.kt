@@ -83,12 +83,11 @@ actual fun LondonMap(
     }
 
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val labelled = markers.any { it.label != null }
-    val named = markers.any { it.name != null }
+    val shownWith = markers.shownWith()
     LaunchedEffect(subject) { shown.isMovedByUser = false }
-    LaunchedEffect(subject, camera, labelled, named, coveredAbove, coveredBelow, size) {
+    LaunchedEffect(subject, camera, shownWith, coveredAbove, coveredBelow, size) {
         if (shown.isMovedByUser || size == IntSize.Zero) return@LaunchedEffect
-        val edges = density.mapEdges(markers, coveredAbove, coveredBelow, size.width, size.height)
+        val edges = density.mapEdges(shownWith, coveredAbove, coveredBelow, size.width, size.height)
         fun points(pixels: Int) = (pixels / density.density).toDouble()
         with(edges) { map.showArea(camera, points(left), points(top), points(right), points(bottom)) }
     }

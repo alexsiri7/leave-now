@@ -22,7 +22,8 @@ private final class ResizingMapView: MLNMapView {
 }
 
 private final class Map: NSObject, IphoneMap, MLNMapViewDelegate {
-    private let listener: IphoneMapListener
+    /// Weak, because it keeps this map, and neither would go away.
+    private weak var listener: IphoneMapListener?
     private let map: ResizingMapView
     /// Shows the area that was last asked for. Nil once the user has moved the map.
     private var fitArea: (() -> Void)?
@@ -79,7 +80,7 @@ private final class Map: NSObject, IphoneMap, MLNMapViewDelegate {
 
     func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         // Not for the empty one that the map starts with.
-        if !style.sources.isEmpty { listener.styleLoaded() }
+        if !style.sources.isEmpty { listener?.styleLoaded() }
     }
 
     func mapView(_ mapView: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool) {
@@ -88,6 +89,6 @@ private final class Map: NSObject, IphoneMap, MLNMapViewDelegate {
         ]
         if reason.isDisjoint(with: byHand) { return }
         fitArea = nil
-        listener.movedByUser()
+        listener?.movedByUser()
     }
 }

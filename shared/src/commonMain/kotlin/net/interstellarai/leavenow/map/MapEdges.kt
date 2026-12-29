@@ -25,16 +25,20 @@ private val nameRoomBelow = 16.dp
 /** The parts at the edges of a map, in pixels, that its places must stay out of when it opens. */
 class MapEdges(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
+/** What the edges depend on in the markers of a map. */
+data class ShownWithMarkers(val hasLabels: Boolean, val hasNames: Boolean)
+
+fun List<MapMarker>.shownWith() = ShownWithMarkers(hasLabels = any { it.label != null }, hasNames = any { it.name != null })
+
 /** For a map of this [width] and [height] in pixels. */
 fun Density.mapEdges(
-    markers: List<MapMarker>,
+    markers: ShownWithMarkers,
     coveredAbove: Dp,
     coveredBelow: Dp,
     width: Int,
     height: Int,
 ): MapEdges {
-    val labelled = markers.any { it.label != null }
-    val named = markers.any { it.name != null }
+    val (labelled, named) = markers
     val besideButton = informationMargin + mapButtonSize + markerRoom
     val besideLabels = maxOf(labelRoomBeside.toDp(), besideButton)
     val (left, right) = fitted(
