@@ -11,6 +11,8 @@ data class SettingsForm(
     val bufferSeconds: String,
     val showErrors: Boolean = false,
     val keyNotStored: Boolean = false,
+    /** The last try to save them failed, for a reason other than the key. */
+    val notStored: Boolean = false,
 ) {
     constructor(settings: Settings) : this(
         metresPerSecond = settings.metresPerSecond.mapValues { (_, speed) -> speed.toString() },

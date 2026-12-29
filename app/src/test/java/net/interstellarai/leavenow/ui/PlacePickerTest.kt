@@ -29,6 +29,7 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.PlacesInMemory
+import net.interstellarai.leavenow.stops.SaveResult
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedPlaces
 import net.interstellarai.leavenow.tfl.AddressResult
@@ -293,13 +294,30 @@ class PlacePickerTest {
 
     @Test
     fun `a long list does not hide why the place was not saved, also with large text`() {
-        val reason = string(R.string.place_not_encrypted)
+        val reasons =
+            mapOf(SaveResult.NotEncrypted to R.string.place_not_encrypted, SaveResult.NotStored to R.string.place_not_stored)
         val results = PlaceSearch(Lookup.Found(List(50) { stop.copy(name = "Stop $it") }), Lookup.Found(emptyList()))
-        val screen = Screen.FindAddress(picking, FixedPlace.HOME, "High Street", results, isRefused = true)
+        for ((refusal, reason) in reasons) {
+            val screen = Screen.FindAddress(picking, FixedPlace.HOME, "High Street", results, refusal)
 
-        val node = shown(fontScale = 2f) { Journey(JourneyState(screen = screen)) }.getValue(reason)
+            val node = shown(fontScale = 2f) { Journey(JourneyState(screen = screen)) }.getValue(string(reason))
 
-        assertEquals(node.size.height.toFloat(), node.boundsInRoot.height)
+            assertEquals(node.size.height.toFloat(), node.boundsInRoot.height)
+        }
+    }
+
+    @Test
+    fun `the page of a place says why it was not saved`() {
+        val problem = Screen.EditPlace.Problem.NotEncrypted to R.string.place_not_encrypted
+        val problems = mapOf(problem, Screen.EditPlace.Problem.NotStored to R.string.place_not_stored)
+        fun reasonsFor(problem: Screen.EditPlace.Problem?): List<Int> {
+            val screen = Screen.EditPlace(picking, gym, isSaved = true, problem = problem)
+            val texts = shown { Journey(JourneyState(screen = screen)) }.keys
+            return problems.values.filter { string(it) in texts }
+        }
+
+        assertEquals(emptyList<Int>(), reasonsFor(null))
+        for ((of, reason) in problems) assertEquals(listOf(reason), reasonsFor(of))
     }
 
     @Test

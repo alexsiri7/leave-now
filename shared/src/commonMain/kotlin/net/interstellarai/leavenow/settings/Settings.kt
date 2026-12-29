@@ -25,3 +25,18 @@ data class Settings(
 ) {
     val activeMetresPerSecond get() = metresPerSecond.getValue(activeProfile)
 }
+
+/** From what is stored. The default stands in for what is missing, or what this version does not accept. */
+fun settingsOf(
+    metresPerSecond: (PaceProfile) -> Double?,
+    activePace: String?,
+    bufferSeconds: Int?,
+    tflKey: TflKey?,
+) = Settings(
+    metresPerSecond = PaceProfile.entries.associateWith { profile ->
+        metresPerSecond(profile)?.takeIf { it in ACCEPTED_METRES_PER_SECOND } ?: profile.defaultMetresPerSecond
+    },
+    activeProfile = PaceProfile.entries.find { it.storedId == activePace } ?: PaceProfile.Normal,
+    bufferSeconds = bufferSeconds?.takeIf { it in ACCEPTED_BUFFER_SECONDS } ?: DEFAULT_BUFFER_SECONDS,
+    tflKey = tflKey,
+)

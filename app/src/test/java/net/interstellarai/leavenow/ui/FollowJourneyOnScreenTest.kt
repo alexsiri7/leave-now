@@ -300,6 +300,16 @@ class FollowJourneyOnScreenTest {
         assertTrue(nodes.any { it.text == why })
     }
 
+    @Test
+    fun `a time to get out that could not be stored is said beside its buttons`() {
+        val why = RuntimeEnvironment.getApplication().getString(R.string.place_not_stored)
+        assertTrue(ways().none { it.text == why })
+
+        val results = journey.state.value.screen as Screen.Results
+        val refused = journey.state.value.copy(screen = results.copy(timeToGetOutNotStored = true))
+        assertTrue(ways(refused).any { it.text == why })
+    }
+
     /** As much as the smallest phones leave between their bars. */
     @Test
     @Config(qualifiers = "w320dp-h568dp-xhdpi")

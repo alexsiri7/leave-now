@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Those that only the iPhone app says. -->
+<resources>
+    <string name="location_allowed_iphone">Precise location is allowed. It is read while you use the app, when a journey starts or ends where you are. TfL gets it only for such a journey.</string>
+    <string name="location_open_iphone_settings">Open iPhone settings</string>
+    <string name="not_on_iphone_yet">The iPhone app cannot follow a journey or set an alarm yet.</string>
+</resources>

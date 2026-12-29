@@ -29,10 +29,14 @@ import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.stops.DatabaseLockedException
 import net.interstellarai.leavenow.stops.FixedPlace
+import net.interstellarai.leavenow.stops.PlacesInFile
 import net.interstellarai.leavenow.stops.PlacesInMemory
+import net.interstellarai.leavenow.stops.SaveResult
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedPlaceDao
 import net.interstellarai.leavenow.stops.SavedPlaces
+import net.interstellarai.leavenow.storage.FileInMemory
+import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.LineStatuses
@@ -87,6 +91,8 @@ class JourneyViewModelTest {
     @After
     fun resetMain() = Dispatchers.resetMain()
 
+    private var recentPlaces = RecentPlaces({ null }, {})
+
     private fun TestScope.viewModel(start: Instant = this@JourneyViewModelTest.start): JourneyViewModel {
         val engine = MockEngine(
             MockEngineConfig().apply {
@@ -105,7 +111,7 @@ class JourneyViewModelTest {
             },
             flowOf(briskSettings),
             SavedPlaces(places) { isEncrypted },
-            RecentPlaces({ null }, {}),
+            recentPlaces,
             LineStatuses({ ids ->
                 linesAskedFor += ids
                 emptyMap()
@@ -1380,7 +1386,7 @@ class JourneyViewModelTest {
         runCurrent()
 
         val screen = journey.screen as Screen.FindAddress
-        assertTrue(screen.isRefused)
+        assertEquals(SaveResult.NotEncrypted, screen.refusal)
         assertTrue(screen.search!!.isFinished)
         assertEquals(emptyList<SavedPlace>(), places.all())
     }
@@ -1468,5 +1474,95 @@ class JourneyViewModelTest {
 
         assertTrue(state.savedPlacesLocked)
         assertNull(state.savedPlaces)
+    }
+
+    @Test
+    fun `places that cannot be stored leave the app open, with the reason where the user was`() = runTest(main) {
+        val file = FileInMemory()
+        places = PlacesInFile(file)
+        places.put(gym)
+        val journey = opened()
+        file.isBroken = true
+
+        journey.editPlace(gym)
+        journey.changeName("Pool")
+        journey.savePlace()
+        runCurrent()
+        assertEquals(Screen.EditPlace.Problem.NotStored, (journey.screen as Screen.EditPlace).problem)
+        journey.changeName("Gym")
+        journey.removePlace()
+        runCurrent()
+        assertEquals(Screen.EditPlace.Problem.NotStored, (journey.screen as Screen.EditPlace).problem)
+
+        journey.back()
+        journey.setFixed(FixedPlace.HOME)
+        journey.chooseAddress("56 MOCK LANE", mockLane)
+        runCurrent()
+        assertEquals(SaveResult.NotStored, (journey.screen as Screen.FindAddress).refusal)
+
+        assertEquals(listOf(gym), journey.state.value.savedPlaces)
+        file.isBroken = false
+        journey.chooseAddress("56 MOCK LANE", mockLane)
+        runCurrent()
+        assertEquals(listOf("Gym", "Home"), journey.state.value.savedPlaces!!.map { it.name })
+    }
+
+    @Test
+    fun `a time to get out that cannot be stored stays as it was, and the page says so until one is stored`() = runTest(main) {
+        val file = FileInMemory()
+        places = PlacesInFile(file)
+        val journey = planned(tower, museum)
+        file.isBroken = true
+
+        journey.changeTimeToGetOut(1)
+        runCurrent()
+
+        assertTrue(journey.results.timeToGetOutNotStored)
+        assertEquals(emptyMap<String, Int>(), journey.state.value.timesToGetOut)
+
+        val refusedAt = journey.results.plannedAt
+        val showing = backgroundScope.launch { journey.showResults() }
+        advanceTimeBy(61.seconds)
+        runCurrent()
+        assertTrue(journey.results.plannedAt > refusedAt)
+        assertTrue(journey.results.timeToGetOutNotStored)
+        showing.cancelAndJoin()
+
+        file.isBroken = false
+        journey.changeTimeToGetOut(1)
+        runCurrent()
+        assertFalse(journey.results.timeToGetOutNotStored)
+        assertEquals(1, journey.state.value.timesToGetOut.size)
+    }
+
+    @Test
+    fun `a recent place that cannot be removed is still there, and its page says why`() = runTest(main) {
+        val recent = RecentPlace("56 MOCK LANE", "56 MOCK LANE", mockLane.latitude, mockLane.longitude)
+        var isBroken = true
+        recentPlaces = RecentPlaces({ listOf(recent) }, { if (isBroken) throw StorageException(Exception("test")) })
+        val journey = opened()
+        journey.nameRecent(recent)
+        journey.removePlace()
+        runCurrent()
+        assertEquals(Screen.EditPlace.Problem.NotStored, (journey.screen as Screen.EditPlace).problem)
+        assertEquals(listOf(recent), journey.state.value.recentPlaces)
+
+        isBroken = false
+        journey.removePlace()
+        runCurrent()
+        assertTrue(journey.screen is Screen.GetTo)
+        assertEquals(emptyList<RecentPlace>(), journey.state.value.recentPlaces)
+    }
+
+    @Test
+    fun `naming a recent place while the saved ones cannot be read says why it is not saved`() = runTest(main) {
+        places = PlacesInFile(FileInMemory().apply { isBroken = true })
+        val journey = opened()
+        journey.nameRecent(RecentPlace("56 MOCK LANE", "56 MOCK LANE", mockLane.latitude, mockLane.longitude))
+        journey.changeName("Cafe")
+        journey.savePlace()
+        runCurrent()
+
+        assertEquals(Screen.EditPlace.Problem.NotStored, (journey.screen as Screen.EditPlace).problem)
     }
 }

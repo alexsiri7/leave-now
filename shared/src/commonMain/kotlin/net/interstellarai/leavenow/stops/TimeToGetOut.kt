@@ -2,9 +2,11 @@ package net.interstellarai.leavenow.stops
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /** What the user changed it to for journeys from one saved place, or from everywhere else. */
 @Entity(tableName = "time_to_get_out")
+@Serializable
 data class TimeToGetOut(
     /** That of a [SavedPlace], or [EVERYWHERE_ELSE]. */
     @PrimaryKey val placeId: String,

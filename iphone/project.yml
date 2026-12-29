@@ -14,6 +14,7 @@ targets:
       properties:
         CFBundleDisplayName: Leave Now
         UILaunchScreen: {}
+        NSLocationWhenInUseUsageDescription: To plan a journey from or to where you are.
         # Compose refuses to start without it.
         CADisableMinimumFrameDurationOnPhone: true
     settings:
@@ -28,3 +29,16 @@ targets:
       - name: Build the shared code
         script: cd "$SRCROOT/.." && ./gradlew :shared:embedAndSignAppleFrameworkForXcode
         basedOnDependencyAnalysis: false
+    scheme:
+      testTargets: [LeaveNowUITests]
+  LeaveNowUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: LeaveNow
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.interstellarai.leavenow.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64

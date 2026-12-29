@@ -25,7 +25,7 @@ A unit test in `app/src/test` can carry the same mark, from `trip/ExpectedToFail
 
 ### iPhone
 
-The iPhone app is only a start: its one page searches for a stop and plans the way there from Trafalgar Square. It has no departures and no alarm yet.
+The iPhone app plans journeys, and has the settings and the saved places. It has no map yet, and cannot follow a journey or set an alarm.
 
 Needs a Mac with Apple silicon, Xcode 26, JDK 21, the Android SDK and [XcodeGen](https://github.com/yonaskolb/XcodeGen), which makes the Xcode project from `iphone/project.yml`:
 
@@ -35,7 +35,7 @@ xcodegen
 open LeaveNow.xcodeproj
 ```
 
-Then run the `LeaveNow` scheme on an iPhone simulator. Xcode builds the shared code itself. CI does the same on a Mac when a pull request changes something the iPhone app is built from, and `scripts/iphone-picture.sh` keeps a picture of the app as the `iphone-picture` artifact of that run.
+Then run the `LeaveNow` scheme on an iPhone simulator. Xcode builds the shared code itself. When a pull request changes something the iPhone app is built from, CI runs `scripts/iphone-test.sh` on a Mac. It plans a journey in the app on a simulator with TfL's live answers, and keeps pictures of that as the `iphone-pictures` artifact of the run.
 
 ## Dependencies
 

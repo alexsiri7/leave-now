@@ -11,9 +11,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import net.interstellarai.leavenow.logWarning
 import net.interstellarai.leavenow.storage.StorageCipherException
+import net.interstellarai.leavenow.storage.StorageException
 
-class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
+class SettingsViewModel(private val store: SettingsStorage) : ViewModel() {
     private val mutableForm = MutableStateFlow<SettingsForm?>(null)
 
     /** Null while settings are closed. */
@@ -50,7 +52,11 @@ class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
             try {
                 store.save(settings, keyChanged)
             } catch (_: StorageCipherException) {
-                updateForm { it.copy(keyNotStored = true) }
+                updateForm { it.copy(keyNotStored = true, notStored = false) }
+                return@launch
+            } catch (e: StorageException) {
+                logWarning("SettingsViewModel", "Settings not stored", e)
+                updateForm { it.copy(keyNotStored = false, notStored = true) }
                 return@launch
             }
             back()

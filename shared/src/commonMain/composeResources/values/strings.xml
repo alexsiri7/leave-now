@@ -199,6 +199,7 @@ apostrophe, so write ’ instead, and fills in only numbered values, such as %1$
     <string name="place_remove_question">Remove this place?</string>
     <string name="place_name_taken">That name is taken. Choose another.</string>
     <string name="place_not_encrypted">This phone cannot store places safely, because it could not encrypt the app’s data. This place was not saved. Close the app and open it again to retry.</string>
+    <string name="place_not_stored">This phone could not store the change, so nothing was changed. Try again.</string>
     <string name="places_locked">This phone could not read your saved places. Nothing was deleted. Close the app and open it again to retry.</string>
 
     <string name="search">Search</string>
@@ -244,6 +245,7 @@ apostrophe, so write ’ instead, and fills in only numbered values, such as %1$
     <string name="settings_title">Settings</string>
 
     <string name="settings_refused">Nothing was saved. Fix the fields marked above.</string>
+    <string name="settings_not_stored">This phone could not store the settings, so nothing was changed. Try again.</string>
 
     <string name="pace_title">Walking pace</string>
     <string name="pace_normal">Normal</string>

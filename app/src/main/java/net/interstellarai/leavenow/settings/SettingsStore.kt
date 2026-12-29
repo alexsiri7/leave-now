@@ -29,21 +29,15 @@ val Context.settingsDataStore by preferencesDataStore(
 private val PLAIN_TFL_KEY = stringPreferencesKey("tfl_key")
 private val ENCRYPTED_TFL_KEY = byteArrayPreferencesKey("tfl_key_encrypted")
 
-class SettingsStore(private val dataStore: DataStore<Preferences>, private val cipher: StorageCipher) {
-    val settings: Flow<Settings> = dataStore.data.map { stored ->
-        Settings(
-            metresPerSecond = PaceProfile.entries.associateWith { profile ->
-                stored[profile.metresPerSecondKey]?.takeIf { it in ACCEPTED_METRES_PER_SECOND }
-                    ?: profile.defaultMetresPerSecond
-            },
-            activeProfile = PaceProfile.entries.find { it.storedId == stored[ACTIVE_PACE] } ?: PaceProfile.Normal,
-            bufferSeconds = stored[BUFFER_SECONDS]?.takeIf { it in ACCEPTED_BUFFER_SECONDS } ?: DEFAULT_BUFFER_SECONDS,
-            tflKey = stored.tflKey(),
-        )
+class SettingsStore(
+    private val dataStore: DataStore<Preferences>,
+    private val cipher: StorageCipher,
+) : SettingsStorage {
+    override val settings: Flow<Settings> = dataStore.data.map { stored ->
+        settingsOf({ stored[it.metresPerSecondKey] }, stored[ACTIVE_PACE], stored[BUFFER_SECONDS], stored.tflKey())
     }.flowOn(Dispatchers.IO)
 
-    /** Unless [keyChanged], the stored key is left alone: it may be one that [settings] could not read just now. */
-    suspend fun save(settings: Settings, keyChanged: Boolean) {
+    override suspend fun save(settings: Settings, keyChanged: Boolean) {
         val newKey = settings.tflKey.takeIf { keyChanged }
         val encryptedKey = withContext(Dispatchers.IO) { newKey?.let { cipher.encrypt(it.value.encodeToByteArray()) } }
         dataStore.edit { stored ->

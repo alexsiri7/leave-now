@@ -303,12 +303,12 @@ class JourneyViewModel(
     }
 
     private fun saveFixed(place: SavedPlace, parent: Screen) = launchSaving {
-        when (savedPlaces.save(place)) {
+        when (val result = savedPlaces.save(place)) {
             SaveResult.Saved -> {
                 show(parent)
                 goTo(place.toPlace())
             }
-            SaveResult.NotEncrypted -> updateScreen<FindAddress> { it.copy(isRefused = true) }
+            SaveResult.NotEncrypted, SaveResult.NotStored -> updateScreen<FindAddress> { it.copy(refusal = result) }
             SaveResult.NameTaken -> error("No other place can have the name of a fixed one")
         }
     }
@@ -325,6 +325,7 @@ class JourneyViewModel(
                 SaveResult.Saved -> updateScreen<EditPlace> { it.opening }
                 SaveResult.NameTaken -> refuse(EditPlace.Problem.NameTaken)
                 SaveResult.NotEncrypted -> refuse(EditPlace.Problem.NotEncrypted)
+                SaveResult.NotStored -> refuse(EditPlace.Problem.NotStored)
             }
         }
     }
@@ -339,8 +340,12 @@ class JourneyViewModel(
     fun removePlace() {
         val edit = state.value.screen as? EditPlace ?: return
         launchSaving {
-            if (edit.recent != null) recentPlaces.remove(edit.recent) else savedPlaces.remove(edit.place.id)
-            updateScreen<EditPlace> { it.opening }
+            val isRemoved = if (edit.recent == null) {
+                savedPlaces.remove(edit.place.id)
+            } else {
+                recentPlaces.remove(edit.recent)
+            }
+            updateScreen<EditPlace> { if (isRemoved) it.opening else it.copy(problem = EditPlace.Problem.NotStored) }
         }
     }
 
@@ -362,7 +367,10 @@ class JourneyViewModel(
         val current = state.value
         val start = current.startId(current.screen as? Results ?: return)
         // Not in place of the one before, because each tap counts.
-        viewModelScope.launch { savedPlaces.changeTimeToGetOut(start, byMinutes) }
+        viewModelScope.launch {
+            val isStored = savedPlaces.changeTimeToGetOut(start, byMinutes)
+            updateScreen<Results> { it.copy(timeToGetOutNotStored = !isStored) }
+        }
     }
 
     /** Without a journey to show, the user stays where they chose, and can choose again. */
@@ -427,7 +435,7 @@ class JourneyViewModel(
 
     /**
      * Plans [shown] again, because ways for now soon leave without the user. What the user sees stays until TfL has
-     * answered, and so does the way that they chose.
+     * answered. The way that they chose stays after that too, and so does that a change could not be stored.
      */
     private suspend fun keepPlanned(shown: Results) {
         delay(shown.plannedAt + PLANNED_EVERY - now())
@@ -435,7 +443,13 @@ class JourneyViewModel(
             plannedAgain(shown.trip)?.let { latest ->
                 updateScreen<Results> {
                     val isShown = it.plannedAt == shown.plannedAt && it.trip == shown.trip
-                    if (isShown) latest.copy(chosenLines = it.chosenLines, live = it.live, askedAt = it.askedAt) else it
+                    if (!isShown) return@updateScreen it
+                    latest.copy(
+                        chosenLines = it.chosenLines,
+                        live = it.live,
+                        askedAt = it.askedAt,
+                        timeToGetOutNotStored = it.timeToGetOutNotStored,
+                    )
                 }
             }
             delay(PLANNED_EVERY)

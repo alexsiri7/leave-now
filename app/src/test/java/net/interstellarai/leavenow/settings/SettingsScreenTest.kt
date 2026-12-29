@@ -2,9 +2,14 @@ package net.interstellarai.leavenow.settings
 
 import android.Manifest
 import android.app.Application
+import android.os.Looper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.storage.FileInMemory
 import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.ui.ShownTexts
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +51,25 @@ class SettingsScreenTest {
         val texts = shownSettings { it.copy(metresPerSecond = it.metresPerSecond.mapValues { "" }, showErrors = true) }
 
         assertTrue("$texts", "Enter a speed from 0,5 to 3,0 m/s." in texts)
+    }
+
+    @Test
+    fun `settings that cannot be stored stay open and say so, without a word about the key`() {
+        val file = FileInMemory()
+        val settings = SettingsViewModel(SettingsInFile(file))
+        settings.open()
+        shadowOf(Looper.getMainLooper()).idle()
+        settings.activate(PaceProfile.Brisk)
+        file.isBroken = true
+        settings.save()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val form = settings.form.value!!
+        assertEquals(PaceProfile.Brisk, form.activeProfile)
+        val texts = shown { SettingsScreen(form, settings) }.keys
+        val app = RuntimeEnvironment.getApplication()
+        assertTrue("$texts", app.getString(R.string.settings_not_stored) in texts)
+        assertFalse("$texts", app.getString(R.string.key_not_stored) in texts)
     }
 
     private fun shownSettings(change: (SettingsForm) -> SettingsForm = { it }): Set<String> {

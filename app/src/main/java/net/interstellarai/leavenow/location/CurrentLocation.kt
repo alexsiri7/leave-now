@@ -1,9 +1,7 @@
 package net.interstellarai.leavenow.location
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import android.location.Location
 import android.os.Looper
 import android.os.SystemClock
@@ -26,10 +24,6 @@ import kotlin.time.Duration.Companion.nanoseconds
 import com.google.android.gms.location.LocationResult as LocationResults
 
 private const val TIME_LIMIT_MILLIS = 15_000L
-
-/** Approximate location does not count: it can be over a kilometre out, which makes a walk time meaningless. */
-fun Context.hasPreciseLocation() =
-    checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 private const val READ_EVERY_MILLIS = 10_000L
 private const val READ_EVERY_MILLIS_AT_MOST = 5_000L
