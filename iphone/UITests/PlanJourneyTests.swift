@@ -28,6 +28,8 @@ final class PlanJourneyTests: XCTestCase {
         keepPicture("where-from")
 
         tap(labelled("Settings"))
+        // Compose does not name a button to iOS while it is off the screen.
+        app.swipeUp()
         tap(labelled("Allow location"))
         let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 20))
@@ -36,6 +38,7 @@ final class PlanJourneyTests: XCTestCase {
             .matching(NSPredicate(format: "label BEGINSWITH 'Precise location is allowed'")).firstMatch
             .waitForExistence(timeout: 20))
         keepPicture("settings")
+        app.swipeDown()
         tap(labelled("Back"))
 
         tap(labelled("Current location"))
@@ -76,12 +79,22 @@ final class PlanJourneyTests: XCTestCase {
             .firstMatch
     }
 
+    /// Also when it is further down the page, or up.
+    private func appears(_ element: XCUIElement) -> Bool {
+        if element.waitForExistence(timeout: 40) { return true }
+        for isDown in [true, true, false, false, false] {
+            if isDown { app.swipeUp() } else { app.swipeDown() }
+            if element.waitForExistence(timeout: 2) { return true }
+        }
+        return false
+    }
+
     private func expect(_ words: String) {
-        XCTAssertTrue(labelled(words).waitForExistence(timeout: 40), "Not shown: \(words)\n\(app.debugDescription)")
+        XCTAssertTrue(appears(labelled(words)), "Not shown: \(words)\n\(app.debugDescription)")
     }
 
     private func tap(_ element: XCUIElement) {
-        XCTAssertTrue(element.waitForExistence(timeout: 40), "Not shown: \(element)\n\(app.debugDescription)")
+        XCTAssertTrue(appears(element), "Not shown: \(element)\n\(app.debugDescription)")
         element.tap()
     }
 
