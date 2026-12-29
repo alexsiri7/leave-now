@@ -96,8 +96,14 @@ class StopsOnScreenTest : OnScreen() {
         openStopWithBuses("38" to 3 * 60 + 50, "73" to 10 * 60 + 50)
         find("Too soon")
 
-        val top = nodes(hasContentDescription("Your walk takes", substring = true)).single().boundsInWindow.bottom
-        val middles = listOf("38", "73").map { line -> badge(line) { it >= top }.center.y }
+        val lines = listOf("38", "73")
+        fun top() = nodes(hasContentDescription("Your walk takes", substring = true)).single().boundsInWindow.bottom
+        // The line of time has them too, and moves down while the page loads.
+        waitFor("one badge for each line below the line of time") {
+            lines.all { line -> smallNodes().count { it.words == listOf(line) && it.boundsInWindow.top >= top() } == 1 }
+        }
+        val top = top()
+        val middles = lines.map { line -> badge(line) { it >= top }.center.y }
         val reach = (middles[1] - middles[0]) / 2
         val (tooSoon, catchable) = middles.map { middle ->
             nodes(hasAnyWords).filter { abs(it.boundsInWindow.center.y - middle) < reach }
