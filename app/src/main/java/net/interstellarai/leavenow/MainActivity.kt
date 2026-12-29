@@ -121,8 +121,8 @@ class MainActivity : ComponentActivity() {
                     app.settings.settings,
                     savedStops = flowOf(emptyList()),
                     app.savedPlaces,
-                    app.lineStatuses,
                     app.recentPlaces,
+                    app.lineStatuses,
                 )
             }
         }

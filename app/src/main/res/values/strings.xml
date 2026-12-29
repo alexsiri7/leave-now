@@ -167,6 +167,8 @@
     <string name="journey_arrive_by">Arrive by</string>
     <string name="journey_date">Date</string>
     <string name="journey_time">London time</string>
+    <string name="journey_hour">Hour</string>
+    <string name="journey_minute">Minute</string>
     <string name="journey_time_passed">That time has passed. Choose another.</string>
     <string name="journey_time_unreadable">Enter the date as day/month/year, such as 31/12/2026, and the time as 18:30.</string>
     <string name="journey_leaving_now">Leaving now</string>
