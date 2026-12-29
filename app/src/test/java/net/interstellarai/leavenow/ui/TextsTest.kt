@@ -23,26 +23,30 @@ import org.robolectric.annotation.Config
 class TextsTest {
     private val app = RuntimeEnvironment.getApplication()
 
-    private val composes: Map<String, String> = runBlocking {
-        Res.allStringResources.mapValues { getString(it.value) } +
-            Res.allPluralStringResources.mapValues { getPluralString(it.value, 2) }
+    /** Both readings of each text, by its name. In English, the quantities 1 and 2 have all the forms of a plural. */
+    private val texts: Map<String, Pair<String, String>> = runBlocking {
+        Res.allStringResources.mapValues { (name, text) -> app.getString(id("string", name)) to getString(text) } +
+            Res.allPluralStringResources.flatMap { (name, text) ->
+                listOf(1, 2).map { quantity ->
+                    val androids = app.resources.getQuantityText(id("plurals", name), quantity).toString()
+                    "$name for $quantity" to (androids to getPluralString(text, quantity))
+                }
+            }
     }
 
     @Suppress("DiscouragedApi")
-    private fun androids(name: String): String {
-        fun id(type: String) = app.resources.getIdentifier(name, type, app.packageName)
-        return if (name in Res.allStringResources) app.getString(id("string")) else app.resources.getQuantityString(id("plurals"), 2)
-    }
+    private fun id(type: String, name: String) = app.resources.getIdentifier(name, type, app.packageName)
 
     @Test
     fun `Android and Compose read each text the same`() {
-        assertTrue(composes.size > 100)
-        for ((name, text) in composes) assertEquals(name, androids(name), text)
+        assertTrue(texts.size > 100)
+        for ((name, readings) in texts) assertEquals(name, readings.first, readings.second)
     }
 
     @Test
     fun `each text only has values that Compose fills in`() {
-        for ((name, text) in composes) {
+        for ((name, readings) in texts) {
+            val text = readings.second
             assertTrue("$name: $text", "%" !in text.replace(Regex("""%\d+\$[sd]"""), ""))
         }
     }
