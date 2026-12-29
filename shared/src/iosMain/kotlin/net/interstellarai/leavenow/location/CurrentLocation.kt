@@ -66,12 +66,19 @@ private class OneReading(private val answer: CompletableDeferred<LocationResult>
 @OptIn(ExperimentalForeignApi::class)
 private fun CLLocation.coordinates() = coordinate.useContents { Coordinates(latitude, longitude) }
 
-/** Reads again and again until cancelled, as soon as the user allows it. Call it only for a trip that they started. */
+/**
+ * Reads again and again until cancelled, as soon as the user allows it. Call it only for a trip that they started. When
+ * that is while the app is open, it goes on after they leave the app, which the iPhone then keeps running and says so.
+ */
 fun positions(): Flow<Fix> = callbackFlow {
     val manager = CLLocationManager()
     // Kept here, because the manager does not keep it.
     val listener = AllReadings(this)
     manager.desiredAccuracy = kCLLocationAccuracyBest
+    manager.allowsBackgroundLocationUpdates = true
+    manager.showsBackgroundLocationIndicator = true
+    // Or it stops for good while the user waits for a bus.
+    manager.pausesLocationUpdatesAutomatically = false
     // This also tells at once what is allowed.
     manager.delegate = listener
     awaitClose {

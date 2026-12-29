@@ -11,6 +11,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -115,14 +116,14 @@ class IphoneApp(private val maps: IphoneMaps, alarmKeeper: AlarmKeeper) {
 
     init {
         permissions.read()
-        // While the iPhone suspends the app, all of these stand still.
+        // While the iPhone suspends the app, all of these stand still. It does not while a trip reads the location.
         scope.launch {
             alarms.restoreWhenReadable()
             launch { phoneAlarm.keepUp(alarms) }
             launch { track(alarms, tfl::departures) }
             launch { keepChecking(alarms, checker::check) }
             launch { showChange() }
-            launch { TripFollower(alarms, tfl, tripPosition).run() }
+            launch { showTripAlerts() }
             launch { keepTripPosition() }
         }
         scope.launch { permissions.answers.collect { pages.alarm.checkPermissions() } }
@@ -141,6 +142,22 @@ class IphoneApp(private val maps: IphoneMaps, alarmKeeper: AlarmKeeper) {
         journey.changeAlert(IphoneWords, Clock.System.now())?.let(notifications::showChanged)
         alarms.changeJourney(journey.startedAt) { latest ->
             if (latest.change == change) latest.copy(change = change.copy(isTold = true)) else latest
+        }
+    }
+
+    private suspend fun showTripAlerts() = coroutineScope {
+        // Keep alerts that outlived an earlier process from firing again.
+        (alarms.current.value as? ActiveTrip)?.let { trip ->
+            val shown = notifications.shownAlerts(trip)
+            alarms.changeTrip(trip.startedAt) { it.copy(alerts = it.alerts + shown) }
+        }
+        var alerted = alarms.current.value as? ActiveTrip
+        launch { TripFollower(alarms, tfl, tripPosition).run() }
+        alarms.current.map { it as? ActiveTrip }.distinctUntilChanged().collect { trip ->
+            val previous = alerted?.takeIf { it.startedAt == trip?.startedAt }?.alerts.orEmpty()
+            trip?.run { alerts - previous }?.forEach { notifications.showAlert(trip, it) }
+            alerted = trip
+            notifications.hideAlertsExcept(trip)
         }
     }
 

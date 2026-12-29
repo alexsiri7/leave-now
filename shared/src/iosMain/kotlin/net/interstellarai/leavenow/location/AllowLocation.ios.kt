@@ -13,10 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.location_allow
-import net.interstellarai.leavenow.location_allowed_iphone
 import net.interstellarai.leavenow.location_open_iphone_settings
 import net.interstellarai.leavenow.openIphoneSettings
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.CLLocationManagerDelegateProtocol
@@ -59,5 +57,3 @@ private class AuthorizationListener(private val onChange: () -> Unit) :
     NSObject(), CLLocationManagerDelegateProtocol {
     override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) = onChange()
 }
-
-actual val locationAllowedText: StringResource get() = Res.string.location_allowed_iphone

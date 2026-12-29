@@ -27,10 +27,10 @@ targets:
         CFBundleDisplayName: Leave Now
         UILaunchScreen: {}
         NSAlarmKitUsageDescription: To sound when it is time to leave, also on silent.
-        # To check a followed journey.
-        UIBackgroundModes: [fetch]
+        # To check a followed journey, and to follow a trip.
+        UIBackgroundModes: [fetch, location]
         BGTaskSchedulerPermittedIdentifiers: [net.interstellarai.leavenow.check]
-        NSLocationWhenInUseUsageDescription: To plan a journey from or to where you are, and to show that on the map.
+        NSLocationWhenInUseUsageDescription: To plan a journey from or to where you are, to show that on the map, and to follow a trip that you start.
         # Compose refuses to start without it.
         CADisableMinimumFrameDurationOnPhone: true
     settings:
