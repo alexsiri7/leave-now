@@ -24,6 +24,8 @@ import platform.Foundation.dataUsingEncoding
 import platform.Foundation.dataWithContentsOfURL
 import platform.Foundation.writeToURL
 
+private const val DIRECTORY = "private"
+
 /**
  * A file of the app that the iPhone encrypts, with a key that is there from the first time the phone is unlocked after
  * a restart. It stays out of backups.
@@ -32,21 +34,34 @@ import platform.Foundation.writeToURL
 class ProtectedFile(private val name: String) : SmallFile {
     private val files get() = NSFileManager.defaultManager
 
+    private val NSURL.directory get() = URLByAppendingPathComponent(DIRECTORY, isDirectory = true)
+    private val NSURL.file get() = directory?.URLByAppendingPathComponent(name)
+
     private fun location(): NSURL {
-        val directory = orStorageException { error ->
+        val support = orStorageException { error ->
             files.URLForDirectory(NSApplicationSupportDirectory, NSUserDomainMask, null, create = true, error)
-        }.URLByAppendingPathComponent("private", isDirectory = true) ?: throw StorageException(Exception("No place for $name"))
+        }
+        val directory = support.directory ?: throw StorageException(Exception("No place for $name"))
         orStorageException { error ->
             files.createDirectoryAtURL(directory, withIntermediateDirectories = true, attributes = null, error).takeIf { it }
         }
         // Of all that is in it. Before anything is written, so that a write either succeeds or changes nothing.
         orStorageException { error -> directory.setResourceValue(true, NSURLIsExcludedFromBackupKey, error).takeIf { it } }
-        return directory.URLByAppendingPathComponent(name) ?: throw StorageException(Exception("No place for $name"))
+        return support.file ?: throw StorageException(Exception("No place for $name"))
     }
 
+    /** Without making the directory, which can fail. */
+    override fun exists(): Boolean {
+        val support = files.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask).firstOrNull() as? NSURL
+        return support?.file.exists
+    }
+
+    private val NSURL?.exists get() = this?.path?.let(files::fileExistsAtPath) == true
+
     override fun read(): String? {
+        // Throws when it cannot be reached, so that this is not taken for nothing stored.
         val location = location()
-        if (!files.fileExistsAtPath(location.path.orEmpty())) return null
+        if (!location.exists) return null
         val data = orStorageException { error -> NSData.dataWithContentsOfURL(location, 0u, error) }
         return NSString.create(data, NSUTF8StringEncoding)?.toString()
             ?: throw StorageException(Exception("$name is no text"))
@@ -58,6 +73,11 @@ class ProtectedFile(private val name: String) : SmallFile {
             ?: throw StorageException(Exception("$name cannot be written as text"))
         val options = NSDataWritingAtomic or NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication
         orStorageException { error -> data.writeToURL(location, options, error).takeIf { it } }
+    }
+
+    override fun delete() {
+        val location = location()
+        if (location.exists) orStorageException { error -> files.removeItemAtURL(location, error).takeIf { it } }
     }
 
     /** [ask] returns null when it fails. */

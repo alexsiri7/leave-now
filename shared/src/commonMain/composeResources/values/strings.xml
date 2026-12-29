@@ -44,6 +44,7 @@ apostrophe, so write ’ instead, and fills in only numbered values, such as %1$
     <string name="alarm_leave_at">Leave at %1$s</string>
     <string name="alarm_minutes_unit">min</string>
     <string name="alarm_under_a_minute">&lt;1</string>
+    <string name="alarm_leave_at_for">Leave at %1$s for %2$s</string>
     <string name="alarm_leave_in">Leave in %1$d min</string>
     <string name="alarm_leave_soon">Leave in less than 1 min</string>
     <string name="alarm_leave_now">Leave now</string>

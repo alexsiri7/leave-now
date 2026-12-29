@@ -40,7 +40,8 @@ class AlarmsTest {
     private fun alarms(cipher: StorageCipher = this.cipher) =
         Alarms(alarmStore(folder.root, cipher), journeyStore(folder.root, cipher), tripStore(folder.root, cipher), ::setSystemAlarm, { now })
 
-    private fun setSystemAlarm(at: Instant?): Boolean {
+    private fun setSystemAlarm(alarm: Alarm?): Boolean {
+        val at = alarm?.soundsAt
         systemAlarm = at.takeIf { systemAlarmAllowed }
         return at == null || systemAlarmAllowed
     }
