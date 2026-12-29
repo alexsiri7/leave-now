@@ -1,0 +1,32 @@
+name: Checksums
+on:
+  push:
+    branches: [try-checksums]
+permissions:
+  contents: read
+jobs:
+  write:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            tasks: ":shared:linkDebugFrameworkIosSimulatorArm64 :shared:linkReleaseFrameworkIosArm64"
+          - os: ubuntu-latest
+            tasks: "assembleRelease bundleRelease testDebugUnitTest lint assembleDeviceTest"
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+      - run: ./gradlew --write-verification-metadata sha256,pgp --export-keys --continue help ${{ matrix.tasks }}
+      - if: always()
+        run: |
+          echo DIFF-START
+          git diff -- gradle | gzip -9 | base64 | fold -w 4000
+          echo DIFF-END
