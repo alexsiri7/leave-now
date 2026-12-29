@@ -7,10 +7,6 @@ import android.view.View
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,37 +15,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
-import net.interstellarai.leavenow.Res
-import net.interstellarai.leavenow.close
-import net.interstellarai.leavenow.ic_information
+import kotlinx.serialization.json.JsonObject
 import net.interstellarai.leavenow.location.Coordinates
-import net.interstellarai.leavenow.map_credit
-import net.interstellarai.leavenow.map_information
-import net.interstellarai.leavenow.ui.RoundMapButton
-import net.interstellarai.leavenow.ui.mapButtonSize
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -59,6 +42,7 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.FeatureCollection
 
 /** MapLibre's, which draws the map data in the app's assets. */
 @Composable
@@ -89,83 +73,56 @@ actual fun LondonMap(
         map?.setStyle(builder) { style = it }
     }
     val drawLabel = markerLabelDrawing()
+    val densityDpi = LocalResources.current.displayMetrics.densityDpi
     var labels by remember(style) { mutableStateOf(emptySet<MarkerLabel>()) }
     LaunchedEffect(style, markers) {
         val shownStyle = style ?: return@LaunchedEffect
         val needed = markers.mapNotNull { it.label }.toSet()
-        for (label in needed - labels) shownStyle.addImage(label.imageId, drawLabel(label))
-        shownStyle.getSourceAs<GeoJsonSource>(MARKERS)?.setGeoJson(markersGeoJson(markers))
+        for (label in needed - labels) {
+            // The map takes from the density how many pixels of the image are one of its own.
+            shownStyle.addImage(label.imageId, drawLabel(label).asAndroidBitmap().apply { this.density = densityDpi })
+        }
+        shownStyle.show(MARKERS, markersGeoJson(markers))
         for (label in labels - needed) shownStyle.removeImage(label.imageId)
         labels = needed
     }
     LaunchedEffect(style, position) {
-        style?.getSourceAs<GeoJsonSource>(POSITION)?.setGeoJson(positionGeoJson(position))
+        style?.show(POSITION, positionGeoJson(position))
     }
     LaunchedEffect(style, lines) {
-        style?.getSourceAs<GeoJsonSource>(LINES)?.setGeoJson(linesGeoJson(lines))
+        style?.show(LINES, linesGeoJson(lines))
     }
     LaunchedEffect(style, markers, lines, position) {
-        style?.getSourceAs<GeoJsonSource>(NAMES)?.setGeoJson(namesGeoJson(markers, lines, position))
+        style?.show(NAMES, namesGeoJson(markers, lines, position))
     }
     val density = LocalDensity.current
     var movedByUser by remember(view, subject) { mutableStateOf(false) }
     MapTouches(map, onMove = { movedByUser = true })
-    val labelled = markers.any { it.label != null }
-    val named = markers.any { it.name != null }
-    LaunchedEffect(map, subject, camera, labelled, named, coveredAbove, coveredBelow) {
+    val shownWith = markers.shownWith()
+    LaunchedEffect(map, subject, camera, shownWith, coveredAbove, coveredBelow) {
         // Posted, so that the view has its size, which decides the zoom.
         view.post {
             val openMap = map
             if (openMap == null || movedByUser) return@post
-            with(density) {
-                val besideButton = informationMargin + mapButtonSize + markerRoom
-                val besideLabels = maxOf(labelRoomBeside.toDp(), besideButton)
-                val (left, right) = fitted(
-                    (if (labelled) besideLabels else markerRoom).toPx(),
-                    (if (labelled) besideLabels else besideButton).toPx(),
-                    view.width,
-                )
-                val aboveMarkers = if (labelled) labelRoomAbove.toDp() + markerRoom else markerRoom
-                val (top, bottom) = fitted(
-                    (coveredAbove + aboveMarkers + if (named) nameRoomAbove else 0.dp).toPx(),
-                    (coveredBelow + markerRoom + if (named) nameRoomBelow else 0.dp).toPx(),
-                    view.height,
-                )
-                openMap.moveCamera(CameraUpdateFactory.newLatLngBounds(camera.toBounds(), left, top, right, bottom))
-            }
+            val edges = density.mapEdges(shownWith, coveredAbove, coveredBelow, view.width, view.height)
+            openMap.moveCamera(
+                with(edges) { CameraUpdateFactory.newLatLngBounds(camera.toBounds(), left, top, right, bottom) },
+            )
         }
     }
     Box(modifier.semantics { contentDescription = description }) {
         AndroidView({ view }, Modifier.fillMaxSize())
-        MapInformation(Modifier.align(Alignment.BottomEnd).padding(bottom = coveredBelow).padding(informationMargin))
+        MapInformation(coveredBelow)
     }
 }
 
-/** The map data in the app has nothing for lower zooms. */
-const val LOWEST_ZOOM = 7.0
-const val HIGHEST_ZOOM = 18.0
-
-/** More than a marker reaches from its place. */
-private val markerRoom = 12.dp
-private val informationMargin = 12.dp
-
-/** For a label over a marker at the edge. They grow with the text in it. */
-private val labelRoomAbove = 44.sp
-private val labelRoomBeside = 72.sp
-
-/** For a name over or under a marker at the edge. The map's text does not grow with the system's. */
-private val nameRoomAbove = 20.dp
-private val nameRoomBelow = 16.dp
+private fun Style.show(source: String, features: JsonObject) {
+    getSourceAs<GeoJsonSource>(source)?.setGeoJson(FeatureCollection.fromJson(features.toString()))
+}
 
 /** Transparent, and at this density one of its pixels is one of the map's own. */
 private fun obstacleImage() =
     createBitmap(OBSTACLE_SIZE, OBSTACLE_SIZE).apply { density = DisplayMetrics.DENSITY_DEFAULT }
-
-/** Makes the room at both ends smaller where it would take more than half of [length], as on a phone on its side. */
-private fun fitted(start: Float, end: Float, length: Int): Pair<Int, Int> {
-    val scale = minOf(1f, length / 2 / (start + end))
-    return (start * scale).toInt() to (end * scale).toInt()
-}
 
 @Composable
 private fun MapTouches(map: MapLibreMap?, onMove: () -> Unit) {
@@ -224,24 +181,3 @@ private fun MapCamera.toBounds() = LatLngBounds.Builder()
     .include(LatLng(southWest.latitude, southWest.longitude))
     .include(LatLng(northEast.latitude, northEast.longitude))
     .build()
-
-@Composable
-private fun MapInformation(modifier: Modifier) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    RoundMapButton(painterResource(Res.drawable.ic_information), stringResource(Res.string.map_information), { open = true }, modifier)
-    if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text(stringResource(Res.string.map_information)) },
-            text = {
-                val credit = stringResource(Res.string.map_credit)
-                Text(
-                    buildAnnotatedString {
-                        withLink(LinkAnnotation.Url("https://www.openstreetmap.org/copyright")) { append(credit) }
-                    },
-                )
-            },
-            confirmButton = { TextButton({ open = false }) { Text(stringResource(Res.string.close)) } },
-        )
-    }
-}

@@ -1,6 +1,5 @@
 package net.interstellarai.leavenow.map
 
-import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.CornerRadius
@@ -8,11 +7,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -20,17 +18,15 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.createBitmap
 import kotlin.math.ceil
 
 /** Draws labels as images, because the map can place nothing else so that they move with it and keep apart. */
 @Composable
-internal fun markerLabelDrawing(): (MarkerLabel) -> Bitmap {
+fun markerLabelDrawing(): (MarkerLabel) -> ImageBitmap {
     val measurer = rememberTextMeasurer()
     val colors = MaterialTheme.colorScheme
     val textStyle = MaterialTheme.typography.labelLarge
     val density = LocalDensity.current
-    val densityDpi = LocalResources.current.displayMetrics.densityDpi
     return { label ->
         val badgeStyle = textStyle.copy(color = label.badgeColours.text, fontWeight = FontWeight.ExtraBold)
         drawLabel(
@@ -40,8 +36,7 @@ internal fun markerLabelDrawing(): (MarkerLabel) -> Bitmap {
             colors.surface,
             colors.outline,
             density,
-        // The map takes from this how many pixels of the image are one of its own.
-        ).apply { this.density = densityDpi }
+        )
     }
 }
 
@@ -52,7 +47,7 @@ private fun drawLabel(
     panel: Color,
     edge: Color,
     density: Density,
-): Bitmap = with(density) {
+): ImageBitmap = with(density) {
     val inset = 5.dp.toPx()
     val gap = 8.dp.toPx()
     val line = 1.dp.toPx()
@@ -64,8 +59,8 @@ private fun drawLabel(
     val size = Size(inset + badgeSize.width + noteWidth + inset, inset + badgeSize.height + inset)
     val corner = CornerRadius(14.dp.toPx())
 
-    val bitmap = createBitmap(ceil(size.width).toInt(), ceil(size.height).toInt())
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(bitmap.asImageBitmap()), size) {
+    val bitmap = ImageBitmap(ceil(size.width).toInt(), ceil(size.height).toInt())
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(bitmap), size) {
         fun middle(text: TextLayoutResult) = (size.height - text.size.height) / 2
         drawRoundRect(panel, cornerRadius = corner)
         drawRoundRect(

@@ -25,7 +25,7 @@ A unit test in `app/src/test` can carry the same mark, from `trip/ExpectedToFail
 
 ### iPhone
 
-The iPhone app plans journeys, and has the settings and the saved places. It has no map yet, and cannot follow a journey or set an alarm.
+The iPhone app plans journeys, and has the map, the settings and the saved places. It cannot follow a journey or set an alarm yet.
 
 Needs a Mac with Apple silicon, Xcode 26, JDK 21, the Android SDK and [XcodeGen](https://github.com/yonaskolb/XcodeGen), which makes the Xcode project from `iphone/project.yml`:
 
@@ -39,7 +39,7 @@ Then run the `LeaveNow` scheme on an iPhone simulator. Xcode builds the shared c
 
 ## Dependencies
 
-Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them. Nor does it cover the tools, such as LLVM, that the Kotlin compiler for the iPhone downloads itself from `download.jetbrains.com`.
+Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them. Nor does it cover the tools, such as LLVM, that the Kotlin compiler for the iPhone downloads itself from `download.jetbrains.com`. The iPhone's MapLibre comes through Xcode, which checks it against the checksum in the revision that `iphone/project.yml` pins.
 
 After adding or updating a dependency, run this on Linux:
 
@@ -49,7 +49,7 @@ After adding or updating a dependency, run this on Linux:
 
 Review the diff before committing: a new key, or an artifact that used to be signed and no longer is, needs an explanation. Gradle never removes old entries, so delete those of versions no longer used. Files that only the iPhone build uses are not recorded on Linux: on a Mac, run `./gradlew --write-verification-metadata sha256,pgp --export-keys :shared:linkDebugFrameworkIosSimulatorArm64` too. If CI still reports a missing entry, repeat the command with an empty `GRADLE_USER_HOME`.
 
-Dependabot opens pull requests each week for newer versions of libraries, plugins, Gradle and the GitHub Actions (`.github/dependabot.yml`). It does not update the verification metadata. CI can still pass, because keys are often trusted for every version of a library, so a green run does not mean anyone has reviewed the new version. When an update brings in something the trusted keys and checksums do not cover, CI fails until you run the command above on its branch, review the diff and push it. These are version updates, not vulnerability alerts.
+Dependabot opens pull requests each week for newer versions of libraries, plugins, Gradle and the GitHub Actions (`.github/dependabot.yml`). It does not update the iPhone's MapLibre: for that, set `revision`, and the version in the comment above it, in `iphone/project.yml`. It does not update the verification metadata. CI can still pass, because keys are often trusted for every version of a library, so a green run does not mean anyone has reviewed the new version. When an update brings in something the trusted keys and checksums do not cover, CI fails until you run the command above on its branch, review the diff and push it. These are version updates, not vulnerability alerts.
 
 `androidx`, `com.android` and `com.google.android`, with their subgroups, come only from Google's repository, and everything else only from Maven Central. `settings.gradle.kts` sets this once, for plugins and libraries alike. A library that Google publishes only in its own repository under another group, such as `com.google.firebase`, needs that group added to the filter. A plugin published only on the Gradle plugin portal needs that repository added back, limited to its groups. Any other new repository must also be declared as a Gradle registry in `.github/dependabot.yml`, or Dependabot proposes no updates for what only it holds.
 

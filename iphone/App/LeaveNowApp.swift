@@ -10,7 +10,9 @@ struct LeaveNowApp: App {
 
 /// The page is in Kotlin, in `shared`.
 struct SharedApp: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> UIViewController { IphoneAppKt.MainViewController() }
+    func makeUIViewController(context: Context) -> UIViewController {
+        IphoneAppKt.MainViewController(maps: Maps())
+    }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }

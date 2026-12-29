@@ -4,17 +4,29 @@ options:
   deploymentTarget:
     # The first with AlarmKit, whose alarms sound on silent too.
     iOS: "26.0"
+packages:
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    # Version 7.1.0. Its Package.swift has the checksum of the library, so this decides exactly what is built in.
+    revision: 51a47dd173ffa4218826e1631b560bb1143f528a
 targets:
   LeaveNow:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - App
+      # The Android app's map of London, as the folder `map`.
+      - path: ../app/src/main/assets/map
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: MapLibre
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Leave Now
         UILaunchScreen: {}
-        NSLocationWhenInUseUsageDescription: To plan a journey from or to where you are.
+        NSLocationWhenInUseUsageDescription: To plan a journey from or to where you are, and to show that on the map.
         # Compose refuses to start without it.
         CADisableMinimumFrameDurationOnPhone: true
     settings:
