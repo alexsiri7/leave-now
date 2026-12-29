@@ -17,11 +17,16 @@ import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.storage.testCipher
+import net.interstellarai.leavenow.tfl.LegPath
 import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.tfl.respondJson
+import net.interstellarai.leavenow.ui.clockTime
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,9 +66,12 @@ class TripApplication : LeaveNowApplication() {
 @Config(application = TripApplication::class)
 class TripServiceTest {
     private val app = ApplicationProvider.getApplicationContext<TripApplication>()
-    private val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
+    private val notificationManager get() = app.getSystemService(NotificationManager::class.java)
+    private val notifications get() = shadowOf(notificationManager)
     private val shownStep
         get() = notifications.getNotification(TripNotifications.TRIP_ID)?.extras?.getCharSequence(Notification.EXTRA_TITLE)
+
+    private fun activeAlert(id: Int) = notificationManager.activeNotifications.find { it.id == id }?.notification
 
     private fun allowLocation() = shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
 
@@ -225,5 +233,92 @@ class TripServiceTest {
         waitUntil { shadowOf(service.get()).isStoppedBySelf }
         service.destroy()
         assertTrue(app.alarms.followsJourney)
+    }
+
+    @Test
+    fun `a bus trip fetches its routes, alerts once on its own vibrating channel, survives a new service, and clears on ending`() {
+        allowLocation()
+        val now = Clock.System.now()
+        val before = metresAlong(1_500)
+        val start = metresAlong(0)
+        val end = metresAlong(2_000)
+        app.answers = mapOf(
+            "Line/73/Route" to """{
+                "orderedLineRoutes": [{"name": "73", "naptanIds": ["490000001A", "BEFORE", "490000002V"]}],
+                "stopPointSequences": [{"stopPoint": [
+                    {"id": "490000001A", "name": "Angel", "lat": ${start.latitude}, "lon": ${start.longitude}},
+                    {"id": "BEFORE", "name": "Before", "lat": ${before.latitude}, "lon": ${before.longitude}},
+                    {"id": "490000002V", "name": "Victoria", "lat": ${end.latitude}, "lon": ${end.longitude}}
+                ]}]
+            }""",
+        )
+        store(tripByBus(now))
+        app.fixes.tryEmit(Fix(metresAlong(0), now))
+        val service = service()
+        waitUntil { shownStep == "73, off at Victoria" && app.requests.any { "Line/73/Route" in it } }
+        app.fixes.tryEmit(Fix(metresAlong(1_200), now))
+        waitUntil { (app.alarms.current.value as? ActiveTrip)?.isRiding == true }
+        assertNull(activeAlert(TripNotifications.GET_OFF_ID))
+
+        app.fixes.tryEmit(Fix(metresAlong(1_450), now))
+        waitUntil { activeAlert(TripNotifications.GET_OFF_ID) != null }
+        val alert = activeAlert(TripNotifications.GET_OFF_ID)!!
+        assertEquals("Get off next at Victoria", alert.extras.getCharSequence(Notification.EXTRA_TITLE))
+        assertEquals(0, alert.flags and Notification.FLAG_ONGOING_EVENT)
+        val channel = notificationManager.getNotificationChannel(alert.channelId)
+        assertEquals(GET_OFF_CHANNEL, channel.id)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertNull(channel.sound)
+        assertTrue(channel.shouldVibrate())
+        assertArrayEquals(longArrayOf(0, 800), channel.vibrationPattern)
+
+        // A new service finds the alert still showing and does not post it again.
+        service.destroy()
+        val restarted = service()
+        waitUntil {
+            (app.alarms.current.value as? ActiveTrip)?.alerts?.contains(
+                ActiveTrip.Alert(ActiveTrip.Alert.Moment.GetOff, 1),
+            ) == true
+        }
+        app.fixes.tryEmit(Fix(metresAlong(1_600), now))
+        waitUntil { app.tripPosition.value?.position == metresAlong(1_600) }
+        assertSame(alert, activeAlert(TripNotifications.GET_OFF_ID))
+
+        restarted.tap(R.string.trip_end)
+        waitUntil { shadowOf(restarted.get()).isStoppedBySelf }
+        restarted.destroy()
+        assertNull(activeAlert(TripNotifications.GET_OFF_ID))
+    }
+
+    @Test
+    fun `a change alerts for the next ride on its own channel and clears once boarded`() {
+        val now = Clock.System.now()
+        val ride1 = FollowedJourney.Ride("Victoria", TransportMode.TUBE, "victoria")
+        val ride2 = FollowedJourney.Ride("73", TransportMode.BUS, "73")
+        fun path(from: Int, to: Int) = listOf(LegPath(listOf(metresAlong(from), metresAlong(to)), isTfls = true))
+        val steps = listOf(
+            FollowedJourney.Step(null, now - 10.minutes, now - 6.minutes, null, "King's Cross", path(-400, 0)),
+            FollowedJourney.Step(ride1, now - 6.minutes, now - 1.minutes, "King's Cross", "Oxford Circus", path(0, 1_000), listOf("TUBE0"), listOf("TUBE1")),
+            FollowedJourney.Step(ride2, now + 1.minutes, now + 11.minutes, "Oxford Circus", "Victoria", path(1_000, 2_000), listOf("490000001A"), listOf("490000002V")),
+        )
+        store(ActiveTrip(now - 10.minutes, "Victoria", metresAlong(2_000), steps, startsAtUser = true, current = 2))
+        val service = service()
+        waitUntil { activeAlert(TripNotifications.NEXT_RIDE_ID) != null }
+
+        val alert = activeAlert(TripNotifications.NEXT_RIDE_ID)!!
+        assertEquals("73 is coming", alert.extras.getCharSequence(Notification.EXTRA_TITLE))
+        assertEquals("Leaves Oxford Circus at ${app.clockTime(now + 1.minutes, london)}", alert.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertEquals(0, alert.flags and Notification.FLAG_ONGOING_EVENT)
+        val channel = notificationManager.getNotificationChannel(alert.channelId)
+        assertEquals(NEXT_RIDE_CHANNEL, channel.id)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertNull(channel.sound)
+        assertTrue(channel.shouldVibrate())
+        assertArrayEquals(longArrayOf(0, 200, 200, 200), channel.vibrationPattern)
+
+        // Boarding hides the next-ride alert.
+        runBlocking { app.alarms.changeTrip(now - 10.minutes) { it.copy(isRiding = true) } }
+        waitUntil { activeAlert(TripNotifications.NEXT_RIDE_ID) == null }
+        service.destroy()
     }
 }

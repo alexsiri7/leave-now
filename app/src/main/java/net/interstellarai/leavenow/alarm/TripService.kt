@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.journey.liveDepartures
 import net.interstellarai.leavenow.location.hasPreciseLocation
+import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.REFRESH_EVERY
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
@@ -44,6 +45,7 @@ class TripService : Service() {
     private val scope = MainScope()
     private val latestStart = MutableStateFlow(0)
     private val readsLocation = MutableStateFlow(false)
+    private val routes = MutableStateFlow<Map<String, List<LineRoute>>>(emptyMap())
     private var running: Job? = null
 
     private lateinit var notifications: TripNotifications
@@ -109,9 +111,12 @@ class TripService : Service() {
 
     private suspend fun CoroutineScope.run() {
         alarms.restoreWhenReadable()
+        // Keep alerts that outlived an earlier process from firing again.
+        change { trip -> trip.copy(alerts = trip.alerts + notifications.shownAlerts(trip)) }
         keepAwake()
         launch { keepPosition() }
         launch { lookUpNextRide() }
+        launch { lookUpRoutes() }
         launch { follow() }
         showStep()
     }
@@ -130,7 +135,7 @@ class TripService : Service() {
 
     private suspend fun follow() {
         while (true) {
-            change { it.at(app.tripPosition.value, Clock.System.now()) }
+            change { it.at(app.tripPosition.value, Clock.System.now(), routes.value) }
             delay(1.seconds)
         }
     }
@@ -164,6 +169,25 @@ class TripService : Service() {
         }
     }
 
+    private suspend fun lookUpRoutes() {
+        var hasFailed = false
+        while (true) {
+            val lineId = trip?.let { t -> t.rideAhead?.let { t.steps[it].ride?.lineId } }
+            if (lineId == null || lineId in routes.value) {
+                delay(1.seconds)
+                continue
+            }
+            val failure = failureOf {
+                waitForRoom(app.tfl::requestsInLastMinute)
+                val found = app.tfl.routes(lineId)
+                routes.value = routes.value + (lineId to found)
+            }
+            if (failure != null && !hasFailed) Log.w("TripService", "No line routes: $failure")
+            hasFailed = failure != null
+            if (failure != null) delay(maxOf(REFRESH_EVERY, nextRetry(previous = Duration.ZERO, failure)))
+        }
+    }
+
     private suspend fun failureOf(load: suspend () -> Unit): TflFailure? = try {
         load()
         null
@@ -176,14 +200,20 @@ class TripService : Service() {
     /** Also stops the service once there is no trip, unless it has been started again for a new one. */
     private suspend fun showStep() {
         var shown: AlarmNotice? = null
+        var alerted = trip
         combine(alarms.current, latestStart, ::Pair).collect { (alarm, startId) ->
             if (alarm !is ActiveTrip) {
+                notifications.hideAlertsExcept(null)
                 stopSelfResult(startId)
                 return@collect
             }
             val notice = alarm.notice()
             if (notice != shown) notifications.showStep(notice)
             shown = notice
+            val previous = alerted?.takeIf { it.startedAt == alarm.startedAt }?.alerts.orEmpty()
+            for (alert in alarm.alerts - previous) notifications.showAlert(alarm, alert)
+            alerted = alarm
+            notifications.hideAlertsExcept(alarm)
         }
     }
 
