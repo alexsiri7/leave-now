@@ -17,5 +17,7 @@ dependencyResolutionManagement {
     repositories.addAll(pluginManagement.repositories)
 }
 
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
 rootProject.name = "leave-now"
-include(":app", ":device-tests")
+include(":app", ":device-tests", ":shared")

@@ -1,5 +1,7 @@
 package net.interstellarai.leavenow.settings
 
+import kotlin.jvm.JvmInline
+
 const val DEFAULT_BUFFER_SECONDS = 60
 
 /** [storedId] names the profile in saved settings, so changing one loses what the user chose. */

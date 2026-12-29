@@ -1,0 +1,30 @@
+# `xcodegen` makes LeaveNow.xcodeproj from this, which is not in the repository.
+name: LeaveNow
+options:
+  deploymentTarget:
+    # The first with AlarmKit, whose alarms sound on silent too.
+    iOS: "26.0"
+targets:
+  LeaveNow:
+    type: application
+    platform: iOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Leave Now
+        UILaunchScreen: {}
+        # Compose refuses to start without it.
+        CADisableMinimumFrameDurationOnPhone: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.interstellarai.leavenow
+        TARGETED_DEVICE_FAMILY: "1"
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+        FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: $(inherited) -framework Shared
+    preBuildScripts:
+      - name: Build the shared code
+        script: cd "$SRCROOT/.." && ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+        basedOnDependencyAnalysis: false

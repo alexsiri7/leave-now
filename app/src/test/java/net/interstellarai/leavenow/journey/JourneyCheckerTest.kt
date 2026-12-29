@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.toJavaLocalDateTime
 import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.Cause
 import net.interstellarai.leavenow.alarm.Change
@@ -513,7 +514,7 @@ class JourneyCheckerTest {
         wait(2.seconds)
 
         val toStop = 13.minutes // TfL's own time for the walk of 10.
-        val expected = (departs - toStop).toLondonTime().format(DateTimeFormatter.ofPattern("HHmm"))
+        val expected = (departs - toStop).toLondonTime().toJavaLocalDateTime().format(DateTimeFormatter.ofPattern("HHmm"))
         assertEquals(expected, askedFromElsewhere.last().parameters["time"])
     }
 

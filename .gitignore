@@ -8,3 +8,6 @@ local.properties
 *.jks
 *.keystore
 *.p12
+iphone/LeaveNow.xcodeproj/
+iphone/App/Info.plist
+iphone/build/

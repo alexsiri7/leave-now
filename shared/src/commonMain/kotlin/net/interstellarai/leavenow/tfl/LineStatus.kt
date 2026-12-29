@@ -20,7 +20,7 @@ sealed interface LineStatus {
 }
 
 /** Null while it has not been read yet. */
-internal fun Line.statusIn(statuses: Map<String, LineStatus>): LineStatus? =
+fun Line.statusIn(statuses: Map<String, LineStatus>): LineStatus? =
     if (id == null) LineStatus.Unavailable else statuses[id]
 
 private const val GOOD_SERVICE = 10
@@ -32,7 +32,7 @@ private const val GOOD_SERVICE = 10
 private val STOPS_LINE = setOf(1, 2, 16)
 
 @Serializable
-internal data class LineWithStatuses(val id: String, val lineStatuses: List<Status> = emptyList()) {
+data class LineWithStatuses(val id: String, val lineStatuses: List<Status> = emptyList()) {
     @Serializable
     data class Status(val statusSeverity: Int, val statusSeverityDescription: String, val reason: String? = null)
 

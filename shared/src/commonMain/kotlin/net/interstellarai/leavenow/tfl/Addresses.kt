@@ -42,13 +42,13 @@ data class AddressResult(
 private const val MIN_MATCH_QUALITY = 500
 
 /** The places that the start of the journey could be, best first. */
-internal fun DisambiguationResult.toAddresses(): List<AddressResult> =
+fun DisambiguationResult.toAddresses(): List<AddressResult> =
     fromLocationDisambiguation?.disambiguationOptions.orEmpty()
         .filter { it.matchQuality >= MIN_MATCH_QUALITY }
         .mapNotNull { it.place.toAddressOrNull(isUnderstood = false) }
 
 /** The place that TfL took the start of the journey for. */
-internal fun ItineraryResult.toAddresses(): List<AddressResult> =
+fun ItineraryResult.toAddresses(): List<AddressResult> =
     listOfNotNull(journeys.firstOrNull()?.legs?.firstOrNull()?.departurePoint?.toAddressOrNull(isUnderstood = true))
 
 /** TfL calls a place `, ` when it does not know a postcode, or knows only its start. */
@@ -82,9 +82,9 @@ private fun PlannedLeg.LegPoint.kindOf(name: String): AddressResult.Kind = when 
 /** TfL's `icsCode` for an understood place that is no stop. */
 private const val NO_STOP = "99999997"
 
-internal val postcode = Regex("\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2}\\b", RegexOption.IGNORE_CASE)
+val postcode = Regex("\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2}\\b", RegexOption.IGNORE_CASE)
 
-internal fun isSamePostcode(one: String, other: String) =
+fun isSamePostcode(one: String, other: String) =
     one.filterNot(Char::isWhitespace).equals(other.filterNot(Char::isWhitespace), ignoreCase = true)
 
 private val number = Regex("\\b\\d+[A-Z]?\\b", RegexOption.IGNORE_CASE)
@@ -100,15 +100,15 @@ private val numberedFlat = Regex(
 )
 
 /** Keeps a flat's number that can only be the house's, as in `Top Flat 96 Euston Road`. */
-internal fun withoutFlat(address: String): String {
+fun withoutFlat(address: String): String {
     val rest = address.replace(numberedFlat, "")
     val hasOnlyFlatNumbers = !number.containsMatchIn(rest)
     return if (hasOnlyFlatNumbers && numberBeforeName.containsMatchIn(address)) address else rest
 }
 
 /** Those that can be the house's, for an [address] without its flat. */
-internal fun houseNumbers(address: String): List<MatchResult> =
+fun houseNumbers(address: String): List<MatchResult> =
     numberBeforeName.findAll(address).toList().ifEmpty { number.findAll(address).toList() }
 
-internal fun AddressResult.hasAnyNumberOf(numbers: List<MatchResult>) =
+fun AddressResult.hasAnyNumberOf(numbers: List<MatchResult>) =
     number.findAll(name).any { inName -> numbers.any { it.value.equals(inName.value, ignoreCase = true) } }

@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.journey
 
+import kotlinx.datetime.toJavaLocalDateTime
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.FixedPlace
@@ -80,7 +81,11 @@ data class TimeForm(
     val date: String = "",
     val time: String = "",
 ) {
-    constructor(chosen: ChosenTime) : this(chosen.kind, chosen.at.format(enteredDate), chosen.at.format(enteredTime))
+    constructor(chosen: ChosenTime) : this(
+        chosen.kind,
+        chosen.at.toJavaLocalDateTime().format(enteredDate),
+        chosen.at.toJavaLocalDateTime().format(enteredTime),
+    )
 
     /** Null to leave now, and when the [date] or the [time] cannot be read. */
     fun toChosenTime(): ChosenTime? {

@@ -31,7 +31,7 @@ data class Departure(
 }
 
 /** [Departure.lines] with their IDs, or without when TfL left one out, as nothing then tells whose is missing. */
-internal fun Departure.linesOf(mode: TransportMode): List<Line> =
+fun Departure.linesOf(mode: TransportMode): List<Line> =
     if (lines.size == lineIds.size) {
         lines.zip(lineIds) { name, id -> Line(mode, name, id) }
     } else {
@@ -40,7 +40,7 @@ internal fun Departure.linesOf(mode: TransportMode): List<Line> =
 
 /** A row of Arrivals: bus, Tube and DLR. */
 @Serializable
-internal data class Prediction(
+data class Prediction(
     val lineName: String,
     val expectedArrival: Instant,
     val lineId: String = "",
@@ -100,7 +100,7 @@ private const val EDGWARE_ROAD_CIRCLE = "940GZZLUERC"
 
 /** A row of ArrivalDepartures: Overground and Elizabeth line. */
 @Serializable
-internal data class ArrivalDeparture(
+data class ArrivalDeparture(
     val platformName: String = "",
     val destinationNaptanId: String = "",
     val destinationName: String = "",
@@ -110,7 +110,7 @@ internal data class ArrivalDeparture(
     val departureStatus: String = "",
 )
 
-internal fun List<Prediction>.toDepartures(mode: TransportMode): List<Departure> =
+fun List<Prediction>.toDepartures(mode: TransportMode): List<Departure> =
     sortedBy { it.expectedArrival }.run {
         if (mode == TransportMode.BUS) map { it.toBusDeparture() } else toTrainDepartures()
     }
@@ -148,7 +148,7 @@ private fun List<Prediction>.toTrainDepartures(): List<Departure> {
     }
 }
 
-internal fun List<ArrivalDeparture>.toDepartures(lineId: String, lineName: String) = mapNotNull { row ->
+fun List<ArrivalDeparture>.toDepartures(lineId: String, lineName: String) = mapNotNull { row ->
     val scheduled = row.scheduledTimeOfDeparture ?: return@mapNotNull null
     // In TfL's published schema, but not seen in a live answer.
     if (row.departureStatus == "NotStoppingAtStation") return@mapNotNull null
@@ -186,7 +186,7 @@ private fun Prediction.isSameTrainAs(other: Prediction): Boolean {
 
 private val stationSuffix = Regex(" (Underground|DLR|Rail) Station$")
 
-internal fun stationName(name: String) = name.replace(stationSuffix, "")
+fun stationName(name: String) = name.replace(stationSuffix, "")
 
 private fun destinationLabel(name: String) = stationName(name).ifBlank { null }
 

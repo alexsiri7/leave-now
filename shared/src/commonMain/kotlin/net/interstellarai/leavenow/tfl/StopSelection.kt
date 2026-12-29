@@ -3,7 +3,7 @@ package net.interstellarai.leavenow.tfl
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class StopPoint(
+data class StopPoint(
     val id: String,
     val lineModeGroups: List<LineModeGroup> = emptyList(),
     val lines: List<NamedLine> = emptyList(),
@@ -11,13 +11,13 @@ internal data class StopPoint(
 )
 
 @Serializable
-internal data class LineModeGroup(val modeName: String, val lineIdentifier: List<String> = emptyList())
+data class LineModeGroup(val modeName: String, val lineIdentifier: List<String> = emptyList())
 
 @Serializable
-internal data class NamedLine(val id: String, val name: String)
+data class NamedLine(val id: String, val name: String)
 
 /** Names by line ID. Finds the stop by [requestedId], because TfL may answer with a parent of it. */
-internal fun StopPoint.lineNamesFor(requestedId: String, mode: TransportMode): Map<String, String> {
+fun StopPoint.lineNamesFor(requestedId: String, mode: TransportMode): Map<String, String> {
     val stop = selfAndDescendants().find { it.id == requestedId } ?: return emptyMap()
     val names = stop.lines.associate { it.id to it.name }
     return stop.lineModeGroups.filter { it.modeName == mode.tflId }
