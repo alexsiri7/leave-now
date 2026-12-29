@@ -134,8 +134,8 @@ class JourneyViewModelTest {
     private val JourneyViewModel.status get() = state.value.status
     private val JourneyViewModel.results get() = screen as Screen.Results
 
-    /** Planning a journey once takes three requests: for all modes, for bus alone and for rail alone. */
-    private val requestsToPlan = 3
+    /** Planning a journey once takes four requests: for all modes, for bus, for rail and on foot, each alone. */
+    private val requestsToPlan = 4
 
     /** What the [requestsToPlan] have in common. */
     private fun List<Url>.oneJourney(): Url {
@@ -159,6 +159,7 @@ class JourneyViewModelTest {
             requests.oneJourney().encodedPath,
         )
         assertEquals(requestsToPlan, requests.map { it.parameters["mode"] }.distinct().size)
+        assertTrue(requests.any { it.parameters["mode"] == "walking" })
         assertEquals(1, locationReadings)
         assertEquals(3, journey.state.value.options(journey.results).size)
         assertNull(journey.status)
@@ -328,6 +329,33 @@ class JourneyViewModelTest {
             runCurrent()
 
             assertEquals(listOf("piccadilly"), selected())
+        }
+
+    @Test
+    fun `ways for now are planned again each minute while they are shown, and what the user sees stays until then`() =
+        runTest(main) {
+            val journey = planned(Place.CurrentLocation, tower)
+            val first = journey.results
+            journey.select(journey.state.value.options(first).waysAt(chosen = null, start)[1])
+            backgroundScope.launch { journey.showResults() }
+            fun plans() = requests.count { "/Journey/" in it.encodedPath } / requestsToPlan
+            advanceTimeBy(59.seconds)
+            assertEquals(1, plans())
+
+            val found = answer
+            answer = { if ("/Journey/" in it.encodedPath) respondError(HttpStatusCode.BadGateway) else found(it) }
+            advanceTimeBy(2.seconds)
+            runCurrent()
+            assertEquals(2, plans())
+            assertEquals(first.plannedAt, journey.results.plannedAt)
+
+            answer = found
+            advanceTimeBy(60.seconds)
+            runCurrent()
+            assertEquals(3, plans())
+            assertEquals(start + 2.minutes, journey.results.plannedAt)
+            assertEquals(first.askedAt to listOf("14"), journey.results.askedAt to journey.results.chosenLines)
+            assertTrue(journey.results.live.isNotEmpty())
         }
 
     private val Url.isForBusAlone get() = parameters["mode"] == "bus,walking"

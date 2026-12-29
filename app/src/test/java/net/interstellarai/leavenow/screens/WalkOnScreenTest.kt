@@ -36,7 +36,7 @@ class WalkOnScreenTest : OnScreen() {
 
         tap("Use as exact walk time")
         tap("Test Stop")
-        find("Walk time $recorded s, plus 60 s buffer.")
+        find("Walk time ${(recorded + 59) / 60} min, plus 1 min buffer.")
     }
 
     private fun seconds(millis: Long) = ceil(millis / 1000.0).toInt()

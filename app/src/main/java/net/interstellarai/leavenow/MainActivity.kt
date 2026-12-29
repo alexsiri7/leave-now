@@ -26,24 +26,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import net.interstellarai.leavenow.alarm.ACTION_OTHER_WAYS
 import net.interstellarai.leavenow.alarm.Alarm
+import net.interstellarai.leavenow.alarm.ActiveTrip
 import net.interstellarai.leavenow.alarm.AlarmBar
 import net.interstellarai.leavenow.alarm.AlarmProblem
 import net.interstellarai.leavenow.alarm.AlarmScreen
-import net.interstellarai.leavenow.alarm.AlarmService
 import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.AlarmViewModel
 import net.interstellarai.leavenow.alarm.AlarmWalkViewModel
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
+import net.interstellarai.leavenow.alarm.TripMapViewModel
 import net.interstellarai.leavenow.alarm.fillsScreen
+import net.interstellarai.leavenow.alarm.TripScreen
 import net.interstellarai.leavenow.alarm.missingAlarmPermissions
+import net.interstellarai.leavenow.alarm.resumeStored
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
 import net.interstellarai.leavenow.journey.receivedPlace
+import net.interstellarai.leavenow.journey.tripAgain
 import net.interstellarai.leavenow.settings.SettingsScreen
 import net.interstellarai.leavenow.settings.SettingsViewModel
 import net.interstellarai.leavenow.stops.BoardViewModel
@@ -54,6 +64,7 @@ import net.interstellarai.leavenow.stops.WalkRecordingViewModel
 import net.interstellarai.leavenow.stops.bootClockTime
 import net.interstellarai.leavenow.ui.LeaveNowTheme
 import net.interstellarai.leavenow.update.UpdateReady
+import kotlin.time.Clock
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as LeaveNowApplication
@@ -122,7 +133,7 @@ class MainActivity : ComponentActivity() {
 
     private val alarm: AlarmViewModel by viewModels {
         viewModelFactory {
-            initializer { AlarmViewModel(app.alarms, app::missingAlarmPermissions) { AlarmService.start(app) } }
+            initializer { AlarmViewModel(app.alarms, app::missingAlarmPermissions) { resumeStored(app) } }
         }
     }
 
@@ -139,14 +150,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Takes up an alarm that is stored but not running, such as after the app was force-stopped. */
-    override fun onStart() {
-        super.onStart()
-        if (app.alarms.isStored) AlarmService.start(this)
+    private val tripMap: TripMapViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                TripMapViewModel(
+                    app.tfl::vehicleCalls,
+                    app.tfl::routes,
+                    app.tfl::requestsInLastMinute,
+                    app::readLocation,
+                )
+            }
+        }
     }
 
+    /**
+     * Takes up what is stored but not running, such as after the app was force-stopped. Also after Android's question
+     * about the location, which a running trip can then read.
+     */
     override fun onResume() {
         super.onResume()
+        resumeStored(this)
         app.appUpdate.check(this)
     }
 
@@ -160,23 +183,40 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         alarm.openScreen()
-        openPlaceFrom(intent)
+        open(intent)
     }
 
-    private fun openPlaceFrom(intent: Intent) {
-        val received = intent.receivedPlace() ?: return
+    /** What [intent] asks for beyond opening the app, if anything. */
+    private fun open(intent: Intent) {
+        intent.receivedPlace()?.let {
+            leaveOtherScreens()
+            journey.open(it)
+        }
+        if (intent.action == ACTION_OTHER_WAYS && app.alarms.isStored) lifecycleScope.launch { openOtherWays() }
+    }
+
+    /** Plans the followed journey again, which goes on until the user chooses another way. */
+    private suspend fun openOtherWays() {
+        // This process may have yet to read it.
+        val followed = app.alarms.current.first { it != null } as? FollowedJourney
+        val trip = followed?.tripAgain(Clock.System.now()) ?: return
+        leaveOtherScreens()
+        journey.open(trip)
+    }
+
+    private fun leaveOtherScreens() {
         settings.back()
         stops.close()
         // The user needs the button that stops the sound.
         if (alarm.current.value?.isSounding != true) alarm.leaveScreen()
-        journey.open(received)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Not again when Android recreates the screen, or the user returns to it from the recent apps.
         val isFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (savedInstanceState == null && !isFromHistory) openPlaceFrom(intent)
+        if (savedInstanceState == null && !isFromHistory) open(intent)
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { app.noteWhereUserIs() } }
         enableEdgeToEdge()
         setContent {
             LeaveNowTheme {
@@ -186,7 +226,12 @@ class MainActivity : ComponentActivity() {
                 when (val filling = shownAlarm?.takeIf { it.fillsScreen(left) }) {
                     null -> RestOfApp(shownAlarm)
                     is AlarmSession -> AlarmScreen(filling, alarm, alarmWalk)
-                    is FollowedJourney -> FollowedJourneyScreen(filling, alarm)
+                    is FollowedJourney ->
+                        FollowedJourneyScreen(filling, alarm, tripMap) { lifecycleScope.launch { openOtherWays() } }
+                    is ActiveTrip -> {
+                        val fix by app.tripPosition.collectAsState()
+                        TripScreen(filling, alarm, tripMap, fix)
+                    }
                 }
                 AlarmProblem(alarm)
             }

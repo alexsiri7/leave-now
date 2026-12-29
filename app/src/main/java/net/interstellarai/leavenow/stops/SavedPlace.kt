@@ -77,7 +77,7 @@ interface SavedPlaceDao {
     /** From what is stored, so that no tap of several is lost. */
     @Transaction
     suspend fun changeTimeToGetOut(placeId: String, byMinutes: Int) {
-        val minutes = (minutesToGetOut(placeId) ?: defaultMinutesToGetOut(placeId)) + byMinutes
+        val minutes = (minutesToGetOut(placeId) ?: DEFAULT_MINUTES_TO_GET_OUT) + byMinutes
         put(TimeToGetOut(placeId, minutes.coerceIn(MINUTES_TO_GET_OUT)))
     }
 }

@@ -4,8 +4,6 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -39,12 +37,12 @@ import net.interstellarai.leavenow.tfl.LineStatuses
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
-import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.keepRefreshing
 import net.interstellarai.leavenow.tfl.london
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
@@ -154,14 +152,14 @@ class JourneyViewModel(
         return screen is GetTo && screen.query == query && screen.time == TimeForm() && status == null
     }
 
-    private suspend fun <T> lookup(find: suspend () -> List<T>): Lookup<T> = try {
-        Lookup.Found(find())
-    } catch (e: TflException) {
-        Lookup.Failed(e.failure)
-    }
-
     private fun updateSearch(change: (PlaceSearch) -> PlaceSearch) =
         updateScreen<Searching> { it.with(search = it.search?.let(change)) }
+
+    /** Plans [trip] at once, whatever is on the screen. */
+    fun open(trip: Trip) {
+        show(GetTo(trip.time))
+        plan(trip)
+    }
 
     /** Plans the journey at once. */
     fun choosePlace(place: Place) = when (val screen = state.value.screen) {
@@ -336,11 +334,7 @@ class JourneyViewModel(
         }
         val from = trip.from.coordinates(here)
         val to = trip.to.coordinates(here)
-        val answers = coroutineScope {
-            askedModes.map { modes -> async { lookup { tfl.journeys(from, to, time, modes) } } }.awaitAll()
-        }
-        val journeys = answers.flatMap { it.found() }.distinct()
-        val failure = answers.firstNotNullOfOrNull { it as? Lookup.Failed }?.failure
+        val (journeys, failure) = tfl.plannedWays(from, to, time)
         if (journeys.isEmpty()) return failed(failure?.let(PlanningStatus::Failed) ?: PlanningStatus.NoJourney)
         val results = Results(trip, journeys, plannedAt = now(), time, position = here, missing = failure)
         return { it.copy(screen = results, status = null) }
@@ -366,6 +360,36 @@ class JourneyViewModel(
         // Apart, so that a stop that fails does not hold up the others.
         for (stop in results.boardingStops) launch { keepRefreshing { load(stop) } }
         launch { lineStatuses.keepUpToDate(state.map(::lineIds)) }
+        if (results.plannedFor == null) launch { keepPlanned(results) }
+    }
+
+    /**
+     * Plans [shown] again, because ways for now soon leave without the user. What the user sees stays until TfL has
+     * answered, and so does the way that they chose.
+     */
+    private suspend fun keepPlanned(shown: Results) {
+        delay(shown.plannedAt + PLANNED_EVERY - now())
+        while (true) {
+            plannedAgain(shown.trip)?.let { latest ->
+                updateScreen<Results> {
+                    val isShown = it.plannedAt == shown.plannedAt && it.trip == shown.trip
+                    if (isShown) latest.copy(chosenLines = it.chosenLines, live = it.live, askedAt = it.askedAt) else it
+                }
+            }
+            delay(PLANNED_EVERY)
+        }
+    }
+
+    /** For now. Null unless everything could be looked up. */
+    private suspend fun plannedAgain(trip: Trip): Results? {
+        val here = if (Place.CurrentLocation == trip.from || Place.CurrentLocation == trip.to) {
+            (readLocation() as? LocationResult.Found)?.coordinates ?: return null
+        } else {
+            null
+        }
+        val (journeys, failure) = tfl.plannedWays(trip.from.coordinates(here), trip.to.coordinates(here), time = null)
+        if (failure != null || journeys.isEmpty()) return null
+        return Results(trip, journeys, plannedAt = now(), position = here)
     }
 
     private fun lineIds(state: JourneyState): Set<String> {
@@ -441,18 +465,11 @@ class JourneyViewModel(
         mutableState.update { state -> (state.screen as? S)?.let { state.copy(screen = change(it)) } ?: state }
 }
 
+/** For ways that leave now. */
+private val PLANNED_EVERY = 1.minutes
+
 /** So that half a time is not planned for. */
 private val TYPING_PAUSE = 1.seconds
-
-/**
- * TfL is asked for the ways by each of these apart, because it can rank several by one kind of transport before any by
- * another. The first is for the ways that mix bus and rail.
- */
-private val askedModes = listOf(
-    TransportMode.entries,
-    listOf(TransportMode.BUS),
-    TransportMode.entries - TransportMode.BUS,
-)
 
 /** For a user who may come back. An unfinished search would never finish, because leaving gives up on it. */
 private fun Screen.left() = if (this is Searching && search?.isFinished == false) with(search = null) else this
@@ -461,7 +478,7 @@ private fun Screen.left() = if (this is Searching && search?.isFinished == false
 private val Screen.opening: Screen get() = parent?.opening ?: this
 
 /** Coordinates rather than an ID: TfL does not accept an interchange's, and leaves out the walk from a stop's. */
-private fun Place.coordinates(here: Coordinates?): Coordinates = when (this) {
+internal fun Place.coordinates(here: Coordinates?): Coordinates = when (this) {
     Place.CurrentLocation -> checkNotNull(here) { "Location not read" }
     is Place.Named -> coordinates
 }

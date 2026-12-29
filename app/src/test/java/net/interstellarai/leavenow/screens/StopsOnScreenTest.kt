@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
+import net.interstellarai.leavenow.FakeTflSettings
+import net.interstellarai.leavenow.FakeTown
 import net.interstellarai.leavenow.map.darkMap
 import net.interstellarai.leavenow.map.mapStyle
 import net.interstellarai.leavenow.ui.ink
@@ -32,7 +34,7 @@ class StopsOnScreenTest : OnScreen() {
         openSavedStops()
         letBusesArrive("73" to 7 * 60 + 50)
         saveStop("Test Stop")
-        tell("answer_490000130X", "error")
+        tell(FakeTflSettings.answer(FakeTown.otherStop.id), "error")
         saveStop("Other Stop")
         // With nothing loaded before.
         open()
@@ -41,7 +43,7 @@ class StopsOnScreenTest : OnScreen() {
         waitFor("the minutes to leave for Test Stop") { "2 min" in rowOf("Test Stop") }
         waitFor("why Other Stop has no minutes") { "Could not read departures from TfL" in rowOf("Other Stop") }
 
-        tell("answer_490000130X", "none")
+        tell(FakeTflSettings.answer(FakeTown.otherStop.id), "none")
         open()
         openSavedStops()
         waitFor("other words for Other Stop") { "No live departures." in rowOf("Other Stop") }

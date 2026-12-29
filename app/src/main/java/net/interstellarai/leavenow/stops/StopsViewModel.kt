@@ -46,6 +46,7 @@ class StopsViewModel(private val dao: SavedStopDao, private val tfl: TflClient) 
         show(state.value.screen?.parent)
     }
 
+    /** From wherever the user is. */
     fun close() {
         request?.cancel()
         show(null)

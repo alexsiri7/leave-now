@@ -15,6 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -62,12 +63,16 @@ class AlarmScreenTest {
             .also { picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height) }
     }
 
+    /** Whether a colour channel differs by enough to be seen. */
+    private fun looksDifferent(one: Int, other: Int) =
+        listOf(0, 8, 16).any { abs((one shr it and 0xFF) - (other shr it and 0xFF)) > 40 }
+
     @Test
     fun `from the time to leave, the screen looks clearly different from the countdown`() {
         val countdown = pixels(alarmDueIn(6.minutes, now))
         val due = pixels(alarmDueIn(30.seconds, now - 30.seconds).tick(now))
 
-        val changed = countdown.indices.count { countdown[it] != due[it] } / countdown.size.toDouble()
+        val changed = countdown.indices.count { looksDifferent(countdown[it], due[it]) } / countdown.size.toDouble()
         assertTrue("$changed", changed >= 0.3)
     }
 

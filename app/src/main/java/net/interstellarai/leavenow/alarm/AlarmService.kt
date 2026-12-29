@@ -14,12 +14,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.LeaveNowApplication
-import net.interstellarai.leavenow.storage.StorageException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -31,7 +30,7 @@ private const val ACTION_FOLLOW_NEXT = "net.interstellarai.leavenow.FOLLOW_NEXT"
 /** Longer than TfL predicts ahead. What a journey needs, which can be further away, is decided once it is read. */
 private val AWAKE_FOR = 3.hours
 
-/** Runs while there is an alarm: keeps its departure up to date, shows the countdown, and is all that ever sounds it. */
+/** Runs while there is an alarm for a departure or a journey: keeps its departure or journey up to date, shows the countdown, and is all that ever sounds it. */
 class AlarmService : Service() {
     private val app get() = application as LeaveNowApplication
     private val alarms get() = app.alarms
@@ -62,7 +61,7 @@ class AlarmService : Service() {
                 return START_NOT_STICKY
             }
         }
-        if (intent?.action == ACTION_END) scope.launch { alarms.end() }
+        if (intent?.action == ACTION_END) scope.launch { if (!alarms.followsTrip) alarms.end() }
         if (intent?.action == ACTION_SILENCE) onceRead { silence() }
         if (intent?.action == ACTION_FOLLOW_NEXT) onceRead { followNext() }
         if (intent?.action == ACTION_ALARM_DUE) due.value = true
@@ -84,6 +83,7 @@ class AlarmService : Service() {
         sound.stop()
         notifications.hideSounding()
         notifications.hideDropped()
+        notifications.hideChanged()
         app.alarmWakeLock.release()
     }
 
@@ -92,6 +92,8 @@ class AlarmService : Service() {
         launch { track(alarms, app::departuresForAlarm) }
         launch { soundWhenTriggered() }
         launch { showDrop() }
+        launch { app.keepCheckingJourney() }
+        launch { showChange() }
         showCountdown()
     }
 
@@ -106,24 +108,17 @@ class AlarmService : Service() {
             notifications.showMissed(null)
             stopSelf()
         }
-        var failed = false
-        while (true) {
-            try {
-                return alarms.restore().also { soundingUnread.cancel() }
-            } catch (e: StorageException) {
-                if (!failed) Log.w("AlarmService", "The alarm cannot be read yet", e)
-                failed = true
-                delay(1.seconds)
-            }
-        }
+        return alarms.restoreWhenReadable().also { soundingUnread.cancel() }
     }
 
     private suspend fun soundWhenTriggered() = alarms.current
         .map { alarm -> alarm?.takeIf { it.isSounding } }
-        .distinctUntilChanged()
+        // Not for each change of a followed journey, which would start the time that it sounds again.
+        .distinctUntilChangedBy { it?.startedAt }
         .collectLatest { sounding ->
             when (sounding) {
-                null -> sound.stop()
+                // A trip has no alarm.
+                null, is ActiveTrip -> sound.stop()
                 is AlarmSession -> {
                     soundUntilTimeout()
                     // First, because ending the alarm also ends this.
@@ -160,6 +155,26 @@ class AlarmService : Service() {
         }
     }
 
+    /** Alerts once for each change, also across processes, and leaves the alert away if the user dismisses it. */
+    private suspend fun showChange(): Nothing = alarms.current.collectLatest { alarm ->
+        val journey = alarm as? FollowedJourney
+        val change = journey?.changeToConfirm ?: return@collectLatest notifications.hideChanged()
+        var shown: ChangeAlert? = null
+        while (true) {
+            val alert = journey.changeAlert(this, Clock.System.now()) ?: return@collectLatest
+            val isNew = !change.isTold
+            if (isNew || alert != shown && notifications.showsChanged) notifications.showChanged(alert, isNew)
+            if (isNew) {
+                // Emits the journey again, which ends this.
+                alarms.changeJourney(journey.startedAt) { latest ->
+                    if (latest.change == change) latest.copy(change = change.copy(isTold = true)) else latest
+                }
+            }
+            shown = alert
+            delay(1.seconds)
+        }
+    }
+
     private suspend fun soundUntilTimeout() {
         sound.start()
         delay(UNANSWERED_FOR)
@@ -172,6 +187,7 @@ class AlarmService : Service() {
             notifications.showMissed(alarm.countdown(Clock.System.now(), mayBeLate = false).departure(resources))
         is FollowedJourney ->
             if (alarm.sound != FollowedJourney.Sound.Stopped) notifications.showMissed(alarm.destination) else Unit
+        is ActiveTrip -> Unit
     }
 
     /**
@@ -180,7 +196,8 @@ class AlarmService : Service() {
      */
     private suspend fun showCountdown() =
         combine(alarms.current, latestStart, ::Pair).collectLatest { (alarm, startId) ->
-            if (alarm == null) {
+            // A trip has its own service.
+            if (alarm == null || alarm is ActiveTrip) {
                 notifications.hideSounding()
                 stopSelfResult(startId)
                 return@collectLatest

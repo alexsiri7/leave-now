@@ -85,6 +85,18 @@ class ShownTexts : ExternalResource() {
         return nodesAfter(Duration.ZERO)
     }
 
+    /** As the user goes to another app. */
+    fun leave() {
+        activity!!.pause().stop()
+        settle()
+    }
+
+    /** As the user opens the app again after they [leave] it. */
+    fun comeBack() {
+        activity!!.restart().start().resume()
+        settle()
+    }
+
     /** Everything on the screen that is open already, once Android has made it again, such as for a rotation. */
     fun nodesAfterRecreating(): List<SemanticsNode> {
         activity!!.recreate()

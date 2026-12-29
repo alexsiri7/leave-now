@@ -75,7 +75,7 @@ class Trip(private val phone: Phone) {
     fun choose(name: String) = phone.expectInList(By.text(name)).click()
 
     /** The test's TfL plans a journey by that and the DLR, unless the test sets the way. */
-    fun expectWayByNorthernLine() = phone.expectWords(containing("Northern"))
+    fun expectWayByNorthernLine() = phone.expectInList(By.pkg(APP).textContains("Northern"))
 
     /** The selected way. */
     fun follow() {

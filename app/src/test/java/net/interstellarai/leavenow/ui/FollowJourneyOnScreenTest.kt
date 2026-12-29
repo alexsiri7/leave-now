@@ -16,12 +16,15 @@ import io.ktor.client.engine.mock.MockEngineConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.alarm.ActiveTrip
 import net.interstellarai.leavenow.alarm.AlarmViewModel
 import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
 import net.interstellarai.leavenow.alarm.alarmStore
+import net.interstellarai.leavenow.alarm.emptyTripMap
 import net.interstellarai.leavenow.alarm.journeyStore
+import net.interstellarai.leavenow.alarm.tripStore
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.End
 import net.interstellarai.leavenow.journey.JourneyState
@@ -75,9 +78,11 @@ class FollowJourneyOnScreenTest {
     val folder = TemporaryFolder()
 
     private val tellMe = RuntimeEnvironment.getApplication().getString(R.string.journey_tell_me)
+    private val startTrip = RuntimeEnvironment.getApplication().getString(R.string.trip_start)
+    private val atLeaving = RuntimeEnvironment.getApplication().getString(R.string.journey_alarm_at_leaving)
     private val less = "Less time to get out"
     private val more = "More time to get out"
-    private val alarms by lazy { Alarms(alarmStore(folder.root), journeyStore(folder.root), { true }) }
+    private val alarms by lazy { Alarms(alarmStore(folder.root), journeyStore(folder.root), tripStore(folder.root), { true }) }
     private val alarm by lazy { AlarmViewModel(alarms, { emptySet() }, {}) }
 
     private val home = SavedPlace(FixedPlace.HOME.id, "Home", "12 EXAMPLE ROAD", 51.5362, -0.1033)
@@ -130,6 +135,12 @@ class FollowJourneyOnScreenTest {
         }
     }
 
+    private fun page(followed: FollowedJourney): List<SemanticsNode> = shown.nodes {
+        CompositionLocalProvider(LocalInspectionMode provides true) {
+            FollowedJourneyScreen(followed, alarm, emptyTripMap())
+        }
+    }
+
     @Test
     fun `one tap follows the way that the user selected, and shows its time to leave`() {
         val cards = ways().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
@@ -141,8 +152,24 @@ class FollowJourneyOnScreenTest {
 
         val followed = alarms.current.value as FollowedJourney
         assertEquals(listOf("14"), followed.rides.map { it.name })
-        val texts = shown { FollowedJourneyScreen(followed, alarm) }.keys
+        val texts = page(followed).mapNotNull { it.text }
         assertTrue("$texts", texts.containsAll(listOf(timeToLeave, "14", "Work")))
+        assertTrue("$texts", texts.any { it.startsWith("Off at ") } && texts.any { it.startsWith("Walk to ") })
+        assertTrue("$texts", texts.any { it.startsWith("Alarm at ") })
+    }
+
+    @Test
+    fun `the way that the user selected starts at once as a trip, from its first step and without an alarm`() {
+        val chosen = ways().single { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton && "14" in it.texts() }
+        chosen.press()
+        ways().single { it.text == startTrip }.press()
+
+        val trip = alarms.current.value as ActiveTrip
+        assertEquals(listOf("14"), trip.steps.mapNotNull { it.ride?.name })
+        assertEquals(0, trip.current)
+        assertEquals(null, trip.soundsAt)
+        // It is planned for tomorrow, but the user is off now.
+        assertTrue("${trip.expectedArrival}", trip.expectedArrival - Clock.System.now() in 5.minutes..90.minutes)
     }
 
     private fun startFrom(place: Place) {
@@ -168,13 +195,17 @@ class FollowJourneyOnScreenTest {
         settle()
     }
 
-    /** "At a party" and "Current location is home" of `journey-following`. */
+    /** "Wherever the journey starts" and "Current location is a saved place" of `journey-following`. */
     @Test
-    fun `from the current location the alarm is 10 minutes before the time to leave, and 3 when that is Home`() {
+    fun `the alarm is 3 minutes before the time to leave, and more time elsewhere does not count at Home`() {
         val nodes = ways()
-        val selected = nodes.single { it.config.getOrNull(SemanticsProperties.Selected) == true }
+        val selected = nodes.filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
+            .single { it.config[SemanticsProperties.Selected] }
         assertEquals("7:42", selected.texts().single { it.startsWith("Leave tomorrow at ") }.clockTime())
-        assertEquals("7:32", nodes.alarmAt())
+        assertEquals("7:39", nodes.alarmAt())
+        assertTrue(nodes.any { it.text == "3 min before leaving" })
+        tapTimes(7, more)
+        assertEquals("7:32", ways().alarmAt())
 
         position = Coordinates(home.latitude + 0.00036, home.longitude)
         startFrom(Place.CurrentLocation)
@@ -185,17 +216,32 @@ class FollowJourneyOnScreenTest {
     @Test
     fun `a time changed to 5 minutes from Work is followed, and used for the next journey from Work alone`() {
         startFrom(work.toPlace())
-        assertEquals("7:32", ways().alarmAt())
-        tapTimes(5, less)
+        assertEquals("7:39", ways().alarmAt())
+        tapTimes(2, more)
         assertEquals("7:37", ways().alarmAt())
         ways().single { it.text == tellMe }.press()
         val followed = alarms.current.value as FollowedJourney
         assertEquals(followed.leaveAt - 5.minutes, followed.soundsAt)
 
         journey = openedJourney()
-        assertEquals("7:32", ways().alarmAt())
+        assertEquals("7:39", ways().alarmAt())
         startFrom(work.toPlace())
         assertEquals("7:37", ways().alarmAt())
+    }
+
+    /** "Changed while waiting" of `journey-following`. */
+    @Test
+    fun `the page of the followed journey moves its alarm, and the next journey keeps 3 minutes`() {
+        ways().single { it.text == tellMe }.press()
+        fun followed() = alarms.current.value as FollowedJourney
+        fun page() = page(followed())
+        assertTrue(page().any { it.text == "3 min before leaving" })
+
+        repeat(2) { page().button(less).press() }
+        settle()
+        assertEquals(followed().leaveAt - 1.minutes, followed().soundsAt)
+        assertTrue(page().any { it.text == "1 min before leaving" })
+        assertEquals("7:39", ways().alarmAt())
     }
 
     @Test
@@ -203,6 +249,7 @@ class FollowJourneyOnScreenTest {
         tapTimes(12, less)
         val least = ways()
         assertEquals("7:42", least.alarmAt())
+        assertTrue(least.any { it.text == atLeaving })
         assertEquals(listOf(false, true), listOf(less, more).map { least.button(it).isEnabled })
 
         tapTimes(62, more)
@@ -220,10 +267,25 @@ class FollowJourneyOnScreenTest {
             savedPlaces = emptyList(),
             timesToGetOut = mapOf(EVERYWHERE_ELSE to 45),
             settings = briskSettings,
-            screen = Screen.Results(Trip(to = work.toPlace()), listOf(walk), Clock.System.now(), chosen),
+            screen = Screen.Results(Trip(to = work.toPlace()), listOf(walk), Clock.System.now(), chosen, position),
         )
 
-        assertEquals(chosen.at.format(DateTimeFormatter.ofPattern("h:mm")), ways(state).alarmAt())
+        val nodes = ways(state)
+        assertEquals(chosen.at.format(DateTimeFormatter.ofPattern("h:mm")), nodes.alarmAt())
+        assertTrue(nodes.any { it.text == atLeaving })
+    }
+
+    @Test
+    fun `when it is too late for every way, the page says so`() {
+        val leaveAt = Clock.System.now() - 20.minutes
+        val chosen = ChosenTime(ChosenTime.Kind.LeaveAt, leaveAt.toJavaInstant().atZone(london).toLocalDateTime())
+        val walk = Journey(leaveAt, leaveAt + 15.minutes, listOf(JourneyLeg.Walk("Walk to Work", 525.0, 15.minutes)))
+        val screen = Screen.Results(Trip(to = work.toPlace()), listOf(walk), Clock.System.now(), chosen, position)
+
+        val nodes = ways(JourneyState(savedPlaces = emptyList(), settings = briskSettings, screen = screen))
+        val tooLate = RuntimeEnvironment.getApplication().getString(R.string.journey_all_gone)
+        assertTrue(nodes.any { it.text == tooLate })
+        assertTrue(nodes.none { it.text == tellMe })
     }
 
     @Test
@@ -241,7 +303,7 @@ class FollowJourneyOnScreenTest {
     @Config(qualifiers = "w320dp-h568dp-xhdpi")
     fun `on a small phone the button leaves room for the first way`() {
         val nodes = ways()
-        for (text in listOf(tellMe, "Piccadilly")) {
+        for (text in listOf(tellMe, startTrip, "Piccadilly")) {
             val found = nodes.filter { it.text == text }
             val isShown = found.any { it.boundsInRoot.height > 0 && it.boundsInRoot.size == it.size.toSize() }
             val places = nodes.filter { it.text != null }.map { it.text to it.boundsInRoot }

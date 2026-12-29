@@ -113,7 +113,7 @@ class TflClientTest {
     @Test
     fun `an ID that could reach another endpoint fails without a request`() {
         val calls = TransportMode.entries.map<_, suspend TflClient.(String) -> Unit> { mode -> { departures(it, mode) } } +
-            { stopOptions(it) }
+            { stopOptions(it) } + { vehicleCalls(it) }
         for (id in listOf("../Line/victoria/Arrivals", "a/b")) {
             for (call in calls) {
                 val error = assertThrows(id, TflException::class.java) {
@@ -554,6 +554,22 @@ class TflClientTest {
     }
 
     @Test
+    fun `the stops of a route have their positions`() = runBlocking {
+        val first = TflClient(respondingWith("route-sequence-73")).routes("73").first().stops.first()
+
+        assertEquals(Coordinates(51.51567, -0.13905), first.coordinates)
+    }
+
+    @Test
+    fun `a bus is asked for by its vehicle, and its calls have the stop, the line and the time`() = runBlocking {
+        val calls = TflClient(respondingWith("vehicle-arrivals-73")).vehicleCalls("LTZ1536")
+
+        assertEquals("https://api.tfl.gov.uk/Vehicle/LTZ1536/Arrivals", requests.single().toString())
+        assertEquals(18, calls.size)
+        assertTrue(VehicleCall("490000007X", "73", Instant.parse("2026-12-28T19:57:01Z")) in calls)
+    }
+
+    @Test
     fun `a timetable is asked for once, and never outside its endpoint`() = runBlocking {
         val tfl = TflClient(respondingWith("timetable-piccadilly-hammersmith"))
         repeat(2) { tfl.timetable("piccadilly", "940GZZLUHSD", "940GZZLUTNG") }
@@ -591,6 +607,19 @@ class TflClientTest {
 
         assertEquals(listOf("Part Closure", "Part Closure"), disruptions.getValue("district").map { it.status })
         assertEquals(emptyList<Disruption>(), disruptions["victoria"])
+    }
+
+    @Test
+    fun `only a line that is closed, suspended or not running at all is stopped`() = runBlocking {
+        val statuses = mapOf(
+            1 to "Closed", 2 to "Suspended", 3 to "Part Suspended", 4 to "Planned Closure", 5 to "Part Closure",
+            6 to "Severe Delays", 10 to "Good Service", 11 to "Part Closed", 16 to "Not Running", 20 to "Service Closed",
+        ).map { (severity, status) ->
+            """{"id":"l$severity","lineStatuses":[{"statusSeverity":$severity,"statusSeverityDescription":"$status"}]}"""
+        }
+        val disruptions = TflClient(MockEngine { respondJson("$statuses") }).disruptions(setOf("l1"))
+
+        assertEquals(setOf("l1", "l2", "l16"), disruptions.filterValues { all -> all.any { it.stopsLine } }.keys)
     }
 
     @Test

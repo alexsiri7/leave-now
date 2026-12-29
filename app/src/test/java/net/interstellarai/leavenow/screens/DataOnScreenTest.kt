@@ -3,6 +3,8 @@ package net.interstellarai.leavenow.screens
 import android.content.Context
 import androidx.compose.ui.test.hasText
 import io.ktor.http.Url
+import net.interstellarai.leavenow.FakeTown
+import net.interstellarai.leavenow.stops.createVersion1
 import net.interstellarai.leavenow.stops.CopyWithoutEncrypting
 import net.interstellarai.leavenow.stops.DatabaseEncryption
 import org.junit.Assert.assertEquals
@@ -88,13 +90,8 @@ class DataOnScreenTest : OnScreen() {
     @Test
     fun `database is still plain - a place is refused with the reason, and the saved stops still work`() {
         app.openOrCreateDatabase("leave-now.db", Context.MODE_PRIVATE, null).use { version1 ->
-            version1.execSQL(
-                "CREATE TABLE `saved_stop` (`naptanId` TEXT NOT NULL, `name` TEXT NOT NULL, " +
-                    "`latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `mode` TEXT NOT NULL, " +
-                    "`exactWalkSeconds` INTEGER, `entryOverheadSeconds` INTEGER NOT NULL, PRIMARY KEY(`naptanId`))",
-            )
-            version1.execSQL("INSERT INTO saved_stop VALUES ('490000129D', 'By the park', 51.5, -0.1, 'BUS', 240, 0)")
-            version1.version = 1
+            version1.createVersion1()
+            version1.execSQL("INSERT INTO saved_stop VALUES ('${FakeTown.testStop.id}', 'By the park', 51.5, -0.1, 'BUS', 240, 0)")
         }
         app.encryption = object : DatabaseEncryption by CopyWithoutEncrypting {
             override fun copyEncrypted(plain: File, encrypted: File, key: ByteArray) = throw IOException("Disk full")
@@ -108,6 +105,6 @@ class DataOnScreenTest : OnScreen() {
         assertFalse("Gym" in words())
         openStop("By the park")
         find("Victoria")
-        find("Walk time 240 s, plus 60 s buffer.")
+        find("Walk time 4 min, plus 1 min buffer.")
     }
 }

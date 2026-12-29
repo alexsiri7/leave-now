@@ -42,7 +42,7 @@ android {
     }
 
     sourceSets {
-        for (name in listOf("deviceTest", "test")) getByName(name).kotlin.directories += "src/fakeTfl/java"
+        for (name in listOf("deviceTest", "test")) getByName(name).kotlin.directories += listOf("src/fakeTfl/java", "src/fakeTflSettings/java")
     }
 
     testOptions {
@@ -87,4 +87,9 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.kotlinx.coroutines.test)
+}
+
+// CI keeps no test report, so its log has to say why a test failed.
+tasks.withType<Test>().configureEach {
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }

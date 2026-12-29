@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.tfl.Disruption
@@ -22,9 +21,6 @@ import net.interstellarai.leavenow.tfl.Line
 import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.statusIn
-
-/** TfL's reasons run to hundreds of characters, and the departures below matter more. */
-private const val REASON_LINES = 3
 
 /** One notice for all the lines with the same status, and none for good service. [statuses] are by line ID. */
 @Composable
@@ -42,6 +38,7 @@ internal fun LineStatusNotices(lines: List<Line>, statuses: Map<String, LineStat
     }
 }
 
+/** TfL's reasons run to hundreds of characters, and the departures below matter more, so they show only when asked for. */
 @Composable
 private fun DisruptionNotice(lines: List<String>, mode: TransportMode, status: LineStatus.Reported) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -53,13 +50,9 @@ private fun DisruptionNotice(lines: List<String>, mode: TransportMode, status: L
         Arrangement.spacedBy(4.dp),
     ) {
         LineBadges(lines, mode) { DisruptionLabels(listOf(status)) }
-        reasons.forEach {
-            Text(
-                it,
-                maxLines = if (expanded) Int.MAX_VALUE else REASON_LINES,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        if (expanded) reasons.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        if (reasons.isNotEmpty()) {
+            Text(onClickLabel, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

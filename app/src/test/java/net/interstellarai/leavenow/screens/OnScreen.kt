@@ -28,17 +28,15 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.headersOf
 import net.interstellarai.leavenow.FakeTfl
+import net.interstellarai.leavenow.FakeTflSettings
+import net.interstellarai.leavenow.FakeTown
 import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.MainActivity
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.location.hasPreciseLocation
-import net.interstellarai.leavenow.map.MAPLIBRE
 import net.interstellarai.leavenow.map.RecordedMap
-import net.interstellarai.leavenow.map.RecordedMapView
-import net.interstellarai.leavenow.map.RecordedProjection
-import net.interstellarai.leavenow.map.RecordedSource
-import net.interstellarai.leavenow.map.RecordedStyle
+import net.interstellarai.leavenow.map.WithRecordedMap
 import net.interstellarai.leavenow.map.recorded
 import net.interstellarai.leavenow.stops.CopyWithoutEncrypting
 import net.interstellarai.leavenow.stops.DatabaseEncryption
@@ -90,11 +88,15 @@ class ScreenApplication : LeaveNowApplication() {
 }
 
 /** An address that [FakeTfl] knows by [typed], and calls [shown]. */
-enum class Address(val typed: String, val shown: String, val at: Coordinates) {
-    EXAMPLE_ROAD("12 Example Rd", "12 EXAMPLE ROAD", Coordinates(51.5402, -0.1431)),
-    SAMPLE_STREET("34 Sample St", "34 SAMPLE STREET", Coordinates(51.5457, -0.0553)),
-    MOCK_LANE("56 Mock Ln", "56 MOCK LANE", Coordinates(51.4613, -0.1157)),
+enum class Address(private val known: FakeTown.Address) {
+    EXAMPLE_ROAD(FakeTown.exampleRoad),
+    SAMPLE_STREET(FakeTown.sampleStreet),
+    MOCK_LANE(FakeTown.mockLane),
     ;
+
+    val typed get() = known.text
+    val shown get() = known.name.substringAfter(", ")
+    val at get() = known.at
 
     /** However the kind of street is written. */
     fun isNamedIn(url: Url) = url.decoded.contains(typed.substringBeforeLast(' '), ignoreCase = true)
@@ -131,17 +133,9 @@ val hasAnyWords = SemanticsMatcher("has any words") { it.words.isNotEmpty() }
  * The app goes by the real clock, so give times from now on.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(
-    application = ScreenApplication::class,
-    qualifiers = "w360dp-h1600dp-xhdpi",
-    instrumentedPackages = [MAPLIBRE],
-    shadows = [
-        RecordedMapView::class, RecordedMap::class, RecordedProjection::class, RecordedStyle::class,
-        RecordedSource::class,
-    ],
-)
+@Config(application = ScreenApplication::class, qualifiers = "w360dp-h1600dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-abstract class OnScreen {
+abstract class OnScreen : WithRecordedMap() {
     /** Once [ui] has ended too. Compose shares a frame dispatcher between tests, as [ShownTexts] says. */
     @get:Rule(order = 0)
     val lastFrame = object : ExternalResource() {
@@ -156,8 +150,8 @@ abstract class OnScreen {
     protected val activity get() = opened!!
 
     /** The two stops that [FakeTfl] knows, by the bus. */
-    protected val testStop = Coordinates(51.5, -0.1)
-    protected val otherStop = Coordinates(51.503, -0.095)
+    protected val testStop = FakeTown.testStop.at
+    protected val otherStop = FakeTown.otherStop.at
 
     /** A walk from the test stop. */
     protected val nearTestStop = Coordinates(51.4975, -0.1040)
@@ -176,16 +170,15 @@ abstract class OnScreen {
 
     /** As [FakeTfl] reads it. */
     protected fun tell(setting: String, value: String) =
-        Settings.Global.putString(app.contentResolver, "leave_now_test_$setting", value)
+        Settings.Global.putString(app.contentResolver, FakeTflSettings.key(setting), value)
 
     /** At every stop, as a line and how many seconds away it is. */
     protected fun letBusesArrive(vararg buses: Pair<String, Int>) {
-        val now = System.currentTimeMillis()
-        tell("buses", buses.joinToString(",") { (line, seconds) -> "$line@${now + seconds * 1000L}" })
+        tell(FakeTflSettings.BUSES, FakeTflSettings.buses(*buses))
     }
 
     protected fun allowLocation(position: Coordinates) {
-        tell("position", "${position.latitude},${position.longitude}")
+        tell(FakeTflSettings.POSITION, FakeTflSettings.position(position.latitude, position.longitude))
         shadowOf(app).grantPermissions(
             Manifest.permission.ACCESS_COARSE_LOCATION,
             Manifest.permission.ACCESS_FINE_LOCATION,

@@ -611,15 +611,12 @@ class JourneyOptionTest {
             listOf("best", "leaves earlier", "first to arrive", "less late", "leaves last of all"),
             ways.linesAt(arriveBy("19:00"), now = "17:00"),
         )
-        // None in time can be made any more.
-        assertEquals(
-            listOf("leaves last of all", "best", "leaves earlier", "first to arrive", "less late"),
-            ways.linesAt(arriveBy("19:00"), now = "18:25"),
-        )
+        // It is too late to leave for the others.
+        assertEquals(listOf("leaves last of all"), ways.linesAt(arriveBy("19:00"), now = "18:25"))
     }
 
     @Test
-    fun `without an arrival time the first to arrive is best, and what cannot be made or caught comes last`() {
+    fun `without an arrival time the first to arrive is best, what leaves too soon comes last, and what is gone is not shown`() {
         val ways = listOf(
             way("18:20", "19:00", "slow"),
             way("18:00", "18:40", "gone"),
@@ -627,7 +624,7 @@ class JourneyOptionTest {
             way("18:15", "18:50", "best"),
         )
 
-        assertEquals(listOf("best", "leaves earlier", "slow", "gone"), ways.linesAt(chosen = null, now = "18:05"))
+        assertEquals(listOf("best", "leaves earlier", "slow"), ways.linesAt(chosen = null, now = "18:05"))
         assertEquals(listOf("best", "leaves earlier", "slow", "gone"), ways.linesAt(leaveAt("18:05"), now = "12:00"))
         assertEquals("slow", ways.linesAt(leaveAt("18:16"), now = "12:00").first())
     }
@@ -643,7 +640,7 @@ class JourneyOptionTest {
         fun rides(byBus: JourneyOption) =
             listOf(onFoot, byBus).waysAt(chosen = null, now + 1.minutes).map { it.takenLines }
         assertEquals(listOf(listOf("73"), emptyList()), rides(expected))
-        assertEquals(listOf(emptyList(), listOf("73")), rides(cancelled))
+        assertEquals(listOf(emptyList<String>()), rides(cancelled))
     }
 
     @Test
@@ -659,15 +656,16 @@ class JourneyOptionTest {
     }
 
     @Test
-    fun `the first way is selected until the user chooses one, which stays selected when it sinks`() {
+    fun `the first way is selected until the user chooses one, which stays selected until it is gone`() {
         val ways = listOf(way("18:10", "18:40", "victoria"), way("18:20", "18:50", "73"))
         val untouched = Screen.Results(Trip(to = Place.CurrentLocation), emptyList(), plannedAt = now)
-        val chosen = untouched.copy(chosenLines = listOf("victoria"))
+        val chosen = untouched.copy(chosenLines = listOf("73"))
         fun Screen.Results.selectedAt(time: String) = selectedOf(ways.waysAt(chosen = null, at(time)))?.takenLines
 
         assertEquals(listOf("victoria"), untouched.selectedAt("18:00"))
         assertEquals(listOf("73"), untouched.selectedAt("18:15"))
-        assertEquals(listOf("victoria"), chosen.selectedAt("18:15"))
+        assertEquals(listOf("73"), chosen.selectedAt("18:00"))
+        assertNull(chosen.selectedAt("18:21"))
     }
 
     @Test
@@ -687,5 +685,58 @@ class JourneyOptionTest {
         )
         assertEquals(first, ways.waysAt(chosen = null, at("18:10")).first())
         assertEquals(next, ways.waysAt(chosen = null, at("18:12")).first())
+    }
+
+    @Test
+    fun `the next departures are those of the line after TfL's too, with how often they come`() {
+        val buses = listOf(3.minutes, 12.minutes, 20.minutes, 29.minutes).map { bus(it) }
+        val option = journey.transit(*buses.toTypedArray(), bus(25.minutes, line = "390"))
+
+        assertEquals(buses.drop(1), option.departures(now))
+        assertEquals(9, option.everyMinutes(now))
+        assertNull(journey.transit(*buses.take(2).toTypedArray()).everyMinutes(now))
+        assertEquals(listOf(30, 38, 47).map { now + it.minutes }, buses.drop(1).map { option.startingWith(it).arrivesAt })
+        assertEquals(now + 23.minutes, option.alarmFor(buses.last(), now)?.leaveAt)
+    }
+
+    @Test
+    fun `ways can be on foot, by bus only or by train only, and one that mixes them is only among all`() {
+        val tube = ride.copy(line = Line(TransportMode.TUBE, "Victoria", "victoria"))
+        fun by(vararg legs: JourneyLeg) = journey(*legs).judgedWith(briskSettings, emptyList(), live = null)
+        val shownBy = mapOf(
+            by(walk("Walk", 525.0)) to WayFilter.Walk,
+            by(ride) to WayFilter.Bus,
+            // National Rail has no line.
+            by(tube, ride.copy(line = null)) to WayFilter.Train,
+            by(tube, ride) to null,
+        )
+        for ((way, filter) in shownBy) {
+            assertEquals(listOfNotNull(WayFilter.All, filter), WayFilter.entries.filter { it.shows(way) })
+        }
+    }
+
+    @Test
+    fun `a way goes on with its next departure once it is too late for TfL's, with every time later`() {
+        val buses = listOf(12.minutes, 20.minutes, 29.minutes).map { bus(it) }
+        val ways = listOf(journey.transit(*buses.toTypedArray()))
+
+        assertEquals(ways, ways.waysAt(chosen = null, now + 6.minutes))
+        val way = ways.waysAt(chosen = null, now + 7.minutes).single()
+        assertEquals(now + 14.minutes to now + 38.minutes, way.leaveAt to way.arrivesAt)
+        assertTrue(way.canLeave(chosen = null, now + 7.minutes))
+        assertEquals(emptyList<JourneyOption>(), ways.waysAt(chosen = null, now + 24.minutes))
+    }
+
+    @Test
+    fun `the routes and the timetable are looked up for later trains too`() {
+        val stations = listOf(Stop(listOf("H"), "Hammersmith"), Stop(listOf(TURNHAM_GREEN), "Turnham Green"))
+        val leg = ride.copy(
+            from = stations[0], to = stations[1], line = Line(TransportMode.TUBE, "Piccadilly", PICCADILLY),
+            scheduledDeparture = null, service = JourneyLeg.Service(TransportMode.TUBE, PICCADILLY, "Outbound"),
+        )
+        val option = journey(walk("Walk", 100.0), leg)
+            .transit(bus(22.minutes, line = PICCADILLY), routes = mapOf(PICCADILLY to listOf(LineRoute("", stations))))
+
+        assertEquals("H", option.timetableToLookUp(now))
     }
 }

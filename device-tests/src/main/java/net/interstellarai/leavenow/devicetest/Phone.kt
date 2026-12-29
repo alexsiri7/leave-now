@@ -14,8 +14,8 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertTrue
 import org.junit.rules.Timeout
+import net.interstellarai.leavenow.FakeTflSettings
 import java.time.LocalDateTime
-import java.time.temporal.ChronoUnit
 import java.util.regex.Pattern
 import kotlin.math.min
 
@@ -47,12 +47,12 @@ class Phone {
     fun startAfresh() {
         shell("pm clear $APP")
         shell("cmd statusbar collapse")
-        for (setting in TEST_SETTINGS) shell("settings delete global leave_now_test_$setting")
+        for (setting in TEST_SETTINGS) shell("settings delete global ${FakeTflSettings.key(setting)}")
         if (isInAirplaneMode) useAirplaneMode(false)
         Thread.sleep(REMOVED_TASK_KILL_MILLIS)
     }
 
-    fun loseNetwork() = shell("settings put global leave_now_test_offline 1")
+    fun loseNetwork() = put(FakeTflSettings.OFFLINE, "1")
 
     /** Unlike [loseNetwork], this also cuts off whatever does not go through the app's own client for TfL. */
     fun useAirplaneMode(on: Boolean = true) {
@@ -62,26 +62,28 @@ class Phone {
 
     private val isInAirplaneMode get() = shell("settings get global airplane_mode_on").trim() == "1"
 
+    private fun put(setting: String, value: String) =
+        shell("settings put global ${FakeTflSettings.key(setting)} $value")
+
     /** At every stop. */
     fun letBusArrive(line: String, inSeconds: Int) =
-        shell("settings put global leave_now_test_buses $line@${System.currentTimeMillis() + inSeconds * 1000L}")
+        put(FakeTflSettings.BUSES, FakeTflSettings.buses(line to inSeconds))
 
     /** For every journey: by [bus] from `Test Stop`, with a walk of 5 minutes and the app's buffer. Times are London's. */
     fun letWayBe(bus: String, leaveAt: LocalDateTime, arriveAt: LocalDateTime) {
         val departsAt = leaveAt.plusSeconds(WALK_SECONDS + BUFFER_SECONDS)
-        val times = listOf(departsAt, arriveAt).joinToString("/") { "${it.truncatedTo(ChronoUnit.SECONDS)}" }
-        shell("settings put global leave_now_test_way $bus/$WALK_SECONDS/$times")
+        put(FakeTflSettings.WAY, FakeTflSettings.way(bus, WALK_SECONDS, departsAt, arriveAt))
     }
 
     /** When the user must leave for the journey followed before a restart of the phone, which keeps it. */
     var followedLeaveAt: LocalDateTime
-        get() = LocalDateTime.parse(shell("settings get global leave_now_test_followed_leave_at").trim())
+        get() = LocalDateTime.parse(shell("settings get global ${FakeTflSettings.key("followed_leave_at")}").trim())
         set(time) {
-            shell("settings put global leave_now_test_followed_leave_at $time")
+            shell("settings put global ${FakeTflSettings.key("followed_leave_at")} $time")
         }
 
     fun setPosition(position: Position) =
-        shell("settings put global leave_now_test_position ${position.latitude},${position.longitude}")
+        put(FakeTflSettings.POSITION, FakeTflSettings.position(position.latitude, position.longitude))
 
     fun allowLocation() {
         shell("pm grant $APP android.permission.ACCESS_COARSE_LOCATION")
@@ -260,7 +262,8 @@ class Phone {
      */
     private fun scroll(direction: Direction, share: Float = 1f): Boolean {
         val before = nodes().map { it.bounds.top }
-        findAll(By.pkg(APP).scrollable(true)).firstOrNull()?.scroll(direction, share)
+        // Not a row within it, such as the kinds of way.
+        findAll(By.pkg(APP).scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.scroll(direction, share)
         return nodes().map { it.bounds.top } != before
     }
 
@@ -289,7 +292,7 @@ class Phone {
         saveTestStop(walkSeconds)
         // Only now, because getting here can take a slow emulator minutes.
         val beforeBuffer = System.currentTimeMillis() + (leaveInSeconds + walkSeconds) * 1000L
-        shell("settings put global leave_now_test_arrival_before_buffer $beforeBuffer")
+        put(FakeTflSettings.ARRIVAL_BEFORE_BUFFER, "$beforeBuffer")
         tapUntil(setAlarmButton, By.textStartsWith(TEST_STOP))
     }
 
@@ -327,7 +330,9 @@ class Phone {
         private const val BUFFER_SECONDS = 60L
         private val MAP = Pattern.compile("Map of .+")
         private val TEST_SETTINGS =
-            listOf("offline", "arrival_before_buffer", "buses", "position", "way", "followed_leave_at")
+            with(FakeTflSettings) {
+                listOf(OFFLINE, ARRIVAL_BEFORE_BUFFER, BUSES, POSITION, WAY, "followed_leave_at")
+            }
 
         /**
          * Clearing an open app removes its task, and one second later Android may kill whatever process the app then

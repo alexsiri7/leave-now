@@ -18,17 +18,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /** Without Compose's test rule, which waits forever for a dialog with a link in its text. */
 @RunWith(RobolectricTestRunner::class)
-@Config(
-    application = Application::class,
-    qualifiers = "w360dp-h800dp-xhdpi",
-    instrumentedPackages = [MAPLIBRE],
-    shadows = [
-        RecordedMapView::class, RecordedMap::class, RecordedProjection::class, RecordedStyle::class,
-        RecordedSource::class,
-    ],
-)
+@Config(application = Application::class, qualifiers = "w360dp-h800dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class MapInformationTest {
+class MapInformationTest : WithRecordedMap() {
     @get:Rule
     val shown = ShownTexts()
 

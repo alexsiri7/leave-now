@@ -11,10 +11,15 @@ import androidx.compose.ui.unit.toSize
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.alarm.AlarmScreen
 import net.interstellarai.leavenow.alarm.AlarmSession
+import net.interstellarai.leavenow.alarm.Cause
+import net.interstellarai.leavenow.alarm.Change
+import net.interstellarai.leavenow.alarm.ChangedPlanScreen
 import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
+import net.interstellarai.leavenow.alarm.TripScreen
 import net.interstellarai.leavenow.alarm.alarmDueIn
 import net.interstellarai.leavenow.alarm.droppedAlarmDueIn
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
+import net.interstellarai.leavenow.alarm.tripByBus
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.stops.BoardState
@@ -114,9 +119,10 @@ class LargeTextTest {
             for ((leaveIn, titleStart, button) in listOf(
                 Triple(129.minutes, "Leave ", R.string.alarm_stop_following),
                 Triple(40.minutes, "Leave in ", R.string.alarm_stop_following),
+                Triple(39.minutes, "No way left", R.string.alarm_stop_following),
                 Triple(0.minutes, "Leave now", R.string.alarm_stop_alarm),
             )) {
-                val journey = journeyLeavingIn(leaveIn, now).start(now)!!
+                val journey = journeyLeavingIn(leaveIn, now).start(now)!!.copy(noWay = titleStart == "No way left")
                 val texts = shown(fontScale) {
                     FollowedJourneyScreen(journey, mayBeLate = leaveIn > Duration.ZERO, {}, {}, {})
                 }
@@ -142,6 +148,51 @@ class LargeTextTest {
     @Config(qualifiers = "w320dp-h240dp-xhdpi")
     fun `a tiny window shows when to leave for a journey above the button, also with large text`() =
         assertShowsJourneyTitleAboveButton()
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun `a small phone shows the current step of a trip above the button, also with large text`() {
+        for (fontScale in listOf(1f, 2f)) {
+            val texts = shown(fontScale) {
+                CompositionLocalProvider(LocalInspectionMode provides true) {
+                    TripScreen(tripByBus(Clock.System.now()), fix = null, calls = null, {}, {}, {}, {})
+                }
+            }
+            assertTitleAboveButton("at $fontScale", texts.getValue("Walk to Angel, 5 min"), texts.getValue(string(R.string.trip_end)))
+        }
+    }
+
+    private fun changedPlan(fontScale: Float): Map<String, SemanticsNode> {
+        val now = Clock.System.now()
+        val before = journeyLeavingIn(60.minutes, now)
+        val change = Change(Change.Kind.TakeOther, Cause(Cause.Kind.Stopped, "Victoria", "Suspended"), before.leaveAt)
+        val journey = before.copy(leaveAt = before.leaveAt - 20.minutes)
+        return shown(fontScale) { ChangedPlanScreen(journey, change, now, mayBeLate = true, {}, {}, {}, {}) }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    fun `a small phone shows what to take now above both buttons, also with large text`() {
+        for (fontScale in listOf(1f, 2f)) {
+            val texts = changedPlan(fontScale)
+            val title = texts.getValue(string(R.string.change_take_other, "73"))
+            for (button in listOf(R.string.change_got_it, R.string.journey_other_ways)) {
+                assertTitleAboveButton("at $fontScale", title, texts.getValue(string(button)))
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h240dp-xhdpi")
+    fun `a tiny window shows both buttons of a changed plan, also with large text`() {
+        for (fontScale in listOf(1f, 2f)) {
+            val texts = changedPlan(fontScale)
+            for (button in listOf(R.string.change_got_it, R.string.journey_other_ways)) {
+                val node = texts.getValue(string(button))
+                assertTrue("at $fontScale: ${node.boundsInRoot}", node.isWholeInWindow)
+            }
+        }
+    }
 
     @Test
     @Config(qualifiers = "w320dp-h640dp-xhdpi")

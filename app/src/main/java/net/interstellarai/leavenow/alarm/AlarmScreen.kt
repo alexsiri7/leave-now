@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.alarm
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -447,9 +448,14 @@ private fun MinutesToArrival(minutes: Long) {
     )
 }
 
-/** Outlined without a [container], which is the colour of one that stands out. */
+/** Outlined in [outline] without a [container], which is the colour of one that stands out. */
 @Composable
-internal fun EndButton(label: String, onClick: () -> Unit, container: Color? = null) {
+internal fun EndButton(
+    label: String,
+    onClick: () -> Unit,
+    container: Color? = null,
+    outline: Color = MaterialTheme.colorScheme.outline,
+) {
     val colors = MaterialTheme.colorScheme
     val modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 56.dp)
     // Less than usual at the sides, so that large text stays on one line.
@@ -460,7 +466,7 @@ internal fun EndButton(label: String, onClick: () -> Unit, container: Color? = n
             modifier,
             contentPadding = padding,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
-            border = BorderStroke(2.dp, colors.outline),
+            border = BorderStroke(2.dp, outline),
         ) { Text(label, textAlign = TextAlign.Center) }
     } else {
         Button(
@@ -472,7 +478,7 @@ internal fun EndButton(label: String, onClick: () -> Unit, container: Color? = n
     }
 }
 
-/** The way back to the alarm, above the rest of the app. */
+/** The way back to the alarm or the trip, above the rest of the app. */
 @Composable
 internal fun AlarmBar(alarm: Alarm, mayBeLate: Boolean, onOpen: () -> Unit) {
     val now by currentTime()
@@ -490,11 +496,27 @@ internal fun AlarmBar(alarm: Alarm, mayBeLate: Boolean, onOpen: () -> Unit) {
             alarm.title(LocalContext.current, now),
             onOpen,
             details = {
-                Text(alarm.destination, style = MaterialTheme.typography.bodyMedium)
-                if (mayBeLate) WarningLabel(stringResource(R.string.alarm_not_allowed), color = LocalContentColor.current)
+                val color = LocalContentColor.current
+                // The title names it already.
+                if (!alarm.noWay) Text(alarm.destination, style = MaterialTheme.typography.bodyMedium)
+                if (alarm.isLate && !alarm.noWay) {
+                    WarningLabel(LocalContext.current.plannedArrival(alarm), color = color)
+                }
+                alarm.checkAge(LocalResources.current, now)?.let { WarningLabel(it, color = color) }
+                if (mayBeLate) WarningLabel(stringResource(R.string.alarm_not_allowed), color = color)
             },
-            end = { Rides(alarm.rides) },
+            end = { Rides(if (alarm.noWay) emptyList() else alarm.ridesNow) },
         )
+        is ActiveTrip -> {
+            val notice = alarm.notice(LocalContext.current, now, mayBeLate)
+            AlarmBar(
+                notice.title,
+                onOpen,
+                details = { Text(notice.text, style = MaterialTheme.typography.bodyMedium) },
+                end = { Rides(listOfNotNull(alarm.step.ride)) },
+                openLabel = R.string.trip_open,
+            )
+        }
     }
 }
 
@@ -504,9 +526,10 @@ private fun AlarmBar(
     onOpen: () -> Unit,
     details: @Composable () -> Unit,
     end: @Composable () -> Unit,
+    @StringRes openLabel: Int = R.string.alarm_open,
 ) = Surface(
     Modifier.fillMaxWidth()
-        .clickable(onClickLabel = stringResource(R.string.alarm_open), role = Role.Button, onClick = onOpen),
+        .clickable(onClickLabel = stringResource(openLabel), role = Role.Button, onClick = onOpen),
     color = MaterialTheme.colorScheme.primary,
 ) {
     SideBySide(

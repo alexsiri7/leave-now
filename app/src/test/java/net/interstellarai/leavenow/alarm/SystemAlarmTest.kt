@@ -15,6 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /** What brings the service back once the app's process has gone, through the receivers in the manifest. */
 @RunWith(RobolectricTestRunner::class)
@@ -51,15 +52,27 @@ class SystemAlarmTest {
         assertTrue(scheduled.isEmpty())
     }
 
+    private fun startedBy(event: String): Intent? {
+        app.sendBroadcast(Intent(event))
+        shadowOf(Looper.getMainLooper()).idle()
+        return startedService
+    }
+
+    @Test
+    fun `a restart and an update of the app start the trip's own service, but not before the phone is unlocked`() {
+        val file = app.createDeviceProtectedStorageContext().noBackupFilesDir.resolve("trip")
+        file.writeText("a trip")
+        assertNull(startedBy(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        for (event in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) {
+            assertEquals(event, TripService::class.java.name, startedBy(event)?.component?.className)
+        }
+        file.delete()
+    }
+
     @Test
     fun `a restart and an update of the app start the service only if an alarm or a journey is stored`() {
         val events =
             listOf(Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
-        fun startedBy(event: String): Intent? {
-            app.sendBroadcast(Intent(event))
-            shadowOf(Looper.getMainLooper()).idle()
-            return startedService
-        }
         events.forEach { assertNull(it, startedBy(it)) }
 
         for (name in listOf("alarm", "followed_journey")) {
@@ -68,5 +81,31 @@ class SystemAlarmTest {
             events.forEach { assertEquals(it, AlarmService::class.java.name, startedBy(it)?.component?.className) }
             file.delete()
         }
+    }
+
+    @Test
+    fun `the alarm for a check is beside the one that sounds, wakes an idle phone, and starts the service without sound`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        SystemAlarm(app).set(alarmStart + 30.minutes)
+        SystemAlarm(app).setCheck(alarmStart)
+        SystemAlarm(app).setCheck(alarmStart + 5.minutes)
+
+        val check = scheduled.single { it.alarmClockInfo == null }
+        assertEquals(2, scheduled.size)
+        assertEquals((alarmStart + 5.minutes).toEpochMilliseconds(), check.triggerAtMs)
+        assertTrue(check.isAllowWhileIdle)
+
+        val journey = app.createDeviceProtectedStorageContext().noBackupFilesDir.resolve("followed_journey")
+        journey.writeText("a journey")
+        shadowOf(app.getSystemService(AlarmManager::class.java)).fireAlarm(check)
+        shadowOf(Looper.getMainLooper()).idle()
+        val started = startedService
+        assertEquals(AlarmService::class.java.name, started?.component?.className)
+        assertNull(started?.action)
+        journey.delete()
+
+        SystemAlarm(app).setCheck(alarmStart)
+        SystemAlarm(app).setCheck(null)
+        assertEquals(alarmStart + 30.minutes, scheduled.single().alarmClockInfo?.triggerTime?.let(Instant::fromEpochMilliseconds))
     }
 }

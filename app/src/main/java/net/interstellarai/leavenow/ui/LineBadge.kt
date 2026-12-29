@@ -44,13 +44,14 @@ private fun Color.contrastWithWhite() = 1.05f / (luminance() + 0.05f)
 
 /**
  * By [line]'s name, because a stored alarm has no ID for it. The colours are from TfL's Digital colour standard. A line
- * it does not name gets its mode's colour.
+ * it does not name gets its mode's colour. A followed Tube train can serve several, such as
+ * `Circle/Hammersmith & City`, and gets the colour of the first.
  */
 internal fun lineColours(mode: TransportMode, line: String): LineColours = when (mode) {
     TransportMode.BUS -> whiteTextOn(Color(0xFFDC241F))
     TransportMode.DLR -> whiteTextOn(Color(0xFF00AFAD))
     TransportMode.ELIZABETH_LINE -> whiteTextOn(Color(0xFF60399E))
-    TransportMode.TUBE -> when (line) {
+    TransportMode.TUBE -> when (line.substringBefore('/')) {
         "Bakerloo" -> whiteTextOn(Color(0xFFB26300))
         "Central" -> whiteTextOn(Color(0xFFDC241F))
         "Circle" -> darkTextOn(Color(0xFFFFC80A))

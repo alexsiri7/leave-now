@@ -5,7 +5,6 @@ import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.journey.LiveDepartures
 import net.interstellarai.leavenow.journey.OptionCard
 import net.interstellarai.leavenow.journey.Screen
@@ -43,7 +42,7 @@ class JourneyOptionCardTest {
     @get:Rule
     val shown = ShownTexts()
 
-    private val alarms = mutableListOf<AlarmSession>()
+    private val followed = mutableListOf<Departure>()
 
     /** After a walk of 5 minutes with 1 of buffer. Presses everything once, and gives the texts. */
     private fun shownWithBuses(tfls: Duration, earlier: Duration): List<String> {
@@ -60,14 +59,14 @@ class JourneyOptionCardTest {
     }
 
     /** After the same walk. */
-    private fun shownWith(ride: JourneyLeg.Ride, live: LiveDepartures): List<String> {
+    private fun shownWith(ride: JourneyLeg.Ride, live: LiveDepartures, isSelected: Boolean = true, walks: Boolean = true): List<String> {
         val now = live.at
         val walk = JourneyLeg.Walk("Walk to ${ride.from.name}", 525.0, 15.minutes)
-        val option = Journey(now, ride.arrivesAt, listOf(walk, ride)).judgedWith(briskSettings, emptyList(), live)
+        val option = Journey(now, ride.arrivesAt, listOfNotNull(walk.takeIf { walks }, ride)).judgedWith(briskSettings, emptyList(), live)
         val nodes = shown.nodes {
             OptionCard(
-                option, isSelected = false, Screen.Results.Live(live), statuses = emptyMap(), now,
-                onSelect = {}, onOpenSettings = {}, onStartAlarm = { alarms += it },
+                option, isSelected, Screen.Results.Live(live), statuses = emptyMap(), now,
+                onSelect = {}, onOpenSettings = {}, onFollow = { followed += it },
             )
         }
         nodes.mapNotNull { it.config.getOrNull(SemanticsActions.OnClick) }.forEach { it.action!!() }
@@ -75,12 +74,13 @@ class JourneyOptionCardTest {
     }
 
     @Test
-    fun `an option says when to leave, and how much earlier than TfL's choice another departure is, with one alarm`() {
+    fun `an option says when to leave, and when the next departure comes, which one tap follows`() {
         val texts = shownWithBuses(tfls = 12.minutes, earlier = 8.minutes)
 
-        val expected = listOf("Leave in 6 min", "4 min earlier than TfL", "Victoria · Stop D", "Leave in 2")
+        val expected = listOf("Leave in 6 min", "Next ones you can catch", "Victoria · Stop D", "Leave in 2", "Walk 5 min", "Updated just now")
         assertTrue("$texts", texts.containsAll(expected))
-        assertEquals(listOf(listOf("73")), alarms.map { it.followed.departure.lines })
+        assertTrue("$texts", texts.any { it.startsWith("Comes at ") } && texts.none { "TfL" in it })
+        assertEquals(listOf(listOf("73")), followed.map { it.lines })
     }
 
     @Test
@@ -89,7 +89,7 @@ class JourneyOptionCardTest {
 
         assertTrue("$texts", "You cannot catch this departure at your pace." in texts)
         assertTrue("$texts", texts.none { it.startsWith("Leave") })
-        assertEquals(emptyList<AlarmSession>(), alarms)
+        assertEquals(emptyList<Departure>(), followed)
     }
 
     /** A time on its own, such as `1:11 PM`. */
@@ -117,10 +117,10 @@ class JourneyOptionCardTest {
     }
 
     @Test
-    fun `with TfL's train late, the times and how much earlier another train is follow its live time`() {
+    fun `with TfL's train late, the times follow its live time, and a train before it is among the next ones`() {
         val texts = shownWithTrains(tfls = 17.minutes, Departure.Status.Expected, other = 14.minutes)
 
-        assertTrue("$texts", texts.containsAll(listOf("Leave in 11 min", "3 min earlier than TfL")))
+        assertTrue("$texts", texts.containsAll(listOf("Leave in 11 min", "Next ones you can catch")))
         assertTrue("$texts", texts.any { it.startsWith("Planned arrival") })
         assertTrue("$texts", texts.any(clockTime::matches))
         assertTrue("$texts", texts.none { " – " in it })
@@ -172,7 +172,7 @@ class JourneyOptionCardTest {
             return shown {
                 OptionCard(
                     option, isSelected = true, live = null, statuses = emptyMap(), Instant.parse(now),
-                    onSelect = {}, onOpenSettings = {}, onStartAlarm = {}, chosen,
+                    onSelect = {}, onOpenSettings = {}, onFollow = {}, chosen,
                 )
             }.keys.toList()
         } finally {
@@ -208,5 +208,45 @@ class JourneyOptionCardTest {
 
         val early = shownFor(onTheFifth(ChosenTime.Kind.LeaveAt, "08:15"), now = "2027-01-05T07:00:00Z")
         assertTrue("$early", "You cannot catch this if you leave at 08:15." in early)
+    }
+
+    private val tube = JourneyLeg.Ride(
+        "Victoria line to Victoria", Clock.System.now() + 12.minutes, null, Clock.System.now() + 40.minutes,
+        Stop(listOf("A"), "King's Cross"), Stop(listOf("B"), "Victoria"),
+        Line(TransportMode.TUBE, "Victoria", "victoria"), JourneyLeg.Service(TransportMode.TUBE, "victoria", null),
+    )
+
+    @Test
+    fun `the selected way offers its next five departures, and another only says when they come`() {
+        val now = Clock.System.now() - 30.seconds
+        val trains = (1..7).map {
+            Departure(
+                listOf("Victoria"), "Victoria", emptyList(), now + (it * 8).minutes,
+                destinationNaptanId = "B", lineIds = listOf("victoria"),
+            )
+        }
+        val live = LiveDepartures(trains, mapOf("victoria" to listOf(LineRoute("", listOf(tube.from, tube.to)))), now)
+
+        val selected = shownWith(tube, live)
+        assertEquals("$selected", 5, selected.count { it.startsWith("Comes at ") })
+        assertEquals("$selected", 5, selected.count { it.startsWith("There by about ") })
+        assertTrue("$selected", "About every 8 min" in selected)
+        assertEquals(5, followed.size)
+
+        followed.clear()
+        val other = shownWith(tube, live, isSelected = false)
+        assertTrue("$other", "About every 8 min" in other && other.any { it.startsWith("Next at ") })
+        assertTrue("$other", other.none { it.startsWith("Comes at ") })
+        assertEquals(emptyList<Departure>(), followed)
+
+        val none = shownWith(tube, live.copy(departures = emptyList()))
+        assertTrue("$none", "TfL lists no others that you can catch yet." in none)
+    }
+
+    @Test
+    fun `a journey that starts at a station gives the way into it in minutes`() {
+        val texts = shownWith(tube, LiveDepartures(emptyList(), emptyMap(), Clock.System.now()), walks = false)
+
+        assertTrue("$texts", texts.any { it.startsWith("Starts at King's Cross, so only 2 min is counted") })
     }
 }

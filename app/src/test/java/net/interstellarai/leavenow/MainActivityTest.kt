@@ -10,8 +10,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import net.interstellarai.leavenow.alarm.Cause
+import net.interstellarai.leavenow.alarm.Change
 import net.interstellarai.leavenow.alarm.ReadableAlarmApplication
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
+import net.interstellarai.leavenow.alarm.otherWaysIntent
+import net.interstellarai.leavenow.alarm.withGoal
 import net.interstellarai.leavenow.stops.StopsViewModel
 import net.interstellarai.leavenow.ui.ShownTexts
 import net.interstellarai.leavenow.ui.entered
@@ -122,5 +126,52 @@ class MainActivityTest {
         assertTrue(isOpen)
 
         assertTrue(toGym in shown.nodesAfter(gym).texts())
+    }
+
+    private val otherWays = otherWaysIntent(app)
+    private val toWork = app.getString(R.string.journey_to_place, "Work")
+
+    /** Without the permission for a location, so the app asks where to start. */
+    @Test
+    fun `Other ways plans the followed journey again, which goes on meanwhile`() {
+        runBlocking { app.alarms.start(journeyLeavingIn(129.minutes, Clock.System.now()).withGoal()) }
+        val stopFollowing = app.getString(R.string.alarm_stop_following)
+        assertTrue(stopFollowing in shown.nodesOf(MainActivity::class.java).texts())
+
+        val texts = shown.nodesAfter(otherWays).texts()
+        assertTrue("$texts", toWork in texts)
+        assertFalse("$texts", stopFollowing in texts)
+        assertTrue(app.alarms.isStored)
+
+        assertTrue("opened by it", toWork in shown.nodesOf(MainActivity::class.java, otherWays).texts())
+    }
+
+    @Test
+    fun `the app opens on a changed plan, which Other ways leaves unconfirmed`() {
+        val now = Clock.System.now()
+        val before = journeyLeavingIn(60.minutes, now).withGoal()
+        val change = Change(Change.Kind.TakeOther, Cause(Cause.Kind.Stopped, "Victoria", "Suspended"), before.leaveAt)
+        runBlocking { app.alarms.start(before.copy(leaveAt = before.leaveAt - 20.minutes, change = change)) }
+        val take = app.getString(R.string.change_take_other, "73")
+        val nodes = shown.nodesOf(MainActivity::class.java)
+        assertTrue("${nodes.texts()}", take in nodes.texts())
+
+        nodes.single { it.text == app.getString(R.string.journey_other_ways) }.press()
+        val ways = shown.nodesAfter(Duration.ZERO)
+        assertTrue("${ways.texts()}", toWork in ways.texts())
+        assertFalse("${ways.texts()}", take in ways.texts())
+        assertTrue(app.alarms.isStored)
+
+        ways.first { it.text?.startsWith("Leave in ") == true }.press()
+        assertTrue(take in shown.nodesAfter(Duration.ZERO).texts())
+    }
+
+    @Test
+    fun `Other ways leaves the button that stops a sounding alarm on the screen`() {
+        runBlocking { app.alarms.start(journeyLeavingIn(0.minutes, Clock.System.now()).withGoal()) }
+        shown.nodesOf(MainActivity::class.java)
+
+        val texts = shown.nodesAfter(otherWays).texts()
+        assertTrue("$texts", app.getString(R.string.alarm_stop_alarm) in texts)
     }
 }

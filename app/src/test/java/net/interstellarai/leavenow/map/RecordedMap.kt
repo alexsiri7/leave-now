@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.PointF
 import android.graphics.RectF
 import android.os.Bundle
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import net.interstellarai.leavenow.location.Coordinates
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdate
@@ -23,6 +25,7 @@ import org.maplibre.android.style.sources.Source
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
@@ -40,6 +43,16 @@ import kotlin.math.tan
 
 /** To instrument, for the shadows below to stand in for MapLibre, whose native code loads only on Android. */
 const val MAPLIBRE = "org.maplibre.android"
+
+/** Gives a Robolectric test the recorded map in place of MapLibre's. */
+@Config(
+    instrumentedPackages = [MAPLIBRE],
+    shadows = [
+        RecordedMapView::class, RecordedMap::class, RecordedProjection::class, RecordedStyle::class,
+        RecordedSource::class,
+    ],
+)
+abstract class WithRecordedMap
 
 /** What the app has given MapLibre to draw in this view. Nothing is drawn. */
 val MapView.recorded: RecordedMap get() = Shadow.extract(Shadow.extract<RecordedMapView>(this).map)
@@ -120,6 +133,7 @@ class RecordedMap {
     @Implementation
     fun setStyle(builder: Style.Builder, callback: Style.OnStyleLoaded?) {
         styleJson = builder.json
+        Shadow.extract<RecordedStyle>(style).declare(builder.json)
         callback?.onStyleLoaded(style)
     }
 
@@ -174,16 +188,10 @@ class RecordedMap {
 
     /** Of the markers only, each as if it were a point. */
     @Implementation
-    fun queryRenderedFeatures(area: RectF, vararg layers: String): List<Feature> = features("markers").filter {
+    fun queryRenderedFeatures(area: RectF, vararg layers: String): List<Feature> = features(MARKERS).filter {
         val marker = it.geometry() as Point
         val at = onScreen(Coordinates(marker.latitude(), marker.longitude()))!!
         area.contains(at.x, at.y)
-    }
-
-    private companion object {
-        /** As the app sets them. */
-        const val LOWEST_ZOOM = 7.0
-        const val HIGHEST_ZOOM = 18.0
     }
 }
 
@@ -207,15 +215,23 @@ class RecordedProjection {
 @Implements(Style::class)
 class RecordedStyle {
     private val sources = mutableMapOf<String, GeoJsonSource>()
+    private var declared = emptySet<String>()
+
+    /** Takes over the sources of this style, without what was in those of an earlier one. */
+    fun declare(styleJson: String) {
+        declared = Json.parseToJsonElement(styleJson).jsonObject.getValue("sources").jsonObject.keys
+        sources.clear()
+    }
 
     fun features(id: String): List<Feature> =
         sources[id]?.let { Shadow.extract<RecordedSource>(it).content?.features() }.orEmpty()
 
     @Implementation
-    fun getSource(id: String): Source = sources.getOrPut(id) { Shadow.newInstanceOf(GeoJsonSource::class.java) }
+    fun getSource(id: String): Source? =
+        if (id in declared) sources.getOrPut(id) { Shadow.newInstanceOf(GeoJsonSource::class.java) } else null
 
     @Implementation
-    fun getSourceAs(id: String): Source = getSource(id)
+    fun getSourceAs(id: String): Source? = getSource(id)
 
     @Implementation
     fun addImage(name: String, image: Bitmap) = Unit

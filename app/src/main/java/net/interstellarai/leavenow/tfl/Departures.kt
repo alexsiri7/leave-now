@@ -90,6 +90,9 @@ internal data class Prediction(
 
 private const val CIRCLE_LINE = "Circle Line"
 
+/** When TfL expects a vehicle at one of its next stops. */
+data class VehicleCall(val stopId: String, val lineId: String, val expectedAt: Instant)
+
 /** What `towards` can hold for the Tube in place of a destination. */
 private val NOT_A_DESTINATION = setOf("Check Front of Train", "Out Of Service", CIRCLE_LINE)
 

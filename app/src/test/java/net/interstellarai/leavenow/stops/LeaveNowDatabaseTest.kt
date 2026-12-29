@@ -24,15 +24,10 @@ class LeaveNowDatabaseTest {
         return runBlocking { use(database) }.also { database.close() }
     }
 
-    /** Spelled out, not built from today's code: phones already hold databases in exactly this form. */
     @Test
     fun `stops saved by version 1 are unchanged, also once a place is saved`() {
         context.openOrCreateDatabase("leave-now.db", Context.MODE_PRIVATE, null).use { version1 ->
-            version1.execSQL(
-                "CREATE TABLE `saved_stop` (`naptanId` TEXT NOT NULL, `name` TEXT NOT NULL, " +
-                    "`latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `mode` TEXT NOT NULL, " +
-                    "`exactWalkSeconds` INTEGER, `entryOverheadSeconds` INTEGER NOT NULL, PRIMARY KEY(`naptanId`))",
-            )
+            version1.createVersion1()
             version1.execSQL(
                 "INSERT INTO saved_stop VALUES " +
                     "('a', 'A', 51.5, -0.1, 'BUS', 200, 0), " +
@@ -41,7 +36,6 @@ class LeaveNowDatabaseTest {
                     "('d', 'D', 51.5, -0.1, 'ELIZABETH_LINE', NULL, 0), " +
                     "('e', 'E', 51.5, -0.1, 'DLR', NULL, 0)",
             )
-            version1.version = 1
         }
 
         val expected = listOf(
@@ -86,7 +80,7 @@ class LeaveNowDatabaseTest {
         withDatabase {
             assertEquals(stops, it.savedStops().observeAll().first())
             assertEquals(places, it.savedPlaces().observeAll().first())
-            SavedPlaces(it.savedPlaces(), it::isEncrypted).changeTimeToGetOut("work", -5)
+            SavedPlaces(it.savedPlaces(), it::isEncrypted).changeTimeToGetOut("work", 2)
         }
         withDatabase {
             assertEquals(stops, it.savedStops().observeAll().first())
@@ -104,8 +98,8 @@ class LeaveNowDatabaseTest {
         places.changeTimeToGetOut(EVERYWHERE_ELSE, 1)
 
         places.save(home.copy(address = "34 SAMPLE STREET"))
-        assertEquals(mapOf("home" to 7, EVERYWHERE_ELSE to 11), places.timesToGetOut.first())
+        assertEquals(mapOf("home" to 7, EVERYWHERE_ELSE to 4), places.timesToGetOut.first())
         places.remove("home")
-        assertEquals(mapOf(EVERYWHERE_ELSE to 11), places.timesToGetOut.first())
+        assertEquals(mapOf(EVERYWHERE_ELSE to 4), places.timesToGetOut.first())
     }
 }

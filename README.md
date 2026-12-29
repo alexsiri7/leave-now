@@ -19,6 +19,8 @@ scripts/device-tests.sh
 
 CI runs the same.
 
+A unit test in `app/src/test` can carry the same mark, from `trip/ExpectedToFail.kt`. While its assertion fails it is skipped, with the reason in the test report; once it passes, the run fails until the change that built it removes the mark. `trip/OnTheWay.kt` is where that change connects its code to the tests.
+
 ## Dependencies
 
 Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them.
@@ -76,9 +78,11 @@ Every push to `main` also publishes a signed app bundle, `leave-now.aab`, as the
 
 Play's API cannot take an app's very first upload, so do that one by hand: create the app in Play Console and upload the bundle to the internal testing track. Before that upload, choose the app signing key in Play Console. If Google generates it, the Play version cannot update an APK installed from CI, or the other way round: switching means uninstalling, which erases the app's data. To avoid that, give Play the existing key from Doppler as the app signing key.
 
-Play also asks for a declaration of the app's `specialUse` foreground service, under App content, with a description and a video. It counts down to when the user must leave for a departure or a journey they chose, follows the departure's live prediction and sounds the alarm. The subtype in `AndroidManifest.xml` says the same.
+Play also asks for a declaration of the app's `specialUse` foreground service, under App content, with a description and a video. It counts down to when the user must leave for a departure or a journey they chose, follows the departure's live prediction, checks the journey with TfL and alerts when it changes, and sounds the alarm. The subtype in `AndroidManifest.xml` says the same. A second service of that type goes on showing the current step of a started trip, and vibrating to get off and when the next ride is coming, by its expected times while Android does not let the app read the location, so the declaration has to say that too.
 
-When Play has a newer version, the app offers it on opening, downloads it while the app stays in use, and then shows a Restart button. While an alarm is set or a journey is followed, it neither asks nor shows the button. Play has updates only for a copy signed with the same key as its own version, on a phone whose Google account has the app from Play.
+The same page asks for a declaration of the `location` foreground service, which follows a trip that the user started: it reads the position to show the current step on the trip page and in a notification, and to decide when to vibrate to get off (also vibrating when the next ride is coming), with the screen off too, until the user arrives or ends the trip. Its use case is navigation. The app starts it while it is open and never asks for background location. Until this is declared, Play may refuse CI's uploads.
+
+When Play has a newer version, the app offers it on opening, downloads it while the app stays in use, and then shows a Restart button. While an alarm is set, a journey is followed or a trip is on, it neither asks nor shows the button. Play has updates only for a copy signed with the same key as its own version, on a phone whose Google account has the app from Play.
 
 To install from Play, add your Google account as an internal tester in Play Console, then open the opt-in link from there on your phone.
 
@@ -88,7 +92,7 @@ After the first upload, CI can upload every later bundle to the internal testing
 gh secret set PLAY_SERVICE_ACCOUNT_JSON -R alexsiri7/leave-now < service-account.json
 ```
 
-Without that secret, CI skips the upload and stays green. It also skips the upload when a run is repeated after its bundle already reached Play. While Play Console still shows the app itself as a draft, Play refuses anything but draft releases. Until that changes, set the Actions variable `PLAY_RELEASE_STATUS` to `draft` and roll each release out by hand in Play Console:
+Without that secret, CI skips the upload and stays green. CI's uploads take turns, and CI also skips one when it has already uploaded that commit's bundle or a newer one. It does not know about bundles uploaded by hand. While Play Console still shows the app itself as a draft, Play refuses anything but draft releases. Until that changes, set the Actions variable `PLAY_RELEASE_STATUS` to `draft` and roll each release out by hand in Play Console:
 
 ```bash
 gh variable set PLAY_RELEASE_STATUS -R alexsiri7/leave-now --body draft

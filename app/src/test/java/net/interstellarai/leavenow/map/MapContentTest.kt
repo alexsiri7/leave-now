@@ -2,8 +2,11 @@ package net.interstellarai.leavenow.map
 
 import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.ui.LineColours
 import org.junit.Assert.assertEquals
@@ -95,6 +98,52 @@ class MapContentTest {
                 layers.single { it["filter"] == filter }["paint"]!!.jsonObject["line-dasharray"]
             }
             assertEquals("$dashes", 3, dashes.distinct().size)
+        }
+    }
+
+    private fun style(colours: MapColours) = Json.parseToJsonElement(mapStyle(colours)).jsonObject
+    private fun JsonObject.layers() = getValue("layers").jsonArray.map { it.jsonObject }
+    private fun JsonObject.string(key: String) = get(key)?.jsonPrimitive?.content
+
+    @Test
+    fun `both styles declare every source that the app fills`() {
+        for (colours in listOf(lightMap, darkMap)) {
+            val sources = style(colours).getValue("sources").jsonObject
+            assertEquals(
+                List(4) { "geojson" },
+                listOf(LINES, POSITION, NAMES, MARKERS).map { sources[it]?.jsonObject?.string("type") },
+            )
+        }
+    }
+
+    @Test
+    fun `both styles draw the user's position as a dot and a halo`() {
+        for (colours in listOf(lightMap, darkMap)) {
+            val circles = style(colours).layers()
+                .filter { it.string("source") == POSITION && it.string("type") == "circle" && "filter" !in it }
+            assertEquals(listOf("position-halo", "position"), circles.map { it.string("id") })
+            for (paint in circles.map { it.getValue("paint").jsonObject }) {
+                assertEquals("#1D5BFF", paint.string("circle-color"))
+                assertTrue("$paint", paint.getValue("circle-radius").jsonPrimitive.double > 0)
+                assertTrue("$paint", (paint["circle-opacity"]?.jsonPrimitive?.double ?: 1.0) > 0)
+            }
+        }
+    }
+
+    @Test
+    fun `both styles draw each line in its own colour`() {
+        for (colours in listOf(lightMap, darkMap)) {
+            val layers = style(colours).layers()
+            for (look in MapLine.Look.entries) {
+                val filter = Json.parseToJsonElement("""["==", ["get", "look"], "$look"]""")
+                val layer = layers.single { it["filter"] == filter }
+                assertEquals("line", layer.string("type"))
+                assertEquals(LINES, layer.string("source"))
+                assertEquals(
+                    Json.parseToJsonElement("""["get", "colour"]"""),
+                    layer.getValue("paint").jsonObject["line-color"],
+                )
+            }
         }
     }
 

@@ -7,6 +7,7 @@ import io.ktor.http.Url
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.DEFAULT_BUFFER_SECONDS
 import net.interstellarai.leavenow.settings.PaceProfile
+import net.interstellarai.leavenow.tfl.TransportMode
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -15,38 +16,55 @@ import java.time.temporal.ChronoUnit
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-private const val TEST_STOP = "490000129D"
-private const val OTHER_STOP = "490000130X"
-private const val BUS = "bus"
+private val BUS = TransportMode.BUS.tflId
 
-private class Place(val id: String, val name: String, val at: Coordinates)
+/** The stops and addresses that there are. The unit tests know them from here too. */
+internal object FakeTown {
+    class Place(val id: String, val name: String, val at: Coordinates)
 
-private val testStop = Place(TEST_STOP, "Test Stop", Coordinates(51.5, -0.1))
-private val otherStop = Place(OTHER_STOP, "Other Stop", Coordinates(51.503, -0.095))
+    /** What the planner knows by [text], under the [name] that it gives the place. */
+    class Address(val text: String, val name: String, val at: Coordinates)
+
+    val testStop = Place("490000129D", "Test Stop", Coordinates(51.5, -0.1))
+    val otherStop = Place("490000130X", "Other Stop", Coordinates(51.503, -0.095))
+    val angel = Place("940GZZLUAGL", "Angel", Coordinates(51.5322, -0.1058))
+    val bank = Place("940GZZLUBNK", "Bank", Coordinates(51.5133, -0.0886))
+    val bankDlr = Place("940GZZDLBNK", "Bank", bank.at)
+    val canaryWharf = Place("940GZZDLCAN", "Canary Wharf", Coordinates(51.5051, -0.0209))
+    val exampleHill = Place("940GZZLUEXH", "Example Hill", Coordinates(51.55, -0.13))
+
+    val exampleRoad = Address("12 Example Rd", "Camden, 12 EXAMPLE ROAD", Coordinates(51.5402, -0.1431))
+    val sampleStreet = Address("34 Sample St", "Hackney, 34 SAMPLE STREET", Coordinates(51.5457, -0.0553))
+    val mockLane = Address("56 Mock Ln", "Lambeth, 56 MOCK LANE", Coordinates(51.4613, -0.1157))
+
+    /** The DLR's path goes by way of here, so that it differs from a straight line. */
+    val dlrBend = Coordinates(51.52, -0.055)
+}
+
+private typealias Place = FakeTown.Place
+
+private val testStop = FakeTown.testStop
+private val otherStop = FakeTown.otherStop
 private val stops = listOf(testStop, otherStop)
 
-private val angel = Place("940GZZLUAGL", "Angel", Coordinates(51.5322, -0.1058))
-private val bank = Place("940GZZLUBNK", "Bank", Coordinates(51.5133, -0.0886))
-private val bankDlr = Place("940GZZDLBNK", "Bank", bank.at)
-private val canaryWharf = Place("940GZZDLCAN", "Canary Wharf", Coordinates(51.5051, -0.0209))
-private val exampleHill = Place("940GZZLUEXH", "Example Hill", Coordinates(51.55, -0.13))
+private val angel = FakeTown.angel
+private val bank = FakeTown.bank
+private val bankDlr = FakeTown.bankDlr
+private val canaryWharf = FakeTown.canaryWharf
+private val exampleHill = FakeTown.exampleHill
 
 /** What a search for a stop can find, by TfL's name for its mode. */
 private val searched = stops.map { it to BUS } + listOf(canaryWharf to "dlr", exampleHill to "tube")
 
-/** What the planner knows by [text], under the [name] that it gives the place. The tests know them too. */
-private class Address(val text: String, val name: String, val at: Coordinates)
-
 private val addresses = listOf(
-    Address("12 Example Rd", "Camden, 12 EXAMPLE ROAD", Coordinates(51.5402, -0.1431)),
-    Address("34 Sample St", "Hackney, 34 SAMPLE STREET", Coordinates(51.5457, -0.0553)),
-    Address("56 Mock Ln", "Lambeth, 56 MOCK LANE", Coordinates(51.4613, -0.1157)),
-    Address("Example Hill", "Camden, EXAMPLE HILL", Coordinates(51.5511, -0.1325)),
-    Address("Example Hill", "Croydon, EXAMPLE HILL", Coordinates(51.3727, -0.0994)),
+    FakeTown.exampleRoad,
+    FakeTown.sampleStreet,
+    FakeTown.mockLane,
+    FakeTown.Address("Example Hill", "Camden, EXAMPLE HILL", Coordinates(51.5511, -0.1325)),
+    FakeTown.Address("Example Hill", "Croydon, EXAMPLE HILL", Coordinates(51.3727, -0.0994)),
 )
 
-/** The DLR's path goes by way of here, so that it differs from a straight line. */
-private val dlrBend = Coordinates(51.52, -0.055)
+private val dlrBend = FakeTown.dlrBend
 
 /**
  * Answers for TfL with a few stops and addresses, and the journey and buses that the test asks for. Both the unit tests
@@ -56,13 +74,13 @@ private val dlrBend = Coordinates(51.52, -0.055)
 internal class FakeTfl(private val settings: ContentResolver) {
     /** Where the phone is, as `lat,lon` in the setting. */
     val position: Coordinates?
-        get() = setting("position")?.split(",")?.map(String::toDouble)?.let { (lat, lon) -> Coordinates(lat, lon) }
+        get() = setting(FakeTflSettings.POSITION)?.split(",")?.map(String::toDouble)?.let { (lat, lon) -> Coordinates(lat, lon) }
 
     fun answer(url: Url): Pair<HttpStatusCode, String> {
-        if (setting("offline") == "1") throw IOException("Offline")
+        if (setting(FakeTflSettings.OFFLINE) == "1") throw IOException("Offline")
         val path = url.encodedPath
         val stop = stops.find { "/${it.id}" in path }
-        val told = stop?.let { setting("answer_${it.id}") }
+        val told = stop?.let { setting(FakeTflSettings.answer(it.id)) }
         return when {
             path.endsWith("/Search") -> HttpStatusCode.OK to search(url.parameters["query"].orEmpty())
             path.endsWith("/Arrivals") && told == "error" -> HttpStatusCode.InternalServerError to ""
@@ -76,7 +94,7 @@ internal class FakeTfl(private val settings: ContentResolver) {
         }
     }
 
-    private fun setting(name: String): String? = Settings.Global.getString(settings, "leave_now_test_$name")
+    private fun setting(name: String): String? = Settings.Global.getString(settings, FakeTflSettings.key(name))
 
     private fun search(query: String) = searched.filter { (stop, _) -> stop.name.contains(query, ignoreCase = true) }
         .joinToString(prefix = """{"matches": [""", postfix = "]}") { (stop, mode) ->
@@ -103,17 +121,17 @@ internal class FakeTfl(private val settings: ContentResolver) {
 
     /** Those in `buses`, as `line@time`. Without it one bus, which any of those replaces, or none beside `way`. */
     private fun arrivals(stopId: String): String {
-        val buses = setting("buses")?.split(",")?.mapIndexed { index, bus ->
+        val buses = setting(FakeTflSettings.BUSES)?.split(",")?.mapIndexed { index, bus ->
             val (line, millis) = bus.split("@")
             bus(stopId, "LTZ100$index", line, Instant.fromEpochMilliseconds(millis.toLong()))
         }
         // Built only when needed, because a test that sets `buses` need not set this one.
-        val shown = buses ?: if (setting("way") == null) listOf(onlyBus(stopId)) else emptyList()
+        val shown = buses ?: if (setting(FakeTflSettings.WAY) == null) listOf(onlyBus(stopId)) else emptyList()
         return shown.joinToString(prefix = "[", postfix = "]")
     }
 
     private fun onlyBus(stopId: String): String {
-        val beforeBuffer = checkNotNull(setting("arrival_before_buffer")) { "The test has set no bus" }.toLong()
+        val beforeBuffer = checkNotNull(setting(FakeTflSettings.ARRIVAL_BEFORE_BUFFER)) { "The test has set no bus" }.toLong()
         return bus(
             stopId, "LTZ1505", "73",
             Instant.fromEpochMilliseconds(beforeBuffer) + DEFAULT_BUFFER_SECONDS.seconds,
@@ -156,15 +174,17 @@ internal class FakeTfl(private val settings: ContentResolver) {
         """
     }
 
-    /** By the bus in `way`, if that is set and can be asked for. Otherwise by Tube and DLR. */
+    /**
+     * By the bus in `way` alone, if that is set, so that no walk all the way takes its place. Otherwise on foot when only
+     * a walk is asked for, and else by Tube and DLR.
+     */
     private fun journeys(here: Place, url: Url): Pair<HttpStatusCode, String> {
-        val way = setting("way")
+        val way = setting(FakeTflSettings.WAY)
         val modes = url.parameters["mode"]?.split(",").orEmpty()
         val legs = when {
+            way != null -> if (BUS in modes) byBus(way, here) else return HttpStatusCode.NotFound to ""
             modes == listOf("walking") -> listOf(walk(here, testStop, startAsked(url, minutes = 5), minutes = 5))
-            way == null -> tubeAndDlr(here, startAsked(url, minutes = 85))
-            BUS in modes -> byBus(way, here)
-            else -> return HttpStatusCode.NotFound to ""
+            else -> tubeAndDlr(here, startAsked(url, minutes = 85))
         }
         return HttpStatusCode.OK to """
             {"journeys": [{
@@ -257,7 +277,7 @@ internal class FakeTfl(private val settings: ContentResolver) {
     ): Leg {
         // TfL sends the path's list of points as a string.
         val points = path.joinToString(prefix = "[", postfix = "]") { "[${it.latitude}, ${it.longitude}]" }
-        val pathField = if (setting("no_path") == name) "" else """"path": {"lineString": "$points"},"""
+        val pathField = if (setting(FakeTflSettings.NO_PATH) == name) "" else """"path": {"lineString": "$points"},"""
         val json = """
             {
                 "mode": {"id": "$mode"}, "instruction": {"summary": "$summary"}, $pathField $details,

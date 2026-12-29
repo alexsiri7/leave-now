@@ -296,4 +296,23 @@ class ChooseWayOnScreenTest {
         assertWays(complete.cards(), tube, selected = tube)
         assertTrue(complete.none { it.text == warning })
     }
+
+    @Test
+    fun `only the kind of way that the user wants is shown, and what can be followed is one of those`() {
+        val tube = Way("tube", "victoria", "18:24", "18:50")
+        val bus = Way("bus", "73", "18:04", "18:55")
+        val journey = planned(ChosenTime.Kind.ArriveBy, "19:00", ranked(tube, bus))
+        nodes(journey).press("Bus only")
+
+        val byBus = shown.nodesAfter(Duration.ZERO)
+        assertWays(byBus.cards(), bus, selected = bus)
+        byBus.press(context.getString(R.string.journey_tell_me))
+        assertEquals(listOf("73"), (followed.single() as FollowedJourney).rides.map { it.name })
+
+        byBus.press("Walk")
+        val onFoot = shown.nodesAfter(Duration.ofSeconds(1))
+        assertTrue(onFoot.cards().isEmpty())
+        val texts = onFoot.mapNotNull { it.text }
+        assertTrue("$texts", context.getString(R.string.journey_filter_none) in texts)
+    }
 }

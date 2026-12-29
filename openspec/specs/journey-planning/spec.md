@@ -46,7 +46,7 @@ The app SHALL be offered by Android when the user opens a location from another 
 
 ### Requirement: Choose a way to get there
 
-The ways to get to the destination SHALL be shown on one page, each with its time to leave, its arrival and its legs, by Tube, bus, Overground, Elizabeth line, DLR or on foot. When TfL can plan them, they SHALL include a way by bus alone and a way by rail, even when TfL does not rank them among its first. Journeys that take the same lines in the same order SHALL be shown as one way. The first SHALL be selected until the user chooses another. Among the ways that the user can still make, it is the one that lets them leave last and still arrive by the arrival time, or the one that arrives first when there is no arrival time or none arrives by it. If only some ways could be looked up, the app SHALL show those and say that others may be missing.
+The ways to get to the destination SHALL be shown on one page, each with its time to leave, its arrival and its legs, by Tube, bus, Overground, Elizabeth line, DLR or on foot. When TfL can plan them, they SHALL include a way by bus alone, a way by rail and a way on foot, even when TfL does not rank them among its first. Journeys that take the same lines in the same order SHALL be shown as one way. The first SHALL be selected until the user chooses another. Among the ways that the user can still make, it is the one that lets them leave last and still arrive by the arrival time, or the one that arrives first when there is no arrival time or none arrives by it. If only some ways could be looked up, the app SHALL show those and say that others may be missing.
 
 #### Scenario: Comparing Tube and bus
 - GIVEN TfL ranks three Tube journeys first, and can also plan one by bus alone
@@ -67,6 +67,29 @@ The ways to get to the destination SHALL be shown on one page, each with its tim
 - GIVEN several ways are shown
 - WHEN the user chooses the second
 - THEN it is selected, and the journey that can be followed from this page is that one
+
+### Requirement: Show one kind of way
+
+The page with the ways SHALL let the user see all of them, only those on foot, only those by bus alone, or only those by train alone. A way that takes both a bus and a train SHALL be only among all of them. The way that can be followed SHALL be one of those shown. When there is none of the chosen kind, the app SHALL say so.
+
+#### Scenario: Bus only
+- GIVEN a way by the Victoria line, one by the 73 bus, and one that takes both
+- WHEN the user chooses bus only
+- THEN only the way by the 73 bus is shown, and it is selected
+
+### Requirement: Only ways that can still be made are shown
+
+A way SHALL disappear from the page once its time to leave has passed, unless the user can still catch another departure for it, which it SHALL then go on with. While ways that leave now are shown, the app SHALL plan them again every minute, from where the user then is if they start at the current location. The ways on the page SHALL stay until TfL has answered, and the way the user chose SHALL stay selected while it is shown. When none is left, the app SHALL say so.
+
+#### Scenario: Too late to leave
+- GIVEN a way whose bus leaves at 13:00, and a walk time and buffer of 2 minutes
+- WHEN it is 12:59 and no other departure can be caught for it
+- THEN the way is not shown
+
+#### Scenario: The page stays open
+- GIVEN ways that leave now, planned at 13:00
+- WHEN the page is still open at 13:01
+- THEN the ways are planned again, and the one that the user chose is still selected
 
 ### Requirement: Change the journey where its ways are shown
 
@@ -130,17 +153,12 @@ The user SHALL be able to plan a journey that leaves now, leaves at a chosen dat
 
 ### Requirement: Options are judged against the chosen time
 
-For a journey with a chosen time, each option SHALL show the clock time to leave, worked out with the user's own walk time and buffer, and the day when it is not today. A journey that is only a walk takes no buffer, because there is nothing to miss. An option whose time to leave has passed SHALL be marked as one the user cannot make, also while the results stay open. With a leave time, an option that the user can only catch by leaving before it SHALL be marked as one they cannot catch. With an arrival time, an option that arrives after it SHALL be marked as late, and a journey that is only a walk SHALL be timed to arrive by it at the user's own pace.
+For a journey with a chosen time, each option SHALL show the clock time to leave, worked out with the user's own walk time and buffer, and the day when it is not today. A journey that is only a walk takes no buffer, because there is nothing to miss. With a leave time, an option that the user can only catch by leaving before it SHALL be marked as one they cannot catch. With an arrival time, an option that arrives after it SHALL be marked as late, and a journey that is only a walk SHALL be timed to arrive by it at the user's own pace.
 
 #### Scenario: Too early to catch
 - GIVEN a leave time of 18:30 and an option whose first bus leaves at 18:36
 - WHEN the user's walk time and buffer come to 8 minutes
 - THEN the option is marked as one the user cannot catch
-
-#### Scenario: Time to leave has passed
-- GIVEN an arrival time of 09:00 today and an option whose first bus leaves at 08:32 and that arrives at 08:55
-- WHEN the user's walk time and buffer come to 6 minutes and it is 08:28
-- THEN the option is marked as one the user cannot make
 
 #### Scenario: Time to leave tomorrow
 - GIVEN an arrival time of 09:00 tomorrow and an option whose first bus leaves at 08:20
@@ -154,36 +172,42 @@ For a journey with a chosen time, each option SHALL show the clock time to leave
 
 ### Requirement: The first walk uses the user's pace
 
-The first walking leg of each option SHALL be shown with the user's own walk time, based on the street distance TfL gives for that leg, in place of TfL's duration. The entry overhead of the station or stop it leads to SHALL be included. A saved stop's exact walk time MUST NOT replace TfL's distance when TfL gives a first walk.
+The first walking leg of each option SHALL be shown with the user's own walk time, based on the street distance TfL gives for that leg, in place of TfL's duration, in whole minutes rounded up. The entry overhead of the station or stop it leads to SHALL be included. A saved stop's exact walk time MUST NOT replace TfL's distance when TfL gives a first walk.
 
 #### Scenario: Brisk walker
 - GIVEN a first leg of 700 metres to a bus stop and an active pace of 1.75 m/s
 - WHEN options are shown
-- THEN the first walk is shown as 400 seconds
+- THEN the first walk is shown as 7 minutes
 
 #### Scenario: Walking to a stop saved with an exact time
 - GIVEN a first leg of 1,500 metres to a bus stop saved with an exact walk time of 240 seconds, and an active pace of 1.75 m/s
 - WHEN options are shown
-- THEN the first walk is shown as 858 seconds
+- THEN the first walk is shown as 15 minutes
 
-### Requirement: Earlier catchable departures are highlighted
+### Requirement: The next departures can be chosen from
 
-For each option of a journey that leaves now, the app SHALL check live departures for the first transit leg and highlight any that leaves earlier than the one TfL chose and that the user can catch with their walk time and buffer. An alarm SHALL be available on it. For a journey with a chosen time the app MUST NOT highlight earlier departures or claim that there are none.
+For each option of a journey that leaves now, the app SHALL check live departures for the first transit leg and show the next ones that the user can catch with their walk time and buffer, both before and after the one TfL chose, up to 5. Each SHALL be shown with the clock time it comes, in words that need no knowledge of TfL's plan, and for the selected option also with about when the journey would then arrive. When at least three of the line are listed, the app SHALL say about how often they come. The user SHALL be able to follow the selected option with any of them in one tap, as with the departure that TfL chose, so that there is time for something else first. For a journey with a chosen time the app MUST NOT show live departures or claim that there are none.
 
-A departure on another line or route of the same mode SHALL count when it calls where the leg ends. A bus on another route counts only if it calls at the stop where TfL's leg ends.
+Before the one TfL chose, a departure on another line or route of the same mode SHALL count when it calls where the leg ends. A bus on another route counts only if it calls at the stop where TfL's leg ends.
 
 #### Scenario: TfL is too cautious
 - GIVEN TfL suggests a bus 12 minutes away, and one on the same route is 7 minutes away
 - WHEN the user's walk time and buffer come to 6 minutes
-- THEN the earlier bus is highlighted as catchable
+- THEN the earlier bus is among the next ones
+
+#### Scenario: Time for a coffee
+- GIVEN the 73 comes in 12, 20 and 29 minutes, and a walk time and buffer of 6 minutes
+- WHEN the user follows the journey with the one in 29 minutes
+- THEN the app says that they come about every 9 minutes
+- AND the time to leave is in 23 minutes, with the alarm before it
 
 #### Scenario: Another line goes there too
 - GIVEN TfL suggests a Hammersmith & City line train from King's Cross to Liverpool Street
 - WHEN the user can catch an earlier Metropolitan line train that calls at Liverpool Street
-- THEN the earlier train is highlighted as catchable
+- THEN the earlier train is among the next ones
 
 #### Scenario: Planned for later
 - GIVEN a journey planned to arrive by 09:00 tomorrow, and a bus on the first leg's route 7 minutes away now
 - WHEN its options are shown
-- THEN that bus is not highlighted
-- AND the app does not say that there is no earlier departure
+- THEN that bus is not shown
+- AND the app does not say that there is none

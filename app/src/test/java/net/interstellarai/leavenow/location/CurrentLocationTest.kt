@@ -7,8 +7,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Status
 import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -16,7 +21,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import java.lang.reflect.Proxy
+import com.google.android.gms.location.LocationResult as LocationUpdate
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class CurrentLocationTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
@@ -56,6 +63,29 @@ class CurrentLocationTest {
 
         assertEquals(LocationResult.Found(Coordinates(51.5, -0.1)), read(Tasks.forResult(fix)))
         assertEquals(1, readings)
+    }
+
+    @Test
+    fun `the updates for a trip leave out what is too far out to tell a step, and stop with the trip`() = runTest {
+        shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val type = FusedLocationProviderClient::class.java
+        var callback: LocationCallback? = null
+        val client = Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, arguments ->
+            callback = if (method.name == "requestLocationUpdates") arguments[1] as LocationCallback else null
+            Tasks.forResult<Void>(null)
+        }
+        val fixes = mutableListOf<Fix>()
+        val updates = CurrentLocation(application, client as FusedLocationProviderClient).updates()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { updates.toList(fixes) }
+        for ((metres, north) in listOf(500f to 51.6, 20f to 51.7)) {
+            val location = Location(fix).apply { latitude = north; accuracy = metres }
+            callback!!.onLocationResult(LocationUpdate.create(listOf(location)))
+        }
+
+        assertEquals(listOf(Coordinates(51.7, -0.1)), fixes.map { it.position })
+        job.cancel()
+        testScheduler.runCurrent()
+        assertEquals(null, callback)
     }
 
     @Test
