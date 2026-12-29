@@ -84,6 +84,14 @@ class JourneyOptionCardTest {
     }
 
     @Test
+    @Config(qualifiers = "ar-rEG-w360dp-h800dp-xhdpi")
+    fun `the numbers of an option are written as the phone's language does`() {
+        val texts = shownWithBuses(tfls = 12.minutes, earlier = 8.minutes)
+
+        assertTrue("$texts", texts.containsAll(listOf("Leave in ٦ min", "Leave in ٢", "Walk ٥ min")))
+    }
+
+    @Test
     fun `an option whose departure cannot be caught says so instead of when to leave`() {
         val texts = shownWithBuses(tfls = 3.minutes, earlier = 2.minutes)
 

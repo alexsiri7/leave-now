@@ -23,15 +23,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.unit.dp
-import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.Res
+import net.interstellarai.leavenow.ic_warning
 
-internal val mapButtonSize = 48.dp
+val mapButtonSize = 48.dp
 
 /** [description] is what a screen reader says for [icon]. */
 @Composable
-internal fun RoundMapButton(icon: Painter, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun RoundMapButton(icon: Painter, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick,
@@ -47,7 +48,7 @@ internal fun RoundMapButton(icon: Painter, description: String, onClick: () -> U
 
 /** Beside a [RoundMapButton]. */
 @Composable
-internal fun MapPill(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+fun MapPill(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick,
@@ -68,11 +69,11 @@ internal fun MapPill(onClick: () -> Unit, modifier: Modifier = Modifier, content
 }
 
 /** How far a map goes on behind [MapPanel], so that it shows beside the round corners. */
-internal val mapBehindPanel = 28.dp
+val mapBehindPanel = 28.dp
 
 /** Lies over the lower part of the map. */
 @Composable
-internal fun MapPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Surface(
+fun MapPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Surface(
     modifier.fillMaxWidth(),
     shape = RoundedCornerShape(topStart = mapBehindPanel, topEnd = mapBehindPanel),
     shadowElevation = 12.dp,
@@ -91,12 +92,12 @@ internal fun MapPanel(modifier: Modifier = Modifier, content: @Composable Column
 
 /** Says that something is wrong, such as a disruption, with a sign as well as by colour. */
 @Composable
-internal fun WarningLabel(
+fun WarningLabel(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.tertiary,
 ) =
     Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_warning), contentDescription = null, Modifier.size(18.dp), color)
+        Icon(painterResource(Res.drawable.ic_warning), contentDescription = null, Modifier.size(18.dp), color)
         Text(text, color = color, style = MaterialTheme.typography.labelLarge)
     }

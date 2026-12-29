@@ -7,12 +7,12 @@ import net.interstellarai.leavenow.map.MapLine
 import net.interstellarai.leavenow.map.MapMarker
 import net.interstellarai.leavenow.ui.lineColours
 
-internal fun JourneyOption.mapLines(walkColour: Color): List<MapLine> = steps().mapLines(walkColour)
+fun JourneyOption.mapLines(walkColour: Color): List<MapLine> = steps().mapLines(walkColour)
 
 /** As [JourneyOption.mapLines], with the first ride by the line of the live departure. */
-internal fun FollowedJourney.mapLines(walkColour: Color): List<MapLine> = stepsNow().mapLines(walkColour)
+fun FollowedJourney.mapLines(walkColour: Color): List<MapLine> = stepsNow().mapLines(walkColour)
 
-internal fun ActiveTrip.mapLines(walkColour: Color): List<MapLine> = steps.mapLines(walkColour)
+fun ActiveTrip.mapLines(walkColour: Color): List<MapLine> = steps.mapLines(walkColour)
 
 /** One for each leg whose place is known. [walkColour] is also for a ride by no line that the app knows. */
 private fun List<FollowedJourney.Step>.mapLines(walkColour: Color): List<MapLine> = flatMap { step ->
@@ -28,16 +28,16 @@ private fun List<FollowedJourney.Step>.mapLines(walkColour: Color): List<MapLine
     }
 }
 
-internal fun Screen.Results.marks(option: JourneyOption, colour: Color): List<MapMarker> = option.steps().marks(
+fun Screen.Results.marks(option: JourneyOption, colour: Color): List<MapMarker> = option.steps().marks(
     colour,
     startsAtPosition = trip.from == Place.CurrentLocation,
     endsAtPosition = trip.to == Place.CurrentLocation,
 )
 
-internal fun FollowedJourney.marks(colour: Color): List<MapMarker> =
+fun FollowedJourney.marks(colour: Color): List<MapMarker> =
     steps.marks(colour, startsAtPosition = goal?.startName == null, endsAtPosition = false)
 
-internal fun ActiveTrip.marks(colour: Color): List<MapMarker> =
+fun ActiveTrip.marks(colour: Color): List<MapMarker> =
     steps.marks(colour, startsAtPosition = startsAtUser, endsAtPosition = false)
 
 /**

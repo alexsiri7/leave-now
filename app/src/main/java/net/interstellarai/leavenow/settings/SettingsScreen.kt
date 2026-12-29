@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.location.AllowLocation
 import net.interstellarai.leavenow.location.preciseLocationAllowed
+import net.interstellarai.leavenow.ui.written
 
 @Composable
 fun SettingsScreen(form: SettingsForm, viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
@@ -75,8 +76,8 @@ private fun Paces(form: SettingsForm, viewModel: SettingsViewModel) {
                 label = stringResource(R.string.speed_label, name),
                 error = stringResource(
                     R.string.speed_error,
-                    ACCEPTED_METRES_PER_SECOND.start,
-                    ACCEPTED_METRES_PER_SECOND.endInclusive,
+                    written(ACCEPTED_METRES_PER_SECOND.start),
+                    written(ACCEPTED_METRES_PER_SECOND.endInclusive),
                 ).takeIf { form.showErrors && !form.speedIsValid(profile) },
                 keyboardType = KeyboardType.Decimal,
             )

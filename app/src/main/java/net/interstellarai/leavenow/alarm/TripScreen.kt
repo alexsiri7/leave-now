@@ -38,7 +38,7 @@ import net.interstellarai.leavenow.journey.marks
 import net.interstellarai.leavenow.location.AllowLocation
 import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.location.preciseLocationAllowed
-import net.interstellarai.leavenow.tfl.london
+import net.interstellarai.leavenow.tfl.londonZone
 import net.interstellarai.leavenow.ui.clockTime
 import kotlin.time.Instant
 
@@ -141,7 +141,7 @@ private fun Details(
 
 @Composable
 private fun Waiting(ride: FollowedJourney.Step) {
-    val time = clockTime(ride.startsAt, london)
+    val time = clockTime(ride.startsAt, londonZone)
     Text(
         ride.from?.let { stringResource(R.string.trip_leaves_from, it, time) } ?: stringResource(R.string.trip_leaves, time),
         style = MaterialTheme.typography.titleMedium,
@@ -166,7 +166,7 @@ private fun Steps(trip: ActiveTrip) = Column(Modifier.detailsCard(isTimeToLeave 
         if (index == trip.current) CurrentStep(step, trip.destination) else OtherStep(step, trip.destination, index < trip.current)
     }
     Text(
-        stringResource(R.string.trip_arrival, clockTime(trip.expectedArrival, london)),
+        stringResource(R.string.trip_arrival, clockTime(trip.expectedArrival, londonZone)),
         style = MaterialTheme.typography.titleMedium,
     )
 }

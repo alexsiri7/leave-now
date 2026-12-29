@@ -28,8 +28,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -42,10 +40,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
-import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.Res
+import net.interstellarai.leavenow.close
+import net.interstellarai.leavenow.ic_information
 import net.interstellarai.leavenow.location.Coordinates
+import net.interstellarai.leavenow.map_credit
+import net.interstellarai.leavenow.map_information
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.mapButtonSize
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -56,15 +60,9 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 
-/**
- * A map of London out of the app itself. It opens with [camera] clear of the lowest [coveredBelow] and the highest
- * [coveredAbove], which something else lies over, and follows it until the user moves the map. [description] is what a
- * screen reader says for it. A new [subject] is shown even after the user has moved the map. One that [scrollsWithPage]
- * is drawn like the views around it, which is slower: MapLibre's usual surface is a layer of its own, which neither
- * moves with a page nor takes a shape.
- */
+/** MapLibre's, which draws the map data in the app's assets. */
 @Composable
-internal fun LondonMap(
+actual fun LondonMap(
     camera: MapCamera,
     markers: List<MapMarker>,
     lines: List<MapLine>,
@@ -72,9 +70,9 @@ internal fun LondonMap(
     description: String,
     coveredAbove: Dp,
     coveredBelow: Dp,
-    modifier: Modifier = Modifier,
-    subject: Any? = null,
-    scrollsWithPage: Boolean = false,
+    modifier: Modifier,
+    subject: Any?,
+    scrollsWithPage: Boolean,
 ) {
     // MapLibre's native code runs on Android only, so previews and JVM tests get the room for the map and no map.
     if (LocalInspectionMode.current) {
@@ -144,8 +142,8 @@ internal fun LondonMap(
 }
 
 /** The map data in the app has nothing for lower zooms. */
-internal const val LOWEST_ZOOM = 7.0
-internal const val HIGHEST_ZOOM = 18.0
+const val LOWEST_ZOOM = 7.0
+const val HIGHEST_ZOOM = 18.0
 
 /** More than a marker reaches from its place. */
 private val markerRoom = 12.dp
@@ -217,7 +215,7 @@ private fun rememberMapView(loadColour: Color, scrollsWithPage: Boolean): MapVie
 
 /** A drag that starts on this view moves what is in it. Otherwise the page around it would scroll instead. */
 @SuppressLint("ClickableViewAccessibility") // Only passes the touches on.
-internal fun View.keepDragsFromPage() = setOnTouchListener { view, event ->
+fun View.keepDragsFromPage() = setOnTouchListener { view, event ->
     if (event.actionMasked == MotionEvent.ACTION_DOWN) view.parent?.requestDisallowInterceptTouchEvent(true)
     false
 }
@@ -230,20 +228,20 @@ private fun MapCamera.toBounds() = LatLngBounds.Builder()
 @Composable
 private fun MapInformation(modifier: Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
-    RoundMapButton(painterResource(R.drawable.ic_information), stringResource(R.string.map_information), { open = true }, modifier)
+    RoundMapButton(painterResource(Res.drawable.ic_information), stringResource(Res.string.map_information), { open = true }, modifier)
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
-            title = { Text(stringResource(R.string.map_information)) },
+            title = { Text(stringResource(Res.string.map_information)) },
             text = {
-                val credit = stringResource(R.string.map_credit)
+                val credit = stringResource(Res.string.map_credit)
                 Text(
                     buildAnnotatedString {
                         withLink(LinkAnnotation.Url("https://www.openstreetmap.org/copyright")) { append(credit) }
                     },
                 )
             },
-            confirmButton = { TextButton({ open = false }) { Text(stringResource(R.string.close)) } },
+            confirmButton = { TextButton({ open = false }) { Text(stringResource(Res.string.close)) } },
         )
     }
 }

@@ -16,15 +16,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.Res
+import net.interstellarai.leavenow.ic_walk
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.TransportMode
+import net.interstellarai.leavenow.walk
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
 
 /** Shares [width] by weight among parts that together have [total]. */
@@ -48,7 +50,7 @@ private fun scaleToFill(width: Int, weights: List<Long>, smallest: List<Int>): S
  * a row can end before [width], but each gets at least its [smallest]. All of those in a row must fit in [width], with
  * a [gap] between them.
  */
-internal fun sharedWidths(
+fun sharedWidths(
     rows: List<List<Int>>,
     width: Int,
     gap: Int,
@@ -78,7 +80,7 @@ private fun rowsOf(smallest: List<Int>, gap: Int, width: Int): List<List<Int>> {
     return rows
 }
 
-internal sealed interface BarPart {
+sealed interface BarPart {
     val duration: Duration
 
     data class Walk(override val duration: Duration) : BarPart
@@ -89,7 +91,7 @@ internal sealed interface BarPart {
 
 /** [firstWalk] is how long the walk before [legs] takes, if there is one. */
 @Composable
-internal fun LegBar(firstWalk: Duration?, legs: List<JourneyLeg>, modifier: Modifier = Modifier) = LegBar(
+fun LegBar(firstWalk: Duration?, legs: List<JourneyLeg>, modifier: Modifier = Modifier) = LegBar(
     listOfNotNull(firstWalk?.let(BarPart::Walk)) + legs.map { leg ->
         when (leg) {
             is JourneyLeg.Walk -> BarPart.Walk(leg.duration)
@@ -101,7 +103,7 @@ internal fun LegBar(firstWalk: Duration?, legs: List<JourneyLeg>, modifier: Modi
 
 /** The parts of a journey, each as wide as it takes long, but never too narrow for its name. */
 @Composable
-internal fun LegBar(journey: List<BarPart>, modifier: Modifier = Modifier) = Layout(
+fun LegBar(journey: List<BarPart>, modifier: Modifier = Modifier) = Layout(
     {
         for (part in journey) {
             when (part) {
@@ -148,7 +150,7 @@ private fun Part(colour: Color, modifier: Modifier = Modifier, content: @Composa
 @Composable
 private fun WalkPart() = Part(MaterialTheme.colorScheme.surfaceVariant) {
     val colour = MaterialTheme.colorScheme.onSurface
-    Icon(painterResource(R.drawable.ic_walk), stringResource(R.string.walk), Modifier.size(18.dp), colour)
+    Icon(painterResource(Res.drawable.ic_walk), stringResource(Res.string.walk), Modifier.size(18.dp), colour)
 }
 
 @Composable

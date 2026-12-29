@@ -1,7 +1,5 @@
 package net.interstellarai.leavenow.journey
 
-import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -49,11 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -66,28 +61,114 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
-import net.interstellarai.leavenow.R
+import kotlinx.datetime.TimeZone
+import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.alarm.Alarm
 import net.interstellarai.leavenow.alarm.AlarmTime
-import net.interstellarai.leavenow.alarm.alarmAt
+import net.interstellarai.leavenow.alarm_leave_at
+import net.interstellarai.leavenow.alarm_leave_in
+import net.interstellarai.leavenow.alarm_leave_now
+import net.interstellarai.leavenow.alarm_leave_soon
+import net.interstellarai.leavenow.back
+import net.interstellarai.leavenow.board_destination_unknown
+import net.interstellarai.leavenow.direction_east
+import net.interstellarai.leavenow.direction_north
+import net.interstellarai.leavenow.direction_south
+import net.interstellarai.leavenow.direction_west
+import net.interstellarai.leavenow.ic_back
+import net.interstellarai.leavenow.ic_edit
+import net.interstellarai.leavenow.ic_settings
+import net.interstellarai.leavenow.ic_swap
+import net.interstellarai.leavenow.journey_all_gone
+import net.interstellarai.leavenow.journey_all_gone_now
+import net.interstellarai.leavenow.journey_arrive_by
+import net.interstellarai.leavenow.journey_arriving_by
+import net.interstellarai.leavenow.journey_as_soon_as_possible
+import net.interstellarai.leavenow.journey_by
+import net.interstellarai.leavenow.journey_cannot_catch
+import net.interstellarai.leavenow.journey_cannot_make
+import net.interstellarai.leavenow.journey_change_destination
+import net.interstellarai.leavenow.journey_change_start
+import net.interstellarai.leavenow.journey_change_time
+import net.interstellarai.leavenow.journey_change_trip
+import net.interstellarai.leavenow.journey_comes_at
+import net.interstellarai.leavenow.journey_current_location
+import net.interstellarai.leavenow.journey_date
+import net.interstellarai.leavenow.journey_every
+import net.interstellarai.leavenow.journey_filter_all
+import net.interstellarai.leavenow.journey_filter_bus
+import net.interstellarai.leavenow.journey_filter_none
+import net.interstellarai.leavenow.journey_filter_train
+import net.interstellarai.leavenow.journey_from
+import net.interstellarai.leavenow.journey_from_place
+import net.interstellarai.leavenow.journey_get_to
+import net.interstellarai.leavenow.journey_late
+import net.interstellarai.leavenow.journey_leave_at
+import net.interstellarai.leavenow.journey_leaving_at
+import net.interstellarai.leavenow.journey_leaving_now
+import net.interstellarai.leavenow.journey_location_refused
+import net.interstellarai.leavenow.journey_location_unavailable
+import net.interstellarai.leavenow.journey_map
+import net.interstellarai.leavenow.journey_next
+import net.interstellarai.leavenow.journey_next_at
+import net.interstellarai.leavenow.journey_next_none
+import net.interstellarai.leavenow.journey_none
+import net.interstellarai.leavenow.journey_plan_again
+import net.interstellarai.leavenow.journey_planned_arrival
+import net.interstellarai.leavenow.journey_ride
+import net.interstellarai.leavenow.journey_search_label
+import net.interstellarai.leavenow.journey_starts_at_stop
+import net.interstellarai.leavenow.journey_tell_me
+import net.interstellarai.leavenow.journey_there_by
+import net.interstellarai.leavenow.journey_time_done
+import net.interstellarai.leavenow.journey_time_passed
+import net.interstellarai.leavenow.journey_time_range
+import net.interstellarai.leavenow.journey_time_unreadable
+import net.interstellarai.leavenow.journey_times
+import net.interstellarai.leavenow.journey_to
+import net.interstellarai.leavenow.journey_to_place
+import net.interstellarai.leavenow.journey_today
+import net.interstellarai.leavenow.journey_too_late
+import net.interstellarai.leavenow.journey_walk
+import net.interstellarai.leavenow.journey_ways_missing
+import net.interstellarai.leavenow.journey_where_from
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.TRAFALGAR_SQUARE
 import net.interstellarai.leavenow.map.LondonMap
 import net.interstellarai.leavenow.map.cameraAround
-import net.interstellarai.leavenow.ui.Failure
-import net.interstellarai.leavenow.ui.Field
+import net.interstellarai.leavenow.mode_national_rail
+import net.interstellarai.leavenow.name_error
+import net.interstellarai.leavenow.name_label
+import net.interstellarai.leavenow.place_add
+import net.interstellarai.leavenow.place_address
+import net.interstellarai.leavenow.place_address_of
+import net.interstellarai.leavenow.place_address_of_new
+import net.interstellarai.leavenow.place_change_address
+import net.interstellarai.leavenow.place_edit
+import net.interstellarai.leavenow.place_forget_question
+import net.interstellarai.leavenow.place_name_it
+import net.interstellarai.leavenow.place_name_it_of
+import net.interstellarai.leavenow.place_name_taken
+import net.interstellarai.leavenow.place_not_encrypted
+import net.interstellarai.leavenow.place_not_set
+import net.interstellarai.leavenow.place_other
+import net.interstellarai.leavenow.place_postcode
+import net.interstellarai.leavenow.place_remove_question
+import net.interstellarai.leavenow.place_stop
+import net.interstellarai.leavenow.place_street
+import net.interstellarai.leavenow.place_whereabouts
+import net.interstellarai.leavenow.places_locked
+import net.interstellarai.leavenow.places_recent
+import net.interstellarai.leavenow.save
+import net.interstellarai.leavenow.search_addresses_failed
+import net.interstellarai.leavenow.search_no_addresses
+import net.interstellarai.leavenow.search_no_matches
+import net.interstellarai.leavenow.search_nothing_found
+import net.interstellarai.leavenow.search_stops_failed
+import net.interstellarai.leavenow.settings_title
 import net.interstellarai.leavenow.stops.FixedPlace
-import net.interstellarai.leavenow.ui.Freshness
-import net.interstellarai.leavenow.ui.LeaveInButton
-import net.interstellarai.leavenow.ui.RemoveButton
 import net.interstellarai.leavenow.stops.SavedPlace
-import net.interstellarai.leavenow.ui.SearchField
-import net.interstellarai.leavenow.ui.StopRow
-import net.interstellarai.leavenow.ui.Title
-import net.interstellarai.leavenow.ui.TitleWithBack
 import net.interstellarai.leavenow.stops.fixed
-import net.interstellarai.leavenow.ui.label
-import net.interstellarai.leavenow.ui.whyNoTime
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
@@ -96,20 +177,38 @@ import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.StopService
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
-import net.interstellarai.leavenow.tfl.london
+import net.interstellarai.leavenow.tfl.londonZone
+import net.interstellarai.leavenow.towards
+import net.interstellarai.leavenow.trip_start
+import net.interstellarai.leavenow.ui.BackHandler
+import net.interstellarai.leavenow.ui.Failure
+import net.interstellarai.leavenow.ui.Field
+import net.interstellarai.leavenow.ui.Freshness
+import net.interstellarai.leavenow.ui.LeaveInButton
 import net.interstellarai.leavenow.ui.LegBar
 import net.interstellarai.leavenow.ui.LineBadges
 import net.interstellarai.leavenow.ui.LineStatusNotices
 import net.interstellarai.leavenow.ui.MapPanel
 import net.interstellarai.leavenow.ui.MapPill
+import net.interstellarai.leavenow.ui.RemoveButton
 import net.interstellarai.leavenow.ui.RoundMapButton
+import net.interstellarai.leavenow.ui.SearchField
 import net.interstellarai.leavenow.ui.SideBySide
+import net.interstellarai.leavenow.ui.StopRow
+import net.interstellarai.leavenow.ui.Title
+import net.interstellarai.leavenow.ui.TitleWithBack
 import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.dayUnlessToday
+import net.interstellarai.leavenow.ui.label
 import net.interstellarai.leavenow.ui.leaveAtText
 import net.interstellarai.leavenow.ui.mapBehindPanel
+import net.interstellarai.leavenow.ui.whyNoTime
+import net.interstellarai.leavenow.ui.written
+import net.interstellarai.leavenow.walk
 import net.interstellarai.leavenow.walk.wholeMinutes
-import java.time.ZoneId
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -158,15 +257,15 @@ private fun ColumnScope.GetTo(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Title(stringResource(R.string.journey_get_to))
+                Title(stringResource(Res.string.journey_get_to))
                 IconButton(onOpenSettings) {
-                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title))
+                    Icon(painterResource(Res.drawable.ic_settings), stringResource(Res.string.settings_title))
                 }
             }
         },
         belowField = {
             TimeChooser(screen.time, viewModel) {
-                Text(stringResource(R.string.journey_by), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(Res.string.journey_by), style = MaterialTheme.typography.titleMedium)
             }
         },
         whileTyping = { knownPlaces(state, screen.query, choose) },
@@ -183,14 +282,14 @@ private fun ColumnScope.GetTo(
 private fun Status(status: PlanningStatus?, onOpenSettings: () -> Unit) = when (status) {
     null -> Unit
     PlanningStatus.Planning -> CircularProgressIndicator()
-    PlanningStatus.TimeUnreadable -> Text(stringResource(R.string.journey_time_unreadable))
-    PlanningStatus.TimePassed -> Text(stringResource(R.string.journey_time_passed))
+    PlanningStatus.TimeUnreadable -> Text(stringResource(Res.string.journey_time_unreadable))
+    PlanningStatus.TimePassed -> Text(stringResource(Res.string.journey_time_passed))
     PlanningStatus.LocationRefused -> {
-        Text(stringResource(R.string.journey_location_refused))
+        Text(stringResource(Res.string.journey_location_refused))
         SettingsButton(onOpenSettings)
     }
-    PlanningStatus.LocationUnavailable -> Text(stringResource(R.string.journey_location_unavailable))
-    PlanningStatus.NoJourney -> Text(stringResource(R.string.journey_none))
+    PlanningStatus.LocationUnavailable -> Text(stringResource(Res.string.journey_location_unavailable))
+    PlanningStatus.NoJourney -> Text(stringResource(Res.string.journey_none))
     is PlanningStatus.Failed -> {
         Failure(status.failure)
         if (status.failure == TflFailure.InvalidKey) SettingsButton(onOpenSettings) else Unit
@@ -216,9 +315,9 @@ private fun TimeChooser(form: TimeForm, viewModel: JourneyViewModel, label: @Com
     ) {
         label()
         for ((kind, words) in listOf(
-            null to R.string.journey_as_soon_as_possible,
-            ChosenTime.Kind.LeaveAt to R.string.journey_leave_at,
-            ChosenTime.Kind.ArriveBy to R.string.journey_arrive_by,
+            null to Res.string.journey_as_soon_as_possible,
+            ChosenTime.Kind.LeaveAt to Res.string.journey_leave_at,
+            ChosenTime.Kind.ArriveBy to Res.string.journey_arrive_by,
         )) {
             FilterChip(
                 form.kind == kind,
@@ -229,7 +328,7 @@ private fun TimeChooser(form: TimeForm, viewModel: JourneyViewModel, label: @Com
         }
     }
     if (form.kind == null) return@Column
-    val date = @Composable { Field(form.date, viewModel::changeDate, stringResource(R.string.journey_date), null) }
+    val date = @Composable { Field(form.date, viewModel::changeDate, stringResource(Res.string.journey_date), null) }
     val time = @Composable {
         TimeWheels(form.enteredTimeOrNull() ?: LocalTime(0, 0)) { viewModel.changeTime(it.toEntered()) }
     }
@@ -246,11 +345,11 @@ private fun TimeChooser(form: TimeForm, viewModel: JourneyViewModel, label: @Com
 
 @Composable
 private fun SettingsButton(onOpenSettings: () -> Unit) =
-    TextButton(onOpenSettings) { Text(stringResource(R.string.settings_title)) }
+    TextButton(onOpenSettings) { Text(stringResource(Res.string.settings_title)) }
 
 @Composable
 private fun label(place: Place) = when (place) {
-    Place.CurrentLocation -> stringResource(R.string.journey_current_location)
+    Place.CurrentLocation -> stringResource(Res.string.journey_current_location)
     is Place.Named -> place.name
 }
 
@@ -268,14 +367,14 @@ private fun ColumnScope.PickPlace(
         onChoose = { name, address, coordinates -> choose(Place.Named(name, coordinates), address) },
         title = {
             val title = when {
-                screen.locationProblem != null -> R.string.journey_where_from
-                screen.end == End.From -> R.string.journey_from
-                else -> R.string.journey_to
+                screen.locationProblem != null -> Res.string.journey_where_from
+                screen.end == End.From -> Res.string.journey_from
+                else -> Res.string.journey_to
             }
             TitleWithBack(stringResource(title), viewModel::back)
             if (screen.locationProblem != null) {
                 Text(
-                    stringResource(R.string.journey_to_place, label(screen.trip.to)),
+                    stringResource(Res.string.journey_to_place, label(screen.trip.to)),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Status(screen.locationProblem, onOpenSettings)
@@ -284,7 +383,7 @@ private fun ColumnScope.PickPlace(
         belowField = { if (screen.asksForTime) TimeChooser(screen.trip.time, viewModel) },
         beforeSearch = {
             item {
-                StopRow(stringResource(R.string.journey_current_location), emptyList()) {
+                StopRow(stringResource(Res.string.journey_current_location), emptyList()) {
                     choose(Place.CurrentLocation, null)
                 }
             }
@@ -307,7 +406,7 @@ private fun LazyListScope.savedPlaces(
     canChange: Boolean,
 ) {
     if (state.savedPlacesLocked) {
-        item { Text(stringResource(R.string.places_locked), Modifier.padding(vertical = 12.dp)) }
+        item { Text(stringResource(Res.string.places_locked), Modifier.padding(vertical = 12.dp)) }
         return
     }
     val places = state.savedPlaces ?: return
@@ -317,11 +416,11 @@ private fun LazyListScope.savedPlaces(
         if (place != null) {
             SavedPlaceRow(place, onChoose, onEdit)
         } else {
-            PlaceRow(fixed.title, stringResource(R.string.place_not_set)) { viewModel.setFixed(fixed) }
+            PlaceRow(fixed.title, stringResource(Res.string.place_not_set)) { viewModel.setFixed(fixed) }
         }
     }
     items(places.filter { it.fixed == null }) { SavedPlaceRow(it, onChoose, onEdit) }
-    if (canChange) item { PlaceRow(stringResource(R.string.place_add), null, onClick = viewModel::addPlace) }
+    if (canChange) item { PlaceRow(stringResource(Res.string.place_add), null, onClick = viewModel::addPlace) }
 }
 
 @Composable
@@ -335,7 +434,7 @@ private fun SavedPlaceRow(
     action = {
         if (onEdit != null) {
             IconButton({ onEdit(place) }) {
-                Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.place_edit, place.name))
+                Icon(painterResource(Res.drawable.ic_edit), stringResource(Res.string.place_edit, place.name))
             }
         }
     },
@@ -350,7 +449,7 @@ private fun LazyListScope.recentPlaces(
     if (places.isEmpty()) return
     item {
         Text(
-            stringResource(R.string.places_recent),
+            stringResource(Res.string.places_recent),
             Modifier.padding(top = 12.dp, bottom = 4.dp),
             style = MaterialTheme.typography.titleMedium,
         )
@@ -368,9 +467,9 @@ private fun RecentPlaceRow(
     place.address.takeIf { it != place.name },
     action = {
         if (onName != null) {
-            val description = stringResource(R.string.place_name_it_of, place.name)
+            val description = stringResource(Res.string.place_name_it_of, place.name)
             TextButton({ onName(place) }, Modifier.semantics { contentDescription = description }) {
-                Text(stringResource(R.string.place_name_it))
+                Text(stringResource(Res.string.place_name_it))
             }
         }
     },
@@ -417,54 +516,54 @@ private fun PlaceRow(name: String, detail: String?, action: @Composable () -> Un
 @Composable
 private fun ColumnScope.FindAddress(screen: Screen.FindAddress, viewModel: JourneyViewModel) {
     val name = screen.fixed?.title ?: (screen.parent as? Screen.EditPlace)?.takeIf { it.isSaved }?.place?.name
-    val title = name?.let { stringResource(R.string.place_address_of, it) }
+    val title = name?.let { stringResource(Res.string.place_address_of, it) }
     Search(
         screen,
         viewModel,
         onChoose = { _, address, coordinates -> viewModel.chooseAddress(address, coordinates) },
-        title = { TitleWithBack(title ?: stringResource(R.string.place_address_of_new), viewModel::back) },
+        title = { TitleWithBack(title ?: stringResource(Res.string.place_address_of_new), viewModel::back) },
     )
     if (screen.isRefused) NotEncrypted()
 }
 
 @Composable
 private fun NotEncrypted() =
-    Text(stringResource(R.string.place_not_encrypted), color = MaterialTheme.colorScheme.error)
+    Text(stringResource(Res.string.place_not_encrypted), color = MaterialTheme.colorScheme.error)
 
 @Composable
 private fun EditPlace(screen: Screen.EditPlace, viewModel: JourneyViewModel) {
     val keyboard = LocalSoftwareKeyboardController.current
     Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
         val title = if (screen.isSaved) {
-            stringResource(R.string.place_edit, screen.place.name)
+            stringResource(Res.string.place_edit, screen.place.name)
         } else {
-            stringResource(R.string.place_add)
+            stringResource(Res.string.place_add)
         }
         TitleWithBack(title, viewModel::back)
         if (screen.place.fixed == null) {
             Field(
                 value = screen.name,
                 onValueChange = viewModel::changeName,
-                label = stringResource(R.string.name_label),
+                label = stringResource(Res.string.name_label),
                 error = when (screen.problem) {
-                    Screen.EditPlace.Problem.NameMissing -> stringResource(R.string.name_error)
-                    Screen.EditPlace.Problem.NameTaken -> stringResource(R.string.place_name_taken)
+                    Screen.EditPlace.Problem.NameMissing -> stringResource(Res.string.name_error)
+                    Screen.EditPlace.Problem.NameTaken -> stringResource(Res.string.place_name_taken)
                     Screen.EditPlace.Problem.NotEncrypted, null -> null
                 },
             )
         }
         Text(screen.place.address)
-        TextButton(viewModel::changeAddress) { Text(stringResource(R.string.place_change_address)) }
+        TextButton(viewModel::changeAddress) { Text(stringResource(Res.string.place_change_address)) }
         if (screen.problem == Screen.EditPlace.Problem.NotEncrypted) NotEncrypted()
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button({
                 // It could cover why the place was not saved.
                 keyboard?.hide()
                 viewModel.savePlace()
-            }) { Text(stringResource(R.string.save)) }
-            if (screen.isSaved) RemoveButton(stringResource(R.string.place_remove_question), viewModel::removePlace)
+            }) { Text(stringResource(Res.string.save)) }
+            if (screen.isSaved) RemoveButton(stringResource(Res.string.place_remove_question), viewModel::removePlace)
             if (screen.recent != null) {
-                RemoveButton(stringResource(R.string.place_forget_question), viewModel::removePlace)
+                RemoveButton(stringResource(Res.string.place_forget_question), viewModel::removePlace)
             }
         }
     }
@@ -502,7 +601,7 @@ private fun ColumnScope.Search(
                 SearchField(
                     screen.query,
                     viewModel::changeQuery,
-                    stringResource(R.string.journey_search_label),
+                    stringResource(Res.string.journey_search_label),
                     onSearch = {
                         // With large text it leaves no room for the results.
                         keyboard?.hide()
@@ -518,7 +617,7 @@ private fun ColumnScope.Search(
             // Not before the stops, which would push them down.
             items(search.stops.found()) { stop ->
                 val whereabouts = stop.coordinates?.takeIf { search.readsLikeAnother(stop) }?.let { whereabouts(it) }
-                val towards = stop.towards?.let { stringResource(R.string.towards, it) }
+                val towards = stop.towards?.let { stringResource(Res.string.towards, it) }
                 StopRow(stop.name, listOfNotNull(stop.service.label(), towards, whereabouts)) {
                     stop.coordinates?.let { onChoose(stop.name, stop.name, it) }
                 }
@@ -542,18 +641,18 @@ private val Lookup<*>.isEmpty get() = this is Lookup.Found && results.isEmpty()
 private fun AddressResult.details(): List<String> {
     val label = when (val kind = kind) {
         is AddressResult.Kind.Stop -> kind.service.label()
-        AddressResult.Kind.Postcode -> stringResource(R.string.place_postcode)
-        AddressResult.Kind.Address -> stringResource(R.string.place_address)
-        AddressResult.Kind.Street -> stringResource(R.string.place_street)
-        AddressResult.Kind.Place -> stringResource(R.string.place_other)
+        AddressResult.Kind.Postcode -> stringResource(Res.string.place_postcode)
+        AddressResult.Kind.Address -> stringResource(Res.string.place_address)
+        AddressResult.Kind.Street -> stringResource(Res.string.place_street)
+        AddressResult.Kind.Place -> stringResource(Res.string.place_other)
     }
     return listOfNotNull(label, locality)
 }
 
 @Composable
 private fun StopService.label(): String {
-    val nationalRail = R.string.mode_national_rail.takeIf { hasNationalRail }
-    return (modes.map { it.label } + listOfNotNull(nationalRail)).ifEmpty { listOf(R.string.place_stop) }
+    val nationalRail = Res.string.mode_national_rail.takeIf { hasNationalRail }
+    return (modes.map { it.label } + listOfNotNull(nationalRail)).ifEmpty { listOf(Res.string.place_stop) }
         .map { stringResource(it) }.joinToString()
 }
 
@@ -566,11 +665,11 @@ private fun whereabouts(place: Coordinates): String {
     val north = TRAFALGAR_SQUARE.metresNorthTo(place) / 1000
     val east = TRAFALGAR_SQUARE.metresEastTo(place) / 1000
     return stringResource(
-        R.string.place_whereabouts,
-        abs(north),
-        stringResource(if (north < 0) R.string.direction_south else R.string.direction_north),
-        abs(east),
-        stringResource(if (east < 0) R.string.direction_west else R.string.direction_east),
+        Res.string.place_whereabouts,
+        written(abs(north)),
+        stringResource(if (north < 0) Res.string.direction_south else Res.string.direction_north),
+        written(abs(east)),
+        stringResource(if (east < 0) Res.string.direction_west else Res.string.direction_east),
     )
 }
 
@@ -581,16 +680,16 @@ private fun SearchStatus(search: PlaceSearch) {
     val addresses = search.addresses
     if (stops is Lookup.Failed && addresses is Lookup.Failed) return Failure(stops.failure)
     if (stops is Lookup.Failed) {
-        Text(stringResource(R.string.search_stops_failed))
+        Text(stringResource(Res.string.search_stops_failed))
         Failure(stops.failure)
-        if (addresses?.isEmpty == true) Text(stringResource(R.string.search_no_addresses))
+        if (addresses?.isEmpty == true) Text(stringResource(Res.string.search_no_addresses))
     }
     if (stops != null && addresses is Lookup.Failed) {
-        if (stops.isEmpty) Text(stringResource(R.string.search_no_matches))
-        Text(stringResource(R.string.search_addresses_failed))
+        if (stops.isEmpty) Text(stringResource(Res.string.search_no_matches))
+        Text(stringResource(Res.string.search_addresses_failed))
         Failure(addresses.failure)
     }
-    if (stops?.isEmpty == true && addresses?.isEmpty == true) Text(stringResource(R.string.search_nothing_found))
+    if (stops?.isEmpty == true && addresses?.isEmpty == true) Text(stringResource(Res.string.search_nothing_found))
     if (!search.isFinished) CircularProgressIndicator()
 }
 
@@ -650,14 +749,14 @@ private fun Results(
                             itemVerticalAlignment = Alignment.CenterVertically,
                         ) {
                             TextButton({ viewModel.pickPlace(End.From) }) {
-                                Text(stringResource(R.string.journey_from_place, label(screen.trip.from)))
+                                Text(stringResource(Res.string.journey_from_place, label(screen.trip.from)))
                             }
                             TextButton({
                                 // It could cover what planning says.
                                 keyboard?.hide()
                                 viewModel.planAgain()
                             }) {
-                                Text(stringResource(R.string.journey_plan_again))
+                                Text(stringResource(Res.string.journey_plan_again))
                             }
                         }
                         Filters(filter) { filter = it }
@@ -666,20 +765,20 @@ private fun Results(
                             TextButton({
                                 keyboard?.hide()
                                 choosingTime = false
-                            }) { Text(stringResource(R.string.journey_time_done)) }
+                            }) { Text(stringResource(Res.string.journey_time_done)) }
                         }
                         // Below the fields, which would move while the user types.
                         Status(status, onOpenSettings)
-                        if (state.savedPlacesLocked) Text(stringResource(R.string.places_locked))
+                        if (state.savedPlacesLocked) Text(stringResource(Res.string.places_locked))
                         screen.missing?.let {
-                            Text(stringResource(R.string.journey_ways_missing))
+                            Text(stringResource(Res.string.journey_ways_missing))
                             Status(PlanningStatus.Failed(it), onOpenSettings)
                         }
                         if (ways.isEmpty()) {
                             val why = when {
-                                allWays.isNotEmpty() -> R.string.journey_filter_none
-                                screen.plannedFor != null -> R.string.journey_all_gone
-                                else -> R.string.journey_all_gone_now
+                                allWays.isNotEmpty() -> Res.string.journey_filter_none
+                                screen.plannedFor != null -> Res.string.journey_all_gone
+                                else -> Res.string.journey_all_gone_now
                             }
                             Text(stringResource(why))
                         }
@@ -724,13 +823,13 @@ private fun Results(
                     // Less than usual at the sides, so that both fit beside each other on a small phone.
                     val padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     Button({ toFollow(Clock.System.now())?.let(onStartAlarm) }, button, contentPadding = padding) {
-                        Text(stringResource(R.string.journey_tell_me))
+                        Text(stringResource(Res.string.journey_tell_me))
                     }
                     FilledTonalButton(
                         { selected?.toTrip(screen, destination, Clock.System.now())?.let(onStartAlarm) },
                         button,
                         contentPadding = padding,
-                    ) { Text(stringResource(R.string.trip_start)) }
+                    ) { Text(stringResource(Res.string.trip_start)) }
                 }
             }
         }
@@ -745,10 +844,10 @@ private fun Filters(chosen: WayFilter, onChoose: (WayFilter) -> Unit) = Row(
 ) {
     for (filter in WayFilter.entries) {
         val label = when (filter) {
-            WayFilter.All -> R.string.journey_filter_all
-            WayFilter.Walk -> R.string.walk
-            WayFilter.Bus -> R.string.journey_filter_bus
-            WayFilter.Train -> R.string.journey_filter_train
+            WayFilter.All -> Res.string.journey_filter_all
+            WayFilter.Walk -> Res.string.walk
+            WayFilter.Bus -> Res.string.journey_filter_bus
+            WayFilter.Train -> Res.string.journey_filter_train
         }
         FilterChip(filter == chosen, { onChoose(filter) }, { Text(stringResource(label)) })
     }
@@ -756,13 +855,13 @@ private fun Filters(chosen: WayFilter, onChoose: (WayFilter) -> Unit) = Row(
 
 @Composable
 private fun plannedFor(time: ChosenTime?, now: Instant): String {
-    if (time == null) return stringResource(R.string.journey_leaving_now)
+    if (time == null) return stringResource(Res.string.journey_leaving_now)
     val text = when (time.kind) {
-        ChosenTime.Kind.LeaveAt -> R.string.journey_leaving_at
-        ChosenTime.Kind.ArriveBy -> R.string.journey_arriving_by
+        ChosenTime.Kind.LeaveAt -> Res.string.journey_leaving_at
+        ChosenTime.Kind.ArriveBy -> Res.string.journey_arriving_by
     }
-    val day = LocalContext.current.dayUnlessToday(time.instant, now) ?: stringResource(R.string.journey_today)
-    return stringResource(text, clockTime(time.instant, london), day)
+    val day = dayUnlessToday(time.instant, now) ?: stringResource(Res.string.journey_today)
+    return stringResource(text, clockTime(time.instant, londonZone), day)
 }
 
 /** Null when the app does not look up live departures for the first ride. */
@@ -789,7 +888,7 @@ private fun JourneyMap(
         markers = option?.let { screen.marks(it, colour) }.orEmpty(),
         lines = lines,
         position = screen.position,
-        description = stringResource(R.string.journey_map, destination),
+        description = stringResource(Res.string.journey_map, destination),
         coveredAbove = with(LocalDensity.current) { controlsHeight.toDp() },
         coveredBelow = mapBehindPanel,
         subject = screen.askedAt to option?.takenLines,
@@ -802,7 +901,7 @@ private fun JourneyMap(
         Arrangement.spacedBy(10.dp),
         Alignment.CenterVertically,
     ) {
-        RoundMapButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), viewModel::back)
+        RoundMapButton(painterResource(Res.drawable.ic_back), stringResource(Res.string.back), viewModel::back)
         ChangeTrip(
             destination,
             plannedFor(screen.plannedFor, now),
@@ -833,19 +932,19 @@ private fun ChangeTrip(
             Text(time, style = MaterialTheme.typography.bodyMedium)
         }
         Icon(
-            painterResource(R.drawable.ic_swap),
-            stringResource(R.string.journey_change_trip),
+            painterResource(Res.drawable.ic_swap),
+            stringResource(Res.string.journey_change_trip),
             Modifier.size(20.dp),
         )
     }
     DropdownMenu(choosing, { choosing = false }) {
         for ((end, words) in listOf(
-            End.From to R.string.journey_change_start,
-            End.To to R.string.journey_change_destination,
+            End.From to Res.string.journey_change_start,
+            End.To to Res.string.journey_change_destination,
         )) {
             DropdownMenuItem({ Text(stringResource(words)) }, { onChangeEnd(end) })
         }
-        DropdownMenuItem({ Text(stringResource(R.string.journey_change_time)) }, {
+        DropdownMenuItem({ Text(stringResource(Res.string.journey_change_time)) }, {
             choosing = false
             onChangeTime()
         })
@@ -857,7 +956,7 @@ private fun ChangeTrip(
  * journey was planned for, and null for now.
  */
 @Composable
-internal fun OptionCard(
+fun OptionCard(
     option: JourneyOption,
     isSelected: Boolean,
     live: Screen.Results.Live?,
@@ -871,7 +970,7 @@ internal fun OptionCard(
 ) {
     val colors = MaterialTheme.colorScheme
     // The phone's own for a journey that leaves now.
-    val zone = chosen?.let { london }
+    val zone = chosen?.let { londonZone }
     Surface(
         isSelected,
         onSelect,
@@ -887,7 +986,7 @@ internal fun OptionCard(
                 // Not side by side, where a day and a time would not fit.
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        LocalContext.current.leaveAtText(option.leaveAt, now),
+                        leaveAtText(option.leaveAt, now),
                         color = colors.primary,
                         style = MaterialTheme.typography.titleLarge,
                     )
@@ -916,9 +1015,9 @@ private fun WhenToLeave(option: JourneyOption, now: Instant) {
     Text(
         when {
             problem != null -> stringResource(problem)
-            timeLeft <= Duration.ZERO -> stringResource(R.string.alarm_leave_now)
-            timeLeft < 1.minutes -> stringResource(R.string.alarm_leave_soon)
-            else -> stringResource(R.string.alarm_leave_in, timeLeft.inWholeMinutes)
+            timeLeft <= Duration.ZERO -> stringResource(Res.string.alarm_leave_now)
+            timeLeft < 1.minutes -> stringResource(Res.string.alarm_leave_soon)
+            else -> stringResource(Res.string.alarm_leave_in, written(timeLeft.inWholeMinutes))
         },
         color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
         style = if (problem != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
@@ -929,9 +1028,9 @@ private fun WhenToLeave(option: JourneyOption, now: Instant) {
 private fun Marks(marks: List<Mark>, chosen: ChosenTime) = marks.forEach { mark ->
     Text(
         when (mark) {
-            Mark.CannotMake -> stringResource(R.string.journey_cannot_make)
-            Mark.CannotCatch -> stringResource(R.string.journey_cannot_catch, clockTime(chosen.instant, london))
-            Mark.Late -> stringResource(R.string.journey_late)
+            Mark.CannotMake -> stringResource(Res.string.journey_cannot_make)
+            Mark.CannotCatch -> stringResource(Res.string.journey_cannot_catch, clockTime(chosen.instant, londonZone))
+            Mark.Late -> stringResource(Res.string.journey_late)
         },
         color = MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.titleMedium,
@@ -939,18 +1038,17 @@ private fun Marks(marks: List<Mark>, chosen: ChosenTime) = marks.forEach { mark 
 }
 
 /** Why there is no time to leave for the departure that TfL chose. */
-@StringRes
-private fun JourneyOption.Transit.problem(now: Instant): Int? =
-    tflChoice?.status?.whyNoTime ?: R.string.journey_too_late.takeUnless { isTflChoiceCatchable(now) }
+private fun JourneyOption.Transit.problem(now: Instant): StringResource? =
+    tflChoice?.status?.whyNoTime ?: Res.string.journey_too_late.takeUnless { isTflChoiceCatchable(now) }
 
 @Composable
-private fun Times(option: JourneyOption, zone: ZoneId?) {
+private fun Times(option: JourneyOption, zone: TimeZone?) {
     if (option is JourneyOption.Transit && !option.isAsPlanned) return ChangedTimes(option)
     val leave = clockTime(option.leaveAt, zone)
     val arrive = clockTime(option.arrivesAt, zone)
-    val description = stringResource(R.string.journey_times, leave, arrive)
+    val description = stringResource(Res.string.journey_times, leave, arrive)
     Text(
-        stringResource(R.string.journey_time_range, leave, arrive),
+        stringResource(Res.string.journey_time_range, leave, arrive),
         Modifier.semantics { contentDescription = description },
         style = MaterialTheme.typography.titleMedium,
     )
@@ -961,7 +1059,7 @@ private fun Times(option: JourneyOption, zone: ZoneId?) {
 private fun ChangedTimes(option: JourneyOption.Transit) = Column(horizontalAlignment = Alignment.End) {
     if (option.tflChoice?.status == Departure.Status.Expected) {
         val leave = clockTime(option.leaveAt)
-        val description = stringResource(R.string.alarm_leave_at, leave)
+        val description = stringResource(Res.string.alarm_leave_at, leave)
         Text(
             leave,
             Modifier.semantics { contentDescription = description },
@@ -969,7 +1067,7 @@ private fun ChangedTimes(option: JourneyOption.Transit) = Column(horizontalAlign
         )
     }
     Text(
-        stringResource(R.string.journey_planned_arrival, clockTime(option.arrivesAt)),
+        stringResource(Res.string.journey_planned_arrival, clockTime(option.arrivesAt)),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
     )
@@ -978,18 +1076,18 @@ private fun ChangedTimes(option: JourneyOption.Transit) = Column(horizontalAlign
 @Composable
 private fun FirstWalk(option: JourneyOption) = Text(
     if (option is JourneyOption.Transit && !option.startsWithWalk) {
-        stringResource(R.string.journey_starts_at_stop, option.ride.from.name, wholeMinutes(option.walkSeconds))
+        stringResource(Res.string.journey_starts_at_stop, option.ride.from.name, written(wholeMinutes(option.walkSeconds)))
     } else {
-        stringResource(R.string.journey_walk, wholeMinutes(option.walkSeconds))
+        stringResource(Res.string.journey_walk, written(wholeMinutes(option.walkSeconds)))
     },
 )
 
 @Composable
-private fun Leg(leg: JourneyLeg, zone: ZoneId?) = when (leg) {
+private fun Leg(leg: JourneyLeg, zone: TimeZone?) = when (leg) {
     is JourneyLeg.Walk -> Text(leg.summary)
     is JourneyLeg.Ride -> {
         val departs = clockTime(leg.departsAt, zone)
-        val ride = stringResource(R.string.journey_ride, departs, clockTime(leg.arrivesAt, zone), leg.summary)
+        val ride = stringResource(Res.string.journey_ride, departs, clockTime(leg.arrivesAt, zone), leg.summary)
         when (val line = leg.line) {
             null -> Text(ride)
             else -> LineBadges(listOf(line.name), line.mode) { Text(ride) }
@@ -1014,14 +1112,14 @@ private fun NextDepartures(
     Column {
         if (departures.isNotEmpty()) {
             if (isSelected) {
-                Text(stringResource(R.string.journey_next), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(Res.string.journey_next), style = MaterialTheme.typography.titleMedium)
             } else {
                 val times = departures.map { clockTime(it.time) }
-                Text(stringResource(R.string.journey_next_at, times.joinToString()))
+                Text(stringResource(Res.string.journey_next_at, times.joinToString()))
             }
-            option.everyMinutes(now)?.let { Text(stringResource(R.string.journey_every, it)) }
+            option.everyMinutes(now)?.let { Text(stringResource(Res.string.journey_every, written(it))) }
         } else if (live.isComplete) {
-            Text(stringResource(R.string.journey_next_none))
+            Text(stringResource(Res.string.journey_next_none))
         }
     }
     if (isSelected) {
@@ -1042,19 +1140,19 @@ private fun NextDeparture(departure: Departure, mode: TransportMode, arrivesAt: 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LineBadges(departure.lines, mode) {
             Text(
-                stringResource(R.string.journey_comes_at, clockTime(departure.time)),
+                stringResource(Res.string.journey_comes_at, clockTime(departure.time)),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge,
             )
         }
-        val destination = departure.destination ?: stringResource(R.string.board_destination_unknown)
+        val destination = departure.destination ?: stringResource(Res.string.board_destination_unknown)
         Text(
             (listOf(destination) + departure.platforms).joinToString(" · "),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
-            stringResource(R.string.journey_there_by, clockTime(arrivesAt)),
+            stringResource(Res.string.journey_there_by, clockTime(arrivesAt)),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )

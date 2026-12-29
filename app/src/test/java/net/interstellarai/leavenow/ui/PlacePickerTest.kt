@@ -373,6 +373,15 @@ class PlacePickerTest {
     }
 
     @Test
+    @Config(qualifiers = "de-rDE")
+    fun `a distance has the decimal sign of the phone's language`() {
+        val stops = listOf(stop, stop.copy("near", coordinates = Coordinates(51.50526, -0.11247)))
+
+        val details = busDetails(PlaceSearch(Lookup.Found(stops), Lookup.Found(emptyList())))
+        assertTrue("$details", details.last().endsWith("0,3 km south and 1,1 km east of central London"))
+    }
+
+    @Test
     fun `stops beside each other that differ in direction or in what calls there are all listed, and say so`() {
         val stops = listOf(
             stop.copy(towards = "Loughton"),
