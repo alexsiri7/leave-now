@@ -55,8 +55,8 @@ fun Density.mapEdges(
     return MapEdges(left, top, right, bottom)
 }
 
-/** Makes the room at both ends smaller where it would take more than half of [length], as on a phone on its side. */
+/** Makes the room at both ends smaller where it would take more than two thirds of [length], as on a phone on its side. */
 private fun fitted(start: Float, end: Float, length: Int): Pair<Int, Int> {
-    val scale = minOf(1f, length / 2 / (start + end))
+    val scale = minOf(1f, length * 2 / 3 / (start + end))
     return (start * scale).toInt() to (end * scale).toInt()
 }

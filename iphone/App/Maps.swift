@@ -37,6 +37,8 @@ private final class Map: NSObject, IphoneMap, MLNMapViewDelegate {
         super.init()
         map.minimumZoomLevel = lowestZoom
         map.maximumZoomLevel = highestZoom
+        // The shared code already counts the status bar in the edges that it gives.
+        map.automaticallyAdjustsContentInset = false
         map.isRotateEnabled = false
         map.isPitchEnabled = false
         map.compassView.isHidden = true
