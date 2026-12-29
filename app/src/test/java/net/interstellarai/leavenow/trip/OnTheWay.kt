@@ -33,7 +33,7 @@ internal interface TripUnderTest {
     /** When an alarm is set to sound. Null for none. */
     val alarmAt: Instant?
 
-    /** Every one so far, for #136 to build. */
+    /** Every one so far. */
     val vibrations: List<Vibration>
 
     /**

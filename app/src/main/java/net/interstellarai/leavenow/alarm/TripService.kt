@@ -45,7 +45,7 @@ class TripService : Service() {
     private val scope = MainScope()
     private val latestStart = MutableStateFlow(0)
     private val readsLocation = MutableStateFlow(false)
-    private val routes = MutableStateFlow<Map<String, List<LineRoute>>>(emptyMap())
+    private var routes = emptyMap<String, List<LineRoute>>()
     private var running: Job? = null
 
     private lateinit var notifications: TripNotifications
@@ -135,7 +135,7 @@ class TripService : Service() {
 
     private suspend fun follow() {
         while (true) {
-            change { it.at(app.tripPosition.value, Clock.System.now(), routes.value) }
+            change { it.at(app.tripPosition.value, Clock.System.now(), routes) }
             delay(1.seconds)
         }
     }
@@ -173,14 +173,14 @@ class TripService : Service() {
         var hasFailed = false
         while (true) {
             val lineId = trip?.let { t -> t.rideAhead?.let { t.steps[it].ride?.lineId } }
-            if (lineId == null || lineId in routes.value) {
+            if (lineId == null || lineId in routes) {
                 delay(1.seconds)
                 continue
             }
             val failure = failureOf {
                 waitForRoom(app.tfl::requestsInLastMinute)
                 val found = app.tfl.routes(lineId)
-                routes.value = routes.value + (lineId to found)
+                routes = routes + (lineId to found)
             }
             if (failure != null && !hasFailed) Log.w("TripService", "No line routes: $failure")
             hasFailed = failure != null

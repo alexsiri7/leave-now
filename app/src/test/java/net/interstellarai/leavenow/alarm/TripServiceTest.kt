@@ -236,7 +236,7 @@ class TripServiceTest {
     }
 
     @Test
-    fun `a bus trip fetches its routes, alerts once on its own vibrating channel, survives a new service, and clears on ending`() {
+    fun `a bus trip fetches its routes, alerts once on its own vibrating channel, and clears on ending`() {
         allowLocation()
         val now = Clock.System.now()
         val before = metresAlong(1_500)
@@ -272,22 +272,36 @@ class TripServiceTest {
         assertTrue(channel.shouldVibrate())
         assertArrayEquals(longArrayOf(0, 800), channel.vibrationPattern)
 
-        // A new service finds the alert still showing and does not post it again.
+        app.fixes.tryEmit(Fix(metresAlong(1_600), now))
+        waitUntil { app.tripPosition.value?.position == metresAlong(1_600) }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertSame(alert, activeAlert(TripNotifications.GET_OFF_ID))
+
+        service.tap(R.string.trip_end)
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
         service.destroy()
-        val restarted = service()
+        assertNull(activeAlert(TripNotifications.GET_OFF_ID))
+    }
+
+    @Test
+    fun `a restarted service finds a shown alert and does not post it again`() {
+        allowLocation()
+        val now = Clock.System.now()
+        val trip = tripByBus(now - 8.minutes).copy(current = 1, isRiding = true)
+        TripNotifications(app).showAlert(trip, ActiveTrip.Alert(ActiveTrip.Alert.Moment.GetOff, 1))
+        val shown = activeAlert(TripNotifications.GET_OFF_ID)!!
+        store(trip)
+        app.fixes.tryEmit(Fix(metresAlong(1_900), now))
+
+        val service = service()
         waitUntil {
             (app.alarms.current.value as? ActiveTrip)?.alerts?.contains(
                 ActiveTrip.Alert(ActiveTrip.Alert.Moment.GetOff, 1),
-            ) == true
+            ) == true && app.tripPosition.value?.position == metresAlong(1_900)
         }
-        app.fixes.tryEmit(Fix(metresAlong(1_600), now))
-        waitUntil { app.tripPosition.value?.position == metresAlong(1_600) }
-        assertSame(alert, activeAlert(TripNotifications.GET_OFF_ID))
-
-        restarted.tap(R.string.trip_end)
-        waitUntil { shadowOf(restarted.get()).isStoppedBySelf }
-        restarted.destroy()
-        assertNull(activeAlert(TripNotifications.GET_OFF_ID))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertSame(shown, activeAlert(TripNotifications.GET_OFF_ID))
+        service.destroy()
     }
 
     @Test

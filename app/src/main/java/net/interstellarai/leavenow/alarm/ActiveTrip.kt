@@ -180,7 +180,7 @@ data class ActiveTrip(
     }
 
     private fun isTimeToGetOff(recent: Fix?, now: Instant, routes: Map<String, List<LineRoute>>): Boolean {
-        val place = recent?.let { step.placeOf(it) } ?: return stepsNow()[current].endsAt - now <= GET_OFF_BEFORE_ARRIVAL
+        val place = recent?.let { step.placeOf(it.position) } ?: return stepsNow()[current].endsAt - now <= GET_OFF_BEFORE_ARRIVAL
         val before = stopBefore(routes)?.let { stop -> step.placeOf(stop) }
             ?: return step.endsAt - step.expectedAt(place) <= GET_OFF_BEFORE_ARRIVAL
         return place.metresAlong >= before.metresAlong - GET_OFF_BEFORE_STOP_METRES
@@ -191,9 +191,9 @@ data class ActiveTrip(
         val (from, to) = stopsOf(current) ?: return null
         val alighting = step.paths.flatMap { it.points }.lastOrNull() ?: return null
         return routes[step.ride?.lineId].orEmpty().mapNotNull { route ->
-            val board = route.stops.indexOfFirst(from::isSamePlaceAs)
-            val alight = route.stops.withIndex().firstOrNull { (i, stop) -> board >= 0 && i > board && to.isSamePlaceAs(stop) }?.index
-            alight?.let { route.stops[it - 1].coordinates }
+            val board = route.stops.firstMatching(from) ?: return@mapNotNull null
+            val alight = route.stops.firstMatching(to, fromIndex = board + 1) ?: return@mapNotNull null
+            route.stops[alight - 1].coordinates
         }.minByOrNull { it.straightLineMetresTo(alighting) }
     }
 
@@ -232,10 +232,10 @@ data class ActiveTrip(
      * seen to leave it.
      */
     private fun lookingElsewhere(fix: Fix, now: Instant): ActiveTrip {
-        val metresOff = step.placeOf(fix)?.metresOff
+        val metresOff = step.placeOf(fix.position)?.metresOff
         val (index, place) = steps.indices
             .filter { it > current || it < current && movedBy != Mover.Position }
-            .mapNotNull { index -> steps[index].placeOf(fix)?.let { index to it } }
+            .mapNotNull { index -> steps[index].placeOf(fix.position)?.let { index to it } }
             .filter { (_, place) -> place.metresOff <= ON_PATH_METRES }
             .minByOrNull { (_, place) -> place.metresOff }
             ?.takeIf { metresOff == null || metresOff >= CLEARLY_OFF_METRES }
@@ -257,7 +257,7 @@ data class ActiveTrip(
         // First, because a path that bends can be far along while still near its start.
         if (fix.isAt(start)) return if (isRiding) waitingAgain() else this
         if (isRiding) return this
-        val place = step.placeOf(fix) ?: return this
+        val place = step.placeOf(fix.position) ?: return this
         return if (place.metresOff <= RIDING_METRES_OFF && place.metresAlong >= RIDING_METRES_ALONG) boarded() else this
     }
 
@@ -357,10 +357,14 @@ data class ActiveTrip(
     }
 }
 
+private fun List<Stop>.firstMatching(target: Stop, fromIndex: Int = 0): Int? {
+    val indices = fromIndex until size
+    return indices.firstOrNull { i -> this[i].ids.any { it in target.ids } }
+        ?: indices.firstOrNull { i -> target.isSamePlaceAs(this[i]) }
+}
+
 /** Whether it still tells where the user is. */
 internal fun Fix.isRecent(now: Instant) = now - at <= RECENT
-
-private fun FollowedJourney.Step.placeOf(fix: Fix): PlaceOnPath? = placeOf(fix.position)
 
 private fun FollowedJourney.Step.placeOf(position: Coordinates): PlaceOnPath? =
     paths.flatMap { it.points }.placeOf(position)

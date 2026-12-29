@@ -79,30 +79,22 @@ class TripNotifications(private val context: Context) {
 
     fun shownAlerts(trip: ActiveTrip): Set<ActiveTrip.Alert> {
         val active = manager.activeNotifications.map { it.id to it.tag }.toSet()
-        return trip.steps.indices.flatMap { step ->
-            if (trip.steps[step].ride == null) {
-                emptyList()
-            } else {
-                ActiveTrip.Alert.Moment.entries.mapNotNull { moment ->
-                    ActiveTrip.Alert(moment, step).takeIf { (alertId(moment) to alertTag(trip.startedAt, step)) in active }
-                }
-            }
-        }.toSet()
+        return alertsOf(trip).filter { keyOf(trip, it) in active }.toSet()
     }
 
     fun hideAlertsExcept(trip: ActiveTrip?) {
-        for (shown in manager.activeNotifications) {
-            val moment = when (shown.id) {
-                GET_OFF_ID -> ActiveTrip.Alert.Moment.GetOff
-                NEXT_RIDE_ID -> ActiveTrip.Alert.Moment.NextRide
-                else -> continue
-            }
-            val keep = trip != null && trip.steps.indices.any { step ->
-                trip.isCurrent(ActiveTrip.Alert(moment, step)) && shown.tag == alertTag(trip.startedAt, step)
-            }
-            if (!keep) manager.cancel(shown.tag, shown.id)
-        }
+        val alertIds = ActiveTrip.Alert.Moment.entries.map(::alertId).toSet()
+        val keep = trip?.let { t -> alertsOf(t).filter(t::isCurrent).map { keyOf(t, it) } }.orEmpty().toSet()
+        manager.activeNotifications
+            .filter { it.id in alertIds && (it.id to it.tag) !in keep }
+            .forEach { manager.cancel(it.tag, it.id) }
     }
+
+    private fun alertsOf(trip: ActiveTrip) =
+        trip.steps.indices.flatMap { step -> ActiveTrip.Alert.Moment.entries.map { ActiveTrip.Alert(it, step) } }
+
+    private fun keyOf(trip: ActiveTrip, alert: ActiveTrip.Alert) =
+        alertId(alert.moment) to alertTag(trip.startedAt, alert.step)
 
     private fun alertId(moment: ActiveTrip.Alert.Moment) = when (moment) {
         ActiveTrip.Alert.Moment.GetOff -> GET_OFF_ID

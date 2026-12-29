@@ -60,7 +60,7 @@
             android:foregroundServiceType="location|specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Goes on showing the current step of a trip that the user started, by its expected times, while Android does not let the app read the location." />
+                android:value="Goes on showing the current step of a trip that the user started, and vibrates when to get off and when the next ride is coming, by their expected times, while Android does not let the app read the location." />
         </service>
         <receiver
             android:name=".alarm.AlarmReceiver"
