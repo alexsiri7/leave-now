@@ -138,9 +138,8 @@ data class PlaceSearch(
     /** Whether TfL answered both, or failed to. */
     val isFinished get() = stops != null && addresses != null
 
-    /** With what TfL has answered so far, for a search that is given up. Null if that is nothing. */
-    fun soFar(): PlaceSearch? =
-        if (stopsFound == null) null else copy(addressesFound = addressesFound ?: Lookup.Found(emptyList()))
+    /** What to show for other text until TfL answers for that. Null if TfL has not answered for this either. */
+    fun soFar(): PlaceSearch? = if (stopsFound == null) null else copy(isAsked = false)
 
     /** Whether only its position tells [stop] from another of the [stops]. */
     fun readsLikeAnother(stop: StopSearchResult) =

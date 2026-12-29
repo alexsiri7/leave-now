@@ -142,7 +142,6 @@ class Trip(private val phone: Phone) {
     /** The test's TfL plans a journey by the Northern line and the DLR, unless the test sets the ways. */
     fun expectWayBy(line: String): UiObject2 = phone.expectInList(By.pkg(APP).textContains(line))
 
-    /** The selected way. */
     /** From anywhere, with location allowed from then on. Returns when the user must leave, to the minute or later. */
     fun followToWork(leaveInMinutes: Long): LocalDateTime {
         phone.allowLocation()
@@ -157,6 +156,7 @@ class Trip(private val phone: Phone) {
         return leaveAt
     }
 
+    /** The selected way. */
     fun follow() {
         phone.expect(By.text(TripWords.TELL_ME)).click()
         phone.expect("a followed journey") {

@@ -106,6 +106,7 @@ class JourneyViewModelTest {
             flowOf(briskSettings),
             flowOf(emptyList()),
             SavedPlaces(places) { isEncrypted },
+            RecentPlaces({ null }, {}),
             LineStatuses({ ids ->
                 linesAskedFor += ids
                 emptyMap()
@@ -688,6 +689,13 @@ class JourneyViewModelTest {
         val journey = opened()
         journey.choosePlace(gym.toPlace())
         journey.back()
+        // As TfL calls it.
+        journey.choosePlace(gym.toPlace().copy(name = gym.address))
+        journey.back()
+        journey.open(ReceivedPlace.Position("Tower", tower.coordinates))
+        runCurrent()
+        assertEquals(emptyList<RecentPlace>(), journey.state.value.recentPlaces)
+        journey.back()
         journey.choosePlace(Place.CurrentLocation)
         journey.back()
         journey.choosePlace(museum, "Museum, Camden")
@@ -712,6 +720,51 @@ class JourneyViewModelTest {
         runCurrent()
         assertEquals(emptyList<RecentPlace>(), journey.state.value.unsavedRecentPlaces)
         assertEquals(2, places.all().size)
+    }
+
+    @Test
+    fun `while other text is typed, what was found for the last is not taken for its answer`() = runTest(main) {
+        answer = { url ->
+            if ("/Search" !in url.encodedPath) delay(10.seconds)
+            respondJson(museumStop)
+        }
+        val journey = viewModel()
+        journey.searchFor("British Museum")
+        runCurrent()
+        journey.changeQuery("British Muse")
+
+        assertFalse(journey.search.isAsked)
+        assertFalse(journey.search.isFinished)
+        assertEquals(1, journey.search.stops.results().size)
+    }
+
+    @Test
+    fun `a late answer to the search for the destination is not shown where the start is asked for`() = runTest(main) {
+        location = LocationResult.Refused
+        answer = { url ->
+            delay(10.seconds)
+            respondJson(museumStop)
+        }
+        val journey = viewModel()
+        journey.searchFor("British Museum")
+        journey.choosePlace(museum)
+        advanceTimeBy(20.seconds)
+
+        assertNull((journey.screen as Screen.PickPlace).search)
+    }
+
+    @Test
+    fun `a place cannot take the name of Work when that is set`() = runTest(main) {
+        val work = SavedPlace("work", "Work", "56 MOCK LANE", 51.4613, -0.1157)
+        places = PlacesInMemory(work)
+        val journey = opened()
+        journey.nameRecent(RecentPlace("Museum", "Museum, Camden", 51.5187, -0.1249))
+        journey.changeName("work")
+        journey.savePlace()
+        runCurrent()
+
+        assertEquals(Screen.EditPlace.Problem.NameTaken, (journey.screen as Screen.EditPlace).problem)
+        assertEquals(listOf(work), places.all())
     }
 
     private fun JourneyViewModel.searchFor(text: String) {

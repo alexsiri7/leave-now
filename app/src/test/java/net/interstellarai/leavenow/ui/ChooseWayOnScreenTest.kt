@@ -27,6 +27,7 @@ import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.journey.End
 import net.interstellarai.leavenow.journey.JourneyScreen
 import net.interstellarai.leavenow.journey.JourneyViewModel
+import net.interstellarai.leavenow.journey.RecentPlaces
 import net.interstellarai.leavenow.journey.Screen
 import net.interstellarai.leavenow.journey.briskSettings
 import net.interstellarai.leavenow.journey.toPlace
@@ -127,6 +128,7 @@ class ChooseWayOnScreenTest {
             flowOf(briskSettings),
             flowOf(emptyList()),
             SavedPlaces(PlacesInMemory(home, work)) { true },
+            RecentPlaces({ null }, {}),
             LineStatuses({ emptyMap() }),
         ).apply {
             chooseTimeKind(kind)
@@ -296,6 +298,7 @@ class ChooseWayOnScreenTest {
         nodes(journey)
         // Which opens them.
         journey.changeTime("x")
+        shown.nodesAfter(Duration.ofSeconds(2))
         journey.changeTime("19:05")
         shown.nodesAfter(Duration.ofSeconds(2))
         val (hour, minute) = wheels()

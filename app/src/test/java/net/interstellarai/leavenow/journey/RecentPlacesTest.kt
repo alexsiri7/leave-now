@@ -43,4 +43,23 @@ class RecentPlacesTest {
 
         assertEquals(listOf(places[0]), recent.all.first())
     }
+
+    @Test
+    fun `a read that fails once loses nothing, and what was chosen meanwhile is added`() = runTest {
+        var stored = places.take(2)
+        var isLocked = true
+        fun orLocked() = if (isLocked) throw StorageException(IOException()) else Unit
+        val recent = RecentPlaces({ orLocked(); stored }, { orLocked(); stored = it })
+        recent.add(places[5])
+        assertEquals(listOf(places[5]), recent.all.first())
+        assertEquals(places.take(2), stored)
+
+        isLocked = false
+        recent.add(places[6])
+        assertEquals(listOf(6, 5, 0, 1).map { places[it] }, stored)
+
+        isLocked = true
+        recent.remove(places[5])
+        assertEquals(listOf(6, 5, 0, 1).map { places[it] }, recent.all.first())
+    }
 }
