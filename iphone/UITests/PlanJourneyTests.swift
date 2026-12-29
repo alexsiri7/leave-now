@@ -7,7 +7,7 @@ final class PlanJourneyTests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
-        app.resetAuthorizationStatus(for: .location)
+        if !name.contains("Reopens") { app.resetAuthorizationStatus(for: .location) }
         moveTo(start)
     }
 
@@ -108,6 +108,29 @@ final class PlanJourneyTests: XCTestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     /// The iPhone's own question.
+    /// Not to be merged. Comes after the other test, by its name, and goes on with what that left.
+    func testReopensAndPlansAgain() {
+        continueAfterFailure = true
+        app.launch()
+        for words in ["Stop alarm", "Stop following", "End trip"] where labelled(words).waitForExistence(timeout: 5) {
+            labelled(words).tap()
+        }
+        for attempt in 1...6 {
+            app.terminate()
+            app.launch()
+            let began = Date()
+            guard result("Stratford").waitForExistence(timeout: 40) else { XCTFail("Reopened \(attempt): no page"); continue }
+            let shown = Date()
+            result("Stratford").tap()
+            let isPlanned = labelled("Start trip").waitForExistence(timeout: 38)
+            print("REOPENED \(attempt): page after \(shown.timeIntervalSince(began)) s, planned \(isPlanned) after \(Date().timeIntervalSince(shown)) s, at \(Date())")
+            if !isPlanned {
+                keepPicture("reopened-\(attempt)")
+                XCTFail("Reopened \(attempt): not planned")
+            }
+        }
+    }
+
     private func answer(_ button: String) {
         let answer = springboard.alerts.firstMatch.buttons[button]
         XCTAssertTrue(answer.waitForExistence(timeout: 20), "No question\n\(springboard.debugDescription)")
