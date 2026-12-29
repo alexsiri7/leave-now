@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.io.IOException
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.tfl.LineRoute
@@ -15,7 +16,6 @@ import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.VehicleCall
 import net.interstellarai.leavenow.tfl.keepRefreshing
 import net.interstellarai.leavenow.tfl.waitForRoom
-import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Instant
 

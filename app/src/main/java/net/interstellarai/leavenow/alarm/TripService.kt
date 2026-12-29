@@ -27,6 +27,7 @@ import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.nextRetry
 import net.interstellarai.leavenow.tfl.waitForRoom
+import net.interstellarai.leavenow.ui.words
 import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -101,7 +102,7 @@ class TripService : Service() {
         change { it.next(Clock.System.now()) }
     }
 
-    private fun ActiveTrip.notice() = notice(this@TripService, Clock.System.now(), mayBeLate = false)
+    private fun ActiveTrip.notice() = notice(words(), Clock.System.now(), mayBeLate = false)
 
     override fun onDestroy() {
         scope.cancel()

@@ -20,6 +20,7 @@ import net.interstellarai.leavenow.ui.entered
 import net.interstellarai.leavenow.ui.leaveAtText
 import net.interstellarai.leavenow.ui.press
 import net.interstellarai.leavenow.ui.text
+import net.interstellarai.leavenow.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,7 +50,7 @@ class MainActivityTest {
         runBlocking { app.alarms.start(journey) }
 
         val texts = shown.nodesOf(MainActivity::class.java).texts()
-        val expected = listOf(app.leaveAtText(journey.leaveAt, now), "Work", app.getString(R.string.alarm_stop_following))
+        val expected = listOf(app.words().leaveAtText(journey.leaveAt, now), "Work", app.getString(R.string.alarm_stop_following))
         assertTrue("$texts", texts.containsAll(expected))
     }
 

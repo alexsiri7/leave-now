@@ -10,12 +10,11 @@ import androidx.compose.ui.semantics.getOrNull
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.Stop
-import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.ui.ShownTexts
-import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.press
 import net.interstellarai.leavenow.ui.text
 import net.interstellarai.leavenow.ui.texts
+import net.interstellarai.leavenow.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -65,7 +64,7 @@ class TripScreenTest {
         alarm.start(tripByBus(now))
         val walking = page()
         val texts = walking.mapNotNull { it.text }
-        val arrival = "Expected arrival ${app.clockTime(now + 20.minutes, london)}"
+        val arrival = "Expected arrival ${app.words().clockTime(now + 20.minutes)}"
         assertTrue("$texts", texts.containsAll(listOf("Walk to Angel, 5 min", "Off at Victoria", "Walk to Work", arrival)))
         assertTrue(walking.any { it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf("Map of the journey to Work by 73") })
         assertTrue("${walking.current()}", "Walk to Angel" in walking.current())
@@ -73,7 +72,7 @@ class TripScreenTest {
         walking.press(R.string.trip_next_step)
         val waiting = page()
         assertTrue(waiting.any { it.text == "73, off at Victoria" })
-        assertTrue(waiting.any { it.text == "Leaves Angel at ${app.clockTime(now + 6.minutes, london)}" })
+        assertTrue(waiting.any { it.text == "Leaves Angel at ${app.words().clockTime(now + 6.minutes)}" })
         assertTrue("${waiting.current()}", "Off at Victoria" in waiting.current())
 
         waiting.press(R.string.trip_step_back)
@@ -122,6 +121,6 @@ class TripScreenTest {
     @Test
     fun `the way back to the trip says the step and the arrival`() {
         val texts = shown { AlarmBar(tripByBus(now), mayBeLate = false) {} }.keys
-        assertEquals(setOf("Walk to Angel, 5 min", "Work, expected arrival ${app.clockTime(now + 20.minutes, london)}"), texts)
+        assertEquals(setOf("Walk to Angel, 5 min", "Work, expected arrival ${app.words().clockTime(now + 20.minutes)}"), texts)
     }
 }

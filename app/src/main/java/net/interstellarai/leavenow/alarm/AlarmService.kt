@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.LeaveNowApplication
+import net.interstellarai.leavenow.ui.words
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -74,7 +75,7 @@ class AlarmService : Service() {
         alarms.change()
     }
 
-    private fun Alarm.notice() = notice(this@AlarmService, Clock.System.now(), alarms.mayBeLate.value)
+    private fun Alarm.notice() = notice(words(), Clock.System.now(), alarms.mayBeLate.value)
 
     override fun onDestroy() {
         scope.cancel()
@@ -128,7 +129,7 @@ class AlarmService : Service() {
         val change = journey?.changeToConfirm ?: return@collectLatest notifications.hideChanged()
         var shown: ChangeAlert? = null
         while (true) {
-            val alert = journey.changeAlert(this, Clock.System.now()) ?: return@collectLatest
+            val alert = journey.changeAlert(words(), Clock.System.now()) ?: return@collectLatest
             val isNew = !change.isTold
             if (isNew || alert != shown && notifications.showsChanged) notifications.showChanged(alert, isNew)
             if (isNew) {

@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toJavaZoneId
-import net.interstellarai.leavenow.tfl.londonZone
 import java.time.ZoneId
 import java.util.Formatter
 import kotlin.time.Instant
@@ -15,15 +14,10 @@ import kotlin.time.Instant
 actual fun clockTime(time: Instant, zone: TimeZone?): String =
     LocalContext.current.clockTime(time, zone?.toJavaZoneId())
 
-@Composable
-actual fun weekdayAndDate(time: Instant): String =
-    LocalContext.current.weekdayAndDate(time, londonZone.toJavaZoneId())
+internal fun Context.clockTime(time: Instant, zone: ZoneId?): String =
+    formatted(time, zone, DateUtils.FORMAT_SHOW_TIME)
 
-/** As the composable one. */
-fun Context.clockTime(time: Instant, zone: ZoneId?): String = formatted(time, zone, DateUtils.FORMAT_SHOW_TIME)
-
-/** As the composable one. */
-fun Context.weekdayAndDate(time: Instant, zone: ZoneId): String = formatted(
+internal fun Context.weekdayAndDate(time: Instant, zone: ZoneId): String = formatted(
     time,
     zone,
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL,

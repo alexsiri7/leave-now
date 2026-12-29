@@ -19,9 +19,8 @@ import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.tfl.LegPath
 import net.interstellarai.leavenow.tfl.TransportMode
-import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.tfl.respondJson
-import net.interstellarai.leavenow.ui.clockTime
+import net.interstellarai.leavenow.ui.words
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -321,7 +320,7 @@ class TripServiceTest {
 
         val alert = activeAlert(TripNotifications.NEXT_RIDE_ID)!!
         assertEquals("73 is coming", alert.extras.getCharSequence(Notification.EXTRA_TITLE))
-        assertEquals("Leaves Oxford Circus at ${app.clockTime(now + 1.minutes, london)}", alert.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertEquals("Leaves Oxford Circus at ${app.words().clockTime(now + 1.minutes)}", alert.extras.getCharSequence(Notification.EXTRA_TEXT))
         assertEquals(0, alert.flags and Notification.FLAG_ONGOING_EVENT)
         val channel = notificationManager.getNotificationChannel(alert.channelId)
         assertEquals(NEXT_RIDE_CHANNEL, channel.id)

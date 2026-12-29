@@ -18,11 +18,10 @@ import net.interstellarai.leavenow.tfl.LegPath
 import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.Stop
 import net.interstellarai.leavenow.tfl.VehicleCall
-import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.ui.ShownTexts
-import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.press
 import net.interstellarai.leavenow.ui.text
+import net.interstellarai.leavenow.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -85,11 +84,11 @@ class FollowedJourneyScreenTest {
         val journey = journeyLeavingIn(129.minutes, now).start(now)!!
         val texts = texts(journey)
 
-        val leaveAt = app.clockTime(journey.leaveAt, london)
+        val leaveAt = app.words().clockTime(journey.leaveAt)
         assertTrue("$texts", texts.any { it.startsWith("Leave ") && it.endsWith("at $leaveAt") })
         assertTrue("$texts", texts.none { it.startsWith("Leave in") })
-        assertShows(texts, "Work", "73", "Alarm at ${app.clockTime(journey.leaveAt - 3.minutes, london)}")
-        assertShows(texts, "Planned arrival ${app.clockTime(journey.arrivesAt, london)}")
+        assertShows(texts, "Work", "73", "Alarm at ${app.words().clockTime(journey.leaveAt - 3.minutes)}")
+        assertShows(texts, "Planned arrival ${app.words().clockTime(journey.arrivesAt)}")
         assertOneButton(stopFollowing, texts)
     }
 
@@ -104,11 +103,11 @@ class FollowedJourneyScreenTest {
         )
         val texts = texts(journey.copy(steps = steps))
         assertShows(texts, "Walk to King's Cross", "73", "From King's Cross", "Off at Victoria", "Walk to Work", "20 min")
-        assertShows(texts, app.clockTime(journey.leaveAt, london), app.clockTime(ride, london))
-        assertShows(texts, "Alarm at ${app.clockTime(journey.leaveAt - 3.minutes, london)}")
+        assertShows(texts, app.words().clockTime(journey.leaveAt), app.words().clockTime(ride))
+        assertShows(texts, "Alarm at ${app.words().clockTime(journey.leaveAt - 3.minutes)}")
 
         val sounded = texts(journey.copy(steps = steps, sound = Sound.Stopped))
-        assertShows(sounded, "Alarm went off at ${app.clockTime(journey.alarmAt, london)}")
+        assertShows(sounded, "Alarm went off at ${app.words().clockTime(journey.alarmAt)}")
     }
 
     @Test
@@ -268,7 +267,7 @@ class FollowedJourneyScreenTest {
         val journey = journeyLeavingIn(40.minutes, now).start(now)!!.copy(noWay = true)
         val texts = texts(journey)
 
-        assertShows(texts, "No way left to get to Work", "Alarm at ${app.clockTime(journey.leaveAt - 3.minutes, london)}")
+        assertShows(texts, "No way left to get to Work", "Alarm at ${app.words().clockTime(journey.leaveAt - 3.minutes)}")
         assertTrue("$texts", texts.none { it.startsWith("Leave") || it == "73" })
         assertOneButton(stopFollowing, texts)
         assertEquals(setOf("No way left to get to Work"), shown { AlarmBar(journey, mayBeLate = false) {} }.keys)
@@ -278,7 +277,7 @@ class FollowedJourneyScreenTest {
     fun `it says how late the journey arrives, and how long ago it was checked when that fails`() {
         val journey = journeyLeavingIn(40.minutes, now).let { it.withGoal(arriveBy = it.arrivesAt - 8.minutes) }
             .copy(checkedAt = now - 12.minutes - 5.seconds, triedAt = now)
-        val late = "Planned arrival ${app.clockTime(journey.arrivesAt, london)}, 8 min late"
+        val late = "Planned arrival ${app.words().clockTime(journey.arrivesAt)}, 8 min late"
 
         assertShows(texts(journey), late, "Last checked 12 min ago")
         assertShows(shown { AlarmBar(journey, mayBeLate = false) {} }.keys, late, "Last checked 12 min ago")

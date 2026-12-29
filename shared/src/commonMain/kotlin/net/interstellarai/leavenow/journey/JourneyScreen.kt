@@ -205,6 +205,7 @@ import net.interstellarai.leavenow.ui.label
 import net.interstellarai.leavenow.ui.leaveAtText
 import net.interstellarai.leavenow.ui.mapBehindPanel
 import net.interstellarai.leavenow.ui.whyNoTime
+import net.interstellarai.leavenow.ui.words
 import net.interstellarai.leavenow.ui.written
 import net.interstellarai.leavenow.walk
 import net.interstellarai.leavenow.walk.wholeMinutes
@@ -867,7 +868,7 @@ private fun plannedFor(time: ChosenTime?, now: Instant): String {
         ChosenTime.Kind.LeaveAt -> Res.string.journey_leaving_at
         ChosenTime.Kind.ArriveBy -> Res.string.journey_arriving_by
     }
-    val day = dayUnlessToday(time.instant, now) ?: stringResource(Res.string.journey_today)
+    val day = words().dayUnlessToday(time.instant, now) ?: stringResource(Res.string.journey_today)
     return stringResource(text, clockTime(time.instant, londonZone), day)
 }
 
@@ -993,7 +994,7 @@ fun OptionCard(
                 // Not side by side, where a day and a time would not fit.
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        leaveAtText(option.leaveAt, now),
+                        words().leaveAtText(option.leaveAt, now),
                         color = colors.primary,
                         style = MaterialTheme.typography.titleLarge,
                     )

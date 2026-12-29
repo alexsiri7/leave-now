@@ -23,6 +23,7 @@ import net.interstellarai.leavenow.tfl.respondJson
 import net.interstellarai.leavenow.ui.ShownTexts
 import net.interstellarai.leavenow.ui.leaveAtText
 import net.interstellarai.leavenow.ui.text
+import net.interstellarai.leavenow.ui.words
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -93,7 +94,7 @@ class MovedSinceOnScreenTest {
         // The settings are read on another thread, which the main looper's own clock does not wait for.
         val isNew = (1..400).any {
             Thread.sleep(5)
-            shows(app.leaveAtText(leaveAt, now))
+            shows(app.words().leaveAtText(leaveAt, now))
         }
         assertTrue("${shown.nodesAfter(Duration.ZERO).mapNotNull { it.text }}", isNew)
         assertTrue(app.journeyRequests.isNotEmpty())
