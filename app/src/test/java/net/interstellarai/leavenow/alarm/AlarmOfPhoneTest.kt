@@ -32,17 +32,19 @@ import kotlin.time.Instant
 class AlarmOfPhoneTest {
     private val phone = object : PhoneAlarm {
         override var at: Instant? = null
-        var isAllowed = true
+        override var isAllowed = true
+        var isFailing = false
         var timesSet = 0
         var title: String? = null
 
         override suspend fun set(at: Instant, title: String): Boolean {
-            if (isAllowed) {
+            val isSet = isAllowed && !isFailing
+            if (isSet) {
                 this.at = at
                 this.title = title
             }
             timesSet++
-            return isAllowed
+            return isSet
         }
 
         override fun end() {
@@ -193,6 +195,55 @@ class AlarmOfPhoneTest {
     }
 
     @Test
+    fun `the user is told as soon as the phone no longer allows an alarm it had accepted, whether it keeps it or not`() = runTest {
+        for (keepsIt in listOf(true, false)) {
+            phone.isAllowed = true
+            val alarms = opened()
+            alarms.start(journeyLeavingIn(20.minutes, now).withGoal())
+            advanceTimeBy(1.minutes)
+            assertFalse(alarms.mayBeLate.value)
+
+            phone.isAllowed = false
+            if (!keepsIt) phone.at = null
+            advanceTimeBy(2.seconds)
+            assertTrue(alarms.mayBeLate.value)
+
+            advanceTimeBy(18.minutes)
+            assertEquals(FollowedJourney.Sound.Sounding, alarms.sound)
+            assertTrue(alarms.mayBeLate.value)
+            alarms.end()
+            process?.cancel()
+        }
+    }
+
+    @Test
+    fun `one that the phone dropped while the app was closed does not count as stopped by the user`() = runTest {
+        opened().start(journey)
+        process?.cancel()
+        advanceTimeBy(18.minutes)
+        phone.isAllowed = false
+        phone.at = null
+
+        val alarms = opened()
+        advanceTimeBy(2.seconds)
+        assertEquals(FollowedJourney.Sound.Sounding, alarms.sound)
+        assertTrue(alarms.mayBeLate.value)
+    }
+
+    @Test
+    fun `one that the phone kept is no longer in doubt once the phone allows it again`() = runTest {
+        val alarms = opened()
+        alarms.start(journey)
+        phone.isAllowed = false
+        advanceTimeBy(2.seconds)
+        phone.isAllowed = true
+        advanceTimeBy(2.seconds)
+
+        assertFalse(alarms.mayBeLate.value)
+        assertEquals(journey.alarmAt, phone.at)
+    }
+
+    @Test
     fun `a journey that is due as it starts has its own alarm at once, also in place of one that sounds`() = runTest {
         val alarms = opened()
         alarms.start(journeyLeavingIn(3.minutes).withGoal())
@@ -251,7 +302,7 @@ class AlarmOfPhoneTest {
         process?.cancel()
         advanceTimeBy(18.minutes)
         phone.at = null
-        phone.isAllowed = false
+        phone.isFailing = true
         acceptedFile.isBroken = true
 
         val alarms = opened()

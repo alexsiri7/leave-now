@@ -3,7 +3,12 @@ package net.interstellarai.leavenow.location
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.toKotlinInstant
 import platform.CoreLocation.CLAccuracyAuthorization
 import platform.CoreLocation.CLLocation
 import platform.CoreLocation.CLLocationManager
@@ -48,13 +53,44 @@ suspend fun readLocation(): LocationResult {
 
 private class OneReading(private val answer: CompletableDeferred<LocationResult>) :
     NSObject(), CLLocationManagerDelegateProtocol {
-    @OptIn(ExperimentalForeignApi::class)
     override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
         val latest = didUpdateLocations.lastOrNull() as? CLLocation ?: return
-        answer.complete(LocationResult.Found(latest.coordinate.useContents { Coordinates(latitude, longitude) }))
+        answer.complete(LocationResult.Found(latest.coordinates()))
     }
 
     override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {
         answer.complete(LocationResult.Unavailable)
     }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun CLLocation.coordinates() = coordinate.useContents { Coordinates(latitude, longitude) }
+
+/** Reads again and again until cancelled, as soon as the user allows it. Call it only for a trip that they started. */
+fun positions(): Flow<Fix> = callbackFlow {
+    val manager = CLLocationManager()
+    // Kept here, because the manager does not keep it.
+    val listener = AllReadings(this)
+    manager.desiredAccuracy = kCLLocationAccuracyBest
+    // This also tells at once what is allowed.
+    manager.delegate = listener
+    awaitClose {
+        manager.stopUpdatingLocation()
+        if (manager.delegate === listener) manager.delegate = null
+    }
+}
+
+private class AllReadings(private val fixes: ProducerScope<Fix>) : NSObject(), CLLocationManagerDelegateProtocol {
+    override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) =
+        if (manager.isPreciseAllowed) manager.startUpdatingLocation() else manager.stopUpdatingLocation()
+
+    override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
+        val latest = didUpdateLocations.lastOrNull() as? CLLocation ?: return
+        // Negative when it is not known.
+        if (latest.horizontalAccuracy !in 0.0..ACCEPTED_METRES.toDouble()) return
+        fixes.trySend(Fix(latest.coordinates(), latest.timestamp.toKotlinInstant()))
+    }
+
+    /** It goes on trying by itself. */
+    override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) = Unit
 }
