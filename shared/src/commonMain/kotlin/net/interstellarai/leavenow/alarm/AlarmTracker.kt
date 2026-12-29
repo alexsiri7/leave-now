@@ -4,11 +4,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.io.IOException
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
-import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds

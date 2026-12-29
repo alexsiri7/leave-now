@@ -1,6 +1,5 @@
 package net.interstellarai.leavenow.alarm
 
-import android.util.Log
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,26 +8,27 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import net.interstellarai.leavenow.storage.EncryptedFile
+import net.interstellarai.leavenow.logWarning
 import net.interstellarai.leavenow.storage.StorageException
+import net.interstellarai.leavenow.storage.StoredValue
 import net.interstellarai.leavenow.tfl.Departure
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
- * Owns the one alarm of this process, and keeps the stored copy and Android's own alarm in step with it. Both live
- * tracking and Android's alarm only [tick] it, so whichever comes first triggers it and the other changes nothing.
+ * Owns the one alarm of this process, and keeps the stored copy and the phone's own alarm in step with it. Both live
+ * tracking and the phone's alarm only [tick] it, so whichever comes first triggers it and the other changes nothing.
  */
 class Alarms(
     /** Only what an earlier version of the app stored. Nothing is written to it. */
-    private val sessions: EncryptedFile<AlarmSession>,
-    private val journeys: EncryptedFile<FollowedJourney>,
-    private val trips: EncryptedFile<ActiveTrip>,
-    /** Replaces the time at which Android wakes the app; null for none. Returns false if Android refuses. */
-    private val setSystemAlarm: (Instant?) -> Boolean,
+    private val sessions: StoredValue<AlarmSession>,
+    private val journeys: StoredValue<FollowedJourney>,
+    private val trips: StoredValue<ActiveTrip>,
+    /** Replaces the time of the alarm that the phone itself keeps; null for none. Returns false if the phone refuses. */
+    private val setSystemAlarm: suspend (Instant?) -> Boolean,
     private val now: () -> Instant = Clock.System::now,
-    /** Replaces the time at which Android wakes the app to check a followed journey; null for none. */
+    /** Replaces the time at which the phone wakes the app to check a followed journey; null for none. */
     private val setCheckAlarm: (Instant?) -> Unit = {},
 ) {
     private val mutex = Mutex()
@@ -40,7 +40,7 @@ class Alarms(
     /** Null when there is no alarm, or [restore] has not read it yet. */
     val current: StateFlow<Alarm?> = mutableCurrent.asStateFlow()
 
-    /** True while Android refuses to wake the app for the alarm, so only a process that keeps running can sound it. */
+    /** True while the phone refuses to keep the alarm, so only a process that keeps running can sound it. */
     val mayBeLate: StateFlow<Boolean> = mutableMayBeLate.asStateFlow()
 
     /** Whether there is an alarm, including one that [restore] has not read yet. */
@@ -82,7 +82,7 @@ class Alarms(
             try {
                 return restore()
             } catch (e: StorageException) {
-                if (!failed) Log.w("Alarms", "What is stored cannot be read yet", e)
+                if (!failed) logWarning("Alarms", "What is stored cannot be read yet", e)
                 failed = true
                 delay(1.seconds)
             }
@@ -195,12 +195,12 @@ class Alarms(
         try {
             store(alarm)
         } catch (e: StorageException) {
-            Log.w("Alarms", "The stored alarm is out of date until the next change", e)
+            logWarning("Alarms", "The stored alarm is out of date until the next change", e)
         }
         publish(alarm)
     }
 
-    private fun publish(alarm: Alarm?) {
+    private suspend fun publish(alarm: Alarm?) {
         mutableMayBeLate.value = !setSystemAlarm(alarm?.soundsAt)
         setCheckAlarm((alarm as? FollowedJourney)?.wakesToCheckAt(now()))
         mutableCurrent.value = alarm

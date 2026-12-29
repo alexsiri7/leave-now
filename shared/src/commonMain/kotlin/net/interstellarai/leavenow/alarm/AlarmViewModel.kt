@@ -132,4 +132,4 @@ private fun Alarm.asLeft() = AlarmViewModel.Left(startedAt, hasSounded = soundsA
  * False only for the alarm that the user has [left]. Another alarm fills the screen again, and so does the same one
  * when it sounds, because the user then needs the button that stops the sound.
  */
-internal fun Alarm.fillsScreen(left: AlarmViewModel.Left?): Boolean = asLeft() != left
+fun Alarm.fillsScreen(left: AlarmViewModel.Left?): Boolean = asLeft() != left
