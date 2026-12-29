@@ -61,7 +61,7 @@ class AlarmNotifications(private val context: Context) {
         ongoing(ALARM_CHANNEL, notice)
             .setContentTitle(notice?.title ?: context.getString(R.string.alarm_leave_now))
             .addAction(
-                if (notice?.soundStopsAlone == true) {
+                if (notice != null) {
                     action(R.string.alarm_stop, AlarmService.silenceIntent(context))
                 } else {
                     endAction(R.string.alarm_stop)

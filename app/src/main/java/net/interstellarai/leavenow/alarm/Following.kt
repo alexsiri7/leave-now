@@ -31,17 +31,6 @@ private fun Departure.couldBe(followed: Departure, mode: TransportMode): Boolean
     else -> hasVehicleOf(followed) || (time - followed.time).absoluteValue <= MOVES_WITHIN
 }
 
-/** Whether the user could take it in place of [dropped]. */
-internal fun Departure.isAlternativeTo(dropped: Departure, mode: TransportMode): Boolean = when {
-    !sharesLineWith(dropped) -> false
-    // A bus stop serves one direction.
-    mode == TransportMode.BUS -> true
-    // Before direction: at Canary Wharf, DLR trains to Bank and to Stratford are both `inbound`.
-    else -> agree(destination, dropped.destination)
-        ?: agree(direction, dropped.direction)
-        ?: sharesPlatformWith(dropped)
-}
-
 /** TfL can leave out in one answer what it gave in another. The lines stay those the user chose. */
 internal fun Departure.keepingWhatIsKnownOf(earlier: Departure) = copy(
     lines = earlier.lines,

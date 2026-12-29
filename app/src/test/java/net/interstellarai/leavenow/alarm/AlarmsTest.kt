@@ -231,6 +231,10 @@ class AlarmsTest {
 
             alarms.refreshed(session.startedAt, listOf(session.arrivingLater(3.minutes)))
             assertEquals(session.leaveAt + 3.minutes, systemAlarm)
+            assertEquals(
+                session.followed.departure.time + 3.minutes,
+                (alarms.current.value as FollowedJourney).arrivesAt,
+            )
 
             // Dropped after two misses: still sounds at the last known time.
             alarms.refreshed(session.startedAt, emptyList())

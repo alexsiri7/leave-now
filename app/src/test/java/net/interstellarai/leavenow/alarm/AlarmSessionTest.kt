@@ -94,8 +94,7 @@ class AlarmSessionTest {
         assertEquals(at("07:26:59"), moved.followed.departure.time)
 
         val dropped = session.refreshed(trains - train, now + 60.seconds).refreshed(trains - train, now + 120.seconds)
-        val next = (dropped.state as State.Dropped).next?.departure
-        assertEquals("Bank" to at("07:31:20"), next?.destination to next?.time)
+        assertEquals(State.Dropped(next = null), dropped.state)
     }
 
     private val tubeTrain = recorded("arrivals-tube", TransportMode.TUBE).single { it.vehicleId == "072" }
@@ -153,17 +152,13 @@ class AlarmSessionTest {
 
     @Test
     fun `a ghost bus is dropped after two refreshes`() {
-        val now = sixMinutesBefore + 60.seconds
-        val next = nextBus.copy(time = now + 14.minutes)
-        val departures = withoutBus.replacing(nextBus, next)
-
-        val missedOnce = followBus().refreshed(departures, sixMinutesBefore + 30.seconds)
+        val missedOnce = followBus().refreshed(withoutBus, sixMinutesBefore + 30.seconds)
         assertEquals(State.Monitoring(missed = 1), missedOnce.state)
         assertEquals(null, missedOnce.drop)
 
-        val dropped = missedOnce.refreshed(departures, now)
-        assertEquals(State.Dropped(Sighting(next, now)), dropped.state)
-        assertEquals(State.Dropped(Sighting(next, now)), dropped.drop)
+        val dropped = missedOnce.refreshed(withoutBus, sixMinutesBefore + 60.seconds)
+        assertEquals(State.Dropped(next = null), dropped.state)
+        assertEquals(State.Dropped(next = null), dropped.drop)
     }
 
     @Test
@@ -185,16 +180,14 @@ class AlarmSessionTest {
     }
 
     @Test
-    fun `a drop found when it is already time to leave is reported with the next bus`() {
+    fun `a drop found when it is already time to leave is reported`() {
         val now = bus.time - 390.seconds
-        val next = nextBus.copy(time = now + 14.minutes)
-        val departures = withoutBus.filterNot { "87" in it.lines } + next
 
         val session = follow(bus, TransportMode.BUS, now, walk = 360)
-            .refreshed(departures, now + 10.seconds)
-            .refreshed(departures, now + 40.seconds)
+            .refreshed(withoutBus, now + 10.seconds)
+            .refreshed(withoutBus, now + 40.seconds)
 
-        assertEquals(State.Triggered(State.Dropped(Sighting(next, now + 40.seconds))), session.state)
+        assertEquals(State.Triggered(State.Dropped(next = null)), session.state)
     }
 
     @Test
@@ -205,35 +198,6 @@ class AlarmSessionTest {
             .refreshed(withoutBus, sixMinutesBefore + 90.seconds)
 
         assertEquals(State.Monitoring(missed = 1), session.state)
-    }
-
-    @Test
-    fun `the bus offered after a drop is kept up to date`() {
-        val now = sixMinutesBefore + 90.seconds
-        val next = nextBus.copy(time = nextBus.time + 1.minutes)
-
-        val session = droppedBus().refreshed(withoutBus.replacing(nextBus, next), now)
-
-        assertEquals(State.Dropped(Sighting(next, now)), session.state)
-    }
-
-    @Test
-    fun `nothing is offered when no other bus on the line is due`() {
-        val dropped = droppedBus(withoutBus.filterNot { "87" in it.lines })
-
-        assertEquals(State.Dropped(next = null), dropped.state)
-        assertEquals(State.Dropped(next = null), dropped.drop)
-    }
-
-    @Test
-    fun `a bus too close to catch is not offered`() {
-        val now = bus.time - 12.minutes
-        val departures = withoutBus.replacing(nextBus, nextBus.copy(time = now + 5.minutes))
-        val dropped = follow(bus, TransportMode.BUS, now, walk = 360)
-            .refreshed(departures, now + 30.seconds)
-            .refreshed(departures, now + 60.seconds)
-
-        assertEquals("LF67EYA", (dropped.state as State.Dropped).next?.departure?.vehicleId)
     }
 
     @Test
@@ -264,7 +228,7 @@ class AlarmSessionTest {
             .refreshFailed(sixMinutesBefore + 60.seconds)
             .refreshed(withoutBus, sixMinutesBefore + 90.seconds)
 
-        assertEquals(State.Dropped(Sighting(nextBus, sixMinutesBefore + 90.seconds)), session.state)
+        assertEquals(State.Dropped(next = null), session.state)
     }
 
     @Test
@@ -274,10 +238,7 @@ class AlarmSessionTest {
             .refreshed(withoutBus, bus.time - 10.seconds).state
 
         assertEquals(State.Monitoring(missed = 2), stateAfterTwoMisses(lastSeen = 60.seconds))
-        assertEquals(
-            State.Dropped(Sighting(nextBus, bus.time - 10.seconds)),
-            stateAfterTwoMisses(lastSeen = 61.seconds),
-        )
+        assertEquals(State.Dropped(next = null), stateAfterTwoMisses(lastSeen = 61.seconds))
     }
 
     private val elizabethTrains = recorded("departures-elizabeth", TransportMode.ELIZABETH_LINE)
@@ -312,13 +273,11 @@ class AlarmSessionTest {
         val cancelled = elizabethTrain.copy(time = at("07:27:00"), status = Status.Cancelled)
         val departures = elizabethTrains.replacing(elizabethTrain, cancelled)
 
-        // Too far to walk for the 07:21 to Abbey Wood, now expected at 07:24:46.
         val session = follow(elizabethTrain, TransportMode.ELIZABETH_LINE, now, walk = 360)
             .refreshed(departures, now + 30.seconds)
             .refreshed(departures, now + 60.seconds)
 
-        val next = (session.state as State.Dropped).next?.departure
-        assertEquals("Abbey Wood" to at("07:33:00"), next?.destination to next?.scheduledTime)
+        assertEquals(State.Dropped(next = null), session.state)
     }
 
     @Test
@@ -360,9 +319,10 @@ class AlarmSessionTest {
         val train = follow(storedTrain, TransportMode.ELIZABETH_LINE, at("07:19:00"), walk = 360, buffer = 60)
 
         val dropped = droppedBus()
+        val droppedFromEarlier = dropped.copy(state = State.Dropped(Sighting(nextBus, sixMinutesBefore)))
         val triggered = listOf(monitoring.tick(bus.time), dropped.tick(bus.time))
 
-        for (session in triggered + listOf(monitoring, dropped, train)) {
+        for (session in triggered + listOf(monitoring, dropped, droppedFromEarlier, train)) {
             assertEquals(session, Json.decodeFromString<AlarmSession>(Json.encodeToString(session)))
         }
     }

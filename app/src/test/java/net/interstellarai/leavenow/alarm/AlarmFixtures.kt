@@ -35,13 +35,9 @@ fun alarmDueIn(leaveIn: Duration, startedAt: Instant = alarmStart) = AlarmSessio
 
 fun AlarmSession.arrivingLater(by: Duration) = followed.departure.copy(time = followed.departure.time + by)
 
-/** An alarm as [alarmDueIn] whose bus has dropped, with the next one 14 and a half minutes away. */
-fun droppedAlarmDueIn(leaveIn: Duration, startedAt: Instant = alarmStart) = alarmDueIn(leaveIn, startedAt).let {
-    it.copy(state = AlarmSession.State.Dropped(Sighting(it.nextBus(), startedAt)))
-}
-
-fun AlarmSession.nextBus() =
-    followed.departure.copy(vehicleId = "LTZ1484", time = startedAt + 14.minutes + 30.seconds)
+/** An alarm as [alarmDueIn] whose bus has dropped. */
+fun droppedAlarmDueIn(leaveIn: Duration, startedAt: Instant = alarmStart) =
+    alarmDueIn(leaveIn, startedAt).copy(state = AlarmSession.State.Dropped(next = null))
 
 /** Works on the caller's thread, so that a test in virtual time does not run ahead of it. */
 fun alarmStore(directory: File, cipher: StorageCipher = testCipher()) =

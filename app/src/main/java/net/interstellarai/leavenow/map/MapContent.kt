@@ -24,7 +24,7 @@ internal data class MapMarker(
 )
 
 /** A line's badge, and beside it what else there is to say. */
-internal data class MarkerLabel(val badge: String, val badgeColours: LineColours, val note: String?) {
+internal data class MarkerLabel(val badge: String, val badgeColours: LineColours, val note: String) {
     /** The same for equal labels only. */
     val imageId get() = toString()
 }

@@ -36,7 +36,7 @@ internal fun markerLabelDrawing(): (MarkerLabel) -> Bitmap {
         drawLabel(
             measurer.measure(label.badge, badgeStyle),
             label.badgeColours.background,
-            label.note?.let { measurer.measure(it, textStyle.copy(color = colors.onSurface)) },
+            measurer.measure(label.note, textStyle.copy(color = colors.onSurface)),
             colors.surface,
             colors.outline,
             density,
@@ -48,7 +48,7 @@ internal fun markerLabelDrawing(): (MarkerLabel) -> Bitmap {
 private fun drawLabel(
     badge: TextLayoutResult,
     badgeColour: Color,
-    note: TextLayoutResult?,
+    note: TextLayoutResult,
     panel: Color,
     edge: Color,
     density: Density,
@@ -60,7 +60,7 @@ private fun drawLabel(
         maxOf(badge.size.width + 16.dp.toPx(), 38.dp.toPx()),
         maxOf(badge.size.height + 8.dp.toPx(), 30.dp.toPx()),
     )
-    val noteWidth = if (note == null) 0f else gap + note.size.width + 7.dp.toPx()
+    val noteWidth = gap + note.size.width + 7.dp.toPx()
     val size = Size(inset + badgeSize.width + noteWidth + inset, inset + badgeSize.height + inset)
     val corner = CornerRadius(14.dp.toPx())
 
@@ -77,7 +77,7 @@ private fun drawLabel(
         )
         drawRoundRect(badgeColour, Offset(inset, inset), badgeSize, CornerRadius(8.dp.toPx()))
         drawText(badge, topLeft = Offset(inset + (badgeSize.width - badge.size.width) / 2, middle(badge)))
-        note?.let { drawText(it, topLeft = Offset(inset + badgeSize.width + gap, middle(it))) }
+        drawText(note, topLeft = Offset(inset + badgeSize.width + gap, middle(note)))
     }
     bitmap
 }

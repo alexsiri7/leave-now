@@ -4,7 +4,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.TransportMode
-import net.interstellarai.leavenow.walk.isCatchable
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -91,23 +90,18 @@ data class AlarmSession(
             )
             // Still coming, but with nothing newer to count down to.
             Departure.Status.NoEstimate -> copy(state = State.Monitoring())
-            Departure.Status.Cancelled, null -> copy(state = missedOnceMore(departures, now))
+            Departure.Status.Cancelled, null -> copy(state = missedOnceMore())
         }
         return refreshed.copy(lastRefreshFailed = false).tick(now)
     }
 
-    private fun missedOnceMore(departures: List<Departure>, now: Instant): State {
+    private fun missedOnceMore(): State {
         if (state is State.Monitoring) {
             val missed = state.missed + 1
             val hasLikelyLeft = followed.departure.time - followed.readAt <= GONE_WITHIN
             if (missed < DROPPED_AFTER || hasLikelyLeft) return State.Monitoring(missed)
         }
-        val next = departures
-            .filter { it.status == Departure.Status.Expected }
-            .filter { isCatchable(it.time - now, walkSeconds, bufferSeconds) }
-            .filter { it.isAlternativeTo(followed.departure, mode) }
-            .minByOrNull { it.time }
-        return State.Dropped(next?.let { Sighting(it, now) })
+        return State.Dropped(next = null)
     }
 
     fun refreshFailed(now: Instant): AlarmSession =
@@ -137,6 +131,11 @@ internal fun AlarmSession.toJourney(): FollowedJourney {
         alarmAt = leaveAt,
         walkSeconds,
         rides = listOf(FollowedJourney.Ride(line, mode, departure.lineIds.firstOrNull())),
+        planned = FollowedJourney.Planned(
+            startsAt = leaveAt,
+            arrivesAt = departure.time,
+            ride = FollowedJourney.PlannedRide(departure.scheduledTime ?: departure.time, departure.time),
+        ),
         tracked = this,
     )
 }
