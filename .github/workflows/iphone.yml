@@ -2,7 +2,15 @@ name: iPhone
 
 on:
   pull_request:
-    paths: [shared/**, iphone/**, gradle/**, "*.gradle.kts", gradle.properties, .github/workflows/iphone.yml]
+    paths:
+      - shared/**
+      - iphone/**
+      - scripts/iphone-picture.sh
+      - gradle/**
+      - gradlew
+      - "*.gradle.kts"
+      - gradle.properties
+      - .github/workflows/iphone.yml
 
 concurrency:
   group: iphone-${{ github.ref }}

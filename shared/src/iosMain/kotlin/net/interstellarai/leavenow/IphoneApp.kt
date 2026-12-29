@@ -67,6 +67,7 @@ private fun GetTo(tfl: TflClient) = Column(
         destination = null
         ways = emptyList()
         stops = emptyList()
+        problem = null
         if (query.trim().length < 3) return@LaunchedEffect
         delay(600.milliseconds)
         problem = problemIn { stops = tfl.searchStops(query).filter { it.coordinates != null } }

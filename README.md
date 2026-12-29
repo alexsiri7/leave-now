@@ -1,5 +1,5 @@
 # leave-now
-Personal Android app for London public transport: live departures judged by your own walking speed, and an alarm when it is time to leave
+Personal Android and iPhone app for London public transport: live departures judged by your own walking speed, and an alarm when it is time to leave
 
 ## Building
 
@@ -11,6 +11,8 @@ Needs JDK 21 and the Android SDK.
 
 Keep logic such as walk time, catchability and alarm state free of Android types, so it runs in JVM unit tests under `app/src/test`. Test screens there too, with Robolectric and Compose's test rule: it opens the real screens, types and taps, without an emulator. A scenario in `openspec/specs/` is tested there unless only Android can show it.
 
+The code in `shared` is for the iPhone too, so `shared/src/commonMain` must be free of Java as well as Android. The build above does not notice a Java type there: only the iPhone build does. Tests of shared code are also in `app/src/test`.
+
 What only Android can show, such as the alarm surviving a killed process or a restart, or the map being drawn without a network, is tested on a device by `:device-tests`, with one trip through the app. An emulator is slow, so do not add a test there for anything else. These tests run outside the app's process, against a `deviceTest` build of the app that makes up TfL's answers. They erase the app's data and set a lock-screen PIN for a while, so use an emulator, without a PIN of its own. CI uses Android 14 (API 34) with the `default` system image: Google's own apps can push the app's notification off the screen. With only that emulator connected, and `ANDROID_HOME` set to the Android SDK:
 
 ```bash
@@ -21,17 +23,29 @@ CI runs the same.
 
 A unit test in `app/src/test` can carry the same mark, from `trip/ExpectedToFail.kt`. While its assertion fails it is skipped, with the reason in the test report; once it passes, the run fails until the change that built it removes the mark. `trip/OnTheWay.kt` is where that change connects its code to the tests.
 
+### iPhone
+
+Needs a Mac with Apple silicon, Xcode 26, JDK 21, the Android SDK and [XcodeGen](https://github.com/yonaskolb/XcodeGen), which makes the Xcode project from `iphone/project.yml`:
+
+```bash
+cd iphone
+xcodegen
+open LeaveNow.xcodeproj
+```
+
+Then run the `LeaveNow` scheme on an iPhone simulator. Xcode builds the shared code itself. CI does the same on a Mac when a pull request changes something the iPhone app is built from, and `scripts/iphone-picture.sh` keeps a picture of the app as the `iphone-picture` artifact of that run.
+
 ## Dependencies
 
 Gradle refuses any plugin or library that does not match `gradle/verification-metadata.xml`, which holds the trusted signing keys, and checksums for whatever they do not cover. The public keys are in `gradle/verification-keyring.keys`. The Android system images that Robolectric downloads while the tests run do not go through Gradle, so this does not cover them.
 
-After adding or updating a dependency, on Linux as in CI, run:
+After adding or updating a dependency, run this on Linux:
 
 ```bash
 ./gradlew --write-verification-metadata sha256,pgp --export-keys help assembleRelease bundleRelease testDebugUnitTest lint assembleDeviceTest
 ```
 
-Review the diff before committing: a new key, or an artifact that used to be signed and no longer is, needs an explanation. Gradle never removes old entries, so delete those of versions no longer used. If CI still reports a missing entry, repeat the command with an empty `GRADLE_USER_HOME`.
+Review the diff before committing: a new key, or an artifact that used to be signed and no longer is, needs an explanation. Gradle never removes old entries, so delete those of versions no longer used. Files that only the iPhone build uses are not recorded on Linux: on a Mac, run `./gradlew --write-verification-metadata sha256,pgp --export-keys :shared:linkDebugFrameworkIosSimulatorArm64` too. If CI still reports a missing entry, repeat the command with an empty `GRADLE_USER_HOME`.
 
 Dependabot opens pull requests each week for newer versions of libraries, plugins, Gradle and the GitHub Actions (`.github/dependabot.yml`). It does not update the verification metadata. CI can still pass, because keys are often trusted for every version of a library, so a green run does not mean anyone has reviewed the new version. When an update brings in something the trusted keys and checksums do not cover, CI fails until you run the command above on its branch, review the diff and push it. These are version updates, not vulnerability alerts.
 

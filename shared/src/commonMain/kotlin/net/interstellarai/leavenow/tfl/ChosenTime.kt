@@ -35,4 +35,4 @@ fun Instant.toLondonTime(): LocalDateTime = toLocalDateTime(londonZone)
 
 fun LocalDateTime.toLondonInstant(): Instant = toInstant(londonZone)
 
-private val londonZone = TimeZone.of("Europe/London")
+val londonZone = TimeZone.of("Europe/London")
