@@ -1520,6 +1520,14 @@ class JourneyViewModelTest {
         assertTrue(journey.results.timeToGetOutNotStored)
         assertEquals(emptyMap<String, Int>(), journey.state.value.timesToGetOut)
 
+        val refusedAt = journey.results.plannedAt
+        val showing = backgroundScope.launch { journey.showResults() }
+        advanceTimeBy(61.seconds)
+        runCurrent()
+        assertTrue(journey.results.plannedAt > refusedAt)
+        assertTrue(journey.results.timeToGetOutNotStored)
+        showing.cancelAndJoin()
+
         file.isBroken = false
         journey.changeTimeToGetOut(1)
         runCurrent()

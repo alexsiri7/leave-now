@@ -435,7 +435,7 @@ class JourneyViewModel(
 
     /**
      * Plans [shown] again, because ways for now soon leave without the user. What the user sees stays until TfL has
-     * answered, and so does the way that they chose.
+     * answered. The way that they chose stays after that too, and so does that a change could not be stored.
      */
     private suspend fun keepPlanned(shown: Results) {
         delay(shown.plannedAt + PLANNED_EVERY - now())
@@ -443,7 +443,13 @@ class JourneyViewModel(
             plannedAgain(shown.trip)?.let { latest ->
                 updateScreen<Results> {
                     val isShown = it.plannedAt == shown.plannedAt && it.trip == shown.trip
-                    if (isShown) latest.copy(chosenLines = it.chosenLines, live = it.live, askedAt = it.askedAt) else it
+                    if (!isShown) return@updateScreen it
+                    latest.copy(
+                        chosenLines = it.chosenLines,
+                        live = it.live,
+                        askedAt = it.askedAt,
+                        timeToGetOutNotStored = it.timeToGetOutNotStored,
+                    )
                 }
             }
             delay(PLANNED_EVERY)
