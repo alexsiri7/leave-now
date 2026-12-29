@@ -15,6 +15,8 @@ kotlin {
         compileSdk = 37
         minSdk = 31
         compilerOptions { jvmTarget = JvmTarget.JVM_17 }
+        // For the resources of Compose.
+        androidResources.enable = true
     }
     for (iphone in listOf(iosArm64(), iosSimulatorArm64())) {
         iphone.binaries.framework {
@@ -31,13 +33,25 @@ kotlin {
             api(libs.ktor.client.core)
             api(libs.lifecycle.viewmodel)
             api(libs.room.common)
-            implementation(libs.compose.multiplatform.runtime)
+            api(libs.compose.multiplatform.runtime)
+            api(libs.compose.multiplatform.foundation)
+            api(libs.compose.multiplatform.material3)
+            api(libs.compose.multiplatform.ui)
+            api(libs.compose.multiplatform.resources)
+        }
+        androidMain.dependencies {
+            implementation(libs.activity.compose)
+            // The app's tests read what the map was given.
+            api(libs.maplibre.android)
         }
         iosMain.dependencies {
-            implementation(libs.compose.multiplatform.foundation)
-            implementation(libs.compose.multiplatform.material3)
-            implementation(libs.compose.multiplatform.ui)
             implementation(libs.ktor.client.darwin)
         }
     }
+}
+
+compose.resources {
+    // The app's own screens and tests use them too.
+    publicResClass = true
+    packageOfResClass = "net.interstellarai.leavenow"
 }

@@ -7,37 +7,37 @@ import net.interstellarai.leavenow.ui.lightGrey
 import net.interstellarai.leavenow.ui.mutedInk
 import net.interstellarai.leavenow.ui.mutedWhite
 
-internal const val MARKERS = "markers"
-internal const val LINES = "lines"
-internal const val POSITION = "position"
+const val MARKERS = "markers"
+const val LINES = "lines"
+const val POSITION = "position"
 
 /** The names of places, and what they must not cover. */
-internal const val NAMES = "names"
+const val NAMES = "names"
 
 /** The layers of [MARKERS]. */
 private const val MARKER_LAYER = "marker"
 private const val LABEL_LAYER = "marker-label"
 
 /** Properties of what is in [MARKERS], [LINES] and [NAMES]. */
-internal const val COLOUR = "colour"
-internal const val LOOK = "look"
-internal const val EDGE = "edge"
+const val COLOUR = "colour"
+const val LOOK = "look"
+const val EDGE = "edge"
 
 /** The ID of the image that holds the marker's label. */
-internal const val LABEL = "label"
+const val LABEL = "label"
 
-internal const val NAME = "name"
+const val NAME = "name"
 
 /** Which side of the map a name is on, [WEST] or [EAST]. */
-internal const val SIDE = "side"
-internal const val WEST = "west"
-internal const val EAST = "east"
+const val SIDE = "side"
+const val WEST = "west"
+const val EAST = "east"
 
 /** The ID of an image that shows nothing, but keeps names away from where it is. */
-internal const val OBSTACLE = "obstacle"
+const val OBSTACLE = "obstacle"
 
 /** A larger one takes a marker's own name off the places diagonal to it. */
-internal const val OBSTACLE_SIZE = 16
+const val OBSTACLE_SIZE = 16
 
 private const val POSITION_BLUE = "#1D5BFF"
 
@@ -46,7 +46,7 @@ private const val WESTERN_ANCHORS =
 private const val EASTERN_ANCHORS =
     """"right", "top-right", "bottom-right", "top", "bottom", "left", "top-left", "bottom-left""""
 
-internal class MapColours(
+class MapColours(
     val ground: Color,
     val park: Color,
     val water: Color,
@@ -56,7 +56,7 @@ internal class MapColours(
     val labelEdge: Color,
 )
 
-internal val lightMap = MapColours(
+val lightMap = MapColours(
     ground = Color(0xFFE9EDF3),
     park = Color(0xFFCFE6D2),
     water = Color(0xFFB5D6EE),
@@ -66,7 +66,7 @@ internal val lightMap = MapColours(
     labelEdge = lightGrey,
 )
 
-internal val darkMap = MapColours(
+val darkMap = MapColours(
     ground = Color(0xFF171E3B),
     park = Color(0xFF1C3A3D),
     water = Color(0xFF1D3F66),
@@ -80,7 +80,7 @@ internal val darkMap = MapColours(
  * A MapLibre style that takes everything from the app's assets, except the image [OBSTACLE]. The layers are those
  * `scripts/make-map.sh` keeps. MapLibre places the symbols of the last layer first, and the others where there is room.
  */
-internal fun mapStyle(colours: MapColours): String {
+fun mapStyle(colours: MapColours): String {
     val major = """["in", ["get", "kind"], ["literal", ["highway", "major_road"]]]"""
     val minor = """["==", ["get", "kind"], "minor_road"]"""
     val path = """["==", ["get", "kind"], "path"]"""

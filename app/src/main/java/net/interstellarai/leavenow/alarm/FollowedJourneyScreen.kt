@@ -53,7 +53,7 @@ import net.interstellarai.leavenow.map.MarkerLabel
 import net.interstellarai.leavenow.map.cameraAround
 import net.interstellarai.leavenow.ui.WalkLabel
 import net.interstellarai.leavenow.tfl.TransportMode
-import net.interstellarai.leavenow.tfl.london
+import net.interstellarai.leavenow.tfl.londonZone
 import net.interstellarai.leavenow.ui.LineBadge
 import net.interstellarai.leavenow.ui.RoundMapButton
 import net.interstellarai.leavenow.ui.clockTime
@@ -338,7 +338,7 @@ internal fun Step(step: FollowedJourney.Step, destination: String, modifier: Mod
     Arrangement.spacedBy(12.dp),
     Alignment.CenterVertically,
 ) {
-    Text(clockTime(step.startsAt, london), style = MaterialTheme.typography.titleMedium)
+    Text(clockTime(step.startsAt, londonZone), style = MaterialTheme.typography.titleMedium)
     Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
         val ride = step.ride
         if (ride == null) {
@@ -361,7 +361,7 @@ internal fun WhenAlarmSounds(journey: FollowedJourney, now: Instant, onChange: (
     if (soundsAt == null) {
         if (!journey.isSounding && !journey.isTimeToLeave(now)) {
             Text(
-                stringResource(R.string.journey_alarm_went_off, clockTime(journey.alarmAt, london)),
+                stringResource(R.string.journey_alarm_went_off, clockTime(journey.alarmAt, londonZone)),
                 style = MaterialTheme.typography.titleMedium,
             )
         }
@@ -420,8 +420,8 @@ private fun LeaveAt(leaveAt: Instant, title: String, now: Instant, size: Dp) = C
     val captionStyle = MaterialTheme.typography.titleMedium
     val captionColor = MaterialTheme.colorScheme.onSurfaceVariant
     Text(stringResource(R.string.journey_leave_at), color = captionColor, style = captionStyle)
-    Text(clockTime(leaveAt, london), textAlign = TextAlign.Center, style = largeText(size))
-    LocalContext.current.dayUnlessToday(leaveAt, now)?.let { Text(it, color = captionColor, style = captionStyle) }
+    Text(clockTime(leaveAt, londonZone), textAlign = TextAlign.Center, style = largeText(size))
+    dayUnlessToday(leaveAt, now)?.let { Text(it, color = captionColor, style = captionStyle) }
 }
 
 @Composable

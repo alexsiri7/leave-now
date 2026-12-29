@@ -9,18 +9,18 @@
     <string name="update_restart">Restart</string>
 
     <string name="leave_in_title">Leave in</string>
-    <string name="leave_in_short">Leave in %d</string>
+    <string name="leave_in_short">Leave in %1$d</string>
     <string name="leave_in_under_a_minute_short">Leave in &lt;1</string>
 
     <string name="map_information">Map information</string>
     <string name="map_credit">Map data © OpenStreetMap contributors, under the Open Database License</string>
 
     <string name="board_updated_just_now">Updated just now</string>
-    <string name="board_updated_minutes">Updated %d min ago</string>
+    <string name="board_updated_minutes">Updated %1$d min ago</string>
     <string name="board_retrying">Retrying automatically.</string>
     <string name="board_destination_unknown">Destination unknown</string>
     <string name="walk">Walk</string>
-    <string name="board_minutes">%d min</string>
+    <string name="board_minutes">%1$d min</string>
     <string name="board_cancelled">Cancelled</string>
     <string name="board_no_estimate">Delayed, no estimate</string>
 
@@ -29,24 +29,24 @@
     <string name="line_status_show_all">Show details</string>
     <string name="line_status_show_less">Hide details</string>
 
-    <string name="alarm_set_leave_in">Set alarm: leave in %d min</string>
+    <string name="alarm_set_leave_in">Set alarm: leave in %1$d min</string>
     <string name="alarm_set_leave_soon">Set alarm: leave in less than 1 min</string>
     <string name="alarm_stop">Stop</string>
     <string name="alarm_stop_alarm">Stop alarm</string>
     <string name="alarm_open">Open the alarm</string>
     <string name="alarm_stop_following">Stop following</string>
     <string name="alarm_done">Done</string>
-    <string name="alarm_at">Alarm at %s</string>
-    <string name="alarm_leave_at">Leave at %s</string>
+    <string name="alarm_at">Alarm at %1$s</string>
+    <string name="alarm_leave_at">Leave at %1$s</string>
     <string name="alarm_minutes_unit">min</string>
     <string name="alarm_under_a_minute">&lt;1</string>
-    <string name="alarm_leave_in">Leave in %d min</string>
+    <string name="alarm_leave_in">Leave in %1$d min</string>
     <string name="alarm_leave_soon">Leave in less than 1 min</string>
     <string name="alarm_leave_now">Leave now</string>
     <string name="alarm_departure">%1$s to %2$s</string>
     <string name="alarm_restoring">Reading your alarm…</string>
     <string name="alarm_missed">You missed the time to leave</string>
-    <string name="alarm_dropped">%s has dropped</string>
+    <string name="alarm_dropped">%1$s has dropped</string>
     <string name="alarm_channel_changed">Journey changed</string>
     <string name="alarm_channel_countdown">Countdown</string>
     <string name="alarm_channel_alarm">Time to leave</string>
@@ -71,17 +71,17 @@
     <string name="trip_current_step">Current step</string>
     <string name="trip_walk_to">Walk to %1$s, %2$d min</string>
     <string name="trip_ride_off_at">%1$s, off at %2$s</string>
-    <string name="trip_leaves">Leaves at %s</string>
+    <string name="trip_leaves">Leaves at %1$s</string>
     <string name="trip_leaves_from">Leaves %1$s at %2$s</string>
-    <string name="trip_arrival">Expected arrival %s</string>
+    <string name="trip_arrival">Expected arrival %1$s</string>
     <string name="trip_to_arriving">%1$s, expected arrival %2$s</string>
     <string name="trip_without_location">Precise location is not allowed, so the trip goes by the expected times.</string>
     <string name="trip_open">Open the trip</string>
     <string name="trip_channel">Trip</string>
     <string name="trip_channel_get_off">Time to get off</string>
     <string name="trip_channel_next_ride">Next ride is coming</string>
-    <string name="trip_get_off">Get off next at %s</string>
-    <string name="trip_next_ride">%s is coming</string>
+    <string name="trip_get_off">Get off next at %1$s</string>
+    <string name="trip_next_ride">%1$s is coming</string>
     <string name="trip_restoring">Reading your trip…</string>
     <string name="trip_paused">Your trip is paused. Open the app to go on with it.</string>
     <string name="trip_not_started">That trip is not started</string>
@@ -91,13 +91,13 @@
     <string name="journey_get_to">Get to</string>
     <string name="places_recent">Recent</string>
     <string name="place_name_it">Name it</string>
-    <string name="place_name_it_of">Name %s, to save it</string>
+    <string name="place_name_it_of">Name %1$s, to save it</string>
     <string name="place_forget_question">Remove this place from the recent ones?</string>
     <string name="journey_by">by</string>
     <string name="journey_from">From</string>
     <string name="journey_to">To</string>
     <string name="journey_where_from">Where do you start?</string>
-    <string name="journey_to_place">To %s</string>
+    <string name="journey_to_place">To %1$s</string>
     <string name="journey_as_soon_as_possible">As soon as I can</string>
     <string name="journey_leave_at">Leave at</string>
     <string name="journey_arrive_by">Arrive by</string>
@@ -113,11 +113,11 @@
     <string name="journey_today">today</string>
     <string name="journey_tomorrow">tomorrow</string>
     <string name="journey_tell_me">Tell me when to leave</string>
-    <string name="journey_step_walk_to">Walk to %s</string>
-    <string name="journey_step_off">Off at %s</string>
-    <string name="journey_step_from">From %s</string>
-    <string name="journey_alarm_went_off">Alarm went off at %s</string>
-    <string name="journey_alarm_before_leaving">%d min before leaving</string>
+    <string name="journey_step_walk_to">Walk to %1$s</string>
+    <string name="journey_step_off">Off at %1$s</string>
+    <string name="journey_step_from">From %1$s</string>
+    <string name="journey_alarm_went_off">Alarm went off at %1$s</string>
+    <string name="journey_alarm_before_leaving">%1$d min before leaving</string>
     <string name="journey_alarm_at_leaving">When it is time to leave</string>
     <string name="journey_less_time_to_get_out">Less time to get out</string>
     <string name="journey_more_time_to_get_out">More time to get out</string>
@@ -127,16 +127,16 @@
     <string name="journey_location_refused">Precise location is not allowed. Allow it in Settings, or choose another place.</string>
     <string name="journey_location_unavailable">This phone gave no location. Turn location on and try again, or choose another place.</string>
     <string name="journey_none">TfL found no journey.</string>
-    <string name="journey_map">Map of the journey to %s</string>
+    <string name="journey_map">Map of the journey to %1$s</string>
     <string name="journey_map_by">Map of the journey to %1$s by %2$s</string>
     <string name="journey_map_by_with_bus">Map of the journey to %1$s by %2$s, with about where the bus is</string>
     <string name="journey_bus_about_here">about here</string>
     <plurals name="journey_stops_away">
-        <item quantity="one">%d stop away</item>
-        <item quantity="other">%d stops away</item>
+        <item quantity="one">%1$d stop away</item>
+        <item quantity="other">%1$d stops away</item>
     </plurals>
     <string name="journey_bus_next_stop">Your stop is its next</string>
-    <string name="journey_from_place">From %s</string>
+    <string name="journey_from_place">From %1$s</string>
     <string name="journey_ways_missing">Some ways could not be looked up, so others may be missing.</string>
     <string name="journey_change_trip">Change start, destination or time</string>
     <string name="journey_change_start">Change start</string>
@@ -145,15 +145,15 @@
     <string name="journey_time_done">Done</string>
     <string name="journey_time_range">%1$s – %2$s</string>
     <string name="journey_times">Leave %1$s, arrive %2$s</string>
-    <string name="journey_planned_arrival">Planned arrival %s</string>
+    <string name="journey_planned_arrival">Planned arrival %1$s</string>
     <string name="journey_planned_arrival_late">Planned arrival %1$s, %2$d min late</string>
-    <string name="journey_checked_ago">Last checked %d min ago</string>
+    <string name="journey_checked_ago">Last checked %1$d min ago</string>
     <string name="journey_checked_just_now">Last checked less than 1 min ago</string>
-    <string name="journey_no_way">No way left to get to %s</string>
+    <string name="journey_no_way">No way left to get to %1$s</string>
     <string name="journey_still_checking">Still checking with TfL.</string>
     <string name="journey_other_ways">Other ways</string>
-    <string name="change_take_other">Take the %s instead</string>
-    <string name="change_take">Take the %s</string>
+    <string name="change_take_other">Take the %1$s instead</string>
+    <string name="change_take">Take the %1$s</string>
     <string name="change_got_it">Got it</string>
     <string name="change_walk">Walk instead</string>
     <string name="change_leave_earlier">Leave earlier</string>
@@ -161,17 +161,17 @@
     <string name="change_leave_at_instead">Leave at %1$s, not at %2$s</string>
     <string name="change_still_in_time">Planned arrival %1$s, still in time for %2$s</string>
     <string name="cause_stopped">%1$s: %2$s</string>
-    <string name="cause_not_planned">TfL no longer plans the way by %s</string>
-    <string name="cause_late">%s would arrive late</string>
-    <string name="cause_missed">You can no longer catch %s</string>
-    <string name="cause_moved">%s: you need to leave earlier</string>
-    <string name="journey_walk">Walk %d min</string>
+    <string name="cause_not_planned">TfL no longer plans the way by %1$s</string>
+    <string name="cause_late">%1$s would arrive late</string>
+    <string name="cause_missed">You can no longer catch %1$s</string>
+    <string name="cause_moved">%1$s: you need to leave earlier</string>
+    <string name="journey_walk">Walk %1$d min</string>
     <string name="journey_starts_at_stop">Starts at %1$s, so only %2$d min is counted for getting to the departure.</string>
     <string name="journey_ride">%1$s to %2$s: %3$s</string>
     <string name="journey_too_late">You cannot catch this departure at your pace.</string>
     <string name="journey_leave_on_day">Leave %1$s at %2$s</string>
     <string name="journey_cannot_make">The time to leave has passed, so you cannot make this.</string>
-    <string name="journey_cannot_catch">You cannot catch this if you leave at %s.</string>
+    <string name="journey_cannot_catch">You cannot catch this if you leave at %1$s.</string>
     <string name="journey_late">Arrives late.</string>
     <string name="journey_all_gone">It is too late to leave for any of these.</string>
     <string name="journey_all_gone_now">It is too late to leave for any of these. Looking for new ones.</string>
@@ -180,21 +180,21 @@
     <string name="journey_filter_train">Train only</string>
     <string name="journey_filter_none">There is no way like this. Choose All to see the others.</string>
     <string name="journey_next">Next ones you can catch</string>
-    <string name="journey_next_at">Next at %s</string>
-    <string name="journey_every">About every %d min</string>
-    <string name="journey_there_by">There by about %s</string>
-    <string name="journey_comes_at">Comes at %s</string>
+    <string name="journey_next_at">Next at %1$s</string>
+    <string name="journey_every">About every %1$d min</string>
+    <string name="journey_there_by">There by about %1$s</string>
+    <string name="journey_comes_at">Comes at %1$s</string>
     <string name="journey_next_none">TfL lists no others that you can catch yet.</string>
 
     <string name="place_not_set">Not set</string>
     <string name="place_add">Add a place</string>
-    <string name="place_edit">Edit %s</string>
-    <string name="place_address_of">Address of %s</string>
+    <string name="place_edit">Edit %1$s</string>
+    <string name="place_address_of">Address of %1$s</string>
     <string name="place_address_of_new">Address of the new place</string>
     <string name="place_change_address">Change address</string>
     <string name="place_remove_question">Remove this place?</string>
     <string name="place_name_taken">That name is taken. Choose another.</string>
-    <string name="place_not_encrypted">This phone cannot store places safely, because it could not encrypt the app\'s data. This place was not saved. Close the app and open it again to retry.</string>
+    <string name="place_not_encrypted">This phone cannot store places safely, because it could not encrypt the app’s data. This place was not saved. Close the app and open it again to retry.</string>
     <string name="places_locked">This phone could not read your saved places. Nothing was deleted. Close the app and open it again to retry.</string>
 
     <string name="search">Search</string>
@@ -208,12 +208,12 @@
     <string name="place_address">Address</string>
     <string name="place_street">Street</string>
     <string name="place_other">Place</string>
-    <string name="place_whereabouts">%1$.1f km %2$s and %3$.1f km %4$s of central London</string>
+    <string name="place_whereabouts">%1$s km %2$s and %3$s km %4$s of central London</string>
     <string name="direction_north">north</string>
     <string name="direction_east">east</string>
     <string name="direction_south">south</string>
     <string name="direction_west">west</string>
-    <string name="towards">Towards %s</string>
+    <string name="towards">Towards %1$s</string>
 
     <string name="mode_bus">Bus</string>
     <string name="mode_tube">Tube</string>
@@ -228,14 +228,14 @@
     <string name="remove">Remove</string>
 
     <plurals name="failure_rate_limited">
-        <item quantity="one">TfL is limiting requests. Try again in %d second.</item>
-        <item quantity="other">TfL is limiting requests. Try again in %d seconds.</item>
+        <item quantity="one">TfL is limiting requests. Try again in %1$d second.</item>
+        <item quantity="other">TfL is limiting requests. Try again in %1$d seconds.</item>
     </plurals>
     <string name="failure_rate_limited_no_wait">TfL is limiting requests. Try again later.</string>
     <string name="failure_invalid_key">TfL rejected the app key.</string>
     <string name="failure_server_error">TfL has a problem. Try again later.</string>
-    <string name="failure_unreachable">Can\'t reach TfL. Check your connection.</string>
-    <string name="failure_unexpected">TfL sent an answer the app can\'t read.</string>
+    <string name="failure_unreachable">Can’t reach TfL. Check your connection.</string>
+    <string name="failure_unexpected">TfL sent an answer the app can’t read.</string>
 
     <string name="settings_title">Settings</string>
 
@@ -245,8 +245,8 @@
     <string name="pace_normal">Normal</string>
     <string name="pace_brisk">Brisk</string>
     <string name="pace_leisurely">Leisurely</string>
-    <string name="speed_label">%s speed in m/s</string>
-    <string name="speed_error">Enter a speed from %1$.1f to %2$.1f m/s.</string>
+    <string name="speed_label">%1$s speed in m/s</string>
+    <string name="speed_error">Enter a speed from %1$s to %2$s m/s.</string>
 
     <string name="buffer_title">Safety buffer</string>
     <string name="buffer_explanation">Added to every walk time.</string>

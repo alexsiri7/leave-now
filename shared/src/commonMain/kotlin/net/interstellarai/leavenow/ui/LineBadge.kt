@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.tfl.TransportMode
 
-internal data class LineColours(val background: Color, val text: Color)
+data class LineColours(val background: Color, val text: Color)
 
 /** What WCAG asks for between text and its background. */
 private const val READABLE_CONTRAST = 4.5f
@@ -47,7 +47,7 @@ private fun Color.contrastWithWhite() = 1.05f / (luminance() + 0.05f)
  * it does not name gets its mode's colour. A followed Tube train can serve several, such as
  * `Circle/Hammersmith & City`, and gets the colour of the first.
  */
-internal fun lineColours(mode: TransportMode, line: String): LineColours = when (mode) {
+fun lineColours(mode: TransportMode, line: String): LineColours = when (mode) {
     TransportMode.BUS -> whiteTextOn(Color(0xFFDC241F))
     TransportMode.DLR -> whiteTextOn(Color(0xFF00AFAD))
     TransportMode.ELIZABETH_LINE -> whiteTextOn(Color(0xFF60399E))
@@ -79,7 +79,7 @@ internal fun lineColours(mode: TransportMode, line: String): LineColours = when 
 private val badgeShape = RoundedCornerShape(8.dp)
 
 @Composable
-internal fun LineBadge(line: String, mode: TransportMode, modifier: Modifier = Modifier) {
+fun LineBadge(line: String, mode: TransportMode, modifier: Modifier = Modifier) {
     val colours = lineColours(mode, line)
     val colors = MaterialTheme.colorScheme
     // Without it, the darkest colours merge into the dark theme's background.
@@ -104,7 +104,7 @@ internal fun LineBadge(line: String, mode: TransportMode, modifier: Modifier = M
 
 /** A badge for each of [lines], as in [LineBadge], then what else there is to say, on as many rows as that needs. */
 @Composable
-internal fun LineBadges(
+fun LineBadges(
     lines: List<String>,
     mode: TransportMode,
     modifier: Modifier = Modifier,

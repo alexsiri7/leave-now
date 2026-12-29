@@ -42,6 +42,8 @@ android {
     }
 
     sourceSets {
+        // The shared pages' texts, icons and font, for notifications and services too, which read Android's own resources.
+        getByName("main").res.directories += "../shared/src/commonMain/composeResources"
         for (name in listOf("deviceTest", "test")) getByName(name).kotlin.directories += listOf("src/fakeTfl/java", "src/fakeTflSettings/java")
     }
 
@@ -73,8 +75,6 @@ dependencies {
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.ktor.client.okhttp)
-
-    implementation(libs.maplibre.android)
 
     implementation(libs.play.services.location)
     implementation(libs.play.app.update)

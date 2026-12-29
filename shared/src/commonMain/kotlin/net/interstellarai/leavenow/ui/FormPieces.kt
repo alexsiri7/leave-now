@@ -1,6 +1,5 @@
 package net.interstellarai.leavenow.ui
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,17 +21,33 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.Res
+import net.interstellarai.leavenow.back
+import net.interstellarai.leavenow.cancel
+import net.interstellarai.leavenow.failure_invalid_key
+import net.interstellarai.leavenow.failure_rate_limited
+import net.interstellarai.leavenow.failure_rate_limited_no_wait
+import net.interstellarai.leavenow.failure_server_error
+import net.interstellarai.leavenow.failure_unexpected
+import net.interstellarai.leavenow.failure_unreachable
+import net.interstellarai.leavenow.mode_bus
+import net.interstellarai.leavenow.mode_dlr
+import net.interstellarai.leavenow.mode_elizabeth_line
+import net.interstellarai.leavenow.mode_overground
+import net.interstellarai.leavenow.mode_tube
+import net.interstellarai.leavenow.remove
+import net.interstellarai.leavenow.search
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.TransportMode
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun SearchField(query: String, onQueryChange: (String) -> Unit, label: String, onSearch: () -> Unit) {
+fun SearchField(query: String, onQueryChange: (String) -> Unit, label: String, onSearch: () -> Unit) {
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -45,36 +60,36 @@ internal fun SearchField(query: String, onQueryChange: (String) -> Unit, label: 
             onSearch()
         }),
     )
-    Button(onSearch) { Text(stringResource(R.string.search)) }
+    Button(onSearch) { Text(stringResource(Res.string.search)) }
 }
 
-internal val TransportMode.label
-    @StringRes get() = when (this) {
-        TransportMode.BUS -> R.string.mode_bus
-        TransportMode.TUBE -> R.string.mode_tube
-        TransportMode.OVERGROUND -> R.string.mode_overground
-        TransportMode.ELIZABETH_LINE -> R.string.mode_elizabeth_line
-        TransportMode.DLR -> R.string.mode_dlr
+val TransportMode.label
+    get() = when (this) {
+        TransportMode.BUS -> Res.string.mode_bus
+        TransportMode.TUBE -> Res.string.mode_tube
+        TransportMode.OVERGROUND -> Res.string.mode_overground
+        TransportMode.ELIZABETH_LINE -> Res.string.mode_elizabeth_line
+        TransportMode.DLR -> Res.string.mode_dlr
     }
 
 @Composable
-internal fun RemoveButton(question: String, onRemove: () -> Unit) {
+fun RemoveButton(question: String, onRemove: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
-    TextButton({ confirming = true }) { Text(stringResource(R.string.remove)) }
+    TextButton({ confirming = true }) { Text(stringResource(Res.string.remove)) }
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text(question) },
-            confirmButton = { TextButton(onRemove) { Text(stringResource(R.string.remove)) } },
+            confirmButton = { TextButton(onRemove) { Text(stringResource(Res.string.remove)) } },
             dismissButton = {
-                TextButton({ confirming = false }) { Text(stringResource(R.string.cancel)) }
+                TextButton({ confirming = false }) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
 }
 
 @Composable
-internal fun Field(
+fun Field(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
@@ -94,7 +109,7 @@ internal fun Field(
 }
 
 @Composable
-internal fun StopRow(
+fun StopRow(
     name: String,
     details: List<String>,
     action: @Composable () -> Unit = {},
@@ -111,24 +126,24 @@ internal fun StopRow(
 }
 
 @Composable
-internal fun Failure(failure: TflFailure) {
+fun Failure(failure: TflFailure) {
     val message = when (failure) {
         is TflFailure.RateLimited -> failure.retryAfterSeconds
-            ?.let { pluralStringResource(R.plurals.failure_rate_limited, it, it) }
-            ?: stringResource(R.string.failure_rate_limited_no_wait)
-        TflFailure.InvalidKey -> stringResource(R.string.failure_invalid_key)
-        TflFailure.ServerError -> stringResource(R.string.failure_server_error)
-        TflFailure.Unreachable -> stringResource(R.string.failure_unreachable)
-        TflFailure.Unexpected -> stringResource(R.string.failure_unexpected)
+            ?.let { pluralStringResource(Res.plurals.failure_rate_limited, it, it) }
+            ?: stringResource(Res.string.failure_rate_limited_no_wait)
+        TflFailure.InvalidKey -> stringResource(Res.string.failure_invalid_key)
+        TflFailure.ServerError -> stringResource(Res.string.failure_server_error)
+        TflFailure.Unreachable -> stringResource(Res.string.failure_unreachable)
+        TflFailure.Unexpected -> stringResource(Res.string.failure_unexpected)
     }
     Text(message, color = MaterialTheme.colorScheme.error)
 }
 
 @Composable
-internal fun TitleWithBack(text: String, onBack: () -> Unit) {
-    TextButton(onBack) { Text(stringResource(R.string.back)) }
+fun TitleWithBack(text: String, onBack: () -> Unit) {
+    TextButton(onBack) { Text(stringResource(Res.string.back)) }
     Title(text)
 }
 
 @Composable
-internal fun Title(text: String) = Text(text, style = MaterialTheme.typography.headlineSmall)
+fun Title(text: String) = Text(text, style = MaterialTheme.typography.headlineSmall)

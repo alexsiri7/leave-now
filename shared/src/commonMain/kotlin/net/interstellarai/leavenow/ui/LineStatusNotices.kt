@@ -13,18 +13,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.Res
+import net.interstellarai.leavenow.line_status_checking
+import net.interstellarai.leavenow.line_status_show_all
+import net.interstellarai.leavenow.line_status_show_less
+import net.interstellarai.leavenow.line_status_unavailable
 import net.interstellarai.leavenow.tfl.Disruption
 import net.interstellarai.leavenow.tfl.Line
 import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.statusIn
+import org.jetbrains.compose.resources.stringResource
 
 /** One notice for all the lines with the same status, and none for good service. [statuses] are by line ID. */
 @Composable
-internal fun LineStatusNotices(lines: List<Line>, statuses: Map<String, LineStatus>) {
+fun LineStatusNotices(lines: List<Line>, statuses: Map<String, LineStatus>) {
     for ((group, linesInGroup) in lines.groupBy { it.mode to it.statusIn(statuses) }) {
         val (mode, status) = group
         val names = linesInGroup.map { it.name }.distinct()
@@ -32,8 +36,8 @@ internal fun LineStatusNotices(lines: List<Line>, statuses: Map<String, LineStat
             is LineStatus.Reported ->
                 if (status.disruptions.isNotEmpty()) key(mode, names) { DisruptionNotice(names, mode, status) }
             LineStatus.Unavailable ->
-                LineBadges(names, mode) { Text(stringResource(R.string.line_status_unavailable)) }
-            null -> LineBadges(names, mode) { Text(stringResource(R.string.line_status_checking)) }
+                LineBadges(names, mode) { Text(stringResource(Res.string.line_status_unavailable)) }
+            null -> LineBadges(names, mode) { Text(stringResource(Res.string.line_status_checking)) }
         }
     }
 }
@@ -43,7 +47,7 @@ internal fun LineStatusNotices(lines: List<Line>, statuses: Map<String, LineStat
 private fun DisruptionNotice(lines: List<String>, mode: TransportMode, status: LineStatus.Reported) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val reasons = status.disruptions.mapNotNull(Disruption::reason).distinct()
-    val onClickLabel = stringResource(if (expanded) R.string.line_status_show_less else R.string.line_status_show_all)
+    val onClickLabel = stringResource(if (expanded) Res.string.line_status_show_less else Res.string.line_status_show_all)
     Column(
         Modifier.fillMaxWidth()
             .clickable(enabled = reasons.isNotEmpty(), onClickLabel = onClickLabel) { expanded = !expanded },

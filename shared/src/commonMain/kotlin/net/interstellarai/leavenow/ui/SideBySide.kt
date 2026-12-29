@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
  * that rest, [end] goes below.
  */
 @Composable
-internal fun SideBySide(modifier: Modifier = Modifier, start: @Composable () -> Unit, end: @Composable () -> Unit) {
+fun SideBySide(modifier: Modifier = Modifier, start: @Composable () -> Unit, end: @Composable () -> Unit) {
     Layout(listOf(start, end), modifier) { (startParts, endParts), constraints ->
         val width = constraints.maxWidth
         val endPlaced = endParts.map { it.measure(Constraints(maxWidth = width)) }
