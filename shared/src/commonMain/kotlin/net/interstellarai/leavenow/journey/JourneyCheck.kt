@@ -18,7 +18,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** What a check of a followed journey has learned so far, and what it is judged with. */
-internal data class Answers(
+data class Answers(
     val settings: Settings,
     /** For the time that finds the followed way again. */
     val journeys: List<Journey>,
@@ -30,7 +30,7 @@ internal data class Answers(
 )
 
 /** What to do about a followed journey, as far as the [Answers] tell. */
-internal data class Decision(val found: Found, /** What could change it. Null once it is final. */ val missing: Missing?) {
+data class Decision(val found: Found, /** What could change it. Null once it is final. */ val missing: Missing?) {
     sealed interface Missing {
         /** [Answers.soonest]. */
         data object Soonest : Missing
@@ -48,7 +48,7 @@ private val FITS_EARLY_BY = 5.minutes
 private val FITS_LATE_BY = 10.minutes
 
 /** Stays with the followed way while it works. Otherwise takes the one that planning again would select. */
-internal fun decide(followed: FollowedJourney, answers: Answers, now: Instant): Decision =
+fun decide(followed: FollowedJourney, answers: Answers, now: Instant): Decision =
     JourneyCheck(followed, answers, now).decide()
 
 private class JourneyCheck(

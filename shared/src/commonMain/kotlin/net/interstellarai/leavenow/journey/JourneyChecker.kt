@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.io.IOException
 import net.interstellarai.leavenow.alarm.Alarms
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.Found
@@ -20,13 +21,12 @@ import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.toLondonTime
-import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** Asks TfL what [decide] needs to know about a followed journey. */
-internal class JourneyChecker(
+class JourneyChecker(
     private val tfl: TflClient,
     private val settings: Flow<Settings>,
     private val now: () -> Instant = Clock.System::now,
@@ -104,7 +104,7 @@ internal class JourneyChecker(
  * The [departures] of a stop at a time, with all that tells which of those of the lines of these [rides] serve them. A bus
  * stop serves one direction, so its line is enough.
  */
-internal suspend fun TflClient.liveDepartures(departures: List<Departure>, rides: List<Ride>, at: Instant): LiveDepartures {
+suspend fun TflClient.liveDepartures(departures: List<Departure>, rides: List<Ride>, at: Instant): LiveDepartures {
     val trains = rides.filter { it.service?.mode != TransportMode.BUS }
     val planned = trains.mapNotNull { it.service?.lineId }.toSet()
     // All of a departure's lines, because trains on shared track are listed under each.
@@ -119,7 +119,7 @@ internal suspend fun TflClient.liveDepartures(departures: List<Departure>, rides
  * Checks whichever journey is followed when that is due, until cancelled. A check under way is cancelled when the journey
  * ends or the user turns out to have moved, and none goes on after the time to leave.
  */
-internal suspend fun keepChecking(
+suspend fun keepChecking(
     alarms: Alarms,
     check: suspend (FollowedJourney) -> Found,
     now: () -> Instant = Clock.System::now,
@@ -157,7 +157,7 @@ private suspend fun changeAfter(
 }
 
 /** Call it as the user opens the app, and cancel it as they leave, because it reads the location. */
-internal suspend fun noteWhereUserIs(
+suspend fun noteWhereUserIs(
     alarms: Alarms,
     readLocation: suspend () -> LocationResult,
     now: () -> Instant = Clock.System::now,

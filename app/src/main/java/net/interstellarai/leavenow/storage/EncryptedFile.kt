@@ -19,20 +19,20 @@ class EncryptedFile<T : Any>(
     private val directory: () -> File,
     private val cipher: StorageCipher,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-) {
+) : StoredValue<T> {
     private val file by lazy { AtomicFile(File(directory(), name)) }
 
-    fun exists(): Boolean = file.baseFile.exists()
+    override fun exists(): Boolean = file.baseFile.exists()
 
-    suspend fun read(): T? = orStorageException {
+    override suspend fun read(): T? = orStorageException {
         if (exists()) decodeStored(serializer, cipher.decrypt(file.readFully()).decodeToString()) else null
     }
 
-    suspend fun write(value: T) = orStorageException {
+    override suspend fun write(value: T) = orStorageException {
         file.writeDurably(cipher.encrypt(Json.encodeToString(serializer, value).encodeToByteArray()))
     }
 
-    suspend fun delete() = withContext(io) { file.delete() }
+    override suspend fun delete() = withContext(io) { file.delete() }
 
     private suspend fun <R> orStorageException(block: () -> R): R = withContext(io) {
         try {
