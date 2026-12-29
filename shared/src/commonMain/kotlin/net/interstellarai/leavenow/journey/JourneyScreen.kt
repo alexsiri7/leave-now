@@ -203,13 +203,13 @@ import net.interstellarai.leavenow.ui.label
 import net.interstellarai.leavenow.ui.leaveAtText
 import net.interstellarai.leavenow.ui.mapBehindPanel
 import net.interstellarai.leavenow.ui.whyNoTime
+import net.interstellarai.leavenow.ui.written
 import net.interstellarai.leavenow.walk
 import net.interstellarai.leavenow.walk.wholeMinutes
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -666,15 +666,12 @@ private fun whereabouts(place: Coordinates): String {
     val east = TRAFALGAR_SQUARE.metresEastTo(place) / 1000
     return stringResource(
         Res.string.place_whereabouts,
-        north.oneDecimal(),
+        written(abs(north)),
         stringResource(if (north < 0) Res.string.direction_south else Res.string.direction_north),
-        east.oneDecimal(),
+        written(abs(east)),
         stringResource(if (east < 0) Res.string.direction_west else Res.string.direction_east),
     )
 }
-
-/** Without its sign. The texts of Compose cannot round. */
-private fun Double.oneDecimal() = (abs(this) * 10).roundToInt().let { "${it / 10}.${it % 10}" }
 
 /** What the search has not found, or not yet. */
 @Composable
@@ -1020,7 +1017,7 @@ private fun WhenToLeave(option: JourneyOption, now: Instant) {
             problem != null -> stringResource(problem)
             timeLeft <= Duration.ZERO -> stringResource(Res.string.alarm_leave_now)
             timeLeft < 1.minutes -> stringResource(Res.string.alarm_leave_soon)
-            else -> stringResource(Res.string.alarm_leave_in, timeLeft.inWholeMinutes)
+            else -> stringResource(Res.string.alarm_leave_in, written(timeLeft.inWholeMinutes))
         },
         color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
         style = if (problem != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
@@ -1079,9 +1076,9 @@ private fun ChangedTimes(option: JourneyOption.Transit) = Column(horizontalAlign
 @Composable
 private fun FirstWalk(option: JourneyOption) = Text(
     if (option is JourneyOption.Transit && !option.startsWithWalk) {
-        stringResource(Res.string.journey_starts_at_stop, option.ride.from.name, wholeMinutes(option.walkSeconds))
+        stringResource(Res.string.journey_starts_at_stop, option.ride.from.name, written(wholeMinutes(option.walkSeconds)))
     } else {
-        stringResource(Res.string.journey_walk, wholeMinutes(option.walkSeconds))
+        stringResource(Res.string.journey_walk, written(wholeMinutes(option.walkSeconds)))
     },
 )
 
@@ -1120,7 +1117,7 @@ private fun NextDepartures(
                 val times = departures.map { clockTime(it.time) }
                 Text(stringResource(Res.string.journey_next_at, times.joinToString()))
             }
-            option.everyMinutes(now)?.let { Text(stringResource(Res.string.journey_every, it)) }
+            option.everyMinutes(now)?.let { Text(stringResource(Res.string.journey_every, written(it))) }
         } else if (live.isComplete) {
             Text(stringResource(Res.string.journey_next_none))
         }

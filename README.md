@@ -73,7 +73,7 @@ The street names are in the app's own typeface, as glyphs made from `figtree.ttf
 
 ```bash
 mkdir in
-fonttools varLib.instancer app/src/main/res/font/figtree.ttf wght=600 -o in/Figtree-SemiBold.ttf
+fonttools varLib.instancer shared/src/commonMain/composeResources/font/figtree.ttf wght=600 -o in/Figtree-SemiBold.ttf
 build_pbf_glyphs in out
 cp out/Figtree-SemiBold/{0-255,256-511,8192-8447}.pbf app/src/main/assets/map/glyphs/Figtree-SemiBold/
 ```

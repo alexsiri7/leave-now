@@ -129,7 +129,7 @@ fun StopRow(
 fun Failure(failure: TflFailure) {
     val message = when (failure) {
         is TflFailure.RateLimited -> failure.retryAfterSeconds
-            ?.let { pluralStringResource(Res.plurals.failure_rate_limited, it, it) }
+            ?.let { pluralStringResource(Res.plurals.failure_rate_limited, it, written(it)) }
             ?: stringResource(Res.string.failure_rate_limited_no_wait)
         TflFailure.InvalidKey -> stringResource(Res.string.failure_invalid_key)
         TflFailure.ServerError -> stringResource(Res.string.failure_server_error)

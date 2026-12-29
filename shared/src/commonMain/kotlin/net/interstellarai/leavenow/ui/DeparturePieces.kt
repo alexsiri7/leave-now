@@ -58,7 +58,7 @@ fun WalkLabel(seconds: Int) = Surface(
         Alignment.CenterVertically,
     ) {
         Icon(painterResource(Res.drawable.ic_walk), stringResource(Res.string.walk), Modifier.size(18.dp))
-        Text(stringResource(Res.string.board_minutes, wholeMinutes(seconds)), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(Res.string.board_minutes, written(wholeMinutes(seconds))), style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -84,7 +84,7 @@ private fun ageText(age: Duration) =
     if (age.inWholeMinutes < 1) {
         stringResource(Res.string.board_updated_just_now)
     } else {
-        stringResource(Res.string.board_updated_minutes, age.inWholeMinutes)
+        stringResource(Res.string.board_updated_minutes, written(age.inWholeMinutes))
     }
 
 /** Null for a departure with an expected time. */
@@ -99,7 +99,7 @@ val Departure.Status.whyNoTime: StringResource?
 fun LeaveInButton(minutes: Long, onStartAlarm: () -> Unit) {
     val underAMinute = minutes == 0L
     val description =
-        if (underAMinute) stringResource(Res.string.alarm_set_leave_soon) else stringResource(Res.string.alarm_set_leave_in, minutes)
+        if (underAMinute) stringResource(Res.string.alarm_set_leave_soon) else stringResource(Res.string.alarm_set_leave_in, written(minutes))
     Button(
         onStartAlarm,
         Modifier.heightIn(min = 48.dp).semantics { contentDescription = description },
@@ -111,7 +111,7 @@ fun LeaveInButton(minutes: Long, onStartAlarm: () -> Unit) {
             if (underAMinute) {
                 stringResource(Res.string.leave_in_under_a_minute_short)
             } else {
-                stringResource(Res.string.leave_in_short, minutes)
+                stringResource(Res.string.leave_in_short, written(minutes))
             },
         )
     }

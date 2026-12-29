@@ -22,6 +22,7 @@ import net.interstellarai.leavenow.journey_more_time_to_get_out
 import net.interstellarai.leavenow.stops.MINUTES_TO_GET_OUT
 import net.interstellarai.leavenow.tfl.londonZone
 import net.interstellarai.leavenow.ui.clockTime
+import net.interstellarai.leavenow.ui.written
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -51,7 +52,7 @@ fun AlarmTime(
         )
         Text(
             if (isBeforeLeaving) {
-                stringResource(Res.string.journey_alarm_before_leaving, minutes)
+                stringResource(Res.string.journey_alarm_before_leaving, written(minutes))
             } else {
                 stringResource(Res.string.journey_alarm_at_leaving)
             },
