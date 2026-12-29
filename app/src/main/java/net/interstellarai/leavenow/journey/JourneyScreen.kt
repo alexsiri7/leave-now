@@ -108,6 +108,7 @@ import net.interstellarai.leavenow.ui.dayUnlessToday
 import net.interstellarai.leavenow.ui.leaveAtText
 import net.interstellarai.leavenow.ui.mapBehindPanel
 import net.interstellarai.leavenow.walk.wholeMinutes
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.time.Clock
@@ -229,7 +230,9 @@ private fun TimeChooser(form: TimeForm, viewModel: JourneyViewModel, label: @Com
     }
     if (form.kind == null) return@Column
     val date = @Composable { Field(form.date, viewModel::changeDate, stringResource(R.string.journey_date), null) }
-    val time = @Composable { Field(form.time, viewModel::changeTime, stringResource(R.string.journey_time), null) }
+    val time = @Composable {
+        TimeWheels(form.enteredTimeOrNull() ?: LocalTime.MIDNIGHT) { viewModel.changeTime(it.toEntered()) }
+    }
     if (LocalDensity.current.fontScale >= 1.5f) {
         date()
         time()

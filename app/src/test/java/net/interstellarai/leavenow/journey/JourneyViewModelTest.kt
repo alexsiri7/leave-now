@@ -1154,14 +1154,13 @@ class JourneyViewModelTest {
         }
 
     @Test
-    fun `choosing another kind of time on the results plans them again at once, but not before there is a time`() =
+    fun `choosing another kind of time on the results plans them again at once, first for a time that is near`() =
         runTest(main) {
             val journey = planned(tower, museum)
             requests.clear()
             journey.chooseTimeKind(ChosenTime.Kind.LeaveAt)
-            advanceTimeBy(5.seconds)
-            assertEquals(emptyList<Url>(), requests)
-            assertNull(journey.status)
+            runCurrent()
+            assertEquals(listOf("20261222", "0730", "Departing"), requests.oneJourney().timeAskedFor())
 
             journey.changeTime("18:30")
             advanceTimeBy(2.seconds)
@@ -1176,6 +1175,14 @@ class JourneyViewModelTest {
                 assertEquals(kind, journey.results.plannedFor?.kind)
             }
         }
+
+    @Test
+    fun `a time to arrive by starts an hour ahead`() = runTest(main) {
+        val journey = viewModel()
+        journey.chooseTimeKind(ChosenTime.Kind.ArriveBy)
+
+        assertEquals(TimeForm(ChosenTime.Kind.ArriveBy, "22/12/2026", "08:30"), (journey.screen as Screen.GetTo).time)
+    }
 
     @Test
     fun `a time that was entered on the results is planned for when the user comes back to them`() = runTest(main) {

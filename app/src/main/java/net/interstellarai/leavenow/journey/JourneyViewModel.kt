@@ -39,6 +39,8 @@ import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
 import net.interstellarai.leavenow.tfl.keepRefreshing
 import net.interstellarai.leavenow.tfl.london
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -95,7 +97,7 @@ class JourneyViewModel(
         val parent = screen.parent ?: return
         show(parent)
         // Leaving gave up on planning for the time that is entered there.
-        if (parent is Results && !parent.isForEnteredTime && !parent.trip.time.isUnfinished) plan(parent.trip)
+        if (parent is Results && !parent.isForEnteredTime) plan(parent.trip)
     }
 
     /** For the journey that is shown. */
@@ -205,8 +207,15 @@ class JourneyViewModel(
 
     /** Null to leave now. */
     fun chooseTimeKind(kind: ChosenTime.Kind?) = changeTimeForm(planAfter = null) {
-        val today = now().toJavaInstant().atZone(london).toLocalDate()
-        it.copy(kind = kind, date = if (kind == null) it.date else it.date.ifBlank { today.format(enteredDate) })
+        if (kind == null || it.time.isNotBlank()) return@changeTimeForm it.copy(kind = kind)
+        val start = now().toJavaInstant().atZone(london).toLocalDateTime().soon(kind)
+        TimeForm(kind, start.format(enteredDate), start.toLocalTime().toEntered())
+    }
+
+    /** What the user starts from: the next five minutes, or an hour later to arrive by. */
+    private fun LocalDateTime.soon(kind: ChosenTime.Kind): LocalDateTime {
+        val next = truncatedTo(ChronoUnit.MINUTES).plusMinutes(5L - minute % 5)
+        return if (kind == ChosenTime.Kind.ArriveBy) next.plusHours(1) else next
     }
 
     fun changeDate(date: String) = changeTimeForm(TYPING_PAUSE) { it.copy(date = date) }
@@ -228,7 +237,6 @@ class JourneyViewModel(
             it.copy(screen = screen)
         }
         val trip = (state.value.screen as? Results)?.trip ?: return
-        if (trip.time.isUnfinished) return
         // Not in a job of its own, which could take the place of the one that asks TfL and that must stay cancellable.
         if (planAfter == null) return plan(trip)
         planning = viewModelScope.launch {

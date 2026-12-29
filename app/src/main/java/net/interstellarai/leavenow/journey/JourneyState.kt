@@ -82,9 +82,6 @@ data class TimeForm(
     val date: String = "",
     val time: String = "",
 ) {
-    /** Whether the user has yet to enter the time. */
-    val isUnfinished get() = kind != null && time.isBlank()
-
     constructor(chosen: ChosenTime) : this(chosen.kind, chosen.at.format(enteredDate), chosen.at.format(enteredTime))
 
     /** Null to leave now, and when the [date] or the [time] cannot be read. */
@@ -97,6 +94,14 @@ data class TimeForm(
         }
     }
 }
+
+internal fun TimeForm.enteredTimeOrNull(): LocalTime? = try {
+    LocalTime.parse(time.trim(), enteredTime)
+} catch (_: DateTimeParseException) {
+    null
+}
+
+internal fun LocalTime.toEntered(): String = "%02d:%02d".format(Locale.ROOT, hour, minute)
 
 internal val enteredDate = DateTimeFormatter.ofPattern("d/M/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 private val enteredTime = DateTimeFormatter.ofPattern("H:mm", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
