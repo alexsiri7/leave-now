@@ -141,7 +141,7 @@ class ChooseWayOnScreenTest {
     private fun nodes(journey: JourneyViewModel): List<SemanticsNode> = shown.nodes {
         val state by journey.state.collectAsState()
         CompositionLocalProvider(LocalInspectionMode provides true) {
-            JourneyScreen(state, journey, {}, {}, { followed += it })
+            JourneyScreen(state, journey, {}, { followed += it })
         }
     }
 

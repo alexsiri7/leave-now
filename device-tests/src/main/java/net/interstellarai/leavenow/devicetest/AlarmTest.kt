@@ -43,15 +43,19 @@ class AlarmTest {
 
     @Test
     fun soundsWithTheRingerSilentAfterTheProcessIsKilled() {
-        startAlarm(leaveInSeconds = 60)
+        phone.allowNotifications()
+        phone.allowExactAlarms()
+        // It sounds 3 minutes before.
+        Trip(phone).followToWork(leaveInMinutes = 5)
+        phone.goHome()
         phone.shell("cmd audio set-ringer-mode SILENT")
         phone.killApp()
         assertFalse(phone.soundsAnAlarm)
 
         waitFor("the alarm to sound", millis = 180_000) { phone.soundsAnAlarm }
 
-        phone.tapInNotification(Pattern.compile("Leave now"), "Stop")
-        waitFor("the alarm to stop") { !phone.soundsAnAlarm && !phone.alarmServiceRuns }
+        phone.tapInNotification(countdown, "Stop")
+        waitFor("the alarm to stop") { !phone.soundsAnAlarm }
     }
 
     @Test

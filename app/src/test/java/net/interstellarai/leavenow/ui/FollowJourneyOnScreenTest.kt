@@ -131,7 +131,7 @@ class FollowJourneyOnScreenTest {
     private fun ways(fixed: JourneyState? = null): List<SemanticsNode> = shown.nodes {
         val state by journey.state.collectAsState()
         CompositionLocalProvider(LocalInspectionMode provides true) {
-            JourneyScreen(fixed ?: state, journey, {}, {}, alarm::start)
+            JourneyScreen(fixed ?: state, journey, {}, alarm::start)
         }
     }
 

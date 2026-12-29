@@ -120,7 +120,6 @@ import kotlin.time.Instant
 fun JourneyScreen(
     state: JourneyState,
     viewModel: JourneyViewModel,
-    onOpenStops: () -> Unit,
     onOpenSettings: () -> Unit,
     onStartAlarm: (Alarm) -> Unit,
     modifier: Modifier = Modifier,
@@ -131,7 +130,7 @@ fun JourneyScreen(
     val margins = if (state.screen is Screen.Results) Modifier else Modifier.statusBarsPadding().padding(16.dp)
     Column(modifier.fillMaxSize().then(margins), Arrangement.spacedBy(12.dp)) {
         when (val screen = state.screen) {
-            is Screen.GetTo -> GetTo(screen, state, viewModel, onOpenStops, onOpenSettings)
+            is Screen.GetTo -> GetTo(screen, state, viewModel, onOpenSettings)
             is Screen.PickPlace -> PickPlace(screen, state, viewModel, onOpenSettings)
             is Screen.FindAddress -> FindAddress(screen, viewModel)
             is Screen.EditPlace -> EditPlace(screen, viewModel)
@@ -145,14 +144,13 @@ private fun ColumnScope.GetTo(
     screen: Screen.GetTo,
     state: JourneyState,
     viewModel: JourneyViewModel,
-    onOpenStops: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val choose = choosingHidesKeyboard(viewModel)
     Search(
         screen,
         viewModel,
-        onChoose = { name, _, coordinates -> choose(Place.Named(name, coordinates)) },
+        onChoose = { name, address, coordinates -> choose(Place.Named(name, coordinates), address) },
         title = {
             FlowRow(
                 Modifier.fillMaxWidth(),
@@ -160,11 +158,8 @@ private fun ColumnScope.GetTo(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Title(stringResource(R.string.journey_get_to))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalButton(onOpenStops) { Text(stringResource(R.string.my_stops)) }
-                    IconButton(onOpenSettings) {
-                        Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title))
-                    }
+                IconButton(onOpenSettings) {
+                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings_title))
                 }
             }
         },
@@ -173,7 +168,11 @@ private fun ColumnScope.GetTo(
                 Text(stringResource(R.string.journey_by), style = MaterialTheme.typography.titleMedium)
             }
         },
-        beforeSearch = { savedPlaces(state, viewModel, choose, canChange = true) },
+        whileTyping = { knownPlaces(state, screen.query, choose) },
+        beforeSearch = {
+            savedPlaces(state, viewModel, choose, canChange = true)
+            recentPlaces(state.unsavedRecentPlaces, choose, onName = viewModel::nameRecent)
+        },
     )
     Status(state.status, onOpenSettings)
 }
@@ -199,11 +198,11 @@ private fun Status(status: PlanningStatus?, onOpenSettings: () -> Unit) = when (
 
 /** The keyboard could cover what planning says. */
 @Composable
-private fun choosingHidesKeyboard(viewModel: JourneyViewModel): (Place) -> Unit {
+private fun choosingHidesKeyboard(viewModel: JourneyViewModel): (Place, address: String?) -> Unit {
     val keyboard = LocalSoftwareKeyboardController.current
-    return {
+    return { place, address ->
         keyboard?.hide()
-        viewModel.choosePlace(it)
+        viewModel.choosePlace(place, address)
     }
 }
 
@@ -263,7 +262,7 @@ private fun ColumnScope.PickPlace(
     Search(
         screen,
         viewModel,
-        onChoose = { name, _, coordinates -> choose(Place.Named(name, coordinates)) },
+        onChoose = { name, address, coordinates -> choose(Place.Named(name, coordinates), address) },
         title = {
             val title = when {
                 screen.locationProblem != null -> R.string.journey_where_from
@@ -283,16 +282,13 @@ private fun ColumnScope.PickPlace(
         beforeSearch = {
             item {
                 StopRow(stringResource(R.string.journey_current_location), emptyList()) {
-                    choose(Place.CurrentLocation)
+                    choose(Place.CurrentLocation, null)
                 }
             }
             savedPlaces(state, viewModel, choose, canChange = false)
-            items(state.savedStops) { stop ->
-                StopRow(stop.name, listOf(stringResource(stop.mode.label))) {
-                    choose(Place.Named(stop.name, Coordinates(stop.latitude, stop.longitude)))
-                }
-            }
+            recentPlaces(state.unsavedRecentPlaces, choose)
         },
+        whileTyping = { knownPlaces(state, screen.query, choose) },
     )
     Status(state.status, onOpenSettings)
 }
@@ -304,7 +300,7 @@ private fun ColumnScope.PickPlace(
 private fun LazyListScope.savedPlaces(
     state: JourneyState,
     viewModel: JourneyViewModel,
-    onChoose: (Place) -> Unit,
+    onChoose: (Place, address: String?) -> Unit,
     canChange: Boolean,
 ) {
     if (state.savedPlacesLocked) {
@@ -326,7 +322,11 @@ private fun LazyListScope.savedPlaces(
 }
 
 @Composable
-private fun SavedPlaceRow(place: SavedPlace, onChoose: (Place) -> Unit, onEdit: ((SavedPlace) -> Unit)?) = PlaceRow(
+private fun SavedPlaceRow(
+    place: SavedPlace,
+    onChoose: (Place, address: String?) -> Unit,
+    onEdit: ((SavedPlace) -> Unit)?,
+) = PlaceRow(
     place.name,
     place.address,
     action = {
@@ -336,7 +336,54 @@ private fun SavedPlaceRow(place: SavedPlace, onChoose: (Place) -> Unit, onEdit: 
             }
         }
     },
-) { onChoose(place.toPlace()) }
+) { onChoose(place.toPlace(), place.address) }
+
+/** Those that can be named and so saved, when there is [onName]. */
+private fun LazyListScope.recentPlaces(
+    places: List<RecentPlace>,
+    onChoose: (Place, address: String?) -> Unit,
+    onName: ((RecentPlace) -> Unit)? = null,
+) {
+    if (places.isEmpty()) return
+    item {
+        Text(
+            stringResource(R.string.places_recent),
+            Modifier.padding(top = 12.dp, bottom = 4.dp),
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+    items(places) { RecentPlaceRow(it, onChoose, onName) }
+}
+
+@Composable
+private fun RecentPlaceRow(
+    place: RecentPlace,
+    onChoose: (Place, address: String?) -> Unit,
+    onName: ((RecentPlace) -> Unit)? = null,
+) = PlaceRow(
+    place.name,
+    place.address.takeIf { it != place.name },
+    action = {
+        if (onName != null) {
+            val description = stringResource(R.string.place_name_it_of, place.name)
+            TextButton({ onName(place) }, Modifier.semantics { contentDescription = description }) {
+                Text(stringResource(R.string.place_name_it))
+            }
+        }
+    },
+) { onChoose(Place.Named(place.name, place.coordinates), place.address) }
+
+/** The saved and recent places that can be meant by what the user has [typed] so far, without asking TfL. */
+private fun LazyListScope.knownPlaces(
+    state: JourneyState,
+    typed: String,
+    onChoose: (Place, address: String?) -> Unit,
+) {
+    items(state.savedPlaces.orEmpty().filter { startsWord(typed, it.name, it.address) }) {
+        SavedPlaceRow(it, onChoose, onEdit = null)
+    }
+    items(state.unsavedRecentPlaces.filter { startsWord(typed, it.name, it.address) }) { RecentPlaceRow(it, onChoose) }
+}
 
 @Composable
 private fun PlaceRow(name: String, detail: String?, action: @Composable () -> Unit = {}, onClick: () -> Unit) =
@@ -413,6 +460,9 @@ private fun EditPlace(screen: Screen.EditPlace, viewModel: JourneyViewModel) {
                 viewModel.savePlace()
             }) { Text(stringResource(R.string.save)) }
             if (screen.isSaved) RemoveButton(stringResource(R.string.place_remove_question), viewModel::removePlace)
+            if (screen.recent != null) {
+                RemoveButton(stringResource(R.string.place_forget_question), viewModel::removePlace)
+            }
         }
     }
 }
@@ -420,7 +470,7 @@ private fun EditPlace(screen: Screen.EditPlace, viewModel: JourneyViewModel) {
 /**
  * The field and what was found, or [beforeSearch]. All of it scrolls, because large text leaves no room for a list
  * under the rest. [onChoose] gets the name of the place alone, then with its locality, which tells it from
- * others of that name.
+ * others of that name. While the user types, [whileTyping] comes before what was found so far.
  */
 @Composable
 private fun ColumnScope.Search(
@@ -430,15 +480,17 @@ private fun ColumnScope.Search(
     title: @Composable () -> Unit,
     belowField: @Composable () -> Unit = {},
     beforeSearch: LazyListScope.() -> Unit = {},
+    whileTyping: LazyListScope.() -> Unit = {},
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val search = screen.search
     val list = rememberLazyListState()
     val hasResults =
         search?.stops != null && (search.stops.found().isNotEmpty() || search.addresses.found().isNotEmpty())
-    LaunchedEffect(hasResults) {
-        // They could be below the screen.
-        if (hasResults) list.scrollToItem(1)
+    val isAsked = search?.isAsked == true
+    LaunchedEffect(hasResults, isAsked) {
+        // They could be below the screen. While the user types, the field has to stay on it.
+        if (hasResults && isAsked) list.scrollToItem(1)
     }
     LazyColumn(Modifier.weight(1f, fill = false), list) {
         item {
@@ -454,12 +506,12 @@ private fun ColumnScope.Search(
                         viewModel.search()
                     },
                 )
-                belowField()
+                // It would leave no room for suggestions above the keyboard.
+                if (!screen.isTyping) belowField()
             }
         }
-        if (search == null) {
-            beforeSearch()
-        } else if (search.stops != null) {
+        if (screen.isTyping) whileTyping() else if (search == null) beforeSearch()
+        if (search?.stops != null) {
             // Not before the stops, which would push them down.
             items(search.stops.found()) { stop ->
                 val whereabouts = stop.coordinates?.takeIf { search.readsLikeAnother(stop) }?.let { whereabouts(it) }
@@ -475,6 +527,7 @@ private fun ColumnScope.Search(
                 }
             }
         }
+        if (screen.isTyping) item { belowField() }
     }
     // Below the list and not in it, where a long one would hide what is missing.
     if (search != null) SearchStatus(search)
