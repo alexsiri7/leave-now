@@ -9,6 +9,8 @@ import android.view.ViewGroup
 import android.widget.NumberPicker
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -231,8 +233,14 @@ abstract class OnScreen : WithRecordedMap() {
 
     protected fun findPart(ofWords: String) = find(hasText(ofWords, substring = true) and !hasSetTextAction())
 
+    /** Not by its place on the screen, which can change under the tap while the page still loads. */
     protected fun tap(words: String) {
-        find(words).performClick()
+        val button = find(words)
+        if (SemanticsActions.OnClick in button.fetchSemanticsNode().config) {
+            button.performSemanticsAction(SemanticsActions.OnClick)
+        } else {
+            button.performClick()
+        }
     }
 
     /** Into the field with this [label], or the first without one. */
