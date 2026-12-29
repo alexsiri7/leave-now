@@ -41,6 +41,10 @@ android {
         disable += "LogNotTimber"
     }
 
+    sourceSets {
+        for (name in listOf("deviceTest", "test")) getByName(name).kotlin.directories += listOf("src/fakeTfl/java", "src/fakeTflSettings/java")
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -76,6 +80,8 @@ dependencies {
 
     "deviceTestImplementation"(libs.ktor.client.mock)
 
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

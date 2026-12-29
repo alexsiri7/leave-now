@@ -43,7 +43,7 @@ import net.interstellarai.leavenow.update.AppUpdate
 
 /** After a restart, only an alarm or a followed journey can be read until the user unlocks the phone. */
 open class LeaveNowApplication : Application() {
-    val database by lazy { LeaveNowDatabase.open(this) }
+    val database by lazy { openDatabase() }
     val savedPlaces by lazy { SavedPlaces(database.savedPlaces(), database::isEncrypted) }
     val settings by lazy { SettingsStore(settingsDataStore, keystoreTflKeyCipher) }
     val tfl by lazy { tflClient(httpEngine(), settings) }
@@ -70,7 +70,7 @@ open class LeaveNowApplication : Application() {
 
     val walkRecording by lazy {
         val name = "walk_recording"
-        EncryptedFile(name, WalkRecording.serializer(), { noBackupFilesDir }, keystoreCipher(name))
+        EncryptedFile(name, WalkRecording.serializer(), { noBackupFilesDir }, walkCipher())
     }
 
     val recentPlaces by lazy {
@@ -120,6 +120,10 @@ open class LeaveNowApplication : Application() {
     open fun positions(): Flow<Fix> = currentLocation.updates()
 
     protected open fun alarmCipher(): StorageCipher = keystoreCipher("alarm")
+
+    protected open fun walkCipher(): StorageCipher = keystoreCipher("walk_recording")
+
+    protected open fun openDatabase(): LeaveNowDatabase = LeaveNowDatabase.open(this)
 
     protected open fun httpEngine(): HttpClientEngine = OkHttp.create()
 }

@@ -24,8 +24,9 @@ android {
         }
     }
 
-    // For a database as an earlier version of the app left it.
-    sourceSets["main"].assets.srcDir("../app/schemas")
+    sourceSets {
+        getByName("main").kotlin.directories += "../app/src/fakeTflSettings/java"
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

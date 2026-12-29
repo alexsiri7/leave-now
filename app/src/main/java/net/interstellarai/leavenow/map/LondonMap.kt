@@ -154,7 +154,8 @@ internal fun LondonMap(
 }
 
 /** The map data in the app has nothing for lower zooms. */
-private const val LOWEST_ZOOM = 7.0
+internal const val LOWEST_ZOOM = 7.0
+internal const val HIGHEST_ZOOM = 18.0
 
 /** More than a marker reaches from its place. */
 private val markerRoom = 12.dp
@@ -224,7 +225,7 @@ private fun rememberMapView(loadColour: Color, scrollsWithPage: Boolean): MapVie
             .rotateGesturesEnabled(false)
             .tiltGesturesEnabled(false)
             .minZoomPreference(LOWEST_ZOOM)
-            .maxZoomPreference(18.0)
+            .maxZoomPreference(HIGHEST_ZOOM)
             .foregroundLoadColor(loadColour.toArgb())
             .textureMode(scrollsWithPage)
         MapView(context, options).apply {

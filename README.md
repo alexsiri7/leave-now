@@ -11,15 +11,13 @@ Needs JDK 21 and the Android SDK.
 
 Keep logic such as walk time, catchability and alarm state free of Android types, so it runs in JVM unit tests under `app/src/test`. Test screens there too, with Robolectric and Compose's test rule: it opens the real screens, types and taps, without an emulator. A scenario in `openspec/specs/` is tested there unless only Android can show it.
 
-What only Android can show, such as the alarm surviving a killed process or a restart, is tested on a device by `:device-tests`, with one trip through the app. An emulator is slow, so do not add a test there for anything else. These tests run outside the app's process, against a `deviceTest` build of the app that makes up TfL's answers. They erase the app's data and set a lock-screen PIN for a while, so use an emulator, without a PIN of its own. CI uses Android 14 (API 34) with the `default` system image: Google's own apps can push the app's notification off the screen. With only that emulator connected, and `ANDROID_HOME` set to the Android SDK:
+What only Android can show, such as the alarm surviving a killed process or a restart, or the map being drawn without a network, is tested on a device by `:device-tests`, with one trip through the app. An emulator is slow, so do not add a test there for anything else. These tests run outside the app's process, against a `deviceTest` build of the app that makes up TfL's answers. They erase the app's data and set a lock-screen PIN for a while, so use an emulator, without a PIN of its own. CI uses Android 14 (API 34) with the `default` system image: Google's own apps can push the app's notification off the screen. With only that emulator connected, and `ANDROID_HOME` set to the Android SDK:
 
 ```bash
 scripts/device-tests.sh
 ```
 
-CI runs the same. `:device-tests` still holds older tests of most scenarios, which only `scripts/device-tests.sh all` runs, in an hour or more. A change that builds or alters one of those scenarios tests it with Robolectric instead and deletes the device test. Keep any other until a Robolectric test covers its scenario.
-
-Among those, a test marked `@ExpectedToFail` covers a scenario in `openspec/specs/` that the issue it names has yet to build. The change that builds it removes the test, or only the mark when CI runs it: a marked test that passes fails the run. So does an app that crashes, a timeout, or a step of the setup that breaks. Anything else that keeps the app from showing what the test expects counts as not built yet, so the log gives the reason for each.
+CI runs the same.
 
 A unit test in `app/src/test` can carry the same mark, from `trip/ExpectedToFail.kt`. While its assertion fails it is skipped, with the reason in the test report; once it passes, the run fails until the change that built it removes the mark. `trip/OnTheWay.kt` is where that change connects its code to the tests.
 

@@ -304,6 +304,24 @@ class AlarmServiceTest {
         service.destroy()
     }
 
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `cancelling a departure's alarm from its notification stops tracking, and leaves nothing that could sound`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val systemAlarms = shadowOf(app.getSystemService(AlarmManager::class.java))
+        start(alarmDueIn(6.minutes, startedAt = Clock.System.now()))
+        val service = service(Intent())
+        waitUntil { notification(AlarmNotifications.COUNTDOWN_ID) != null }
+        assertEquals(1, systemAlarms.scheduledAlarms.size)
+
+        tap(service, notification(AlarmNotifications.COUNTDOWN_ID)!!.button(R.string.cancel))
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        assertEquals(0, systemAlarms.scheduledAlarms.size)
+        assertFalse(app.alarms.isStored)
+        service.destroy()
+        assertFalse(vibrates)
+    }
+
     /** As an earlier process left it. */
     private fun store(journey: FollowedJourney) {
         val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
