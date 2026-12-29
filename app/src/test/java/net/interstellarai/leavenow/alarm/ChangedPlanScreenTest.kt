@@ -10,10 +10,9 @@ import net.interstellarai.leavenow.alarm.FollowedJourney.Ride
 import net.interstellarai.leavenow.alarm.FollowedJourney.Sound
 import net.interstellarai.leavenow.alarm.FollowedJourney.Step
 import net.interstellarai.leavenow.tfl.TransportMode
-import net.interstellarai.leavenow.tfl.london
 import net.interstellarai.leavenow.ui.ShownTexts
-import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.press
+import net.interstellarai.leavenow.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -56,7 +55,7 @@ class ChangedPlanScreenTest {
         app.getString(R.string.alarm_done),
     )
 
-    private fun clock(time: Instant) = app.clockTime(time, london)
+    private fun clock(time: Instant) = app.words().clockTime(time)
 
     private val suspended = Cause(Cause.Kind.Stopped, "Victoria", "Suspended")
 
@@ -234,7 +233,7 @@ class ChangedPlanScreenTest {
             assertShows(texts, "73: Closed", "Take the 14 instead")
             assertShows(texts, "Leave at ${clock(by14.leaveAt)}, not at ${clock(tube.leaveAt)}")
             for (gone in listOf(suspended, late, Cause(Cause.Kind.Moved, "73"))) {
-                assertNull(texts[gone.text(app.resources)])
+                assertNull(texts[gone.text(app.words())])
             }
         }
     }
@@ -246,11 +245,11 @@ class ChangedPlanScreenTest {
         val late = Cause(Cause.Kind.Late, "73")
         val both = known.found(byBus(arrivesAt = lateArrival), late)
             .found(byBus(leaveAt, lateArrival), Cause(Cause.Kind.Moved, "73"))
-        assertShows(show(both), late.text(app.resources), "73: you need to leave earlier")
+        assertShows(show(both), late.text(app.words()), "73: you need to leave earlier")
 
         val texts = show(both.found(byBus(leaveAt)))
         assertShows(texts, "73: you need to leave earlier")
-        assertNull(texts[late.text(app.resources)])
+        assertNull(texts[late.text(app.words())])
     }
 
     @Test

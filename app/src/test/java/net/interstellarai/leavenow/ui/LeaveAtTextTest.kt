@@ -11,13 +11,13 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.time.Instant
 
-/** What a notification says. [JourneyOptionCardTest] expects the same of the pages, which have their own copy of this. */
+/** What a notification says. [JourneyOptionCardTest] expects the same of the pages. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class LeaveAtTextTest {
     private val app = RuntimeEnvironment.getApplication()
 
-    private fun textAt(now: String) = app.leaveAtText(Instant.parse("2027-01-05T08:14:00Z"), Instant.parse(now))
+    private fun textAt(now: String) = app.words().leaveAtText(Instant.parse("2027-01-05T08:14:00Z"), Instant.parse(now))
 
     @Test
     fun `a notification has the clock time to leave in London, with the day unless it is today`() {

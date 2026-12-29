@@ -6,7 +6,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.time.Instant
 
-// For the code that is not shared with the iPhone yet, which has its times from Java.
+// For the tests, which have their times from Java.
 
 internal val london: ZoneId = londonZone.toJavaZoneId()
 

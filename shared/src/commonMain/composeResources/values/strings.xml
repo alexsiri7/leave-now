@@ -63,7 +63,7 @@ apostrophe, so write ’ instead, and fills in only numbered values, such as %1$
     <string name="alarm_not_stored">This phone could not store the alarm. Try again.</string>
     <string name="alarm_not_allowed">Alarms are not allowed</string>
     <string name="alarm_needs_notifications">Notifications are not allowed. The countdown and the button that stops the alarm are in one.</string>
-    <string name="alarm_needs_exact_alarms">Alarms are not allowed. Without them, Android can delay the alarm until it is too late to leave.</string>
+    <string name="alarm_needs_exact_alarms">Alarms are not allowed. Without them, the phone can delay the alarm until it is too late to leave.</string>
     <string name="alarm_allow_notifications">Allow notifications</string>
     <string name="alarm_open_notification_settings">Open notification settings</string>
     <string name="alarm_open_exact_alarm_settings">Open alarm settings</string>

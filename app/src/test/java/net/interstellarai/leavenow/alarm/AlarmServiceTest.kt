@@ -18,8 +18,7 @@ import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.storage.testCipher
-import net.interstellarai.leavenow.tfl.london
-import net.interstellarai.leavenow.ui.clockTime
+import net.interstellarai.leavenow.ui.words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -254,7 +253,7 @@ class AlarmServiceTest {
         val countdown = notification(AlarmNotifications.COUNTDOWN_ID)!!
         assertEquals("Leave in 50 min", countdown.title)
         val text = countdown.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-        val times = listOf(followed.arrivesAt, followed.leaveAt - 3.minutes).map { app.clockTime(it, london) }
+        val times = listOf(followed.arrivesAt, followed.leaveAt - 3.minutes).map { app.words().clockTime(it) }
         for (expected in times + "73" + "Work") assertTrue("$expected in $text", expected in text)
 
         tap(service, countdown.button(R.string.cancel))
@@ -337,7 +336,7 @@ class AlarmServiceTest {
 
     private val changeAlert get() = notification(CHANGED_ID)
     private val Notification.text get() = extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-    private fun clock(time: Instant) = app.clockTime(time, london)
+    private fun clock(time: Instant) = app.words().clockTime(time)
 
     @Test
     @Config(application = ReadableAlarmApplication::class)

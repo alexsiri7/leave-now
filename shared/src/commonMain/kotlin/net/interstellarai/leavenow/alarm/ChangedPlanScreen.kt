@@ -1,6 +1,5 @@
 package net.interstellarai.leavenow.alarm
 
-import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -17,27 +16,36 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import net.interstellarai.leavenow.R
-import net.interstellarai.leavenow.tfl.london
+import net.interstellarai.leavenow.Res
+import net.interstellarai.leavenow.alarm_leave_at
+import net.interstellarai.leavenow.alarm_not_allowed
+import net.interstellarai.leavenow.alarm_stop_alarm
+import net.interstellarai.leavenow.change_got_it
+import net.interstellarai.leavenow.change_leave_at_instead
+import net.interstellarai.leavenow.change_take
+import net.interstellarai.leavenow.journey_leave_at
+import net.interstellarai.leavenow.journey_other_ways
+import net.interstellarai.leavenow.journey_still_checking
 import net.interstellarai.leavenow.ui.BarPart
 import net.interstellarai.leavenow.ui.LegBar
 import net.interstellarai.leavenow.ui.WarningLabel
+import net.interstellarai.leavenow.ui.Words
 import net.interstellarai.leavenow.ui.amber
 import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.darkAmber
+import net.interstellarai.leavenow.ui.words
+import net.interstellarai.leavenow.walk
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
 /** In place of the countdown until the user confirms the [change], but never from the time to leave. */
 @Composable
-internal fun ChangedPlanScreen(
+fun ChangedPlanScreen(
     journey: FollowedJourney,
     change: Change,
     now: Instant,
@@ -57,31 +65,31 @@ internal fun ChangedPlanScreen(
 /** Scrolls when it is too tall. */
 @Composable
 private fun ChangedPlan(journey: FollowedJourney, change: Change, now: Instant, mayBeLate: Boolean, modifier: Modifier) {
-    val resources = LocalResources.current
+    val words = words()
     val color = MaterialTheme.colorScheme.onSurface
     Column(
         modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = 20.dp),
         Arrangement.spacedBy(12.dp),
     ) {
         val causes = if (journey.noWay) listOf(change.cause) else change.causes
-        causes.map { it.text(resources) }.distinct().forEach { WarningLabel(it, color = color) }
-        Text(journey.whatToTake(change, resources), style = MaterialTheme.typography.displaySmall)
+        causes.map { it.text(words) }.distinct().forEach { WarningLabel(it, color = color) }
+        Text(journey.whatToTake(change, words), style = MaterialTheme.typography.displaySmall)
         if (journey.noWay) {
-            Text(stringResource(R.string.journey_still_checking))
+            Text(stringResource(Res.string.journey_still_checking))
         } else {
             NewPlan(journey, change.unconfirmed.map { it.leaveAtBefore })
         }
         WhenAlarmSounds(journey, now, onChange = null)
-        journey.checkAge(resources, now)?.let { Text(it) }
-        if (mayBeLate) WarningLabel(stringResource(R.string.alarm_not_allowed), color = color)
+        journey.checkAge(words, now)?.let { Text(it) }
+        if (mayBeLate) WarningLabel(stringResource(Res.string.alarm_not_allowed), color = color)
     }
 }
 
-private fun FollowedJourney.whatToTake(change: Change, resources: Resources): String = when {
-    noWay -> noWayTitle(resources)
-    change.isToOtherLines -> takeInstead(resources)
-    rides.isEmpty() -> resources.getString(R.string.walk)
-    else -> resources.getString(R.string.change_take, wayNames)
+private fun FollowedJourney.whatToTake(change: Change, words: Words): String = when {
+    noWay -> noWayTitle(words)
+    change.isToOtherLines -> takeInstead(words)
+    rides.isEmpty() -> words.text(Res.string.walk)
+    else -> words.text(Res.string.change_take, wayNames)
 }
 
 @Composable
@@ -93,7 +101,7 @@ private fun NewPlan(journey: FollowedJourney, timesBefore: List<Instant>) = Colu
     val steps = journey.stepsNow()
     // An earlier version of the app stored none.
     if (steps.isEmpty()) Rides(journey.ridesNow) else LegBar(steps.map { it.barPart() })
-    Text(LocalContext.current.arrivalInTime(journey), style = MaterialTheme.typography.titleMedium)
+    Text(journey.arrivalInTime(words()), style = MaterialTheme.typography.titleMedium)
 }
 
 private fun FollowedJourney.Step.barPart(): BarPart {
@@ -107,18 +115,18 @@ private fun FollowedJourney.Step.barPart(): BarPart {
  */
 @Composable
 private fun NewTimeToLeave(leaveAt: Instant, before: List<Instant>) {
-    val context = LocalContext.current
-    val time = context.clockTime(leaveAt, london)
-    val timeBefore = before.sortedDescending().map { context.clockTime(it, london) }.firstOrNull { it != time }
+    val words = words()
+    val time = words.clockTime(leaveAt)
+    val timeBefore = before.sortedDescending().map(words::clockTime).firstOrNull { it != time }
     val description = if (timeBefore == null) {
-        stringResource(R.string.alarm_leave_at, time)
+        stringResource(Res.string.alarm_leave_at, time)
     } else {
-        stringResource(R.string.change_leave_at_instead, time, timeBefore)
+        stringResource(Res.string.change_leave_at_instead, time, timeBefore)
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val typography = MaterialTheme.typography
     Column(Modifier.clearAndSetSemantics { text = AnnotatedString(description) }) {
-        Text(stringResource(R.string.journey_leave_at), color = muted, style = typography.titleMedium)
+        Text(stringResource(Res.string.journey_leave_at), color = muted, style = typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(time, Modifier.alignByBaseline(), style = typography.headlineLarge)
             timeBefore?.let {
@@ -144,12 +152,12 @@ private fun Answers(
     onOtherWays: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val gotIt = @Composable { EndButton(stringResource(R.string.change_got_it), onConfirm, colors.inverseSurface) }
+    val gotIt = @Composable { EndButton(stringResource(Res.string.change_got_it), onConfirm, colors.inverseSurface) }
     val otherWays = @Composable {
-        EndButton(stringResource(R.string.journey_other_ways), onOtherWays, outline = colors.onSurface)
+        EndButton(stringResource(Res.string.journey_other_ways), onOtherWays, outline = colors.onSurface)
     }
     when {
-        isSounding -> EndButton(stringResource(R.string.alarm_stop_alarm), onSilence, colors.inverseSurface)
+        isSounding -> EndButton(stringResource(Res.string.alarm_stop_alarm), onSilence, colors.inverseSurface)
         areBesideEachOther -> Row {
             Box(Modifier.weight(1f)) { gotIt() }
             Box(Modifier.weight(1f)) { otherWays() }

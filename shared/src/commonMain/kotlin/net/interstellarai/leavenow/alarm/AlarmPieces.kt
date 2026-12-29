@@ -1,6 +1,5 @@
 package net.interstellarai.leavenow.alarm
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,11 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
@@ -51,16 +46,29 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import kotlinx.coroutines.delay
-import net.interstellarai.leavenow.R
+import net.interstellarai.leavenow.Res
+import net.interstellarai.leavenow.alarm_leave_now
+import net.interstellarai.leavenow.alarm_minutes_unit
+import net.interstellarai.leavenow.alarm_needs_exact_alarms
+import net.interstellarai.leavenow.alarm_not_allowed
+import net.interstellarai.leavenow.alarm_open
+import net.interstellarai.leavenow.alarm_under_a_minute
+import net.interstellarai.leavenow.ic_bell
+import net.interstellarai.leavenow.leave_in_title
+import net.interstellarai.leavenow.trip_open
 import net.interstellarai.leavenow.ui.SideBySide
 import net.interstellarai.leavenow.ui.WarningLabel
+import net.interstellarai.leavenow.ui.words
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.hypot
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @Composable
-internal fun currentTime(): State<Instant> = produceState(Clock.System.now()) {
+fun currentTime(): State<Instant> = produceState(Clock.System.now()) {
     while (true) {
         value = Clock.System.now()
         delay(1.seconds)
@@ -68,15 +76,15 @@ internal fun currentTime(): State<Instant> = produceState(Clock.System.now()) {
 }
 
 @Composable
-internal fun LeaveNow(size: Dp) = Text(
-    stringResource(R.string.alarm_leave_now),
+fun LeaveNow(size: Dp) = Text(
+    stringResource(Res.string.alarm_leave_now),
     textAlign = TextAlign.Center,
     style = largeText(size),
 )
 
 /** As large at every font size, because it has the room it needs and no more. */
 @Composable
-internal fun largeText(size: Dp): TextStyle =
+fun largeText(size: Dp): TextStyle =
     MaterialTheme.typography.displayLarge.copy(fontSize = with(LocalDensity.current) { size.toSp() }, lineHeight = 1.em)
 
 /**
@@ -84,10 +92,10 @@ internal fun largeText(size: Dp): TextStyle =
  * A screen reader says [title].
  */
 @Composable
-internal fun Ring(minutes: Long, title: String, left: Float, diameter: Dp) {
-    val number = if (minutes == 0L) stringResource(R.string.alarm_under_a_minute) else "$minutes"
-    val above = stringResource(R.string.leave_in_title)
-    val below = stringResource(R.string.alarm_minutes_unit)
+fun Ring(minutes: Long, title: String, left: Float, diameter: Dp) {
+    val number = if (minutes == 0L) stringResource(Res.string.alarm_under_a_minute) else "$minutes"
+    val above = stringResource(Res.string.leave_in_title)
+    val below = stringResource(Res.string.alarm_minutes_unit)
     val captionStyle = MaterialTheme.typography.titleMedium
     val numberStyle = largeText(maxOf(diameter * 0.37f, 40.dp))
 
@@ -126,16 +134,16 @@ internal fun Ring(minutes: Long, title: String, left: Float, diameter: Dp) {
     }
 }
 
-/** Why Android can delay the alarm, with the way to allow it. */
+/** Why the phone can delay the alarm, with the way to allow it. */
 @Composable
-internal fun MayBeLate() = Column(Modifier.fillMaxWidth()) {
-    Text(stringResource(R.string.alarm_needs_exact_alarms))
+fun MayBeLate() = Column(Modifier.fillMaxWidth()) {
+    Text(stringResource(Res.string.alarm_needs_exact_alarms))
     AllowExactAlarms()
 }
 
 /** What the alarm is for, over the colour of its screen. */
 @Composable
-internal fun Modifier.detailsCard(isTimeToLeave: Boolean): Modifier {
+fun Modifier.detailsCard(isTimeToLeave: Boolean): Modifier {
     val background = when {
         !isTimeToLeave -> MaterialTheme.colorScheme.surfaceContainer
         // Away from the colour of the text, so that it stays readable.
@@ -147,7 +155,7 @@ internal fun Modifier.detailsCard(isTimeToLeave: Boolean): Modifier {
 
 /** Outlined in [outline] without a [container], which is the colour of one that stands out. */
 @Composable
-internal fun EndButton(
+fun EndButton(
     label: String,
     onClick: () -> Unit,
     container: Color? = null,
@@ -177,32 +185,32 @@ internal fun EndButton(
 
 /** The way back to the alarm or the trip, above the rest of the app. */
 @Composable
-internal fun AlarmBar(alarm: Alarm, mayBeLate: Boolean, onOpen: () -> Unit) {
+fun AlarmBar(alarm: Alarm, mayBeLate: Boolean, onOpen: () -> Unit) {
     val now by currentTime()
     when (alarm) {
         is FollowedJourney -> AlarmBar(
-            alarm.title(LocalContext.current, now),
+            alarm.title(words(), now),
             onOpen,
             details = {
                 val color = LocalContentColor.current
                 // The title names it already.
                 if (!alarm.noWay) Text(alarm.destination, style = MaterialTheme.typography.bodyMedium)
                 if (alarm.isLate && !alarm.noWay) {
-                    WarningLabel(LocalContext.current.plannedArrival(alarm), color = color)
+                    WarningLabel(alarm.plannedArrival(words()), color = color)
                 }
-                alarm.checkAge(LocalResources.current, now)?.let { WarningLabel(it, color = color) }
-                if (mayBeLate) WarningLabel(stringResource(R.string.alarm_not_allowed), color = color)
+                alarm.checkAge(words(), now)?.let { WarningLabel(it, color = color) }
+                if (mayBeLate) WarningLabel(stringResource(Res.string.alarm_not_allowed), color = color)
             },
             end = { Rides(if (alarm.noWay) emptyList() else alarm.ridesNow) },
         )
         is ActiveTrip -> {
-            val notice = alarm.notice(LocalContext.current, now, mayBeLate)
+            val notice = alarm.notice(words(), now, mayBeLate)
             AlarmBar(
                 notice.title,
                 onOpen,
                 details = { Text(notice.text, style = MaterialTheme.typography.bodyMedium) },
                 end = { Rides(listOfNotNull(alarm.step.ride)) },
-                openLabel = R.string.trip_open,
+                openLabel = Res.string.trip_open,
             )
         }
     }
@@ -214,7 +222,7 @@ private fun AlarmBar(
     onOpen: () -> Unit,
     details: @Composable () -> Unit,
     end: @Composable () -> Unit,
-    @StringRes openLabel: Int = R.string.alarm_open,
+    openLabel: StringResource = Res.string.alarm_open,
 ) = Surface(
     Modifier.fillMaxWidth()
         .clickable(onClickLabel = stringResource(openLabel), role = Role.Button, onClick = onOpen),
@@ -224,7 +232,7 @@ private fun AlarmBar(
         Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         start = {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_bell), contentDescription = null, Modifier.size(20.dp))
+                Icon(painterResource(Res.drawable.ic_bell), contentDescription = null, Modifier.size(20.dp))
                 Column {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     details()

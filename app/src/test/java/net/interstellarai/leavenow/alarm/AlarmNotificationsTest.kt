@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
+import net.interstellarai.leavenow.ui.words
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -23,7 +24,7 @@ class AlarmNotificationsTest {
     private val fresh = journeyLeavingIn(6.minutes).withGoal()
 
     private fun shown(journey: FollowedJourney, now: Instant, mayBeLate: Boolean, vararg keys: String): String {
-        val extras = AlarmNotifications(app).countdown(journey.notice(app, now, mayBeLate)).extras
+        val extras = AlarmNotifications(app).countdown(journey.notice(app.words(), now, mayBeLate)).extras
         return keys.joinToString { extras.getCharSequence(it)?.toString().orEmpty() }
     }
 

@@ -8,8 +8,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.annotation.StringRes
 import net.interstellarai.leavenow.R
-import net.interstellarai.leavenow.tfl.london
-import net.interstellarai.leavenow.ui.clockTime
+import net.interstellarai.leavenow.ui.words
 import kotlin.time.Instant
 
 private const val TRIP_CHANNEL = "trip"
@@ -67,7 +66,7 @@ class TripNotifications(private val context: Context) {
                 .setContentTitle(context.getString(R.string.trip_next_ride, step.ride?.name ?: return))
                 .apply {
                     step.from?.let {
-                        setContentText(context.getString(R.string.trip_leaves_from, it, context.clockTime(step.startsAt, london)))
+                        setContentText(context.getString(R.string.trip_leaves_from, it, context.words().clockTime(step.startsAt)))
                     }
                 }
         }
