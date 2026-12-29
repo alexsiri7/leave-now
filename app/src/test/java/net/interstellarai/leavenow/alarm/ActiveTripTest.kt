@@ -8,6 +8,8 @@ import net.interstellarai.leavenow.journey.liveDepartures
 import net.interstellarai.leavenow.location.Fix
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.LegPath
+import net.interstellarai.leavenow.tfl.LineRoute
+import net.interstellarai.leavenow.tfl.Stop
 import net.interstellarai.leavenow.tfl.TflClient
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.fixture
@@ -223,5 +225,129 @@ class ActiveTripTest {
         assertEquals(seen.copy(elsewhere = null), restored)
         assertEquals(1, restored.current)
         assertFalse(stored, "${metresAlong(2_200).longitude}" in stored)
+    }
+
+    @Test
+    fun `with a position and no routes, a late bus in traffic alerts near its end rather than at the planned time`() {
+        val riding = trip.seenAt(0, 5.minutes).seenAt(500, 8.minutes)
+        val atPlannedEnd = riding.seenAt(1_000, 16.minutes)
+        assertEquals(emptySet<ActiveTrip.Alert>(), atPlannedEnd.alerts)
+        assertEquals(emptySet<ActiveTrip.Alert>(), atPlannedEnd.seenAt(1_700, 18.minutes).alerts)
+
+        val nearEnd = atPlannedEnd.seenAt(1_850, 19.minutes)
+        assertEquals(setOf(ActiveTrip.Alert(ActiveTrip.Alert.Moment.GetOff, 1)), nearEnd.alerts)
+    }
+
+    @Test
+    fun `after going back by hand and riding on, there is no second get-off alert`() {
+        val nearEnd = trip.seenAt(0, 5.minutes).seenAt(500, 8.minutes).seenAt(1_850, 15.minutes)
+        val getOff = ActiveTrip.Alert(ActiveTrip.Alert.Moment.GetOff, 1)
+        assertEquals(setOf(getOff), nearEnd.alerts)
+        assertTrue(nearEnd.isCurrent(getOff))
+
+        val alighted = nearEnd.seenAt(2_000, 16.minutes)
+        assertFalse(alighted.isCurrent(getOff))
+        val back = alighted.back(alarmStart + 16.minutes + 10.seconds)
+        assertTrue(back.isRiding)
+        assertEquals(setOf(getOff), back.seenAt(1_900, 16.minutes + 20.seconds).alerts)
+    }
+
+    @Test
+    fun `an old position does not suppress the get-off alert`() {
+        val riding = trip.seenAt(0, 5.minutes).seenAt(500, 8.minutes)
+        val last = Fix(metresAlong(500), alarmStart + 8.minutes)
+        assertEquals(
+            setOf(ActiveTrip.Alert(ActiveTrip.Alert.Moment.GetOff, 1)),
+            riding.at(last, alarmStart + 15.minutes + 30.seconds).alerts,
+        )
+    }
+
+    @Test
+    fun `without a position, a late ride alerts by its late arrival rather than the planned time`() {
+        val late = trip.seenAt(0, 4.minutes).seenAt(0, 9.minutes)
+        assertEquals(emptySet<ActiveTrip.Alert>(), late.unseen(15.minutes + 30.seconds).alerts)
+        assertEquals(
+            setOf(ActiveTrip.Alert(ActiveTrip.Alert.Moment.GetOff, 1)),
+            late.unseen(18.minutes + 30.seconds).alerts,
+        )
+    }
+
+    @Test
+    fun `a change without live departures alerts by the plan`() {
+        val tube = FollowedJourney.Ride("Victoria", TransportMode.TUBE, "victoria")
+        val bus = FollowedJourney.Ride("73", TransportMode.BUS, "73")
+        fun path(from: Int, to: Int) = listOf(LegPath(listOf(metresAlong(from), metresAlong(to)), isTfls = true))
+        val steps = listOf(
+            FollowedJourney.Step(null, alarmStart, alarmStart + 4.minutes, null, "King's Cross", path(-400, 0)),
+            FollowedJourney.Step(tube, alarmStart + 4.minutes, alarmStart + 10.minutes, "King's Cross", "Oxford Circus", path(0, 1_000), listOf("TUBE0"), listOf("TUBE1")),
+            FollowedJourney.Step(bus, alarmStart + 15.minutes, alarmStart + 25.minutes, "Oxford Circus", "Victoria", path(1_000, 2_000), listOf("490000001A"), listOf("490000002V")),
+            FollowedJourney.Step(null, alarmStart + 25.minutes, alarmStart + 28.minutes, "Victoria", null, path(2_000, 2_300)),
+        )
+        val change = ActiveTrip(alarmStart, "Work", metresAlong(2_300), steps, startsAtUser = true)
+        val nextRide = ActiveTrip.Alert(ActiveTrip.Alert.Moment.NextRide, 2)
+
+        val waiting = change.unseen(10.minutes).unseen(12.minutes)
+        assertFalse(nextRide in waiting.alerts)
+
+        val coming = waiting.unseen(13.minutes)
+        assertTrue(nextRide in coming.alerts)
+        assertTrue(coming.isCurrent(nextRide))
+        assertFalse(coming.unseen(15.minutes).isCurrent(nextRide))
+    }
+
+    @Test
+    fun `the stop before is right in both directions of the 73`() {
+        val routes = runBlocking { TflClient(MockEngine { respondJson(fixture("route-sequence-73")) }).routes("73") }
+        assertEquals(2, routes.size)
+        for (route in routes) {
+            val from = route.stops[3]
+            val to = route.stops[10]
+            val directed = trip.copy(
+                current = 1,
+                isRiding = true,
+                steps = trip.steps.map { step ->
+                    if (step.ride == null) {
+                        step
+                    } else {
+                        step.copy(from = from.name, to = to.name, fromIds = from.ids, toIds = to.ids)
+                    }
+                },
+            )
+            assertEquals(route.name, route.stops[9].coordinates, directed.stopBefore(mapOf("73" to routes)))
+        }
+    }
+
+    @Test
+    fun `an alighting stop matching by ID beats an earlier stop with the same name`() {
+        val routes = runBlocking { TflClient(MockEngine { respondJson(fixture("route-sequence-73")) }).routes("73") }
+        val route = routes[0]
+        val board = route.stops[0]
+        val firstSameName = route.stops[1]
+        val secondSameName = route.stops[2]
+        assertEquals(firstSameName.name, secondSameName.name)
+        fun rideTo(to: Stop, toIds: List<String> = to.ids) = trip.copy(
+            current = 1,
+            isRiding = true,
+            steps = trip.steps.map { step ->
+                if (step.ride == null) step else step.copy(from = board.name, to = to.name, fromIds = board.ids, toIds = toIds)
+            },
+        )
+
+        assertEquals(firstSameName.coordinates, rideTo(secondSameName).stopBefore(mapOf("73" to routes)))
+        assertEquals(board.coordinates, rideTo(firstSameName).stopBefore(mapOf("73" to routes)))
+        assertEquals(board.coordinates, rideTo(secondSameName, toIds = listOf("NO_ROUTE_ID")).stopBefore(mapOf("73" to routes)))
+    }
+
+    @Test
+    fun `when several route patterns call at both stops, the stop before nearest the end wins`() {
+        val from = Stop(listOf("490000001A"), "Angel", metresAlong(0))
+        val to = Stop(listOf("490000002V"), "Victoria", metresAlong(2_000))
+        val routes = mapOf(
+            "73" to listOf(
+                LineRoute("fast", listOf(from, Stop(listOf("A"), "A", metresAlong(400)), to)),
+                LineRoute("slow", listOf(from, Stop(listOf("A"), "A", metresAlong(400)), Stop(listOf("B"), "B", metresAlong(1_600)), to)),
+            ),
+        )
+        assertEquals(metresAlong(1_600), trip.copy(current = 1, isRiding = true).stopBefore(routes))
     }
 }

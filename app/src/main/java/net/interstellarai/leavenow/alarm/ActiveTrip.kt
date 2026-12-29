@@ -12,6 +12,7 @@ import net.interstellarai.leavenow.location.placeOf
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.Line
+import net.interstellarai.leavenow.tfl.LineRoute
 import net.interstellarai.leavenow.tfl.Stop
 import net.interstellarai.leavenow.tfl.TransportMode
 import kotlin.time.Duration
@@ -52,7 +53,14 @@ data class ActiveTrip(
     val hasEnded: Boolean = false,
     @Transient
     val elsewhere: Elsewhere? = null,
+    @Transient
+    val alerts: Set<Alert> = emptySet(),
 ) : Alarm {
+    /** An alert raised during this trip, once per [moment] and [step]. */
+    data class Alert(val moment: Moment, val step: Int) {
+        enum class Moment { GetOff, NextRide }
+    }
+
     /** What made a step the current one. */
     @Serializable
     enum class Mover { Position, Times, Hand }
@@ -150,8 +158,46 @@ data class ActiveTrip(
         return movedTo(current - 1, Mover.Hand, late).copy(isRiding = before.ride != null)
     }
 
+    /** Whether [alert] still applies to where the trip is now. */
+    fun isCurrent(alert: Alert): Boolean = !hasEnded && when (alert.moment) {
+        Alert.Moment.GetOff -> current == alert.step && isRiding
+        Alert.Moment.NextRide -> current < alert.step || current == alert.step && !isRiding
+    }
+
     /** Where the trip is at [now]. The last known [fix] decides while it is recent, and the expected times when it is not. */
-    fun at(fix: Fix?, now: Instant): ActiveTrip {
+    fun at(fix: Fix?, now: Instant, routes: Map<String, List<LineRoute>> = emptyMap()): ActiveTrip {
+        val moved = moved(fix, now)
+        val due = moved.alertDue(fix?.takeIf { it.isRecent(now) }, now, routes) ?: return moved
+        return if (due in moved.alerts) moved else moved.copy(alerts = moved.alerts + due)
+    }
+
+    private fun alertDue(recent: Fix?, now: Instant, routes: Map<String, List<LineRoute>>): Alert? {
+        if (hasEnded) return null
+        if (isRiding) return Alert(Alert.Moment.GetOff, current).takeIf { isTimeToGetOff(recent, now, routes) }
+        val next = rideAhead ?: return null
+        val isChange = steps.take(current).any { it.ride != null }
+        return Alert(Alert.Moment.NextRide, next).takeIf { isChange && stepsNow()[next].startsAt - now <= NEXT_RIDE_WITHIN }
+    }
+
+    private fun isTimeToGetOff(recent: Fix?, now: Instant, routes: Map<String, List<LineRoute>>): Boolean {
+        val place = recent?.let { step.placeOf(it.position) } ?: return stepsNow()[current].endsAt - now <= GET_OFF_BEFORE_ARRIVAL
+        val before = stopBefore(routes)?.let { stop -> step.placeOf(stop) }
+            ?: return step.endsAt - step.expectedAt(place) <= GET_OFF_BEFORE_ARRIVAL
+        return place.metresAlong >= before.metresAlong - GET_OFF_BEFORE_STOP_METRES
+    }
+
+    /** Where the stop before the alighting one is, picking the route whose stop before is nearest the ride's end. */
+    internal fun stopBefore(routes: Map<String, List<LineRoute>>): Coordinates? {
+        val (from, to) = stopsOf(current) ?: return null
+        val alighting = step.paths.flatMap { it.points }.lastOrNull() ?: return null
+        return routes[step.ride?.lineId].orEmpty().mapNotNull { route ->
+            val board = route.stops.firstMatching(from) ?: return@mapNotNull null
+            val alight = route.stops.firstMatching(to, fromIndex = board + 1) ?: return@mapNotNull null
+            route.stops[alight - 1].coordinates
+        }.minByOrNull { it.straightLineMetresTo(alighting) }
+    }
+
+    private fun moved(fix: Fix?, now: Instant): ActiveTrip {
         if (hasEnded) return this
         val recent = fix?.takeIf { it.isRecent(now) }
         val moved = if (recent != null) byPosition(recent, now) else byTimes(now)
@@ -186,10 +232,10 @@ data class ActiveTrip(
      * seen to leave it.
      */
     private fun lookingElsewhere(fix: Fix, now: Instant): ActiveTrip {
-        val metresOff = step.placeOf(fix)?.metresOff
+        val metresOff = step.placeOf(fix.position)?.metresOff
         val (index, place) = steps.indices
             .filter { it > current || it < current && movedBy != Mover.Position }
-            .mapNotNull { index -> steps[index].placeOf(fix)?.let { index to it } }
+            .mapNotNull { index -> steps[index].placeOf(fix.position)?.let { index to it } }
             .filter { (_, place) -> place.metresOff <= ON_PATH_METRES }
             .minByOrNull { (_, place) -> place.metresOff }
             ?.takeIf { metresOff == null || metresOff >= CLEARLY_OFF_METRES }
@@ -211,7 +257,7 @@ data class ActiveTrip(
         // First, because a path that bends can be far along while still near its start.
         if (fix.isAt(start)) return if (isRiding) waitingAgain() else this
         if (isRiding) return this
-        val place = step.placeOf(fix) ?: return this
+        val place = step.placeOf(fix.position) ?: return this
         return if (place.metresOff <= RIDING_METRES_OFF && place.metresAlong >= RIDING_METRES_ALONG) boarded() else this
     }
 
@@ -311,10 +357,17 @@ data class ActiveTrip(
     }
 }
 
+private fun List<Stop>.firstMatching(target: Stop, fromIndex: Int = 0): Int? {
+    val indices = fromIndex until size
+    return indices.firstOrNull { i -> this[i].ids.any { it in target.ids } }
+        ?: indices.firstOrNull { i -> target.isSamePlaceAs(this[i]) }
+}
+
 /** Whether it still tells where the user is. */
 internal fun Fix.isRecent(now: Instant) = now - at <= RECENT
 
-private fun FollowedJourney.Step.placeOf(fix: Fix): PlaceOnPath? = paths.flatMap { it.points }.placeOf(fix.position)
+private fun FollowedJourney.Step.placeOf(position: Coordinates): PlaceOnPath? =
+    paths.flatMap { it.points }.placeOf(position)
 
 /** When the plan has the user at that [place] of this step. */
 private fun FollowedJourney.Step.expectedAt(place: PlaceOnPath): Instant {
@@ -375,3 +428,9 @@ private val SAME_CALL_WITHIN = 10.minutes
 
 private val ENDS_AFTER_EXPECTED_ARRIVAL = 10.minutes
 private val ENDS_AFTER_PLANNED_ARRIVAL = 1.hours
+
+/** As far short of the stop before the user's as counts as nearing it. */
+private const val GET_OFF_BEFORE_STOP_METRES = 100.0
+
+private val GET_OFF_BEFORE_ARRIVAL = 1.minutes
+private val NEXT_RIDE_WITHIN = 2.minutes

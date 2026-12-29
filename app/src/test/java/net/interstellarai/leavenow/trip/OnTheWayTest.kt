@@ -175,7 +175,6 @@ class OnTheWayTest {
     }
 
     @Test
-    @ExpectedToFail("#136")
     fun `one stop before`() {
         val trip = startTrip(homeByBus, at("08:01"), routes)
         trip.update(at("08:09"), metresAlong(0))
@@ -192,7 +191,6 @@ class OnTheWayTest {
     }
 
     @Test
-    @ExpectedToFail("#136")
     fun `on the Tube`() {
         val trip = startTrip(homeByTube, at("08:31"), routes)
         trip.update(at("08:39"), position = null)
@@ -207,7 +205,6 @@ class OnTheWayTest {
     }
 
     @Test
-    @ExpectedToFail("#136")
     fun `changing to a bus`() {
         val onwards = bus73Route.drop(5)
         val change = way(

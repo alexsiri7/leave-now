@@ -142,11 +142,15 @@
     <string name="trip_without_location">Precise location is not allowed, so the trip goes by the expected times.</string>
     <string name="trip_open">Open the trip</string>
     <string name="trip_channel">Trip</string>
+    <string name="trip_channel_get_off">Time to get off</string>
+    <string name="trip_channel_next_ride">Next ride is coming</string>
+    <string name="trip_get_off">Get off next at %s</string>
+    <string name="trip_next_ride">%s is coming</string>
     <string name="trip_restoring">Reading your trip…</string>
     <string name="trip_paused">Your trip is paused. Open the app to go on with it.</string>
     <string name="trip_not_started">That trip is not started</string>
     <string name="trip_not_stored">This phone could not store the trip. Try again.</string>
-    <string name="trip_needs_notifications">Notifications are not allowed. During a trip, one shows the current step and lets you end the trip.</string>
+    <string name="trip_needs_notifications">Notifications are not allowed. During a trip, one shows the current step and lets you end the trip. Others vibrate when to get off, and when your next ride is coming.</string>
 
     <string name="journey_get_to">Get to</string>
     <string name="my_stops">My stops</string>

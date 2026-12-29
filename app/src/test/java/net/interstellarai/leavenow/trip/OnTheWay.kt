@@ -19,7 +19,7 @@ import kotlin.time.Instant
 
 /*
  * What OnTheWayTest asks of the app, in the app's present types. The issue that builds a part calls its own code from
- * here, whatever shape that has, and leaves the tests as they are. Until then the part is [notBuilt].
+ * here, whatever shape that has, and leaves the tests as they are.
  */
 
 /** A trip that the user started. */
@@ -33,7 +33,7 @@ internal interface TripUnderTest {
     /** When an alarm is set to sound. Null for none. */
     val alarmAt: Instant?
 
-    /** Every one so far, for #136 to build. */
+    /** Every one so far. */
     val vibrations: List<Vibration>
 
     /**
@@ -63,10 +63,16 @@ private fun ActiveTrip.underTest(routes: Map<String, List<LineRoute>>) = object 
     override val steps get() = trip.steps.map { it.ride?.name }
     override val current get() = trip.current.takeUnless { trip.hasEnded }
     override val alarmAt get() = trip.soundsAt
-    override val vibrations get() = notBuilt()
+    override val vibrations get() = trip.alerts.map { alert ->
+        val step = trip.steps[alert.step]
+        when (alert.moment) {
+            ActiveTrip.Alert.Moment.GetOff -> Vibration(Vibration.Moment.GetOff, step.to ?: trip.destination)
+            ActiveTrip.Alert.Moment.NextRide -> Vibration(Vibration.Moment.NextRide, step.ride!!.name)
+        }
+    }
 
     override fun update(now: Instant, position: Coordinates?, departures: List<Departure>) {
-        trip = trip.at(position?.let { Fix(it, now) }, now)
+        trip = trip.at(position?.let { Fix(it, now) }, now, routes)
         trip.nextRide(now)?.let { trip = trip.withDepartures(it, LiveDepartures(departures, routes, now), now) }
     }
 }
@@ -83,5 +89,3 @@ internal fun busOnItsWay(
 ): BusOnItsWay? = followed.awaitedBus?.let {
     BusCalls(it.vehicleId, expectedAt, listOf(LineRoute("", route)), now).onItsWayTo(it.stopId, now)
 }
-
-private fun notBuilt(): Nothing = throw AssertionError("Not built yet")
