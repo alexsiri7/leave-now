@@ -1,6 +1,6 @@
 <!--
-Read by Compose for the pages, and by Android for its notifications. Compose keeps a backslash before an apostrophe, so
-write ’ instead, and fills in only numbered values, such as %1$s and %2$d. TextsTest checks this.
+Read by Compose for the shared pages, and by Android for what is still in `app`. Compose keeps a backslash before an
+apostrophe, so write ’ instead, and fills in only numbered values, such as %1$s and %2$d. TextsTest checks this.
 -->
 <resources>
     <string name="app_name">Leave Now</string>
