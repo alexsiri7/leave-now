@@ -86,7 +86,10 @@ interface SavedPlaceDao {
     }
 }
 
-/** [NotStored] when the phone could not read or write the places. What was stored before is still there. */
+/**
+ * [NotStored] when the iPhone could not read or write its file of places, or Android could not unlock its database.
+ * What was stored before is still there. Android does not turn another failed write into this.
+ */
 enum class SaveResult { Saved, NameTaken, NotEncrypted, NotStored }
 
 class SavedPlaces(private val dao: SavedPlaceDao, private val isEncrypted: suspend () -> Boolean) {
@@ -107,14 +110,14 @@ class SavedPlaces(private val dao: SavedPlaceDao, private val isEncrypted: suspe
         return if (isStored) result else SaveResult.NotStored
     }
 
-    /** Returns false when the phone could not store that. */
+    /** Returns false where [save] gives [SaveResult.NotStored]. */
     suspend fun remove(id: String): Boolean = store { dao.remove(id) }
 
     /** In minutes, by the ID of the place or [EVERYWHERE_ELSE]. Only those that the user changed. */
     val timesToGetOut: Flow<Map<String, Int>>
         get() = dao.observeTimesToGetOut().map { times -> times.associate { it.placeId to it.minutes } }
 
-    /** Returns false when the phone could not store that. */
+    /** Returns false where [save] gives [SaveResult.NotStored]. */
     suspend fun changeTimeToGetOut(placeId: String, byMinutes: Int): Boolean =
         store { dao.changeTimeToGetOut(placeId, byMinutes) }
 

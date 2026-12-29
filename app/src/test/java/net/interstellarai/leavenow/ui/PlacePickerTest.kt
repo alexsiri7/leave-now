@@ -307,6 +307,20 @@ class PlacePickerTest {
     }
 
     @Test
+    fun `the page of a place says why it was not saved`() {
+        val problem = Screen.EditPlace.Problem.NotEncrypted to R.string.place_not_encrypted
+        val problems = mapOf(problem, Screen.EditPlace.Problem.NotStored to R.string.place_not_stored)
+        fun reasonsFor(problem: Screen.EditPlace.Problem?): List<Int> {
+            val screen = Screen.EditPlace(picking, gym, isSaved = true, problem = problem)
+            val texts = shown { Journey(JourneyState(screen = screen)) }.keys
+            return problems.values.filter { string(it) in texts }
+        }
+
+        assertEquals(emptyList<Int>(), reasonsFor(null))
+        for ((of, reason) in problems) assertEquals(listOf(reason), reasonsFor(of))
+    }
+
+    @Test
     fun `a long list hides neither what is missing nor its own start, also with large text`() {
         val search = PlaceSearch(Lookup.Found(List(50) { stop.copy(name = "Stop $it") }), failed)
         val screens = listOf(picking, Screen.GetTo()).map { it.with("High Street", search) }

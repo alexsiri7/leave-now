@@ -263,6 +263,8 @@ sealed interface Screen {
         val live: Map<BoardingStop, Live> = emptyMap(),
         /** When the user had these planned, which stays the same while the app plans them again by itself. */
         val askedAt: Instant = plannedAt,
+        /** Whether the phone could not store the user's last change of the time to get out. */
+        val timeToGetOutNotStored: Boolean = false,
     ) : Screen {
         /** A new one, because every new journey leaves as soon as possible. */
         override val parent = GetTo()

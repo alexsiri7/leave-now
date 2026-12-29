@@ -45,10 +45,10 @@ class RecentPlaces(
         store(changed)
     }
 
-    /** Still listed when that could not be stored, because it would come back. */
-    suspend fun remove(place: RecentPlace) = lock.withLock {
+    /** Returns false when that could not be stored. It is still listed then, because it would come back. */
+    suspend fun remove(place: RecentPlace): Boolean = lock.withLock {
         val changed = load() - place
-        if (store(changed)) current.value = changed
+        store(changed).also { isStored -> if (isStored) current.value = changed }
     }
 
     private suspend fun load(): List<RecentPlace> {

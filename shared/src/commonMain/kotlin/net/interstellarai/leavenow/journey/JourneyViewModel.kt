@@ -344,7 +344,6 @@ class JourneyViewModel(
                 savedPlaces.remove(edit.place.id)
             } else {
                 recentPlaces.remove(edit.recent)
-                true
             }
             updateScreen<EditPlace> { if (isRemoved) it.opening else it.copy(problem = EditPlace.Problem.NotStored) }
         }
@@ -368,7 +367,10 @@ class JourneyViewModel(
         val current = state.value
         val start = current.startId(current.screen as? Results ?: return)
         // Not in place of the one before, because each tap counts.
-        viewModelScope.launch { savedPlaces.changeTimeToGetOut(start, byMinutes) }
+        viewModelScope.launch {
+            val isStored = savedPlaces.changeTimeToGetOut(start, byMinutes)
+            updateScreen<Results> { it.copy(timeToGetOutNotStored = !isStored) }
+        }
     }
 
     /** Without a journey to show, the user stays where they chose, and can choose again. */

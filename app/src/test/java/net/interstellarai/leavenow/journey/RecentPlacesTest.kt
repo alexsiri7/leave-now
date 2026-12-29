@@ -8,6 +8,7 @@ import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.storage.testCipher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -59,7 +60,11 @@ class RecentPlacesTest {
         assertEquals(listOf(6, 5, 0, 1).map { places[it] }, stored)
 
         isLocked = true
-        recent.remove(places[5])
+        assertFalse(recent.remove(places[5]))
         assertEquals(listOf(6, 5, 0, 1).map { places[it] }, recent.all.first())
+
+        isLocked = false
+        assertTrue(recent.remove(places[5]))
+        assertEquals(listOf(6, 0, 1).map { places[it] }, recent.all.first())
     }
 }

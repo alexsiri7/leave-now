@@ -815,6 +815,7 @@ private fun Results(
                                 canAdd = state.savedPlaces != null,
                                 viewModel::changeTimeToGetOut,
                             )
+                            if (screen.timeToGetOutNotStored) NotSaved(Res.string.place_not_stored)
                         }
                     }
                 }
