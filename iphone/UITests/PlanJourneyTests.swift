@@ -28,6 +28,9 @@ final class PlanJourneyTests: XCTestCase {
         keepPicture("where-from")
 
         tap(labelled("Settings"))
+        // A simulator that has just stalled can lose a tap.
+        if !labelled("Walking pace").waitForExistence(timeout: 10) { tap(labelled("Settings")) }
+        expect("Walking pace")
         // Compose does not name a button to iOS while it is off the screen.
         app.swipeUp()
         tap(labelled("Allow location"))
