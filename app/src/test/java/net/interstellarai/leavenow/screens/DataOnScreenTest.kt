@@ -24,30 +24,19 @@ class DataOnScreenTest : OnScreen() {
     }
 
     @Test
-    fun `opening the app - the position is sent neither for it, nor for the saved stops and their map`() {
+    fun `opening the app - the position is not sent`() {
         open()
         // This plans a journey there. Otherwise a position that this test cannot recognise would pass for one that is
         // not sent.
         setPlaceAndGo("Home", Address.EXAMPLE_ROAD)
         assertTrue(app.requests.any { it.has(nearTestStop) })
-        open()
-        openSavedStops()
-        // An exact walk time would leave the app no reason to ask for the walk.
-        saveStop("Test Stop", walkSeconds = null)
 
         val earlier = app.requests.size
         open()
-        openSavedStops()
-        val map = map("Map of your saved stops")
-        find("Victoria")
-        waitFor("the position on the map") { map.features("position").isNotEmpty() }
-        map.moveByHand()
+        findPart(Address.EXAMPLE_ROAD.shown)
         passes(seconds = 5)
-        find("Victoria")
 
-        val sent = app.requests.drop(earlier)
-        assertTrue(sent.isNotEmpty())
-        assertEquals(emptyList<Url>(), sent.filter { it.has(nearTestStop) })
+        assertEquals(emptyList<Url>(), app.requests.drop(earlier).filter { it.has(nearTestStop) })
     }
 
     @Test
@@ -89,7 +78,7 @@ class DataOnScreenTest : OnScreen() {
     }
 
     @Test
-    fun `database is still plain - a place is refused with the reason, and the saved stops still work`() {
+    fun `database is still plain - a place is refused with the reason`() {
         app.openOrCreateDatabase("leave-now.db", Context.MODE_PRIVATE, null).use { version1 ->
             version1.createVersion1()
             version1.execSQL("INSERT INTO saved_stop VALUES ('${FakeTown.testStop.id}', 'By the park', 51.5, -0.1, 'BUS', 240, 0)")
@@ -104,8 +93,5 @@ class DataOnScreenTest : OnScreen() {
         open()
         find("Work")
         assertFalse("Gym" in words())
-        openStop("By the park")
-        find("Victoria")
-        find("Walk time 4 min, plus 1 min buffer.")
     }
 }

@@ -23,7 +23,6 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import io.ktor.client.engine.mock.MockEngine
@@ -45,7 +44,6 @@ import net.interstellarai.leavenow.map.recorded
 import net.interstellarai.leavenow.stops.CopyWithoutEncrypting
 import net.interstellarai.leavenow.stops.DatabaseEncryption
 import net.interstellarai.leavenow.stops.LeaveNowDatabase
-import net.interstellarai.leavenow.stops.StopsViewModel
 import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.ui.ShownTexts
 import org.junit.After
@@ -77,7 +75,6 @@ class ScreenApplication : LeaveNowApplication() {
     var encryption: DatabaseEncryption = CopyWithoutEncrypting
 
     override fun alarmCipher() = cipher
-    override fun walkCipher() = cipher
     override fun openDatabase() = LeaveNowDatabase.open(this, cipher) { encryption }
 
     override fun httpEngine() = MockEngine { request ->
@@ -250,33 +247,6 @@ abstract class OnScreen : WithRecordedMap() {
     protected fun search(text: String) {
         type(text)
         tap("Search")
-    }
-
-    /** Nothing in the app opens them any more, so this asks as its button did. */
-    protected fun openSavedStops() {
-        ui.waitForIdle()
-        activity.onActivity { ViewModelProvider(it)[StopsViewModel::class.java].open() }
-        find("Add stop")
-    }
-
-    /** From the saved stops, and back to them. Without [walkSeconds] the walk time depends on the position. */
-    protected fun saveStop(name: String, walkSeconds: Int? = 240) {
-        tap("Add stop")
-        search(name.substringBefore(' '))
-        tap(name)
-        find("Save stop")
-        type(name)
-        type(walkSeconds?.toString().orEmpty(), label = "Exact walk time in seconds (optional)")
-        tap("Save")
-        find("Add stop")
-        find(name)
-    }
-
-    /** From the screen that opens the app. */
-    protected fun openStop(name: String) {
-        openSavedStops()
-        tap(name)
-        find("Edit stop")
     }
 
     /** From the search for the address of a place. */

@@ -49,18 +49,10 @@ private fun DisruptionNotice(lines: List<String>, mode: TransportMode, status: L
             .clickable(enabled = reasons.isNotEmpty(), onClickLabel = onClickLabel) { expanded = !expanded },
         Arrangement.spacedBy(4.dp),
     ) {
-        LineBadges(lines, mode) { DisruptionLabels(listOf(status)) }
+        LineBadges(lines, mode) { status.disruptions.map(Disruption::status).distinct().forEach { WarningLabel(it) } }
         if (expanded) reasons.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
         if (reasons.isNotEmpty()) {
             Text(onClickLabel, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
-
-/** Says nothing about a status that is unavailable or not read yet, which [LineStatusNotices] does. */
-@Composable
-internal fun DisruptionLabels(statuses: List<LineStatus?>) =
-    statuses.filterIsInstance<LineStatus.Reported>()
-        .flatMap { it.disruptions }
-        .map(Disruption::status).distinct()
-        .forEach { WarningLabel(it) }

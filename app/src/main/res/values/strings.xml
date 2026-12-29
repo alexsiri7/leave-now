@@ -8,78 +8,29 @@
     <string name="update_ready">A new version is ready.</string>
     <string name="update_restart">Restart</string>
 
-    <string name="saved_title">Saved stops</string>
-    <string name="saved_empty">No saved stops yet. Add one you travel from.</string>
-    <string name="saved_needs_location">Needs location or an exact walk time</string>
-    <string name="saved_locked">This phone could not unlock your saved stops. Nothing was deleted. Close the app and open it again to retry.</string>
-    <string name="saved_map">Map of your saved stops</string>
-    <string name="add_stop">Add stop</string>
-    <string name="where_to">Where to?</string>
     <string name="leave_in_title">Leave in</string>
-    <string name="leave_in_under_a_minute">&lt;1 min</string>
     <string name="leave_in_short">Leave in %d</string>
     <string name="leave_in_under_a_minute_short">Leave in &lt;1</string>
-    <string name="leave_in_unread">Could not read departures from TfL</string>
-    <string name="leave_in_no_location">This phone gave no location</string>
-    <string name="leave_in_loading">Loading…</string>
-    <string name="leave_in_none_catchable">None you can catch</string>
-    <string name="search_stops">Search stops</string>
 
     <string name="map_information">Map information</string>
     <string name="map_credit">Map data © OpenStreetMap contributors, under the Open Database License</string>
 
-    <string name="board_map">Map of %s</string>
-    <string name="board_map_with_walk">Map of the walk to %s</string>
-    <string name="board_live">Live</string>
-    <string name="board_walk">Walk time %1$d min, plus %2$d min buffer.</string>
-    <string name="board_walk_working_out">Working out your walk time…</string>
-    <string name="board_location_refused">Walk time unknown, because precise location is not allowed. Allow it in Settings, or edit this stop to set an exact walk time.</string>
-    <string name="board_location_unavailable">Walk time unknown, because this phone gave no location. Turn location on and reopen this stop, or edit it to set an exact walk time.</string>
     <string name="board_updated_just_now">Updated just now</string>
     <string name="board_updated_minutes">Updated %d min ago</string>
     <string name="board_retrying">Retrying automatically.</string>
-    <string name="board_empty">No live departures.</string>
     <string name="board_destination_unknown">Destination unknown</string>
-    <string name="board_too_soon">Too soon</string>
     <string name="walk">Walk</string>
     <string name="board_minutes">%d min</string>
-    <string name="board_due">Due</string>
-    <string name="board_time_passed">Time passed</string>
     <string name="board_cancelled">Cancelled</string>
     <string name="board_no_estimate">Delayed, no estimate</string>
-    <string name="board_scheduled">Scheduled %s</string>
 
-    <string name="time_line_walk">Your walk takes %d min with the buffer.</string>
-    <string name="time_line_departure">%1$s in %2$d min</string>
-    <string name="time_line_due">%s due</string>
-    <string name="time_line_too_soon">%s, too soon.</string>
-    <string name="time_line_catchable">%s, can be caught.</string>
-    <string name="time_line_unjudged">%s.</string>
-    <string name="time_line_now">Now</string>
     <string name="line_status_unavailable">Line status is unavailable.</string>
-    <string name="line_status_others_unavailable">Line status is unavailable for lines not listed here.</string>
     <string name="line_status_checking">Checking line status…</string>
     <string name="line_status_show_all">Show details</string>
     <string name="line_status_show_less">Hide details</string>
 
-    <string name="recording_start">Time this walk</string>
-    <string name="recording_running">Timing your walk to %s</string>
-    <string name="recording_stop">Stop timing</string>
-    <string name="recording_result">Your walk to %1$s took %2$d s.</string>
-    <string name="recording_current">Its walk time now is %d s.</string>
-    <string name="recording_at_start">Its walk time when you left was %d s.</string>
-    <string name="recording_no_current">It had no walk time to compare with.</string>
-    <string name="recording_accept">Use as exact walk time</string>
-    <string name="recording_discard">Discard</string>
-    <string name="recording_too_long">The longest exact walk time is %d s, so this one cannot be used.</string>
-    <string name="recording_restarted">The phone restarted during your walk to %s, so it could not be timed.</string>
-    <string name="recording_unreadable">This phone could not read the walk you were timing. Close the app and open it again to retry, or discard it.</string>
-    <string name="recording_not_stored">This phone could not store the start of your walk, so it is not being timed. Try again.</string>
-
-    <string name="alarm_set">Set alarm</string>
     <string name="alarm_set_leave_in">Set alarm: leave in %d min</string>
     <string name="alarm_set_leave_soon">Set alarm: leave in less than 1 min</string>
-    <string name="alarm_cancel">Cancel alarm</string>
     <string name="alarm_stop">Stop</string>
     <string name="alarm_stop_alarm">Stop alarm</string>
     <string name="alarm_open">Open the alarm</string>
@@ -89,38 +40,23 @@
     <string name="alarm_leave_at">Leave at %s</string>
     <string name="alarm_minutes_unit">min</string>
     <string name="alarm_under_a_minute">&lt;1</string>
-    <string name="alarm_to_spare">%d min to spare</string>
-    <string name="alarm_to_spare_under_a_minute">Less than 1 min to spare</string>
     <string name="alarm_leave_in">Leave in %d min</string>
     <string name="alarm_leave_soon">Leave in less than 1 min</string>
     <string name="alarm_leave_now">Leave now</string>
     <string name="alarm_departure">%1$s to %2$s</string>
-    <string name="alarm_arrival">arrives in %d min</string>
-    <string name="alarm_arrival_due">is due</string>
-    <string name="alarm_arrival_to">to %1$s arrives in %2$d min</string>
-    <string name="alarm_arrival_due_to">to %s is due</string>
-    <string name="alarm_data_age_under_a_minute">TfL data is less than 1 min old</string>
-    <string name="alarm_data_age_minutes">TfL data is %d min old</string>
     <string name="alarm_restoring">Reading your alarm…</string>
     <string name="alarm_missed">You missed the time to leave</string>
     <string name="alarm_dropped">%s has dropped</string>
-    <string name="alarm_dropped_next">Next: %s</string>
-    <string name="alarm_dropped_next_too_late">You can no longer catch the next %s.</string>
-    <string name="alarm_dropped_no_next">There is no other %s that you can catch.</string>
-    <string name="alarm_follow_next">Follow next</string>
-    <string name="alarm_channel_dropped">Departure dropped</string>
     <string name="alarm_channel_changed">Journey changed</string>
     <string name="alarm_channel_countdown">Countdown</string>
     <string name="alarm_channel_alarm">Time to leave</string>
     <string name="alarm_not_set">That alarm is not set</string>
     <string name="alarm_replace_title">Replace it?</string>
     <string name="alarm_replaces_journey">You already follow a journey. Only one trip, journey or alarm can be active.</string>
-    <string name="alarm_replaces_alarm">An alarm is already set. Only one trip, journey or alarm can be active.</string>
     <string name="alarm_replaces_trip">You are on a trip. Only one trip, journey or alarm can be active.</string>
     <string name="alarm_replace">Replace</string>
     <string name="alarm_time_to_leave_passed">The time to leave has passed. Plan again.</string>
     <string name="alarm_not_stored">This phone could not store the alarm. Try again.</string>
-    <string name="alarm_departure_gone">That departure has already gone.</string>
     <string name="alarm_not_allowed">Alarms are not allowed</string>
     <string name="alarm_needs_notifications">Notifications are not allowed. The countdown and the button that stops the alarm are in one.</string>
     <string name="alarm_needs_exact_alarms">Alarms are not allowed. Without them, Android can delay the alarm until it is too late to leave.</string>
@@ -261,7 +197,6 @@
     <string name="place_not_encrypted">This phone cannot store places safely, because it could not encrypt the app\'s data. This place was not saved. Close the app and open it again to retry.</string>
     <string name="places_locked">This phone could not read your saved places. Nothing was deleted. Close the app and open it again to retry.</string>
 
-    <string name="search_label">Stop or station name</string>
     <string name="search">Search</string>
     <string name="search_no_matches">No stops found.</string>
     <string name="search_no_addresses">No addresses or places found.</string>
@@ -280,9 +215,6 @@
     <string name="direction_west">west</string>
     <string name="towards">Towards %s</string>
 
-    <string name="choose_none">This has no bus, Tube, Overground, Elizabeth line or DLR stop to save.</string>
-    <string name="saved_as">Saved as %s</string>
-
     <string name="mode_bus">Bus</string>
     <string name="mode_tube">Tube</string>
     <string name="mode_overground">Overground</string>
@@ -290,18 +222,10 @@
     <string name="mode_dlr">DLR</string>
     <string name="mode_national_rail">National Rail</string>
 
-    <string name="edit_new_title">Save stop</string>
-    <string name="edit_saved_title">Edit stop</string>
-    <string name="mode_changes">Saving changes this stop from %1$s to %2$s.</string>
     <string name="name_label">Name</string>
     <string name="name_error">Enter a name.</string>
-    <string name="exact_walk_label">Exact walk time in seconds (optional)</string>
-    <string name="exact_walk_error">Enter a whole number of seconds from %1$d to %2$d, or leave this empty.</string>
-    <string name="entry_overhead_label">Extra time to get in, in seconds</string>
-    <string name="entry_overhead_error">Enter a whole number of seconds from %1$d to %2$d.</string>
     <string name="save">Save</string>
     <string name="remove">Remove</string>
-    <string name="remove_question">Remove this stop?</string>
 
     <plurals name="failure_rate_limited">
         <item quantity="one">TfL is limiting requests. Try again in %d second.</item>
@@ -335,8 +259,8 @@
     <string name="key_not_stored">Nothing was saved, because this phone could not encrypt the key. Try again, or clear the key to save the rest.</string>
 
     <string name="location_title">Location</string>
-    <string name="location_allowed">Precise location is allowed. It is read while you use the app, to show where you are on the map, when a distance to a stop is needed, when a journey starts or ends where you are, or when you open the app while you follow a journey from where you were. It is also read during a trip that you started, with the screen off or another app open too, until the trip ends. Where you are on a trip is worked out on this phone and not sent to anyone. TfL gets it only for the walk to a stop that is open or has an active alarm, and for a journey from or to where you are, and again while you follow such a journey.</string>
-    <string name="location_missing">Precise location is not allowed. Without it, only stops with an exact walk time can be judged, and a journey cannot start or end where you are.</string>
+    <string name="location_allowed">Precise location is allowed. It is read while you use the app, to show where you are on the map, when a journey starts or ends where you are, or when you open the app while you follow a journey from where you were. It is also read during a trip that you started, with the screen off or another app open too, until the trip ends. Where you are on a trip is worked out on this phone and not sent to anyone. TfL gets it only for a journey from or to where you are, and again while you follow such a journey.</string>
+    <string name="location_missing">Precise location is not allowed. Without it, a journey cannot start or end where you are.</string>
     <string name="location_allow">Allow location</string>
     <string name="location_open_settings">Open Android settings</string>
 </resources>

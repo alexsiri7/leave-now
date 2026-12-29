@@ -14,17 +14,14 @@ internal const val POSITION = "position"
 /** The names of places, and what they must not cover. */
 internal const val NAMES = "names"
 
-/** The layers of [MARKERS], which can be tapped. */
-internal const val MARKER_LAYER = "marker"
-internal const val LABEL_LAYER = "marker-label"
+/** The layers of [MARKERS]. */
+private const val MARKER_LAYER = "marker"
+private const val LABEL_LAYER = "marker-label"
 
 /** Properties of what is in [MARKERS], [LINES] and [NAMES]. */
 internal const val COLOUR = "colour"
 internal const val LOOK = "look"
 internal const val EDGE = "edge"
-
-/** Which of the markers it is. */
-internal const val INDEX = "index"
 
 /** The ID of the image that holds the marker's label. */
 internal const val LABEL = "label"

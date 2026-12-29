@@ -28,8 +28,6 @@ import net.interstellarai.leavenow.settings.keystoreTflKeyCipher
 import net.interstellarai.leavenow.settings.settingsDataStore
 import net.interstellarai.leavenow.stops.LeaveNowDatabase
 import net.interstellarai.leavenow.stops.SavedPlaces
-import net.interstellarai.leavenow.stops.StreetWalks
-import net.interstellarai.leavenow.stops.WalkRecording
 import net.interstellarai.leavenow.storage.EncryptedFile
 import net.interstellarai.leavenow.storage.StorageCipher
 import net.interstellarai.leavenow.storage.keystoreCipher
@@ -49,8 +47,6 @@ open class LeaveNowApplication : Application() {
     val tfl by lazy { tflClient(httpEngine(), settings) }
     val lineStatuses by lazy { LineStatuses(tfl::disruptions) }
 
-    val streetWalks by lazy { StreetWalks(tfl::walk) }
-
     private val currentLocation by lazy { CurrentLocation(this) }
 
     val appUpdate by lazy { AppUpdate(AppUpdateManagerFactory.create(this), alarms.isSet) }
@@ -66,11 +62,6 @@ open class LeaveNowApplication : Application() {
             SystemAlarm(this)::set,
             setCheckAlarm = SystemAlarm(this)::setCheck,
         )
-    }
-
-    val walkRecording by lazy {
-        val name = "walk_recording"
-        EncryptedFile(name, WalkRecording.serializer(), { noBackupFilesDir }, walkCipher())
     }
 
     val recentPlaces by lazy {
@@ -98,7 +89,7 @@ open class LeaveNowApplication : Application() {
         return tfl.departures(naptanId, mode)
     }
 
-    private val journeyChecker by lazy { JourneyChecker(tfl, settings.settings, savedStops = { emptyList() }) }
+    private val journeyChecker by lazy { JourneyChecker(tfl, settings.settings) }
 
     /** Until cancelled. */
     suspend fun keepCheckingJourney() = keepChecking(alarms, { journey ->
@@ -120,8 +111,6 @@ open class LeaveNowApplication : Application() {
     open fun positions(): Flow<Fix> = currentLocation.updates()
 
     protected open fun alarmCipher(): StorageCipher = keystoreCipher("alarm")
-
-    protected open fun walkCipher(): StorageCipher = keystoreCipher("walk_recording")
 
     protected open fun openDatabase(): LeaveNowDatabase = LeaveNowDatabase.open(this)
 

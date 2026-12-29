@@ -23,7 +23,7 @@ class JourneyMapTest {
     private val journey = recordedJourneys("journey-paths").single()
     private val walkColour = Color.White
 
-    private fun Journey.option() = judgedWith(briskSettings, emptyList(), live = null)
+    private fun Journey.option() = judgedWith(briskSettings, live = null)
 
     private fun looks(journey: Journey) = journey.option().mapLines(walkColour).map { it.look }
 

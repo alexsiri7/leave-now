@@ -32,18 +32,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.alarm.ACTION_OTHER_WAYS
 import net.interstellarai.leavenow.alarm.Alarm
 import net.interstellarai.leavenow.alarm.ActiveTrip
 import net.interstellarai.leavenow.alarm.AlarmBar
 import net.interstellarai.leavenow.alarm.AlarmProblem
-import net.interstellarai.leavenow.alarm.AlarmScreen
-import net.interstellarai.leavenow.alarm.AlarmSession
 import net.interstellarai.leavenow.alarm.AlarmViewModel
-import net.interstellarai.leavenow.alarm.AlarmWalkViewModel
 import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.FollowedJourneyScreen
 import net.interstellarai.leavenow.alarm.TripMapViewModel
@@ -57,60 +52,12 @@ import net.interstellarai.leavenow.journey.receivedPlace
 import net.interstellarai.leavenow.journey.tripAgain
 import net.interstellarai.leavenow.settings.SettingsScreen
 import net.interstellarai.leavenow.settings.SettingsViewModel
-import net.interstellarai.leavenow.stops.BoardViewModel
-import net.interstellarai.leavenow.stops.HomeViewModel
-import net.interstellarai.leavenow.stops.StopsScreen
-import net.interstellarai.leavenow.stops.StopsViewModel
-import net.interstellarai.leavenow.stops.WalkRecordingViewModel
-import net.interstellarai.leavenow.stops.bootClockTime
 import net.interstellarai.leavenow.ui.LeaveNowTheme
 import net.interstellarai.leavenow.update.UpdateReady
 import kotlin.time.Clock
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as LeaveNowApplication
-
-    private val stops: StopsViewModel by viewModels {
-        viewModelFactory { initializer { StopsViewModel(app.database.savedStops(), app.tfl) } }
-    }
-
-    private val home: HomeViewModel by viewModels {
-        viewModelFactory {
-            initializer {
-                HomeViewModel(
-                    app.tfl::departures,
-                    app.tfl::requestsInLastMinute,
-                    app::readLocation,
-                    app.streetWalks.state,
-                    app.settings.settings,
-                )
-            }
-        }
-    }
-
-    private val board: BoardViewModel by viewModels {
-        viewModelFactory {
-            initializer {
-                BoardViewModel(
-                    app.tfl::departures,
-                    app.tfl::lines,
-                    app::readLocation,
-                    app.streetWalks,
-                    app.settings.settings,
-                    app.lineStatuses,
-                )
-            }
-        }
-    }
-
-    private val walkRecording: WalkRecordingViewModel by viewModels {
-        viewModelFactory {
-            initializer {
-                val savedStops = stops.state.map { it.savedStops }
-                WalkRecordingViewModel(app.walkRecording, app.database.savedStops(), savedStops) { bootClockTime(app) }
-            }
-        }
-    }
 
     private val journey: JourneyViewModel by viewModels {
         viewModelFactory {
@@ -119,7 +66,6 @@ class MainActivity : ComponentActivity() {
                     app.tfl,
                     app::readLocation,
                     app.settings.settings,
-                    savedStops = flowOf(emptyList()),
                     app.savedPlaces,
                     app.recentPlaces,
                     app.lineStatuses,
@@ -135,19 +81,6 @@ class MainActivity : ComponentActivity() {
     private val alarm: AlarmViewModel by viewModels {
         viewModelFactory {
             initializer { AlarmViewModel(app.alarms, app::missingAlarmPermissions) { resumeStored(app) } }
-        }
-    }
-
-    private val alarmWalk: AlarmWalkViewModel by viewModels {
-        viewModelFactory {
-            initializer {
-                AlarmWalkViewModel(
-                    app.database.savedStops()::find,
-                    app.tfl::stopOptions,
-                    app::readLocation,
-                    app.streetWalks,
-                )
-            }
         }
     }
 
@@ -207,7 +140,6 @@ class MainActivity : ComponentActivity() {
 
     private fun leaveOtherScreens() {
         settings.back()
-        stops.close()
         // The user needs the button that stops the sound.
         if (alarm.current.value?.isSounding != true) alarm.leaveScreen()
     }
@@ -226,7 +158,6 @@ class MainActivity : ComponentActivity() {
                 val shownAlarm = current
                 when (val filling = shownAlarm?.takeIf { it.fillsScreen(left) }) {
                     null -> RestOfApp(shownAlarm)
-                    is AlarmSession -> AlarmScreen(filling, alarm, alarmWalk)
                     is FollowedJourney ->
                         FollowedJourneyScreen(filling, alarm, tripMap) { lifecycleScope.launch { openOtherWays() } }
                     is ActiveTrip -> {
@@ -242,7 +173,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun RestOfApp(shownAlarm: Alarm?) {
         val mayBeLate by alarm.mayBeLate.collectAsState()
-        // Without the top, because the map of the saved stops goes on under the status bar.
+        // Without the top, because the map of a journey goes on under the status bar.
         val insets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         Scaffold(contentWindowInsets = insets) { padding ->
             Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
@@ -260,12 +191,9 @@ class MainActivity : ComponentActivity() {
     private fun OpenScreen() {
         val form by settings.form.collectAsState()
         val journeyState by journey.state.collectAsState()
-        val stopsState by stops.state.collectAsState()
         val openForm = form
         when {
             openForm != null -> SettingsScreen(openForm, settings, Modifier.statusBarsPadding())
-            stopsState.screen != null ->
-                StopsScreen(stops, home, board, walkRecording, settings::open, alarm::start, onPlanJourney = stops::back)
             else -> JourneyScreen(journeyState, journey, settings::open, alarm::start)
         }
     }

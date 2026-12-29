@@ -103,17 +103,35 @@ class TflClientTest {
     }
 
     @Test
-    fun `resolves a stop, sending the key when one is set`() = runBlocking {
-        val options = TflClient(respondingWith("stop-point-bus-stop")) { "SECRET" }.stopOptions("490000038F")
+    fun `sends the key when one is set`() = runBlocking {
+        val tfl = TflClient(
+            MockEngine {
+                requests += it.url
+                respondJson(
+                    if ("lineIds" in it.url.parameters) {
+                        fixture("departures-overground")
+                    } else {
+                        fixture("stop-point-liverpool-street-hub")
+                    },
+                )
+            },
+        ) { "SECRET" }
 
-        assertEquals("Stop F, towards Isle Of Dogs Or Leamouth", options.single().direction)
-        assertEquals("https://api.tfl.gov.uk/StopPoint/490000038F?app_key=SECRET", requests.single().toString())
+        tfl.departures("910GLIVST", TransportMode.OVERGROUND)
+
+        assertEquals(
+            listOf(
+                "https://api.tfl.gov.uk/StopPoint/910GLIVST?app_key=SECRET",
+                "https://api.tfl.gov.uk/StopPoint/910GLIVST/ArrivalDepartures?lineIds=weaver&app_key=SECRET",
+            ),
+            requests.map { it.toString() },
+        )
     }
 
     @Test
     fun `an ID that could reach another endpoint fails without a request`() {
         val calls = TransportMode.entries.map<_, suspend TflClient.(String) -> Unit> { mode -> { departures(it, mode) } } +
-            { stopOptions(it) } + { vehicleCalls(it) }
+            { vehicleCalls(it) }
         for (id in listOf("../Line/victoria/Arrivals", "a/b")) {
             for (call in calls) {
                 val error = assertThrows(id, TflException::class.java) {
@@ -172,37 +190,6 @@ class TflClientTest {
     }
 
     @Test
-    fun `the lines that serve a stop are those of its mode, by TfL's names, and are looked up once`() = runBlocking {
-        val tfl = TflClient(respondingWith("stop-point-liverpool-street-tube-lines"))
-
-        val lines = List(2) { tfl.lines("940GZZLULVT", TransportMode.TUBE) }.distinct().single()
-
-        assertEquals(
-            mapOf(
-                "central" to "Central",
-                "circle" to "Circle",
-                "hammersmith-city" to "Hammersmith & City",
-                "metropolitan" to "Metropolitan",
-            ),
-            lines.associate { it.id to it.name },
-        )
-        assertEquals(1, requests.size)
-    }
-
-    @Test
-    fun `the DLR is the line that its departures name, without a request`() = runBlocking {
-        val tfl = TflClient(respondingWith("arrivals-dlr"))
-        val departures = tfl.departures("940GZZDLCAN", TransportMode.DLR)
-        requests.clear()
-
-        assertEquals(
-            departures.flatMap { it.linesOf(TransportMode.DLR) }.distinct(),
-            tfl.lines("940GZZDLCAN", TransportMode.DLR),
-        )
-        assertEquals(emptyList<Any>(), requests)
-    }
-
-    @Test
     fun `an Overground station without lines is a failure, not an empty board, and is looked up again`() {
         val tfl = TflClient(respondingWith("stop-point-bus-stop"))
         repeat(2) {
@@ -256,7 +243,9 @@ class TflClientTest {
         )
         for ((name, answer) in answers) {
             val error = assertThrows(name, TflException::class.java) {
-                runBlocking { TflClient(MockEngine { respondJson(answer) }).stopOptions("490000000A") }
+                runBlocking {
+                    TflClient(MockEngine { respondJson(answer) }).departures("490000000A", TransportMode.OVERGROUND)
+                }
             }
             assertEquals(name, TflFailure.Unexpected, error.failure)
         }
@@ -717,33 +706,4 @@ class TflClientTest {
 
     private val here = Coordinates(51.5325, -0.12)
     private val stop = Coordinates(51.53045, -0.12328)
-
-    @Test
-    fun `a walk is asked for on foot only, between coordinates, and has its street distance and path`() = runBlocking {
-        val walk = TflClient(respondingWith("journey-walk")).walk(here, stop)!!
-
-        val url = requests.single()
-        assertEquals("/Journey/JourneyResults/51.532500,-0.120000/to/51.530450,-0.123280", url.encodedPath)
-        assertEquals("walking", url.parameters["mode"])
-        assertEquals(here, walk.from)
-        assertEquals(380.0, walk.metres, 0.0)
-        assertEquals(41, walk.path.size)
-        assertEquals(Coordinates(51.53247035696, -0.11993375521), walk.path.first())
-    }
-
-    @Test
-    fun `a walk without a path that can be read still has its distance`() = runBlocking {
-        val path = Regex(""""lineString": *"[^"]*"""")
-        for (broken in listOf(""""other": 1""", """"lineString": "[[51.5, -0.1], [51"""", """"lineString": "[[51.5, -0.1]]"""")) {
-            val answer = fixture("journey-walk").replace(path, broken)
-            val walk = TflClient(MockEngine { respondJson(answer) }).walk(here, stop)
-
-            assertEquals(broken, StreetWalk(here, 380.0, emptyList()), walk)
-        }
-    }
-
-    @Test
-    fun `a walk that is too long for TfL is no walk, not a failure`() = runBlocking {
-        assertNull(answering(HttpStatusCode.NotFound, "journey-none").walk(here, stop))
-    }
 }

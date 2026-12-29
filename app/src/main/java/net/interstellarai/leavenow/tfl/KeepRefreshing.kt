@@ -7,9 +7,9 @@ import kotlin.time.Duration.Companion.seconds
 internal val REFRESH_EVERY = 30.seconds
 
 /**
- * Of TfL's 50 requests a minute, those that may have gone out before the saved stops, the bus on its way and the next ride
- * of a trip wait. The rest are for an alarm, an open board, searches and journeys, which do not wait, and for where the
- * trains of a trip call, which is asked once.
+ * Of TfL's 50 requests a minute, those that may have gone out before the bus on its way and the next ride of a trip
+ * wait. The rest are for an alarm, searches and journeys, which do not wait, and for where the trains of a trip call,
+ * which is asked once.
  */
 private const val REQUESTS_BEFORE_WAITING = 30
 
@@ -28,7 +28,7 @@ internal suspend fun keepRefreshing(every: Duration = REFRESH_EVERY, load: suspe
 }
 
 /** Each retry waits longer. False after a failure that no retry can fix. [load] is as in [keepRefreshing]. */
-internal suspend fun retryUntilLoaded(load: suspend () -> TflFailure?): Boolean {
+private suspend fun retryUntilLoaded(load: suspend () -> TflFailure?): Boolean {
     var retryAfter = Duration.ZERO
     while (true) {
         val failure = load() ?: return true

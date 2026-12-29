@@ -21,6 +21,7 @@ import kotlin.time.Instant
  * tracking and Android's alarm only [tick] it, so whichever comes first triggers it and the other changes nothing.
  */
 class Alarms(
+    /** Only what an earlier version of the app stored. Nothing is written to it. */
     private val sessions: EncryptedFile<AlarmSession>,
     private val journeys: EncryptedFile<FollowedJourney>,
     private val trips: EncryptedFile<ActiveTrip>,
@@ -48,7 +49,7 @@ class Alarms(
     val isStored: Boolean get() = sessions.exists() || journeys.exists() || trips.exists()
 
     /** Whether the alarm is for a followed journey, including one that [restore] has not read yet. */
-    val followsJourney: Boolean get() = journeys.exists()
+    val followsJourney: Boolean get() = journeys.exists() || sessions.exists()
 
     /** Whether it is a trip, including one that [restore] has not read yet. */
     val followsTrip: Boolean get() = trips.exists()
@@ -62,7 +63,7 @@ class Alarms(
     suspend fun restore(): Alarm? = changing {
         if (restored) return@changing null
         // More than one is there if the process died while one replaced the other.
-        val stored = listOfNotNull(sessions.read(), journeys.read(), trips.read()).maxByOrNull { it.startedAt }
+        val stored = listOfNotNull(sessions.read()?.toJourney(), journeys.read(), trips.read()).maxByOrNull { it.startedAt }
         restored = true
         when {
             stored == null -> null
@@ -116,13 +117,6 @@ class Alarms(
 
     private fun tracking(startedAt: Instant) = current.value?.takeIf { it.tracked?.startedAt == startedAt }
 
-    private val session get() = current.value as? AlarmSession
-
-    /** Takes the departure offered after a drop. Does nothing without one, so an outdated tap moves no alarm. */
-    suspend fun followNext() = changing {
-        session?.followNext(now())?.let { update(it) }
-    }
-
     private val journey get() = current.value as? FollowedJourney
 
     /** Does nothing unless [startedAt] is still that of the followed journey. */
@@ -156,7 +150,7 @@ class Alarms(
         journey?.let { update(it.unanswered()) }
     }
 
-    /** Ends a followed journey that the user has not ended. An alarm for a departure ends when its sound does. */
+    /** Ends a followed journey that the user has not ended. */
     suspend fun endIfOver() = changing {
         if (journey?.isOver(now()) == true) clear()
     }
@@ -185,11 +179,6 @@ class Alarms(
 
     /** Writes before it deletes, so that there is always one to restore. */
     private suspend fun store(alarm: Alarm) = when (alarm) {
-        is AlarmSession -> {
-            sessions.write(alarm)
-            journeys.delete()
-            trips.delete()
-        }
         is FollowedJourney -> {
             journeys.write(alarm)
             sessions.delete()

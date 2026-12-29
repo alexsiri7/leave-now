@@ -12,7 +12,6 @@ import net.interstellarai.leavenow.alarm.FollowedJourney
 import net.interstellarai.leavenow.alarm.Found
 import net.interstellarai.leavenow.location.LocationResult
 import net.interstellarai.leavenow.settings.Settings
-import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Journey
@@ -30,7 +29,6 @@ import kotlin.time.Instant
 internal class JourneyChecker(
     private val tfl: TflClient,
     private val settings: Flow<Settings>,
-    private val savedStops: suspend () -> List<SavedStop>,
     private val now: () -> Instant = Clock.System::now,
 ) {
     /**
@@ -49,7 +47,6 @@ internal class JourneyChecker(
         val journeys = if (timeFromNewStart in listOf(null, time)) planned else ways(goal, timeFromNewStart)
         var answers = Answers(
             settings.first(),
-            savedStops(),
             journeys,
             disruptions = tfl.disruptions(journeys.lineIds() + followed.rides.mapNotNull { it.lineId }),
         )

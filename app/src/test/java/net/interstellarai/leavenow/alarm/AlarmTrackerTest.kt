@@ -66,7 +66,7 @@ class AlarmTrackerTest {
         runTest {
             val session = alarmDueIn(18.minutes)
             answer = { listOf(session.followed.departure) }
-            tracked().start(session)
+            tracked().start(session.toJourney())
             wait(20.minutes)
 
             val leaveAt = 18 * 60L
@@ -81,7 +81,7 @@ class AlarmTrackerTest {
         val session = alarmDueIn(4.minutes)
         val alarms = tracked()
         answer = { listOf(session.followed.departure) }
-        alarms.start(session)
+        alarms.start(session.toJourney())
         wait(15.seconds)
         answer = { throw TflException(TflFailure.Unreachable) }
         wait(30.seconds)
@@ -99,7 +99,7 @@ class AlarmTrackerTest {
     @Test
     fun `a rate limit longer than the interval is waited out`() = runTest {
         answer = { throw TflException(TflFailure.RateLimited(75)) }
-        tracked().start(alarmDueIn(4.minutes))
+        tracked().start(alarmDueIn(4.minutes).toJourney())
         wait(100.seconds)
 
         assertEquals(listOf(0L, 75L), requests)
@@ -109,12 +109,12 @@ class AlarmTrackerTest {
     fun `an alarm that replaces another is refreshed at once, without the answer still awaited for the first`() = runTest {
         val alarms = tracked()
         answer = { CompletableDeferred<List<Departure>>().await() }
-        alarms.start(alarmDueIn(20.minutes))
+        alarms.start(alarmDueIn(20.minutes).toJourney())
         wait(10.seconds)
 
         val replacement = alarmDueIn(10.minutes, startedAt = now)
         answer = { listOf(replacement.arrivingLater(1.minutes)) }
-        alarms.start(replacement)
+        alarms.start(replacement.toJourney())
         runCurrent()
 
         assertEquals(listOf(0L, 10L), requests)
@@ -122,26 +122,14 @@ class AlarmTrackerTest {
     }
 
     @Test
-    fun `the next departure is refreshed at once when it is followed`() = runTest {
-        val alarms = tracked()
-        val dropped = droppedAlarmDueIn(6.minutes)
-        answer = { listOf(dropped.nextBus()) }
-        alarms.start(dropped)
-        wait(10.seconds)
-
-        alarms.followNext()
-        runCurrent()
-        assertEquals(listOf(0L, 10L), requests)
-    }
-
-    @Test
     fun `the requests of an alarm go only to TfL over HTTPS`() = runBlocking {
         val engine = MockEngine { respondJson(fixture("arrivals-bus")) }
         val alarms = Alarms(alarmStore(folder.root), journeyStore(folder.root), tripStore(folder.root), { true }, { alarmStart })
-        alarms.start(alarmDueIn(6.minutes))
+        alarms.start(alarmDueIn(6.minutes).toJourney())
+        val started = alarms.current.value
 
         val tracking = launch { track(alarms, TflClient(engine)::departures) { alarmStart } }
-        withTimeout(10_000) { alarms.current.first { it != alarmDueIn(6.minutes) } }
+        withTimeout(10_000) { alarms.current.first { it != started } }
         tracking.cancel()
 
         assertEquals(listOf("https" to "api.tfl.gov.uk"), engine.requestHistory.map { it.url.protocol.name to it.url.host })

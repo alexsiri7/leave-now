@@ -25,12 +25,11 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val ACTION_END = "net.interstellarai.leavenow.END_ALARM"
 private const val ACTION_SILENCE = "net.interstellarai.leavenow.SILENCE_ALARM"
-private const val ACTION_FOLLOW_NEXT = "net.interstellarai.leavenow.FOLLOW_NEXT"
 
 /** Longer than TfL predicts ahead. What a journey needs, which can be further away, is decided once it is read. */
 private val AWAKE_FOR = 3.hours
 
-/** Runs while there is an alarm for a departure or a journey: keeps its departure or journey up to date, shows the countdown, and is all that ever sounds it. */
+/** Runs while a journey is followed: keeps it up to date, shows the countdown, and is all that ever sounds it. */
 class AlarmService : Service() {
     private val app get() = application as LeaveNowApplication
     private val alarms get() = app.alarms
@@ -63,7 +62,6 @@ class AlarmService : Service() {
         }
         if (intent?.action == ACTION_END) scope.launch { if (!alarms.followsTrip) alarms.end() }
         if (intent?.action == ACTION_SILENCE) onceRead { silence() }
-        if (intent?.action == ACTION_FOLLOW_NEXT) onceRead { followNext() }
         if (intent?.action == ACTION_ALARM_DUE) due.value = true
         latestStart.value = startId
         if (running == null) running = scope.launch { run() }
@@ -82,7 +80,6 @@ class AlarmService : Service() {
         scope.cancel()
         sound.stop()
         notifications.hideSounding()
-        notifications.hideDropped()
         notifications.hideChanged()
         app.alarmWakeLock.release()
     }
@@ -91,7 +88,6 @@ class AlarmService : Service() {
         restore()?.let(::showIfMissed)
         launch { track(alarms, app::departuresForAlarm) }
         launch { soundWhenTriggered() }
-        launch { showDrop() }
         launch { app.keepCheckingJourney() }
         launch { showChange() }
         showCountdown()
@@ -119,41 +115,12 @@ class AlarmService : Service() {
             when (sounding) {
                 // A trip has no alarm.
                 null, is ActiveTrip -> sound.stop()
-                is AlarmSession -> {
-                    soundUntilTimeout()
-                    // First, because ending the alarm also ends this.
-                    showIfMissed(sounding)
-                    alarms.end()
-                }
                 is FollowedJourney -> {
                     soundUntilTimeout()
                     alarms.soundTimedOut()
                 }
             }
         }
-
-    /** Alerts once for each drop, and leaves the alert away if the user dismisses it. */
-    private suspend fun showDrop() {
-        var alerted = false
-        alarms.current.collectLatest { alarm ->
-            val session = alarm as? AlarmSession
-            var shown: DropAlert? = null
-            while (true) {
-                val alert = session?.dropAlert(Clock.System.now())
-                if (alert == null) {
-                    notifications.hideDropped()
-                    alerted = false
-                    return@collectLatest
-                }
-                if (alert != shown && (!alerted || notifications.showsDropped)) {
-                    notifications.showDropped(alert)
-                    alerted = true
-                }
-                shown = alert
-                delay(1.seconds)
-            }
-        }
-    }
 
     /** Alerts once for each change, also across processes, and leaves the alert away if the user dismisses it. */
     private suspend fun showChange(): Nothing = alarms.current.collectLatest { alarm ->
@@ -183,8 +150,6 @@ class AlarmService : Service() {
 
     /** Not after the user has stopped the sound. */
     private fun showIfMissed(alarm: Alarm) = when (alarm) {
-        is AlarmSession ->
-            notifications.showMissed(alarm.countdown(Clock.System.now(), mayBeLate = false).departure(resources))
         is FollowedJourney ->
             if (alarm.sound != FollowedJourney.Sound.Stopped) notifications.showMissed(alarm.destination) else Unit
         is ActiveTrip -> Unit
@@ -245,8 +210,5 @@ class AlarmService : Service() {
 
         internal fun silenceIntent(context: Context) =
             Intent(context, AlarmService::class.java).setAction(ACTION_SILENCE)
-
-        internal fun followNextIntent(context: Context) =
-            Intent(context, AlarmService::class.java).setAction(ACTION_FOLLOW_NEXT)
     }
 }

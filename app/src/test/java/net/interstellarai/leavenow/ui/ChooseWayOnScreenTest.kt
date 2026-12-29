@@ -126,7 +126,6 @@ class ChooseWayOnScreenTest {
             TflClient(engine),
             { LocationResult.Found(here) },
             flowOf(briskSettings),
-            flowOf(emptyList()),
             SavedPlaces(PlacesInMemory(home, work)) { true },
             RecentPlaces({ null }, {}),
             LineStatuses({ emptyMap() }),

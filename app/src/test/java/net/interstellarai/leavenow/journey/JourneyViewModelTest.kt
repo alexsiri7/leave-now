@@ -104,7 +104,6 @@ class JourneyViewModelTest {
                 location
             },
             flowOf(briskSettings),
-            flowOf(emptyList()),
             SavedPlaces(places) { isEncrypted },
             RecentPlaces({ null }, {}),
             LineStatuses({ ids ->

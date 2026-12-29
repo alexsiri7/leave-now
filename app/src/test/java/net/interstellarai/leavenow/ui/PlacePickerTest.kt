@@ -31,7 +31,6 @@ import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.PlacesInMemory
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedPlaces
-import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.LineStatuses
@@ -87,7 +86,6 @@ class PlacePickerTest {
             TflClient(MockEngine { respondJson("[]") }),
             { LocationResult.Refused },
             flowOf(briskSettings),
-            flowOf(emptyList()),
             SavedPlaces(PlacesInMemory()) { true },
             RecentPlaces({ null }, {}),
             LineStatuses({ emptyMap() }),
@@ -99,7 +97,6 @@ class PlacePickerTest {
     private val picking =
         Screen.PickPlace(Screen.GetTo(), Trip(to = Place.Named("Tower", somewhere)), End.To)
     private val gym = SavedPlace("1", "Gym", "56 MOCK LANE, Lambeth (London)", 51.4613, -0.1157)
-    private val savedStop = SavedStop("490000129D", "By the park", 51.5, -0.1, TransportMode.BUS, 200, 0)
 
     private val work = gym.copy(id = FixedPlace.WORK.id, name = "Work", address = "34 SAMPLE STREET")
 
@@ -107,7 +104,7 @@ class PlacePickerTest {
     @Test
     @Config(qualifiers = "w320dp-h1600dp-xhdpi")
     fun `the opening screen asks where to, then by when, then offers the places with Home and Work first`() {
-        val state = JourneyState(listOf(savedStop), savedPlaces = listOf(gym, work))
+        val state = JourneyState(savedPlaces = listOf(gym, work))
         val nodes = shown.nodes { Journey(state) }
         val texts = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }
 
@@ -125,7 +122,6 @@ class PlacePickerTest {
             string(R.string.place_add),
         )
         assertEquals(inOrder, texts.filter { it in inOrder })
-        assertFalse("$texts", savedStop.name in texts)
         assertEquals(listOf("Edit Work", "Edit Gym"), editButtons(nodes))
     }
 

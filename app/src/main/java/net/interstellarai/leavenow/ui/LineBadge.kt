@@ -76,32 +76,25 @@ internal fun lineColours(mode: TransportMode, line: String): LineColours = when 
     }
 }
 
-/** For what belongs to the whole mode, such as a stop. */
-internal fun modeColour(mode: TransportMode): Color = lineColours(mode, line = "").background
-
 private val badgeShape = RoundedCornerShape(8.dp)
 
-/** One that is [hollow] has the line's colour only around its edge. */
 @Composable
-internal fun LineBadge(line: String, mode: TransportMode, modifier: Modifier = Modifier, hollow: Boolean = false) {
+internal fun LineBadge(line: String, mode: TransportMode, modifier: Modifier = Modifier) {
     val colours = lineColours(mode, line)
     val colors = MaterialTheme.colorScheme
     // Without it, the darkest colours merge into the dark theme's background.
     val border = if (isSystemInDarkTheme()) Modifier.border(1.dp, colors.outline, badgeShape) else Modifier
-    val inside =
-        if (hollow) Modifier.padding(3.dp).background(colors.surface, RoundedCornerShape(5.dp)) else Modifier
     Box(
         modifier
             .background(colours.background, badgeShape)
             .then(border)
             .defaultMinSize(minWidth = 44.dp, minHeight = 30.dp)
-            .then(inside)
-            .padding(horizontal = if (hollow) 5.dp else 8.dp, vertical = if (hollow) 1.dp else 4.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         Alignment.Center,
     ) {
         Text(
             line,
-            color = if (hollow) colors.onSurfaceVariant else colours.text,
+            color = colours.text,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelLarge,
@@ -115,7 +108,6 @@ internal fun LineBadges(
     lines: List<String>,
     mode: TransportMode,
     modifier: Modifier = Modifier,
-    hollow: Boolean = false,
     rest: @Composable FlowRowScope.() -> Unit = {},
 ) = FlowRow(
     modifier,
@@ -123,6 +115,6 @@ internal fun LineBadges(
     verticalArrangement = Arrangement.spacedBy(4.dp),
     itemVerticalAlignment = Alignment.CenterVertically,
 ) {
-    lines.forEach { LineBadge(it, mode, hollow = hollow) }
+    lines.forEach { LineBadge(it, mode) }
     rest()
 }

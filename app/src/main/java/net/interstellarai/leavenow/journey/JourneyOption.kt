@@ -1,9 +1,7 @@
 package net.interstellarai.leavenow.journey
 
 import net.interstellarai.leavenow.alarm.AlarmSession
-import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
-import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Journey
@@ -16,7 +14,6 @@ import net.interstellarai.leavenow.tfl.Timetable
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.linesOf
 import net.interstellarai.leavenow.walk.Pace
-import net.interstellarai.leavenow.walk.WalkDistance
 import net.interstellarai.leavenow.walk.isCatchable
 import net.interstellarai.leavenow.walk.walkSeconds
 import kotlin.time.Duration
@@ -206,30 +203,26 @@ internal val Journey.firstRide get() = legs.firstNotNullOfOrNull { it as? Ride }
 /** [chosen] is the time that it was planned for. Null means now. */
 internal fun Journey.judgedWith(
     settings: Settings,
-    savedStops: List<SavedStop>,
     live: LiveDepartures?,
     chosen: ChosenTime? = null,
 ): JourneyOption {
     val pace = Pace(settings.activeMetresPerSecond)
     val walks = legs.takeWhile { it is JourneyLeg.Walk }.filterIsInstance<JourneyLeg.Walk>()
-    val distance = WalkDistance.Street(walks.sumOf { it.metres })
+    val metres = walks.sumOf { it.metres }
     val ride = firstRide
     if (ride == null) {
-        val seconds = walkSeconds(distance, pace, entryOverheadSeconds = 0)
+        val seconds = walkSeconds(metres, pace, entryOverheadSeconds = 0)
         val leaveAt = if (chosen?.kind == ChosenTime.Kind.ArriveBy) chosen.instant - seconds.seconds else startsAt
         return JourneyOption.WalkOnly(walks, seconds, leaveAt, startsAt)
     }
-    val saved = savedStops.boardedBy(ride)
-    // An exact time is from the user's usual door, so it stands only when TfL does not say how far the walk is.
-    val exactWalkSeconds = saved?.exactWalkSeconds.takeIf { walks.isEmpty() }
-    val overhead = saved?.entryOverheadSeconds ?: ride.service?.mode?.defaultEntryOverheadSeconds ?: 0
+    val overhead = ride.service?.mode?.defaultEntryOverheadSeconds ?: 0
     return JourneyOption.Transit(
         ride,
         walks,
         legs.drop(walks.size),
         arrivesAt,
         startsAt,
-        exactWalkSeconds ?: walkSeconds(distance, pace, overhead),
+        walkSeconds(metres, pace, overhead),
         settings.bufferSeconds,
         live,
     )
@@ -330,28 +323,6 @@ internal fun List<JourneyOption>.waysAt(chosen: ChosenTime?, now: Instant): List
 
 internal fun JourneyOption.asOfNow(chosen: ChosenTime?, now: Instant): JourneyOption =
     if (this is JourneyOption.WalkOnly && leavesAnyTime(chosen)) copy(leaveAt = maxOf(leaveAt, now)) else this
-
-private fun List<SavedStop>.boardedBy(ride: Ride): SavedStop? {
-    val sameMode = filter { it.mode == ride.service?.mode }
-    return sameMode.find { it.naptanId in ride.from.ids } ?: sameMode.sameStationAs(ride.from)
-}
-
-/** TfL lists some stations twice under different IDs, but only for these modes. */
-private val modesWithRepeatedStations = setOf(TransportMode.OVERGROUND, TransportMode.ELIZABETH_LINE)
-
-/**
- * From a leg's platform to its station under another ID was up to about 140 m. Different stations of these modes are
- * at least 229 m apart.
- */
-private const val SAME_STATION_WITHIN_METRES = 150.0
-
-private fun List<SavedStop>.sameStationAs(stop: Stop): SavedStop? {
-    val platform = stop.coordinates ?: return null
-    return filter { it.mode in modesWithRepeatedStations }
-        .map { it to platform.straightLineMetresTo(Coordinates(it.latitude, it.longitude)) }
-        .filter { (_, metres) -> metres <= SAME_STATION_WITHIN_METRES }
-        .minByOrNull { (_, metres) -> metres }?.first
-}
 
 /** Whether [departure] takes the user where this leg does. [routes] and [timetables] are as in [LiveDepartures]. */
 internal fun Ride.isServedBy(

@@ -8,27 +8,7 @@ The user glances at the app on the way out of the door. The minutes until they m
 
 ### Requirement: Time to leave comes first
 
-Wherever a catchable departure is shown with a known walk time, the app SHALL show the minutes until the user must leave more prominently than the minutes until it arrives. A journey planned for a chosen time is the exception: it shows the clock time to leave instead, as `journey-planning` says, and once it is followed, what "The alarm fills the screen" says. The screen of saved stops, one tap from the one that opens the app, SHALL show this for the next catchable departure of each saved stop whose walk time is known. A stop without that number SHALL say why: its departures could not be read, none can be caught, or its walk time is unknown. One stop's failure MUST NOT hide the others.
-
-#### Scenario: Saved stops
-- GIVEN a saved stop with a walk time and buffer of 5 minutes and its next catchable bus 7 minutes away
-- WHEN the user opens the saved stops
-- THEN that stop shows that the user must leave in 2 minutes
-
-#### Scenario: Departures cannot be read
-- GIVEN two saved stops, and TfL answers for only one of them
-- WHEN the user opens the saved stops with nothing loaded before
-- THEN the other stop says its departures could not be read, which looks different from having none to catch
-- AND the first stop shows its minutes to leave
-
-### Requirement: Departures against the walk
-
-An open stop SHALL show its upcoming departures along a line of time, with the walk time and buffer marked on it, above the list of departures.
-
-#### Scenario: One too soon
-- GIVEN a walk time and buffer of 5 minutes, and buses 3 and 7 minutes away
-- WHEN the user opens the stop
-- THEN the first bus is inside the marked walk and the second is beyond it
+Wherever a catchable departure is shown with a known walk time, the app SHALL show the minutes until the user must leave more prominently than the minutes until it arrives. A journey planned for a chosen time is the exception: it shows the clock time to leave instead, as `journey-planning` says, and once it is followed, what "The alarm fills the screen" says.
 
 ### Requirement: Lines are recognised by colour and name
 
@@ -36,15 +16,15 @@ Lines SHALL be shown as badges in TfL's colour for that line or mode, darkened o
 
 #### Scenario: Seen without colour
 - GIVEN the phone's display is set to greyscale
-- WHEN the user views a stop
+- WHEN the user views the ways of a journey
 - THEN each line, and which departures are catchable, can still be told
 
 ### Requirement: The alarm fills the screen
 
-While an alarm is active, opening the app SHALL show a full-screen countdown to the time to leave, the departure and the walk. From the time to leave, it SHALL say to leave now and look clearly different from the countdown. The user SHALL be able to go to the rest of the app and back without ending the alarm. A followed journey SHALL be shown in the same way, with its destination and arrival; while its time to leave is more than an hour away, it shows the clock time instead of a countdown. It SHALL also show when its alarm sounds, or did, and every step of the trip: each walk and ride with the clock time it starts, how long it takes, the line, and where to get on and off.
+While a journey is followed, opening the app SHALL show a full-screen countdown to the time to leave, with its destination and arrival; while its time to leave is more than an hour away, it shows the clock time instead of a countdown. From the time to leave, it SHALL say to leave now and look clearly different from the countdown. The user SHALL be able to go to the rest of the app and back without ending the followed journey. It SHALL also show when its alarm sounds, or did, and every step of the trip: each walk and ride with the clock time it starts, how long it takes, the line, and where to get on and off.
 
 #### Scenario: Time to leave
-- GIVEN an active alarm shown on the screen
+- GIVEN a followed journey shown on the screen
 - WHEN the time to leave is reached
 - THEN the screen changes to say to leave now, with one button that stops the alarm
 
@@ -75,5 +55,5 @@ Every screen SHALL follow the phone's light or dark theme, map included, and SHA
 
 #### Scenario: Dark theme
 - GIVEN the phone uses its dark theme
-- WHEN the user opens the saved stops
+- WHEN the user views the ways of a journey
 - THEN the map and the panels over it are dark

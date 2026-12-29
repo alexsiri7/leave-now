@@ -27,7 +27,6 @@ import java.io.File
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class LeaveNowDatabase : RoomDatabase() {
-    abstract fun savedStops(): SavedStopDao
     abstract fun savedPlaces(): SavedPlaceDao
 
     /** Opens the database if need be. Stays the same until it is closed. */

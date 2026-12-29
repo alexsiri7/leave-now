@@ -4,15 +4,11 @@ import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import net.interstellarai.leavenow.R
-import net.interstellarai.leavenow.stops.BoardState
-import net.interstellarai.leavenow.stops.DepartureRow
-import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Disruption
 import net.interstellarai.leavenow.tfl.Line
 import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.TransportMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,7 +17,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
-import kotlin.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w360dp-h800dp-xhdpi")
@@ -51,22 +46,6 @@ class LineStatusNoticesTest {
         nodes.first { it.config.getOrNull(SemanticsActions.OnClick) != null }.press()
         val after = shown.nodesAfter(Duration.ofMillis(100)).flatMap { it.texts() }.toSet()
         assertEquals(setOf("Victoria", "Severe Delays", reason, string(R.string.line_status_show_less)), after)
-    }
-
-    @Test
-    fun `a departure on a line with severe delays says so`() {
-        val time = Instant.parse("2026-12-26T13:00:00Z")
-        val departure = Departure(listOf("Victoria"), "Brixton", emptyList(), time, lineIds = listOf("victoria"))
-        val texts = shown {
-            DepartureRow(
-                BoardState.Row(departure, secondsLeft = 420, catchable = true),
-                TransportMode.TUBE,
-                onStartAlarm = {},
-                statuses = mapOf("victoria" to severeDelays),
-            )
-        }.keys
-
-        assertTrue("$texts", "Severe Delays" in texts)
     }
 
     @Test

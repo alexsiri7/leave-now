@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Where a stop is, how far the walk is and where a journey goes are quicker to see than to read. The app draws them on a map that lives on the phone, so it works without a network and tells nobody where the user is looking.
+Where a journey goes is quicker to see than to read. The app draws it on a map that lives on the phone, so it works without a network and tells nobody where the user is looking.
 
 ## Requirements
 
@@ -12,11 +12,11 @@ The app SHALL draw its maps of London from map data included in the app, with it
 
 #### Scenario: No network
 - GIVEN the phone has no network
-- WHEN the user opens the saved stops
-- THEN the map of the area around them is drawn
+- WHEN the user opens a followed journey
+- THEN the map of the area around it is drawn
 
 #### Scenario: A day's use
-- GIVEN the app is used to look around the map, open a stop and plan a journey
+- GIVEN the app is used to plan a journey and look around its map
 - WHEN its own network requests are inspected
 - THEN none of them is for map data
 
@@ -28,39 +28,6 @@ The app SHALL credit OpenStreetMap contributors where the user can find it from 
 - GIVEN a map is shown
 - WHEN the user opens its information
 - THEN OpenStreetMap contributors are credited
-
-### Requirement: Saved stops on a map
-
-The screen of saved stops SHALL show them on a map, each at its place with its line or mode, and the user's position when location is allowed. Choosing a stop on the map SHALL open it. Everything on the map SHALL also be reachable from a list that a screen reader can read.
-
-#### Scenario: Opening a stop from the map
-- GIVEN a saved stop shown on the map
-- WHEN the user taps it
-- THEN its departures open
-
-#### Scenario: Location refused
-- GIVEN location permission is refused
-- WHEN the user opens the saved stops
-- THEN they are on the map, without the user's position
-
-### Requirement: The walk to a stop is drawn
-
-An open stop, and an active alarm, SHALL show the walk from the user's position to the stop on the map with its walk time. The walk SHALL follow the streets when TfL gives its path, and otherwise be drawn as a straight line that looks different from a street path. When the position is not known, the stop SHALL be shown without a walk. The map SHALL show the whole walk at once, or the stop when it cannot.
-
-#### Scenario: TfL gives no path
-- GIVEN the position is known and TfL's path to the stop could not be read
-- WHEN the user opens the stop
-- THEN a straight line that looks different from a street path joins the two
-
-#### Scenario: A long walk
-- GIVEN the user is in the same city, several kilometres from the stop
-- WHEN the user opens the stop
-- THEN the map shows the user's position, the stop and the walk between them
-
-#### Scenario: Too far away for the whole walk
-- GIVEN the user is in another city, too far away for the map to show the whole walk
-- WHEN the user opens the stop
-- THEN the map shows the stop
 
 ### Requirement: A map can be moved
 

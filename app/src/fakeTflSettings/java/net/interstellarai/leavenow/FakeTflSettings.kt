@@ -14,8 +14,6 @@ internal object FakeTflSettings {
     const val WAY = "way"
     const val NO_PATH = "no_path"
 
-    fun answer(stopId: String) = "answer_$stopId"
-
     /** The name under which Android keeps the setting. */
     fun key(setting: String) = "leave_now_test_$setting"
 

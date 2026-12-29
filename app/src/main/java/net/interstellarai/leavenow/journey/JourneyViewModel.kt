@@ -28,7 +28,6 @@ import net.interstellarai.leavenow.stops.FixedPlace
 import net.interstellarai.leavenow.stops.SaveResult
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedPlaces
-import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.AddressResult
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
@@ -55,7 +54,6 @@ class JourneyViewModel(
     private val tfl: TflClient,
     private val readLocation: suspend () -> LocationResult,
     settings: Flow<Settings>,
-    savedStops: Flow<List<SavedStop>>,
     private val savedPlaces: SavedPlaces,
     private val recentPlaces: RecentPlaces,
     private val lineStatuses: LineStatuses,
@@ -74,7 +72,6 @@ class JourneyViewModel(
 
     init {
         viewModelScope.launch { settings.collect { latest -> mutableState.update { it.copy(settings = latest) } } }
-        viewModelScope.launch { savedStops.collect { latest -> mutableState.update { it.copy(savedStops = latest) } } }
         viewModelScope.launch {
             recentPlaces.all.collect { latest -> mutableState.update { it.copy(recentPlaces = latest) } }
         }

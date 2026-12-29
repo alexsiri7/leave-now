@@ -2,7 +2,6 @@ package net.interstellarai.leavenow.journey
 
 import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.settings.PaceProfile
-import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ArrivalDeparture
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
@@ -63,12 +62,10 @@ class JourneyOptionTest {
 
     private fun Journey.transit(
         vararg departures: Departure,
-        savedStops: List<SavedStop> = emptyList(),
         pace: PaceProfile = PaceProfile.Brisk,
         routes: Map<String, List<LineRoute>> = emptyMap(),
     ) = judgedWith(
         briskSettings.copy(activeProfile = pace),
-        savedStops,
         live(departures.toList(), routes),
     ) as JourneyOption.Transit
 
@@ -91,7 +88,7 @@ class JourneyOptionTest {
 
     @Test
     fun `planning a trip lists the options with their legs and arrival times`() {
-        val options = recordedJourneys("journey-coordinates").map { it.judgedWith(briskSettings, emptyList(), null) }
+        val options = recordedJourneys("journey-coordinates").map { it.judgedWith(briskSettings, null) }
 
         assertEquals(
             listOf("2026-12-22T08:00:00Z", "2026-12-22T08:04:00Z", "2026-12-22T08:05:00Z").map(Instant::parse),
@@ -229,39 +226,6 @@ class JourneyOptionTest {
     }
 
     @Test
-    fun `TfL's distance is used for the first walk, even to a stop saved with an exact walk time`() {
-        val saved = SavedStop("490000129D", "Home", 51.5, -0.1, TransportMode.BUS, exactWalkSeconds = 240, 0)
-        val far = journey(walk("Walk to King's Cross", 1500.0), ride)
-
-        assertEquals(858, far.transit(savedStops = listOf(saved)).walkSeconds)
-        assertEquals(903, far.transit(savedStops = listOf(saved.copy(entryOverheadSeconds = 45))).walkSeconds)
-        val tube = saved.copy(mode = TransportMode.TUBE, entryOverheadSeconds = 45)
-        assertEquals(858, far.transit(savedStops = listOf(tube)).walkSeconds)
-    }
-
-    @Test
-    fun `without a first walk from TfL a saved stop brings its exact walk time, or else its own overhead`() {
-        val saved = SavedStop("490000129D", "Home", 51.5, -0.1, TransportMode.BUS, exactWalkSeconds = 240, 45)
-
-        assertEquals(240, journey(ride).transit(savedStops = listOf(saved)).walkSeconds)
-        assertEquals(45, journey(ride).transit(savedStops = listOf(saved.copy(exactWalkSeconds = null))).walkSeconds)
-    }
-
-    @Test
-    fun `a station saved under another ID counts for the Elizabeth line, but not for the Tube`() {
-        val leg = recordedJourneys("journey-no-naptan-id").single()
-        // 52 m from the station that the leg's platform is in.
-        val saved =
-            SavedStop("910GLIVST", "Work", 51.518, -0.0815, TransportMode.ELIZABETH_LINE, exactWalkSeconds = null, 200)
-        assertEquals(200, leg.transit(savedStops = listOf(saved)).walkSeconds)
-        assertEquals(0, leg.transit(savedStops = listOf(saved.copy(latitude = 51.52))).walkSeconds)
-
-        val tubeRide = leg.firstRide!!.run { copy(service = service!!.copy(mode = TransportMode.TUBE)) }
-        val savedTube = saved.copy(naptanId = "940GZZLULVT", mode = TransportMode.TUBE)
-        assertEquals(90, journey(tubeRide).transit(savedStops = listOf(savedTube)).walkSeconds)
-    }
-
-    @Test
     fun `a slower user may miss TfL's choice, and still sees when it arrives`() {
         val far = journey(walk("Walk", 800.0), ride)
 
@@ -273,7 +237,7 @@ class JourneyOptionTest {
 
     @Test
     fun `without a first walk only the way into the station counts`() {
-        val option = recordedJourneys("journey-stop-to-stop").first().judgedWith(briskSettings, emptyList(), null)
+        val option = recordedJourneys("journey-stop-to-stop").first().judgedWith(briskSettings, null)
 
         assertEquals(90, option.walkSeconds)
         assertFalse((option as JourneyOption.Transit).startsWithWalk)
@@ -281,7 +245,7 @@ class JourneyOptionTest {
 
     @Test
     fun `walking all the way takes the user's time from TfL's start, without a buffer`() {
-        val option = journey(walk("Walk to the park", 700.0)).judgedWith(briskSettings, emptyList(), null)
+        val option = journey(walk("Walk to the park", 700.0)).judgedWith(briskSettings, null)
 
         assertEquals(now to now + 400.seconds, option.leaveAt to option.arrivesAt)
     }
@@ -534,7 +498,7 @@ class JourneyOptionTest {
     private fun optionFor(chosen: ChosenTime, departs: String, arrives: String): JourneyOption {
         val bus = ride.copy(departsAt = at(departs), scheduledDeparture = null, arrivesAt = at(arrives))
         return Journey(at(departs), at(arrives), listOf(walk("Walk", 525.0), bus))
-            .judgedWith(briskSettings, emptyList(), live = null, chosen)
+            .judgedWith(briskSettings, live = null, chosen)
     }
 
     @Test
@@ -573,11 +537,11 @@ class JourneyOptionTest {
             metresPerSecond = briskSettings.metresPerSecond + (PaceProfile.Brisk to 1.45),
         )
         val walk = Journey(at("08:44"), at("08:59"), listOf(walk("Walk", 870.0)))
-        val option = walk.judgedWith(settings, emptyList(), live = null, chosen)
+        val option = walk.judgedWith(settings, live = null, chosen)
 
         assertEquals(at("08:50"), option.leaveAt)
         assertEquals(emptyList<Mark>(), option.marks(chosen, at("08:50")))
-        assertEquals(at("08:44"), walk.judgedWith(settings, emptyList(), live = null, leaveAt("08:44")).leaveAt)
+        assertEquals(at("08:44"), walk.judgedWith(settings, live = null, leaveAt("08:44")).leaveAt)
     }
 
     /** A way by [lines], whose first ride leaves 6 minutes after [leaves]. */
@@ -591,7 +555,7 @@ class JourneyOptionTest {
             )
         }
         return Journey(at(leaves), at(arrives), listOf(walk("Walk", 525.0)) + rides)
-            .judgedWith(briskSettings, emptyList(), live = null)
+            .judgedWith(briskSettings, live = null)
     }
 
     private fun List<JourneyOption>.linesAt(chosen: ChosenTime?, now: String) =
@@ -632,7 +596,7 @@ class JourneyOptionTest {
     @Test
     fun `a walk that leaves now can always be made, and a cancelled first departure cannot`() {
         val onFoot = Journey(now, now + 40.minutes, listOf(walk("Walk", 4200.0)))
-            .judgedWith(briskSettings, emptyList(), live = null)
+            .judgedWith(briskSettings, live = null)
         val timetabled = bus(12.minutes).copy(scheduledTime = now + 12.minutes)
         val expected = journey.transit(timetabled)
         val cancelled = journey.transit(timetabled.copy(status = Departure.Status.Cancelled))
@@ -646,7 +610,7 @@ class JourneyOptionTest {
     @Test
     fun `a walk for now arrives later the later the user leaves, and is no longer first once another way is sooner`() {
         val onFoot = Journey(at("12:00"), at("12:19"), listOf(walk("Walk", 1995.0)))
-            .judgedWith(briskSettings, emptyList(), live = null)
+            .judgedWith(briskSettings, live = null)
         val ways = listOf(onFoot, way("12:08", "12:22", "victoria"))
         fun waysAt(time: String) = ways.waysAt(chosen = null, at(time)).map { it.takenLines to it.arrivesAt }
 
@@ -702,7 +666,7 @@ class JourneyOptionTest {
     @Test
     fun `ways can be on foot, by bus only or by train only, and one that mixes them is only among all`() {
         val tube = ride.copy(line = Line(TransportMode.TUBE, "Victoria", "victoria"))
-        fun by(vararg legs: JourneyLeg) = journey(*legs).judgedWith(briskSettings, emptyList(), live = null)
+        fun by(vararg legs: JourneyLeg) = journey(*legs).judgedWith(briskSettings, live = null)
         val shownBy = mapOf(
             by(walk("Walk", 525.0)) to WayFilter.Walk,
             by(ride) to WayFilter.Bus,

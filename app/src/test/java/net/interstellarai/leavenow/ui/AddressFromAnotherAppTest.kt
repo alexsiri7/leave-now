@@ -100,7 +100,6 @@ class AddressFromAnotherAppTest {
             TflClient(engine),
             { LocationResult.Found(Coordinates(51.5, -0.1)) },
             flowOf(briskSettings),
-            flowOf(emptyList()),
             SavedPlaces(PlacesInMemory()) { true },
             RecentPlaces({ null }, {}),
             LineStatuses({ emptyMap() }),

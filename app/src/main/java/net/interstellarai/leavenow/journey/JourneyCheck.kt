@@ -8,7 +8,6 @@ import net.interstellarai.leavenow.alarm.FollowedJourney.Ghost
 import net.interstellarai.leavenow.alarm.Found
 import net.interstellarai.leavenow.alarm.findFollowed
 import net.interstellarai.leavenow.settings.Settings
-import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.Disruption
@@ -21,7 +20,6 @@ import kotlin.time.Instant
 /** What a check of a followed journey has learned so far, and what it is judged with. */
 internal data class Answers(
     val settings: Settings,
-    val savedStops: List<SavedStop>,
     /** For the time that finds the followed way again. */
     val journeys: List<Journey>,
     /** For as soon as the user can leave. Null until that is asked. */
@@ -123,7 +121,7 @@ private class JourneyCheck(
     }
 
     private fun judged(journey: Journey, chosen: ChosenTime?): Planned {
-        val option = journey.judgedWith(answers.settings, answers.savedStops, live = null, chosen)
+        val option = journey.judgedWith(answers.settings, live = null, chosen)
         return Planned(option.asOfNow(chosen, now))
     }
 

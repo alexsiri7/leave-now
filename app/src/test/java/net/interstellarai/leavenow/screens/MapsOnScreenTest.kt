@@ -1,25 +1,22 @@
 package net.interstellarai.leavenow.screens
 
-import androidx.compose.ui.unit.Density
 import net.interstellarai.leavenow.FakeTflSettings
 import net.interstellarai.leavenow.FakeTown
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.map.LINES
-import net.interstellarai.leavenow.map.MARKERS
-import net.interstellarai.leavenow.map.POSITION
-import net.interstellarai.leavenow.map.RecordedMap
+import net.interstellarai.leavenow.map.darkMap
+import net.interstellarai.leavenow.map.mapStyle
 import net.interstellarai.leavenow.map.toCss
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.ui.lineColours
-import net.interstellarai.leavenow.ui.mapBehindPanel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import org.robolectric.annotation.Config
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
@@ -29,32 +26,18 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /** Scenarios of `openspec/specs/maps/spec.md`, by what the app gives MapLibre to draw. */
 class MapsOnScreenTest : OnScreen() {
-    private val savedStops = "Map of your saved stops"
-
-    @Before
-    fun haveBus() = letBusesArrive("73" to 600)
-
-    private fun openSavedStopsWithOne() {
-        open()
-        openSavedStops()
-        saveStop("Test Stop")
-    }
+    private val journeyMap = "Map of the journey to Canary Wharf"
 
     private fun Point.toCoordinates() = Coordinates(latitude(), longitude())
-    private fun RecordedMap.points(source: String) = features(source).map { (it.geometry() as Point).toCoordinates() }
     private fun Feature.path() = (geometry() as LineString).coordinates().map { it.toCoordinates() }
 
     @Test
     fun `a day's use - no request is for map data, and all go to TfL`() = notingOtherClients { others ->
         allowLocation(nearTestStop)
-        openSavedStopsWithOne()
-        val map = map(savedStops)
-        map.moveByHand()
-        tap("Test Stop")
-        find("Edit stop")
-        goBack()
-        goBack()
+        open()
         goToStop("Canary Wharf")
+        val map = map(journeyMap)
+        map.moveByHand()
 
         val sources = Regex("[a-z]+://[^\"]*").findAll(map.styleJson!!).map { it.value }.toList()
         assertTrue("$sources", sources.any { it.endsWith(".pmtiles") })
@@ -90,84 +73,6 @@ class MapsOnScreenTest : OnScreen() {
         }
     }
 
-    @Test
-    fun `opening a stop from the map - its departures open`() {
-        openSavedStopsWithOne()
-        val map = map(savedStops)
-        waitFor("the stop on the map") { map.points(MARKERS) == listOf(testStop) }
-
-        map.tap(testStop)
-        find("Edit stop")
-        find("Victoria")
-    }
-
-    @Test
-    fun `location refused - the saved stops are on the map, without the user's position`() {
-        tell(FakeTflSettings.POSITION, FakeTflSettings.position(nearTestStop.latitude, nearTestStop.longitude))
-        openSavedStopsWithOne()
-        val map = map(savedStops)
-        waitFor("the stop on the map") { map.points(MARKERS) == listOf(testStop) }
-        // Longer than the app takes to read a position.
-        find("Victoria")
-        assertEquals(emptyList<Coordinates>(), map.points(POSITION))
-
-        // Otherwise a position that never shows would pass for one that is left out.
-        allowLocation(nearTestStop)
-        open()
-        openSavedStops()
-        val allowed = map(savedStops)
-        waitFor("the position on the map") { allowed.points(POSITION) == listOf(nearTestStop) }
-    }
-
-    /** With the walk to the test stop from [position] on it. */
-    private fun mapOfWalk(position: Coordinates): RecordedMap {
-        allowLocation(position)
-        openSavedStopsWithOne()
-        tap("Test Stop")
-        val map = map("Map of the walk to Test Stop")
-        waitFor("the walk on the map") {
-            map.points(POSITION) == listOf(position) && map.points(MARKERS) == listOf(testStop) &&
-                map.features(LINES).isNotEmpty()
-        }
-        return map
-    }
-
-    private fun RecordedMap.walk() = features(LINES).single()
-
-    @Test
-    fun `TfL gives no path - a straight line joins the position and the stop, and looks different from a path`() {
-        tell(FakeTflSettings.NO_PATH, "walking")
-        val walk = mapOfWalk(nearTestStop).walk()
-
-        assertEquals("Dashes", walk.getStringProperty("look"))
-        assertEquals(listOf(nearTestStop, testStop), walk.path())
-    }
-
-    @Test
-    fun `a long walk - the map shows the position, the stop and TfL's path between them`() {
-        val southKensington = Coordinates(51.4950, -0.1700)
-        val map = mapOfWalk(southKensington)
-
-        assertEquals("Dots", map.walk().getStringProperty("look"))
-        assertEquals(listOf(southKensington, testStop), map.walk().path().run { listOf(first(), last()) })
-        for (place in map.walk().path()) waitFor("$place clear of what lies over the map") { map.clearlyShows(place) }
-    }
-
-    @Test
-    fun `too far away for the whole walk - the map shows the stop`() {
-        val map = mapOfWalk(position = Coordinates(55.9533, -3.1883))
-
-        waitFor("the stop clear of what lies over the map") { map.clearlyShows(testStop) }
-    }
-
-    /** Below the buttons at the top, and above the panel. */
-    private fun RecordedMap.clearlyShows(place: Coordinates): Boolean {
-        val area = bounds("Map of the walk to Test Stop")
-        val top = bounds("Back").bottom - area.top
-        val bottom = area.height - with(Density(app)) { mapBehindPanel.toPx() }
-        return onScreen(place)!!.let { it.x in 0f..area.width && it.y in top..bottom }
-    }
-
     /** Of a journey that walks to Angel, takes the Northern line to Bank and then the DLR. */
     private fun legs(): List<Feature> {
         allowLocation(nearTestStop)
@@ -175,7 +80,7 @@ class MapsOnScreenTest : OnScreen() {
         goToStop("Canary Wharf")
         // The walk all the way, which leaves sooner, is selected first.
         tap("Northern")
-        val map = map("Map of the journey to Canary Wharf")
+        val map = map(journeyMap)
         waitFor("three legs on the map") { map.features(LINES).size == 3 }
         return map.features(LINES)
     }
@@ -203,5 +108,15 @@ class MapsOnScreenTest : OnScreen() {
         assertEquals(listOf("Dots", "Dashes", "Solid"), legs.map { it.getStringProperty("look") })
         assertEquals(listOf(angel, bank), legs[1].path())
         assertTrue(FakeTown.dlrBend in legs[2].path())
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1600dp-night-xhdpi")
+    fun `dark theme - the map of a journey uses the dark style`() {
+        allowLocation(nearTestStop)
+        open()
+        goToStop("Canary Wharf")
+
+        assertEquals(mapStyle(darkMap), map(journeyMap).styleJson)
     }
 }

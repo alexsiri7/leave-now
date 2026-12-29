@@ -31,6 +31,7 @@ class AlarmsTest {
 
     private val cipher = testCipher()
     private val session = alarmDueIn(6.minutes)
+    private val trackedJourney = session.toJourney()
     private var now = alarmStart
     private var systemAlarm: Instant? = null
     private var systemAlarmAllowed = true
@@ -47,7 +48,7 @@ class AlarmsTest {
     @Test
     fun `the system alarm follows each prediction`() = runTest {
         val alarms = alarms()
-        alarms.start(session)
+        alarms.start(trackedJourney)
         assertEquals(alarmStart + 6.minutes, systemAlarm)
 
         alarms.refreshed(session.startedAt, listOf(session.arrivingLater(3.minutes)))
@@ -57,21 +58,22 @@ class AlarmsTest {
     @Test
     fun `it triggers once, whether live tracking or the system alarm gets there first`() = runTest {
         val alarms = alarms()
-        alarms.start(session)
+        alarms.start(trackedJourney)
         now += 6.minutes
         alarms.refreshed(session.startedAt, listOf(session.arrivingLater(0.minutes)))
-        val triggered = alarms.session
-        assertEquals(State.Triggered(), triggered?.state)
+        val triggered = alarms.current.value
+        assertEquals(State.Triggered(), alarms.session?.state)
+        assertTrue(triggered!!.isSounding)
         assertNull(systemAlarm)
 
         alarms.tick()
-        assertEquals(triggered, alarms.session)
+        assertEquals(triggered, alarms.current.value)
     }
 
     @Test
     fun `a later process takes up the alarm with its latest prediction`() = runTest {
         alarms().let {
-            it.start(session)
+            it.start(trackedJourney)
             it.refreshed(session.startedAt, listOf(session.arrivingLater(3.minutes)))
         }
         systemAlarm = null
@@ -84,34 +86,36 @@ class AlarmsTest {
 
     @Test
     fun `an alarm that came due while no process ran triggers when it is restored`() = runTest {
-        alarms().start(session)
+        alarms().start(trackedJourney)
         now += 7.minutes
 
         val alarms = alarms()
         assertNull(alarms.restore())
         assertEquals(State.Triggered(), alarms.session?.state)
+        assertTrue(alarms.current.value!!.isSounding)
     }
 
     @Test
     fun `an alarm still sounding is taken up again, and an ended one is not`() = runTest {
-        alarms().start(alarmDueIn(0.minutes))
-        assertEquals(State.Triggered(), alarms().apply { restore() }.session?.state)
+        alarms().start(alarmDueIn(0.minutes).toJourney())
+        assertTrue(alarms().apply { restore() }.current.value!!.isSounding)
 
         alarms().run {
             restore()
             end()
         }
-        assertNull(alarms().apply { restore() }.session)
+        assertNull(alarms().apply { restore() }.current.value)
     }
 
     @Test
-    fun `an alarm whose departure has gone is reported once instead of sounding`() = runTest {
-        alarms().start(session)
+    fun `an alarm whose time to leave has passed is reported once instead of sounding`() = runTest {
+        alarms().start(trackedJourney)
+        val started = alarms().apply { restore() }.current.value
         now += 12.minutes + 1.seconds
 
         val alarms = alarms()
-        assertEquals(session, alarms.restore())
-        assertNull(alarms.session)
+        assertEquals(started, alarms.restore())
+        assertNull(alarms.current.value)
         assertNull(systemAlarm)
         assertNull(alarms().restore())
     }
@@ -120,11 +124,11 @@ class AlarmsTest {
     fun `an alarm counts as set before a later process has read it, until it is over`() = runTest {
         val alarms = alarms()
         assertFalse(alarms.isSet.value)
-        alarms.start(session)
+        alarms.start(trackedJourney)
         assertTrue(alarms.isSet.value)
 
         val later = alarms()
-        assertNull(later.session)
+        assertNull(later.current.value)
         assertTrue(later.isSet.value)
         now += 30.minutes
         later.restore()
@@ -135,8 +139,8 @@ class AlarmsTest {
     fun `an answer for a replaced alarm does not move the new one`() = runTest {
         val alarms = alarms()
         val replacement = alarmDueIn(10.minutes, startedAt = alarmStart + 1.seconds)
-        alarms.start(session)
-        alarms.start(replacement)
+        alarms.start(trackedJourney)
+        alarms.start(replacement.toJourney())
 
         alarms.refreshed(session.startedAt, listOf(replacement.arrivingLater(3.minutes)))
         alarms.refreshFailed(session.startedAt)
@@ -146,34 +150,23 @@ class AlarmsTest {
     }
 
     @Test
-    fun `following the next departure moves the system alarm`() = runTest {
-        val alarms = alarms()
-        val dropped = droppedAlarmDueIn(6.minutes)
-        alarms.start(dropped)
-        now += 10.seconds
-
-        alarms.followNext()
-        assertEquals(alarmStart + 9.minutes + 30.seconds, systemAlarm)
-    }
-
-    @Test
     fun `an alarm that cannot be stored is not started`() = runTest {
         val alarms = alarms(StorageCipher { throw KeyStoreException() })
 
-        assertTrue(runCatching { alarms.start(session) }.exceptionOrNull() is StorageException)
-        assertNull(alarms.session)
+        assertTrue(runCatching { alarms.start(trackedJourney) }.exceptionOrNull() is StorageException)
+        assertNull(alarms.current.value)
         assertNull(systemAlarm)
         assertFalse(alarms.isStored)
     }
 
     @Test
-    fun `an alarm whose departure has gone is not started, and leaves the one there is`() = runTest {
+    fun `an alarm whose time to leave has passed is not started, and leaves the one there is`() = runTest {
         val alarms = alarms()
         val current = alarmDueIn(30.minutes, startedAt = alarmStart + 1.seconds)
-        alarms.start(current)
+        alarms.start(current.toJourney())
         now += 12.minutes + 1.seconds
 
-        assertFalse(alarms.start(session))
+        assertFalse(alarms.start(trackedJourney))
         assertEquals(current, alarms.session)
         assertEquals(current.leaveAt, systemAlarm)
         assertEquals(current, alarms().apply { restore() }.session)
@@ -184,7 +177,7 @@ class AlarmsTest {
         val secretKey = testSecretKey()
         var available = true
         val alarms = alarms(StorageCipher { if (available) secretKey else throw KeyStoreException() })
-        alarms.start(session)
+        alarms.start(trackedJourney)
         available = false
 
         alarms.refreshed(session.startedAt, listOf(session.arrivingLater(3.minutes)))
@@ -194,7 +187,7 @@ class AlarmsTest {
 
     @Test
     fun `while Android refuses its own alarm this one may be late, until it is allowed again`() = runTest {
-        alarms().start(session)
+        alarms().start(trackedJourney)
         systemAlarmAllowed = false
 
         val alarms = alarms()
@@ -214,7 +207,7 @@ class AlarmsTest {
         val secretKey = testSecretKey()
         var available = true
         val flaky = StorageCipher { if (available) secretKey else throw KeyStoreException() }
-        alarms(flaky).start(session)
+        alarms(flaky).start(trackedJourney)
         available = false
 
         val alarms = alarms(flaky)
@@ -223,6 +216,36 @@ class AlarmsTest {
         alarms.restore()
         assertEquals(session, alarms.session)
     }
+
+    @Test
+    fun `an alarm for a departure from an earlier version is taken up as a journey, moves with the bus, and sounds after it drops`() =
+        runTest {
+            alarmStore(folder.root, cipher).write(session)
+
+            val alarms = alarms()
+            assertTrue(alarms.isStored)
+            assertTrue(alarms.followsJourney)
+            assertNull(alarms.restore())
+            assertEquals(session.leaveAt, systemAlarm)
+            assertEquals(listOf("followed_journey"), folder.root.list()?.toList())
+
+            alarms.refreshed(session.startedAt, listOf(session.arrivingLater(3.minutes)))
+            assertEquals(session.leaveAt + 3.minutes, systemAlarm)
+            assertEquals(
+                session.followed.departure.time + 3.minutes,
+                (alarms.current.value as FollowedJourney).arrivesAt,
+            )
+
+            // Dropped after two misses: still sounds at the last known time.
+            alarms.refreshed(session.startedAt, emptyList())
+            alarms.refreshed(session.startedAt, emptyList())
+            assertEquals(session.leaveAt + 3.minutes, systemAlarm)
+
+            val later = alarms().apply { restore() }
+            now += 9.minutes
+            later.tick()
+            assertTrue(later.current.value!!.isSounding)
+        }
 
     @Test
     fun `Android's alarm for a followed journey is the time to get out before leaving, also in a later process`() = runTest {
@@ -238,30 +261,16 @@ class AlarmsTest {
     }
 
     @Test
-    fun `a journey and an alarm for a departure replace each other, and only the new one is stored`() = runTest {
-        val journey = journeyLeavingIn(40.minutes)
-        val alarms = alarms()
-        alarms.start(session)
-        alarms.start(journey)
-        assertEquals(alarmStart + 37.minutes, systemAlarm)
-        assertEquals(listOf("followed_journey"), folder.root.list()?.toList())
-
-        alarms.start(session)
-        assertEquals(session.leaveAt, systemAlarm)
-        assertEquals(listOf("alarm"), folder.root.list()?.toList())
-    }
-
-    @Test
     fun `when the process died while one replaced the other, the later one is taken up`() = runTest {
         val old = journeyLeavingIn(40.minutes)
-        val new = alarmDueIn(6.minutes, startedAt = alarmStart + 1.minutes)
+        val new = tripByBus(startedAt = alarmStart + 1.minutes)
         journeyStore(folder.root, cipher).write(old)
-        alarmStore(folder.root, cipher).write(new)
+        tripStore(folder.root, cipher).write(new)
 
         val alarms = alarms()
         alarms.restore()
         assertEquals(new, alarms.current.value)
-        assertEquals(listOf("alarm"), folder.root.list()?.toList())
+        assertEquals(listOf("trip"), folder.root.list()?.toList())
     }
 
     @Test
@@ -307,13 +316,11 @@ class AlarmsTest {
     }
 
     @Test
-    fun `an alarm or a journey takes the place of a trip`() = runTest {
-        for ((name, alarm) in mapOf("alarm" to session, "followed_journey" to journeyLeavingIn(40.minutes))) {
-            val alarms = alarms()
-            alarms.start(tripByBus())
-            alarms.start(alarm)
-            assertEquals(listOf(name), folder.root.list()?.toList())
-        }
+    fun `a journey takes the place of a trip`() = runTest {
+        val alarms = alarms()
+        alarms.start(tripByBus())
+        alarms.start(journeyLeavingIn(40.minutes))
+        assertEquals(listOf("followed_journey"), folder.root.list()?.toList())
     }
 
     @Test

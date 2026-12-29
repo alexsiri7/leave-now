@@ -28,10 +28,10 @@ import net.interstellarai.leavenow.alarm.droppedAlarmDueIn
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
 import net.interstellarai.leavenow.alarm.journeyStore
 import net.interstellarai.leavenow.alarm.tripStore
+import net.interstellarai.leavenow.alarm.toJourney
 import net.interstellarai.leavenow.alarm.withGoal
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.location.LocationResult
-import net.interstellarai.leavenow.stops.SavedStop
 import net.interstellarai.leavenow.storage.testCipher
 import net.interstellarai.leavenow.tfl.ChosenTime
 import net.interstellarai.leavenow.tfl.TflClient
@@ -68,7 +68,6 @@ class JourneyCheckerTest {
     private val requests = mutableListOf<Pair<Long, Url>>()
     private val asked get() = requests.map { it.second }.filter { "/Journey/" in it.encodedPath }
     private var suspended = emptySet<String>()
-    private var savedStops = emptyList<SavedStop>()
     private var journeysFor: (Url) -> String = { journeysToLeaveFor(planned) }
     private var arrivals = "[]"
     private val planned by lazy { followed.leaveAt + plannedLater }
@@ -111,7 +110,7 @@ class JourneyCheckerTest {
                 }
             },
         )
-        val checker = JourneyChecker(TflClient(engine), flowOf(briskSettings), { savedStops }, { now })
+        val checker = JourneyChecker(TflClient(engine), flowOf(briskSettings), { now })
         val alarms = newAlarms()
         backgroundScope.launch { keepChecking(alarms, checker::check) { now } }
         return alarms
@@ -229,18 +228,6 @@ class JourneyCheckerTest {
         wait(1.minutes)
 
         assertEquals(List(4) { listOf("Departing", "20261222", "0750") }, asked.drop(4).map { it.time() })
-    }
-
-    @Test
-    fun `the exact walk to a saved stop counts in a check too`() = runTest {
-        journeysFor = { journeysToLeaveFor(planned, atStop = true) }
-        savedStops = listOf(SavedStop("STOP", "Stop", 51.4975, -0.104, TransportMode.BUS, exactWalkSeconds = 600, 0))
-        val alarms = alarmsWithChecks()
-        alarms.start(followed)
-        wait(1.minutes)
-
-        assertEquals(600, alarms.journey.walkSeconds)
-        assertEquals(planned + 5.minutes - 660.seconds, alarms.journey.leaveAt)
     }
 
     @Test
@@ -596,7 +583,7 @@ class JourneyCheckerTest {
     fun `the location is read only for a journey from the current location whose alarm has yet to sound`() = runTest {
         val alarms = alarmsWithChecks()
         openApp(alarms)
-        alarms.start(alarmDueIn(40.minutes))
+        alarms.start(alarmDueIn(40.minutes).toJourney())
         openApp(alarms)
         alarms.start(followed.copy(goal = followed.goal!!.copy(startName = "Home")))
         openApp(alarms)

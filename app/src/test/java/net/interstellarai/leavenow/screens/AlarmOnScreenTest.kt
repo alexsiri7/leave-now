@@ -6,36 +6,43 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
+import net.interstellarai.leavenow.FakeTflSettings
 import net.interstellarai.leavenow.MainActivity
+import net.interstellarai.leavenow.tfl.london
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
+import java.time.LocalDateTime
 
-/** At a stop with an exact walk time, with location never allowed. */
+/** Following a journey whose alarm is far enough ahead that it does not sound during the test. */
 class AlarmOnScreenTest : OnScreen() {
-    private val systemAlarms get() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+    private val systemAlarms
+        get() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+            .filter { it.alarmClockInfo != null }
 
-    /** On the only bus, which must be left for in 10 minutes. */
+    /** A bus journey that must be left for in 20 minutes, with its alarm 3 minutes before. */
     private fun askForAlarm() {
+        val now = LocalDateTime.now(london)
+        tell(FakeTflSettings.WAY, FakeTflSettings.way("73", 240, now.plusMinutes(25), now.plusMinutes(55)))
+        allowLocation(nearTestStop)
         open()
-        openSavedStops()
-        letBusesArrive("73" to 15 * 60 + 30)
-        saveStop("Test Stop")
-        tap("Test Stop")
-        find(hasContentDescription("Set alarm: leave in 10 min")).performClick()
+        goToStop("Other Stop")
+        tap("Tell me when to leave")
     }
 
     private fun assertNoAlarm() {
         assertEquals(0, systemAlarms.size)
         assertFalse(app.alarms.isStored)
-        assertFalse("Cancel alarm" in words())
+        assertFalse("Stop following" in words())
     }
 
     @Test
@@ -44,29 +51,29 @@ class AlarmOnScreenTest : OnScreen() {
         askForAlarm()
 
         leaveAlarmScreen()
-        // With the unit, unlike the button of a departure.
-        tap("Leave in 10 min")
-        find("Cancel alarm")
+        find(SemanticsMatcher("opens alarm") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open the alarm" })
+            .performSemanticsAction(SemanticsActions.OnClick)
+        find("Stop following")
 
         // As from its notification, while the rest of the app is in front.
         leaveAlarmScreen()
         activity.onActivity {
             InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, Intent(Intent.ACTION_MAIN))
         }
-        find("Cancel alarm")
+        find("Stop following")
 
         // As when the screen turns off and on, for which Android gives the app no new intent.
         leaveAlarmScreen()
         activity.moveToState(Lifecycle.State.CREATED)
         activity.moveToState(Lifecycle.State.RESUMED)
-        find("Cancel alarm")
+        find("Stop following")
     }
 
     private fun leaveAlarmScreen() {
-        find("Cancel alarm")
+        find("Stop following")
         goBack()
-        find("Edit stop")
-        assertFalse("Cancel alarm" in words())
+        find("Plan again")
+        assertFalse("Stop following" in words())
         assertTrue(app.alarms.isStored)
         assertEquals(1, systemAlarms.size)
     }
@@ -87,7 +94,7 @@ class AlarmOnScreenTest : OnScreen() {
 
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         activity.moveToState(Lifecycle.State.RESUMED)
-        find("Cancel alarm")
+        find("Stop following")
         assertEquals(1, systemAlarms.size)
     }
 

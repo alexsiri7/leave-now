@@ -3,7 +3,6 @@ package net.interstellarai.leavenow.map
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.PointF
-import android.graphics.RectF
 import android.os.Bundle
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -14,17 +13,14 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener
-import org.maplibre.android.maps.MapLibreMap.OnMapClickListener
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.OnMapReadyCallback
-import org.maplibre.android.maps.Projection
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.Source
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
-import org.maplibre.geojson.Point
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -48,8 +44,7 @@ const val MAPLIBRE = "org.maplibre.android"
 @Config(
     instrumentedPackages = [MAPLIBRE],
     shadows = [
-        RecordedMapView::class, RecordedMap::class, RecordedProjection::class, RecordedStyle::class,
-        RecordedSource::class,
+        RecordedMapView::class, RecordedMap::class, RecordedStyle::class, RecordedSource::class,
     ],
 )
 abstract class WithRecordedMap
@@ -98,7 +93,6 @@ class RecordedMap {
     private lateinit var map: MapLibreMap
     private val style: Style = Shadow.newInstanceOf(Style::class.java)
     private val moveListeners = mutableListOf<OnCameraMoveStartedListener>()
-    private val clickListeners = mutableListOf<OnMapClickListener>()
 
     var styleJson: String? = null
         private set
@@ -124,9 +118,6 @@ class RecordedMap {
 
     private fun worldPixels(zoom: Double) = 512 * view.resources.displayMetrics.density * 2.0.pow(zoom)
 
-    fun tap(place: Coordinates) =
-        clickListeners.toList().forEach { it.onMapClick(LatLng(place.latitude, place.longitude)) }
-
     fun moveByHand() =
         moveListeners.toList().forEach { it.onCameraMoveStarted(OnCameraMoveStartedListener.REASON_API_GESTURE) }
 
@@ -145,16 +136,6 @@ class RecordedMap {
     @Implementation
     fun removeOnCameraMoveStartedListener(listener: OnCameraMoveStartedListener) {
         moveListeners -= listener
-    }
-
-    @Implementation
-    fun addOnMapClickListener(listener: OnMapClickListener) {
-        clickListeners += listener
-    }
-
-    @Implementation
-    fun removeOnMapClickListener(listener: OnMapClickListener) {
-        clickListeners -= listener
     }
 
     @Implementation
@@ -177,22 +158,6 @@ class RecordedMap {
         val y = (north + south) / 2 + (bottom - top) / 2 / world
         return CameraPosition.Builder().target(LatLng(latitudeOf(y), x * 360 - 180)).zoom(zoom).build()
     }
-
-    @Implementation
-    fun getProjection(): Projection =
-        Shadow.newInstanceOf(Projection::class.java).also { Shadow.extract<RecordedProjection>(it).map = this }
-
-    @Implementation
-    fun queryRenderedFeatures(at: PointF, vararg layers: String): List<Feature> =
-        queryRenderedFeatures(RectF(at.x - 1, at.y - 1, at.x + 1, at.y + 1), *layers)
-
-    /** Of the markers only, each as if it were a point. */
-    @Implementation
-    fun queryRenderedFeatures(area: RectF, vararg layers: String): List<Feature> = features(MARKERS).filter {
-        val marker = it.geometry() as Point
-        val at = onScreen(Coordinates(marker.latitude(), marker.longitude()))!!
-        area.contains(at.x, at.y)
-    }
 }
 
 private fun mercatorX(longitude: Double) = (longitude + 180) / 360
@@ -203,14 +168,6 @@ private fun mercatorY(latitude: Double): Double {
 }
 
 private fun latitudeOf(mercatorY: Double) = Math.toDegrees(atan(sinh(PI * (1 - 2 * mercatorY))))
-
-@Implements(Projection::class)
-class RecordedProjection {
-    lateinit var map: RecordedMap
-
-    @Implementation
-    fun toScreenLocation(place: LatLng): PointF = map.onScreen(Coordinates(place.latitude, place.longitude))!!
-}
 
 @Implements(Style::class)
 class RecordedStyle {

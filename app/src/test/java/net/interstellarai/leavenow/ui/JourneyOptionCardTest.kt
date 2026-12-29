@@ -62,7 +62,7 @@ class JourneyOptionCardTest {
     private fun shownWith(ride: JourneyLeg.Ride, live: LiveDepartures, isSelected: Boolean = true, walks: Boolean = true): List<String> {
         val now = live.at
         val walk = JourneyLeg.Walk("Walk to ${ride.from.name}", 525.0, 15.minutes)
-        val option = Journey(now, ride.arrivesAt, listOfNotNull(walk.takeIf { walks }, ride)).judgedWith(briskSettings, emptyList(), live)
+        val option = Journey(now, ride.arrivesAt, listOfNotNull(walk.takeIf { walks }, ride)).judgedWith(briskSettings, live)
         val nodes = shown.nodes {
             OptionCard(
                 option, isSelected, Screen.Results.Live(live), statuses = emptyMap(), now,
@@ -168,7 +168,7 @@ class JourneyOptionCardTest {
             )
             val walk = JourneyLeg.Walk("Walk to King's Cross", 525.0, 15.minutes)
             val option = Journey(ride.departsAt, ride.arrivesAt, listOf(walk, ride))
-                .judgedWith(briskSettings, emptyList(), live = null, chosen)
+                .judgedWith(briskSettings, live = null, chosen)
             return shown {
                 OptionCard(
                     option, isSelected = true, live = null, statuses = emptyMap(), Instant.parse(now),

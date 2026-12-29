@@ -8,7 +8,7 @@ Once the user has left, they want to know where they are in the trip without wor
 
 ### Requirement: Start a trip at once
 
-Where the ways to get to a place are shown, the user SHALL be able to start the selected one at once, beside being told when to leave. A trip started so has no alarm. From the time to leave, a journey that the user follows SHALL offer to go on as a trip, once its alarm is silent. One trip, followed journey or departure alarm SHALL be active at a time, and starting a trip SHALL ask before it replaces another.
+Where the ways to get to a place are shown, the user SHALL be able to start the selected one at once, beside being told when to leave. A trip started so has no alarm. From the time to leave, a journey that the user follows SHALL offer to go on as a trip, once its alarm is silent. One trip or followed journey SHALL be active at a time, and starting a trip SHALL ask before it replaces another.
 
 #### Scenario: Leaving right now
 - GIVEN the ways to get Home, with the 73 bus selected
