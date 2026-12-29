@@ -6,7 +6,6 @@ import androidx.compose.ui.test.isDialog
 import net.interstellarai.leavenow.location.Coordinates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -118,6 +117,6 @@ class PlacesOnScreenTest : OnScreen() {
             find("Plan again")
         }
         open()
-        assertTrue("Home" in words())
+        find("Home")
     }
 }
