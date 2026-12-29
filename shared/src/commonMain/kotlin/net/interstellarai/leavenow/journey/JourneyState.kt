@@ -9,6 +9,7 @@ import kotlinx.datetime.format.char
 import net.interstellarai.leavenow.location.Coordinates
 import net.interstellarai.leavenow.settings.Settings
 import net.interstellarai.leavenow.stops.FixedPlace
+import net.interstellarai.leavenow.stops.SaveResult
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.SavedPlaces
 import net.interstellarai.leavenow.tfl.AddressResult
@@ -225,8 +226,8 @@ sealed interface Screen {
         val fixed: FixedPlace? = null,
         override val query: String = "",
         override val search: PlaceSearch? = null,
-        /** Whether [fixed] could not be saved, because the database is not encrypted. */
-        val isRefused: Boolean = false,
+        /** Why [fixed] could not be saved. */
+        val refusal: SaveResult? = null,
     ) : Searching {
         override fun with(query: String, search: PlaceSearch?) = copy(query = query, search = search)
     }
@@ -242,7 +243,7 @@ sealed interface Screen {
         val name: String = place.name,
         val problem: Problem? = null,
     ) : Screen {
-        enum class Problem { NameMissing, NameTaken, NotEncrypted }
+        enum class Problem { NameMissing, NameTaken, NotEncrypted, NotStored }
     }
 
     data class Results(

@@ -14,7 +14,7 @@ targets:
       properties:
         CFBundleDisplayName: Leave Now
         UILaunchScreen: {}
-        NSLocationWhenInUseUsageDescription: To plan a journey from or to where you are, and to show that on the map.
+        NSLocationWhenInUseUsageDescription: To plan a journey from or to where you are.
         # Compose refuses to start without it.
         CADisableMinimumFrameDurationOnPhone: true
     settings:

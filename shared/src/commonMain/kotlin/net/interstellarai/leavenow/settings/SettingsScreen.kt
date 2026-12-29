@@ -38,8 +38,8 @@ import net.interstellarai.leavenow.key_label
 import net.interstellarai.leavenow.key_not_stored
 import net.interstellarai.leavenow.key_title
 import net.interstellarai.leavenow.location.AllowLocation
+import net.interstellarai.leavenow.location.locationAllowedText
 import net.interstellarai.leavenow.location.preciseLocationAllowed
-import net.interstellarai.leavenow.location_allowed
 import net.interstellarai.leavenow.location_missing
 import net.interstellarai.leavenow.location_title
 import net.interstellarai.leavenow.pace_brisk
@@ -47,6 +47,7 @@ import net.interstellarai.leavenow.pace_leisurely
 import net.interstellarai.leavenow.pace_normal
 import net.interstellarai.leavenow.pace_title
 import net.interstellarai.leavenow.save
+import net.interstellarai.leavenow.settings_not_stored
 import net.interstellarai.leavenow.settings_refused
 import net.interstellarai.leavenow.settings_title
 import net.interstellarai.leavenow.speed_error
@@ -68,7 +69,12 @@ fun SettingsScreen(form: SettingsForm, viewModel: SettingsViewModel, modifier: M
         Paces(form, viewModel)
         Buffer(form, viewModel)
         Key(viewModel.key, form.keyNotStored)
-        Save(refused = form.showErrors && form.toSettings(key = "") == null, viewModel::save)
+        val problem = when {
+            form.showErrors && form.toSettings(key = "") == null -> Res.string.settings_refused
+            form.notStored -> Res.string.settings_not_stored
+            else -> null
+        }
+        Save(problem, viewModel::save)
         LocationAccess()
     }
 }
@@ -147,10 +153,10 @@ private fun Key(state: TextFieldState, notStored: Boolean) {
 
 /** The reason is beside the button, because the marked field can be scrolled out of view. */
 @Composable
-private fun Save(refused: Boolean, onSave: () -> Unit) {
+private fun Save(problem: StringResource?, onSave: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Button(onSave) { Text(stringResource(Res.string.save)) }
-        if (refused) Text(stringResource(Res.string.settings_refused), color = MaterialTheme.colorScheme.error)
+        if (problem != null) Text(stringResource(problem), color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -158,7 +164,7 @@ private fun Save(refused: Boolean, onSave: () -> Unit) {
 private fun LocationAccess() {
     SectionTitle(Res.string.location_title)
     if (preciseLocationAllowed()) {
-        Text(stringResource(Res.string.location_allowed))
+        Text(stringResource(locationAllowedText))
     } else {
         Text(stringResource(Res.string.location_missing))
         AllowLocation()

@@ -151,6 +151,7 @@ import net.interstellarai.leavenow.place_name_it_of
 import net.interstellarai.leavenow.place_name_taken
 import net.interstellarai.leavenow.place_not_encrypted
 import net.interstellarai.leavenow.place_not_set
+import net.interstellarai.leavenow.place_not_stored
 import net.interstellarai.leavenow.place_other
 import net.interstellarai.leavenow.place_postcode
 import net.interstellarai.leavenow.place_remove_question
@@ -167,6 +168,7 @@ import net.interstellarai.leavenow.search_nothing_found
 import net.interstellarai.leavenow.search_stops_failed
 import net.interstellarai.leavenow.settings_title
 import net.interstellarai.leavenow.stops.FixedPlace
+import net.interstellarai.leavenow.stops.SaveResult
 import net.interstellarai.leavenow.stops.SavedPlace
 import net.interstellarai.leavenow.stops.fixed
 import net.interstellarai.leavenow.tfl.AddressResult
@@ -523,12 +525,15 @@ private fun ColumnScope.FindAddress(screen: Screen.FindAddress, viewModel: Journ
         onChoose = { _, address, coordinates -> viewModel.chooseAddress(address, coordinates) },
         title = { TitleWithBack(title ?: stringResource(Res.string.place_address_of_new), viewModel::back) },
     )
-    if (screen.isRefused) NotEncrypted()
+    when (screen.refusal) {
+        SaveResult.NotEncrypted -> NotSaved(Res.string.place_not_encrypted)
+        SaveResult.NotStored -> NotSaved(Res.string.place_not_stored)
+        SaveResult.Saved, SaveResult.NameTaken, null -> {}
+    }
 }
 
 @Composable
-private fun NotEncrypted() =
-    Text(stringResource(Res.string.place_not_encrypted), color = MaterialTheme.colorScheme.error)
+private fun NotSaved(reason: StringResource) = Text(stringResource(reason), color = MaterialTheme.colorScheme.error)
 
 @Composable
 private fun EditPlace(screen: Screen.EditPlace, viewModel: JourneyViewModel) {
@@ -548,13 +553,14 @@ private fun EditPlace(screen: Screen.EditPlace, viewModel: JourneyViewModel) {
                 error = when (screen.problem) {
                     Screen.EditPlace.Problem.NameMissing -> stringResource(Res.string.name_error)
                     Screen.EditPlace.Problem.NameTaken -> stringResource(Res.string.place_name_taken)
-                    Screen.EditPlace.Problem.NotEncrypted, null -> null
+                    Screen.EditPlace.Problem.NotEncrypted, Screen.EditPlace.Problem.NotStored, null -> null
                 },
             )
         }
         Text(screen.place.address)
         TextButton(viewModel::changeAddress) { Text(stringResource(Res.string.place_change_address)) }
-        if (screen.problem == Screen.EditPlace.Problem.NotEncrypted) NotEncrypted()
+        if (screen.problem == Screen.EditPlace.Problem.NotEncrypted) NotSaved(Res.string.place_not_encrypted)
+        if (screen.problem == Screen.EditPlace.Problem.NotStored) NotSaved(Res.string.place_not_stored)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button({
                 // It could cover why the place was not saved.

@@ -35,7 +35,12 @@ class ProtectedFile(private val name: String) : SmallFile {
     private fun location(): NSURL {
         val directory = orStorageException { error ->
             files.URLForDirectory(NSApplicationSupportDirectory, NSUserDomainMask, null, create = true, error)
+        }.URLByAppendingPathComponent("private", isDirectory = true) ?: throw StorageException(Exception("No place for $name"))
+        orStorageException { error ->
+            files.createDirectoryAtURL(directory, withIntermediateDirectories = true, attributes = null, error).takeIf { it }
         }
+        // Of all that is in it. Before anything is written, so that a write either succeeds or changes nothing.
+        orStorageException { error -> directory.setResourceValue(true, NSURLIsExcludedFromBackupKey, error).takeIf { it } }
         return directory.URLByAppendingPathComponent(name) ?: throw StorageException(Exception("No place for $name"))
     }
 
@@ -53,8 +58,6 @@ class ProtectedFile(private val name: String) : SmallFile {
             ?: throw StorageException(Exception("$name cannot be written as text"))
         val options = NSDataWritingAtomic or NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication
         orStorageException { error -> data.writeToURL(location, options, error).takeIf { it } }
-        // Of the file, which each write replaces.
-        orStorageException { error -> location.setResourceValue(true, NSURLIsExcludedFromBackupKey, error).takeIf { it } }
     }
 
     /** [ask] returns null when it fails. */

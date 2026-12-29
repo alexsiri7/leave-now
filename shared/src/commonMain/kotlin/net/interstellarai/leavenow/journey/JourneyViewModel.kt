@@ -303,12 +303,12 @@ class JourneyViewModel(
     }
 
     private fun saveFixed(place: SavedPlace, parent: Screen) = launchSaving {
-        when (savedPlaces.save(place)) {
+        when (val result = savedPlaces.save(place)) {
             SaveResult.Saved -> {
                 show(parent)
                 goTo(place.toPlace())
             }
-            SaveResult.NotEncrypted -> updateScreen<FindAddress> { it.copy(isRefused = true) }
+            SaveResult.NotEncrypted, SaveResult.NotStored -> updateScreen<FindAddress> { it.copy(refusal = result) }
             SaveResult.NameTaken -> error("No other place can have the name of a fixed one")
         }
     }
@@ -325,6 +325,7 @@ class JourneyViewModel(
                 SaveResult.Saved -> updateScreen<EditPlace> { it.opening }
                 SaveResult.NameTaken -> refuse(EditPlace.Problem.NameTaken)
                 SaveResult.NotEncrypted -> refuse(EditPlace.Problem.NotEncrypted)
+                SaveResult.NotStored -> refuse(EditPlace.Problem.NotStored)
             }
         }
     }
@@ -339,8 +340,13 @@ class JourneyViewModel(
     fun removePlace() {
         val edit = state.value.screen as? EditPlace ?: return
         launchSaving {
-            if (edit.recent != null) recentPlaces.remove(edit.recent) else savedPlaces.remove(edit.place.id)
-            updateScreen<EditPlace> { it.opening }
+            val isRemoved = if (edit.recent == null) {
+                savedPlaces.remove(edit.place.id)
+            } else {
+                recentPlaces.remove(edit.recent)
+                true
+            }
+            updateScreen<EditPlace> { if (isRemoved) it.opening else it.copy(problem = EditPlace.Problem.NotStored) }
         }
     }
 

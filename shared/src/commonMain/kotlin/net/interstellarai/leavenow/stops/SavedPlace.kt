@@ -9,6 +9,8 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import net.interstellarai.leavenow.logWarning
+import net.interstellarai.leavenow.storage.StorageException
 
 /**
  * The places that are offered before they are set and cannot be renamed. Their titles are not string resources, because
@@ -84,7 +86,8 @@ interface SavedPlaceDao {
     }
 }
 
-enum class SaveResult { Saved, NameTaken, NotEncrypted }
+/** [NotStored] when the phone could not read or write the places. What was stored before is still there. */
+enum class SaveResult { Saved, NameTaken, NotEncrypted, NotStored }
 
 class SavedPlaces(private val dao: SavedPlaceDao, private val isEncrypted: suspend () -> Boolean) {
     /** By name. */
@@ -93,18 +96,36 @@ class SavedPlaces(private val dao: SavedPlaceDao, private val isEncrypted: suspe
     /** Adds [place], or replaces the one with its ID. */
     suspend fun save(place: SavedPlace): SaveResult {
         val isReserved = FixedPlace.entries.any { it.id != place.id && it.title.equals(place.name, ignoreCase = true) }
-        return when {
-            !isEncrypted() -> SaveResult.NotEncrypted
-            isReserved || !dao.putIfNameIsFree(place) -> SaveResult.NameTaken
-            else -> SaveResult.Saved
+        var result = SaveResult.Saved
+        val isStored = store {
+            result = when {
+                !isEncrypted() -> SaveResult.NotEncrypted
+                isReserved || !dao.putIfNameIsFree(place) -> SaveResult.NameTaken
+                else -> SaveResult.Saved
+            }
         }
+        return if (isStored) result else SaveResult.NotStored
     }
 
-    suspend fun remove(id: String) = dao.remove(id)
+    /** Returns false when the phone could not store that. */
+    suspend fun remove(id: String): Boolean = store { dao.remove(id) }
 
     /** In minutes, by the ID of the place or [EVERYWHERE_ELSE]. Only those that the user changed. */
     val timesToGetOut: Flow<Map<String, Int>>
         get() = dao.observeTimesToGetOut().map { times -> times.associate { it.placeId to it.minutes } }
 
-    suspend fun changeTimeToGetOut(placeId: String, byMinutes: Int) = dao.changeTimeToGetOut(placeId, byMinutes)
+    /** Returns false when the phone could not store that. */
+    suspend fun changeTimeToGetOut(placeId: String, byMinutes: Int): Boolean =
+        store { dao.changeTimeToGetOut(placeId, byMinutes) }
+
+    private suspend fun store(change: suspend () -> Unit): Boolean = try {
+        change()
+        true
+    } catch (e: StorageException) {
+        logWarning("SavedPlaces", "Not stored", e)
+        false
+    } catch (e: DatabaseLockedException) {
+        logWarning("SavedPlaces", "Cannot be unlocked", e)
+        false
+    }
 }

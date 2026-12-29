@@ -52,7 +52,10 @@ class PlacesInFile(private val file: SmallFile) : SavedPlaceDao {
         change { it.copy(places = it.places.filter { other -> other.id != place.id } + place) }
 
     override suspend fun remove(id: String) = change {
-        Stored(it.places.filter { place -> place.id != id }, it.timesToGetOut.filter { time -> time.placeId != id })
+        it.copy(
+            places = it.places.filter { place -> place.id != id },
+            timesToGetOut = it.timesToGetOut.filter { time -> time.placeId != id },
+        )
     }
 
     override suspend fun deletePlace(id: String) =

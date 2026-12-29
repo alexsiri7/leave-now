@@ -21,7 +21,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.location_allow
+import net.interstellarai.leavenow.location_allowed
 import net.interstellarai.leavenow.location_open_settings
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -44,3 +46,5 @@ actual fun AllowLocation() {
 private fun Context.openAppSettings() = startActivity(
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
 )
+
+actual val locationAllowedText: StringResource get() = Res.string.location_allowed

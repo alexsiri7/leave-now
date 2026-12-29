@@ -10,7 +10,6 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import net.interstellarai.leavenow.logWarning
 import net.interstellarai.leavenow.storage.SmallFile
-import net.interstellarai.leavenow.storage.StorageCipherException
 import net.interstellarai.leavenow.storage.StorageException
 
 /** For the iPhone. Not for use by two threads at once. */
@@ -37,20 +36,16 @@ class SettingsInFile(private val file: SmallFile) : SettingsStorage {
     }
 
     override suspend fun save(settings: Settings, keyChanged: Boolean) {
-        current.value = try {
-            // Not over a key that cannot be read just now.
-            val before = current.value ?: read()
-            val changed = Stored(
-                settings.metresPerSecond.mapKeys { (profile, _) -> profile.storedId },
-                settings.activeProfile.storedId,
-                settings.bufferSeconds,
-                if (keyChanged) settings.tflKey?.value else before.tflKey,
-            )
-            file.write(json.encodeToString(changed))
-            changed
-        } catch (e: StorageException) {
-            throw StorageCipherException(e)
-        }
+        // Not over a key that cannot be read just now.
+        val before = current.value ?: read()
+        val changed = Stored(
+            settings.metresPerSecond.mapKeys { (profile, _) -> profile.storedId },
+            settings.activeProfile.storedId,
+            settings.bufferSeconds,
+            if (keyChanged) settings.tflKey?.value else before.tflKey,
+        )
+        file.write(json.encodeToString(changed))
+        current.value = changed
     }
 
     private fun readOrNull(): Stored? = try {
@@ -64,18 +59,12 @@ class SettingsInFile(private val file: SmallFile) : SettingsStorage {
         file.read()?.let { json.decodeFromString<Stored>(it) } ?: Stored()
     } catch (_: SerializationException) {
         // Nothing in it can be saved. Its message can quote the key, so it is not logged.
+        logWarning("SettingsInFile", "The settings make no sense, so the defaults apply")
         Stored()
     }
 
-    private fun Stored.toSettings() = Settings(
-        metresPerSecond = PaceProfile.entries.associateWith { profile ->
-            metresPerSecond[profile.storedId]?.takeIf { it in ACCEPTED_METRES_PER_SECOND }
-                ?: profile.defaultMetresPerSecond
-        },
-        activeProfile = PaceProfile.entries.find { it.storedId == activePace } ?: PaceProfile.Normal,
-        bufferSeconds = bufferSeconds?.takeIf { it in ACCEPTED_BUFFER_SECONDS } ?: DEFAULT_BUFFER_SECONDS,
-        tflKey = tflKey?.let(::TflKey),
-    )
+    private fun Stored.toSettings() =
+        settingsOf({ metresPerSecond[it.storedId] }, activePace, bufferSeconds, tflKey?.let(::TflKey))
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true }

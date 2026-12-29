@@ -34,15 +34,7 @@ class SettingsStore(
     private val cipher: StorageCipher,
 ) : SettingsStorage {
     override val settings: Flow<Settings> = dataStore.data.map { stored ->
-        Settings(
-            metresPerSecond = PaceProfile.entries.associateWith { profile ->
-                stored[profile.metresPerSecondKey]?.takeIf { it in ACCEPTED_METRES_PER_SECOND }
-                    ?: profile.defaultMetresPerSecond
-            },
-            activeProfile = PaceProfile.entries.find { it.storedId == stored[ACTIVE_PACE] } ?: PaceProfile.Normal,
-            bufferSeconds = stored[BUFFER_SECONDS]?.takeIf { it in ACCEPTED_BUFFER_SECONDS } ?: DEFAULT_BUFFER_SECONDS,
-            tflKey = stored.tflKey(),
-        )
+        settingsOf({ stored[it.metresPerSecondKey] }, stored[ACTIVE_PACE], stored[BUFFER_SECONDS], stored.tflKey())
     }.flowOn(Dispatchers.IO)
 
     override suspend fun save(settings: Settings, keyChanged: Boolean) {
