@@ -57,6 +57,7 @@ final class AlarmsOfPhone: AlarmKeeper {
             // `lightGreen` in Theme.kt, because the iPhone writes with it on black.
             tintColor: Color(red: 0x4F / 255, green: 0xE3 / 255, blue: 0xA3 / 255)
         )
+        NSLog("EXPERIMENT setting %@ for %f, now %f", id, at.timeIntervalSince1970, Date().timeIntervalSince1970)
         Task { @MainActor in
             do {
                 // Before the new one is there, so that no earlier one is left to sound as well.
@@ -69,6 +70,7 @@ final class AlarmsOfPhone: AlarmKeeper {
                 )
                 lastKnown = at
                 remove(before)
+                NSLog("EXPERIMENT set %@; %@", id, (try? manager.alarms.map { "\($0.id) \($0.state)" }.joined(separator: ", ")) ?? "unknown")
                 onDone(true)
             } catch {
                 NSLog("AlarmsOfPhone: The alarm is not set: %@", String(describing: error))
@@ -78,6 +80,7 @@ final class AlarmsOfPhone: AlarmKeeper {
     }
 
     func end() {
+        NSLog("EXPERIMENT end")
         lastKnown = nil
         do {
             remove(try manager.alarms.map(\.id))

@@ -14,8 +14,8 @@ status=0
 xcodebuild test -project LeaveNow.xcodeproj -scheme LeaveNow -destination "id=$phone" -derivedDataPath build \
   -resultBundlePath build/result.xcresult || status=$?
 xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/pictures || true
-xcrun simctl spawn "$phone" log show --last 40m --style compact --info --debug \
-  --predicate 'eventMessage CONTAINS "EXPERIMENT" OR process == "mobiletimerd" OR subsystem CONTAINS[c] "alarmkit" OR subsystem CONTAINS[c] "mobiletimer"' \
+xcrun simctl spawn "$phone" log show --last 45m --style compact \
+  --predicate 'eventMessage CONTAINS "EXPERIMENT" OR process == "mobiletimerd"' \
   > build/pictures/alarms.log 2>&1 || true
-ls -la build/pictures/alarms.log || true
+head -c 600 build/pictures/alarms.log || true; grep EXPERIMENT build/pictures/alarms.log | tail -200 || true
 exit "$status"
