@@ -214,6 +214,21 @@ class JourneyCheckTest {
     }
 
     @Test
+    fun `a followed way that can no longer be caught is told as missed, with another if there is one`() {
+        val followed = follow(way("73", "18:04", "18:40"), "17:32")
+        val gone = way("73", "17:50", "18:26")
+        val missed = Cause(Cause.Kind.Missed, "73")
+
+        val lost = followed.checked("17:55", Tfl(gone))
+        assertTrue(lost.noWay)
+        assertEquals(Change.Kind.NoWay to missed, lost.change?.kind to lost.change?.cause)
+
+        val other = followed.checked("17:55", Tfl(gone, way("14", "18:00", "18:50")))
+        assertEquals(listOf("14"), other.takenLines)
+        assertEquals(Change.Kind.TakeOther to missed, other.change?.kind to other.change?.cause)
+    }
+
+    @Test
     fun `the lines at night, whose service is closed until morning, still count`() {
         val tube = way("victoria", "18:24", "18:50")
         val closed = mapOf("victoria" to listOf(Disruption("Service Closed", "Will resume later this morning.")))
