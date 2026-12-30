@@ -55,7 +55,18 @@ final class PlanJourneyTests: XCTestCase {
                 if !stop.waitForNonExistence(timeout: 5) { stop.tap() }
             }
             app.activate()
-            if labelled("Stop following").waitForExistence(timeout: 20) { tap(labelled("Stop following")) }
+            sleep(4)
+            let page = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Leave now' OR label CONTAINS 'larm'"))
+                .allElementsBoundByIndex.map(\.label)
+            print("EXPERIMENT round \(round): the app then says \(page)")
+            for _ in 1...6 where !labelled("Recent").exists {
+                for words in ["Stop following", "End trip", "Start trip", "Back"] where labelled(words).exists {
+                    if words == "Start trip", !labelled("Leave now").exists { continue }
+                    labelled(words).tap()
+                    break
+                }
+                sleep(3)
+            }
             if Date().timeIntervalSince(began) > 25 * 60 { break }
             expect("Recent")
             tap(result("Stratford"))
