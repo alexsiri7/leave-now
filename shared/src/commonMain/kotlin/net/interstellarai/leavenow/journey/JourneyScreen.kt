@@ -118,6 +118,7 @@ import net.interstellarai.leavenow.journey_planned_arrival
 import net.interstellarai.leavenow.journey_ride
 import net.interstellarai.leavenow.journey_search_label
 import net.interstellarai.leavenow.journey_starts_at_stop
+import net.interstellarai.leavenow.journey_step_from
 import net.interstellarai.leavenow.journey_tell_me
 import net.interstellarai.leavenow.journey_there_by
 import net.interstellarai.leavenow.journey_time_done
@@ -1139,7 +1140,7 @@ private fun ChangedTimes(option: JourneyOption.Transit) = Column(horizontalAlign
 @Composable
 private fun FirstWalk(option: JourneyOption) = Text(
     if (option is JourneyOption.Transit && !option.startsWithWalk) {
-        stringResource(Res.string.journey_starts_at_stop, option.ride.from.name, written(wholeMinutes(option.walkSeconds)))
+        stringResource(Res.string.journey_starts_at_stop, option.ride.from.nameWithLetter, written(wholeMinutes(option.walkSeconds)))
     } else {
         stringResource(Res.string.journey_walk, written(wholeMinutes(option.walkSeconds)))
     },
@@ -1159,6 +1160,14 @@ private fun Leg(leg: JourneyLeg, zone: TimeZone?, timetables: Map<LineSection, T
             else -> LineBadges(listOf(line.name), line.mode) {
                 Column {
                     Text(ride)
+                    // A station is easy to find, but a bus stop can be one of several around a junction.
+                    if (line.mode == TransportMode.BUS) {
+                        Text(
+                            stringResource(Res.string.journey_step_from, leg.from.nameWithLetter),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     val every = remember(leg, timetables) { timetables[leg.section]?.everyMinutes(leg.to, leg.departsAt) }
                     if (every != null) {
                         Text(

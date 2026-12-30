@@ -187,7 +187,12 @@ The first walking leg of each option SHALL be shown with the user's own walk tim
 
 ### Requirement: Walks and waits can be judged
 
-Every walk of a way SHALL be shown with its minutes. For the selected way, each ride SHALL say about how often it comes around that time, from TfL's timetable or its live departures, so that the user knows whether a missed one matters. When TfL does not tell, the app SHALL say nothing about it.
+Every walk of a way SHALL be shown with its minutes. For the selected way, each ride SHALL say about how often it comes around that time, from TfL's timetable or its live departures, so that the user knows whether a missed one matters. When TfL does not tell, the app SHALL say nothing about it. Each bus of the selected way SHALL say which stop it leaves from, with the letter on its sign when it has one. The page of a followed journey or trip SHALL name the stop to walk to and leave from in the same way.
+
+#### Scenario: The right stop at a junction
+- GIVEN a way by the 106 from Clissold Road, stop D
+- WHEN the way is selected
+- THEN the 106 is shown as leaving from Clissold Road, stop D
 
 #### Scenario: A change of buses
 - GIVEN a way by the 106 and then the 310, with a walk of 3 minutes between them

@@ -168,7 +168,7 @@ class JourneyOptionCardTest {
             RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24",
         )
         try {
-            val stops = listOf(Stop(listOf("490000129D"), "King's Cross"), Stop(listOf("490000248Z"), "Victoria"))
+            val stops = listOf(Stop(listOf("490000129D"), "King's Cross", letter = "D"), Stop(listOf("490000248Z"), "Victoria"))
             val ride = JourneyLeg.Ride(
                 "73 bus to Victoria", Instant.parse("2027-01-05T08:20:00Z"), null,
                 Instant.parse("2027-01-05T08:55:00Z"), stops[0], stops[1],
@@ -196,7 +196,7 @@ class JourneyOptionCardTest {
         val chosen = onTheFifth(ChosenTime.Kind.ArriveBy, "09:00")
         val tomorrow = shownFor(chosen, now = "2027-01-04T12:00:00Z")
 
-        val expected = listOf("Leave tomorrow at 08:14", "08:14 – 08:55", "08:20 to 08:55: 73 bus to Victoria")
+        val expected = listOf("Leave tomorrow at 08:14", "08:14 – 08:55", "08:20 to 08:55: 73 bus to Victoria", "From King's Cross (Stop D)")
         assertTrue("$tomorrow", tomorrow.containsAll(expected))
         assertTrue("$tomorrow", tomorrow.none { "earlier" in it || "cannot" in it || "late" in it })
 

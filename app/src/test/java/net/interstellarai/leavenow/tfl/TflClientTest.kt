@@ -272,6 +272,7 @@ class TflClientTest {
         assertEquals(JourneyLeg.Service(TransportMode.BUS, "29", "Inbound"), ride.service)
         // Not the group that naptanId names, which has no departures.
         assertEquals(listOf("490013767C"), ride.from.ids)
+        assertEquals("Northumberland Avenue / Trafalgar Square (Stop C)", ride.from.nameWithLetter)
     }
 
     @Test

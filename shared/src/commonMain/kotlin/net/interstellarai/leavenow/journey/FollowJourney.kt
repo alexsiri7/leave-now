@@ -91,17 +91,17 @@ fun Ride.followed() = FollowedJourney.Ride(name, line?.mode, line?.id)
 fun JourneyOption.steps(): List<FollowedJourney.Step> {
     val firstRide = legs.firstNotNullOfOrNull { it as? Ride }
     val walkPaths = walks.mapNotNull { it.path }
-    val firstWalk = FollowedJourney.Step(null, leaveAt, leaveAt + walkSeconds.seconds, null, firstRide?.from?.name, walkPaths)
+    val firstWalk = FollowedJourney.Step(null, leaveAt, leaveAt + walkSeconds.seconds, null, firstRide?.from?.nameWithLetter, walkPaths)
         .takeIf { walks.isNotEmpty() }
     var at = firstRide?.departsAt ?: leaveAt
     return listOfNotNull(firstWalk) + legs.mapIndexed { index, leg ->
         val paths = listOfNotNull(leg.path)
         val step = when (leg) {
             is Ride -> FollowedJourney.Step(
-                leg.followed(), leg.departsAt, leg.arrivesAt, leg.from.name, leg.to.name, paths, leg.from.ids, leg.to.ids,
+                leg.followed(), leg.departsAt, leg.arrivesAt, leg.from.nameWithLetter, leg.to.name, paths, leg.from.ids, leg.to.ids,
             )
             is JourneyLeg.Walk -> {
-                val to = (legs.getOrNull(index + 1) as? Ride)?.from?.name
+                val to = (legs.getOrNull(index + 1) as? Ride)?.from?.nameWithLetter
                 FollowedJourney.Step(null, at, at + leg.duration, null, to, paths)
             }
         }
