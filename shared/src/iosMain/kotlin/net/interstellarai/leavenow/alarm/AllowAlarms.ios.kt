@@ -9,6 +9,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.alarm_allow_alarms
 import net.interstellarai.leavenow.alarm_allow_notifications
+import net.interstellarai.leavenow.alarm_needs_alarms_iphone
 import net.interstellarai.leavenow.alarm_needs_notifications_iphone
 import net.interstellarai.leavenow.location_open_iphone_settings
 import net.interstellarai.leavenow.openIphoneSettings
@@ -20,6 +21,8 @@ import org.jetbrains.compose.resources.stringResource
 val LocalPermissions = staticCompositionLocalOf<IphonePermissions> { error("No permissions") }
 
 actual val alarmNeedsNotifications: StringResource get() = Res.string.alarm_needs_notifications_iphone
+
+actual val alarmNeedsExactAlarms: StringResource get() = Res.string.alarm_needs_alarms_iphone
 
 actual val tripNeedsNotifications: StringResource get() = Res.string.trip_needs_notifications_iphone
 

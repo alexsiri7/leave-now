@@ -2,6 +2,8 @@ package net.interstellarai.leavenow.alarm
 
 import kotlinx.coroutines.suspendCancellableCoroutine
 import net.interstellarai.leavenow.Res
+import net.interstellarai.leavenow.alarm_missed
+import net.interstellarai.leavenow.alarm_not_allowed
 import net.interstellarai.leavenow.journey_other_ways
 import net.interstellarai.leavenow.logWarning
 import net.interstellarai.leavenow.ui.Words
@@ -25,6 +27,7 @@ import platform.darwin.NSObject
 import kotlin.coroutines.resume
 
 private const val CHANGED = "changed"
+private const val MISSED = "missed"
 private const val OTHER_WAYS = "other_ways"
 
 /** What the ids of a trip's alerts start with. */
@@ -100,6 +103,16 @@ class IphoneNotifications(private val words: Words, private val onOtherWays: () 
     }
 
     override fun hideChanged() = center.removeDeliveredNotificationsWithIdentifiers(listOf(CHANGED))
+
+    /** Of a journey whose alarm the user has not stopped, and why if alarms are not allowed. */
+    fun showMissed(journey: FollowedJourney, isAllowed: Boolean) {
+        val content = UNMutableNotificationContent().apply {
+            setTitle(words.text(Res.string.alarm_missed))
+            setBody(listOfNotNull(journey.destination, if (isAllowed) null else words.text(Res.string.alarm_not_allowed)).joinToString("\n"))
+            setSound(UNNotificationSound.defaultSound)
+        }
+        show(MISSED, content)
+    }
 
     /** Vibrates or sounds as the phone's settings say: an app cannot ask for the one without the other. */
     override fun showAlert(trip: ActiveTrip, alert: ActiveTrip.Alert) {

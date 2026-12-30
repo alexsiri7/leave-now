@@ -11,7 +11,8 @@ final class PlanJourneyTests: XCTestCase {
         moveTo(start)
     }
 
-    private let start = CLLocation(latitude: 51.508, longitude: -0.128)
+    /// Near Aldgate East, from where buses go to Stratford within the hour at night too.
+    private let start = CLLocation(latitude: 51.5152, longitude: -0.0722)
     /// As TfL has it.
     private let stratford = CLLocation(latitude: 51.541508, longitude: -0.00241)
 

@@ -95,6 +95,7 @@ class IphoneApp(private val maps: IphoneMaps, alarmKeeper: AlarmKeeper) {
         IphoneAlarm(alarmKeeper),
         IphoneWords,
         ValueInFile(ProtectedFile("phone_alarm.json"), AcceptedAlarm.serializer()),
+        showMissed = notifications::showMissed,
     )
 
     private val alarms = Alarms(
@@ -127,7 +128,7 @@ class IphoneApp(private val maps: IphoneMaps, alarmKeeper: AlarmKeeper) {
         permissions.read()
         // While the iPhone suspends the app, all of these stand still. It does not while a trip reads the location.
         scope.launch {
-            alarms.restoreWhenReadable()
+            phoneAlarm.restore(alarms)
             launch { phoneAlarm.keepUp(alarms) }
             launch { track(alarms, tfl::departures) }
             launch { keepChecking(alarms, checker::check) }
@@ -204,7 +205,7 @@ class IphoneApp(private val maps: IphoneMaps, alarmKeeper: AlarmKeeper) {
     /** The iPhone gives this about half a minute. */
     suspend fun checkInBackground() {
         withTimeoutOrNull(20.seconds) {
-            alarms.restoreWhenReadable()
+            phoneAlarm.restore(alarms)
             refresh(alarms, tfl::departures)
             awaitDueCheck(alarms)
         }

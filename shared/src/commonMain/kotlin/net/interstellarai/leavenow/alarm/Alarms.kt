@@ -159,9 +159,9 @@ class Alarms(
         journey?.let { update(it.unanswered()) }
     }
 
-    /** Ends a followed journey that the user has not ended. */
-    suspend fun endIfOver() = changing {
-        if (journey?.isOver(now()) == true) clear()
+    /** Ends a followed journey that the user has not ended, and returns it. Null if there is none that is over. */
+    suspend fun endIfOver(): FollowedJourney? = changing {
+        journey?.takeIf { it.isOver(now()) }?.also { clear() }
     }
 
     suspend fun tick() = changing {

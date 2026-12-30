@@ -6,6 +6,9 @@ import org.jetbrains.compose.resources.StringResource
 /** Why an alarm needs [AlarmPermission.Notifications]. */
 expect val alarmNeedsNotifications: StringResource
 
+/** Without the permission, Android can delay the alarm, but an iPhone has none. */
+expect val alarmNeedsExactAlarms: StringResource
+
 /** As [alarmNeedsNotifications], for a trip. */
 expect val tripNeedsNotifications: StringResource
 

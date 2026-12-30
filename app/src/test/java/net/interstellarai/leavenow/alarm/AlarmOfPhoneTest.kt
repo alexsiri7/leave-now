@@ -71,9 +71,17 @@ class AlarmOfPhoneTest {
 
     private val TestScope.now get() = alarmStart + currentTime.milliseconds
 
+    /** The destinations, with whether alarms were allowed. */
+    private val missed = mutableListOf<Pair<String, Boolean>>()
+
+    /** The process goes on where it stood still. */
+    private var resume: () -> Unit = {}
+
     /** Each call stands for a new process. */
     private fun TestScope.opened(): Alarms {
-        val ofPhone = AlarmOfPhone(phone, words, ValueInFile(acceptedFile, AcceptedAlarm.serializer())) { now }
+        val ofPhone = AlarmOfPhone(phone, words, ValueInFile(acceptedFile, AcceptedAlarm.serializer()), { now }) { journey, isAllowed ->
+            missed += journey.destination to isAllowed
+        }
         val alarms = Alarms(
             sessions = null,
             ValueInFile(journeyFile, FollowedJourney.serializer()),
@@ -82,9 +90,10 @@ class AlarmOfPhoneTest {
             { now },
         )
         process = backgroundScope.launch {
-            alarms.restore()
+            ofPhone.restore(alarms)
             ofPhone.keepUp(alarms)
         }
+        resume = { process = backgroundScope.launch { ofPhone.keepUp(alarms) } }
         runCurrent()
         return alarms
     }
@@ -254,6 +263,58 @@ class AlarmOfPhoneTest {
             alarms.end()
             process?.cancel()
         }
+    }
+
+    @Test
+    fun `a journey that runs out while the app stands still or is closed is told as missed, once`() = runTest {
+        for (isClosed in listOf(true, false)) for (isAllowed in listOf(true, false)) {
+            phone.isAllowed = true
+            opened().start(journeyLeavingIn(20.minutes, now).withGoal())
+            process?.cancel()
+            phone.isAllowed = isAllowed
+            phone.at = null
+            advanceTimeBy(30.minutes)
+
+            if (isClosed) opened() else resume()
+            advanceTimeBy(10.seconds)
+            process?.cancel()
+            opened()
+            advanceTimeBy(10.seconds)
+            assertEquals("closed: $isClosed", listOf(journey.destination to isAllowed), missed)
+            assertFalse(journeyFile.exists())
+            missed.clear()
+            process?.cancel()
+        }
+    }
+
+    @Test
+    fun `a journey is not told as missed if the user stopped its alarm on the phone or in the app`() = runTest {
+        for (isClosed in listOf(true, false)) {
+            opened().start(journeyLeavingIn(20.minutes, now).withGoal())
+            process?.cancel()
+            advanceTimeBy(18.minutes)
+            phone.stop()
+            advanceTimeBy(12.minutes)
+
+            if (isClosed) opened() else resume()
+            advanceTimeBy(10.seconds)
+            assertEquals("closed: $isClosed", emptyList<Any>(), missed)
+            assertFalse(journeyFile.exists())
+            process?.cancel()
+        }
+
+        val alarms = opened()
+        alarms.start(journeyLeavingIn(20.minutes, now).withGoal())
+        advanceTimeBy(18.minutes)
+        alarms.silence()
+        advanceTimeBy(12.minutes)
+        assertEquals(emptyList<Any>(), missed)
+        assertFalse(journeyFile.exists())
+
+        // The stop was of that journey alone.
+        alarms.start(journeyLeavingIn(20.minutes, now).withGoal())
+        advanceTimeBy(30.minutes)
+        assertEquals(listOf(journey.destination to true), missed)
     }
 
     @Test

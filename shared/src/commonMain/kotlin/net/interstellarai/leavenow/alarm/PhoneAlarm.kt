@@ -55,9 +55,26 @@ class AlarmOfPhone(
      */
     private val stored: StoredValue<AcceptedAlarm>,
     private val now: () -> Instant = Clock.System::now,
+    /** Tells the user that the time to leave has passed, of a journey whose alarm they have not stopped. */
+    private val showMissed: (journey: FollowedJourney, isAllowed: Boolean) -> Unit,
 ) {
     private var accepted: AcceptedAlarm? = null
     private var isRead = false
+
+    /** The [AcceptedAlarm.journey] of the last alarm that the user had stopped on the phone when its journey ended. */
+    private var stoppedJourney: Instant? = null
+
+    /** Has [alarms] take up what an earlier process followed, as soon as it can be read. */
+    suspend fun restore(alarms: Alarms) {
+        (alarms.restoreWhenReadable() as? FollowedJourney)?.let(::showIfMissed)
+    }
+
+    /** Once the [journey] has ended, because only then is it sure what the user has stopped. */
+    private fun showIfMissed(journey: FollowedJourney) {
+        // The journey itself does not know of a stop while the app was closed.
+        val isStopped = journey.sound == FollowedJourney.Sound.Stopped || journey.startedAt == stoppedJourney
+        if (!isStopped) showMissed(journey, phone.isAllowed)
+    }
 
     /** Returns false if the phone refuses. */
     suspend fun follow(alarm: Alarm?): Boolean {
@@ -68,7 +85,10 @@ class AlarmOfPhone(
             journey?.isSounding == true -> hasSounded(journey) || set(now() + 1.seconds, journey)
             else -> {
                 phone.end()
-                if (alarm == null) keep(null)
+                if (alarm == null) {
+                    accepted()?.let { if (it.id == phone.stopped) stoppedJourney = it.journey }
+                    keep(null)
+                }
                 true
             }
         }
@@ -136,7 +156,7 @@ class AlarmOfPhone(
         while (true) {
             alarms.tick()
             (alarms.current.value as? FollowedJourney)?.let { keepUp(alarms, it) }
-            alarms.endIfOver()
+            alarms.endIfOver()?.let(::showIfMissed)
             delay(1.seconds)
         }
     }

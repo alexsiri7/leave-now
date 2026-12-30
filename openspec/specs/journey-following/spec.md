@@ -148,6 +148,11 @@ An iPhone suspends the app soon after the user leaves it. There, the app SHALL c
 - WHEN the user no longer allows the app to set alarms
 - THEN the app says that alarms are not allowed, as soon as it runs, and does not take the alarm for stopped by the user
 
+#### Scenario: Opened after the time to leave
+- GIVEN a followed journey on an iPhone whose alarm the user has not stopped
+- WHEN the app first runs again 10 minutes after the time to leave
+- THEN a notification says that the user missed the time to leave, and that alarms are not allowed if that is so
+
 #### Scenario: Opened again
 - GIVEN a followed journey on an iPhone, last checked 30 minutes ago
 - WHEN the user opens the app

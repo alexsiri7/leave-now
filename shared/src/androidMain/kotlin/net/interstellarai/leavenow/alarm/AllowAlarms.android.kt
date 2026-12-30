@@ -20,6 +20,7 @@ import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.alarm_allow_notifications
 import net.interstellarai.leavenow.alarm_open_exact_alarm_settings
 import net.interstellarai.leavenow.alarm_open_notification_settings
+import net.interstellarai.leavenow.alarm_needs_exact_alarms
 import net.interstellarai.leavenow.alarm_needs_notifications
 import net.interstellarai.leavenow.trip_needs_notifications
 import net.interstellarai.leavenow.trip_without_location
@@ -27,6 +28,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 actual val alarmNeedsNotifications: StringResource get() = Res.string.alarm_needs_notifications
+
+actual val alarmNeedsExactAlarms: StringResource get() = Res.string.alarm_needs_exact_alarms
 
 actual val tripNeedsNotifications: StringResource get() = Res.string.trip_needs_notifications
 
