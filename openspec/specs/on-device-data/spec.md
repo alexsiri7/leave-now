@@ -105,6 +105,23 @@ The places that the user searched for and chose SHALL be stored only on the devi
 - WHEN the user removes it
 - THEN it is no longer listed, also after the app restarts
 
+### Requirement: An iPhone encrypts what is stored
+
+On an iPhone, the app SHALL keep places, followed journeys, trips, settings and the TfL key in files that iOS encrypts, and that can be read only once the phone has been unlocked after a restart. That takes the place of Android Keystore there. The files SHALL be excluded from backup.
+
+### Requirement: What cannot be stored is not started
+
+If the phone cannot store a journey that the user wants to follow, or a trip that they start, the app MUST NOT start it, SHALL leave any active one as it was, and SHALL say so.
+
+#### Scenario: Storage fails
+- GIVEN a phone that cannot store a followed journey just now
+- WHEN the user asks to be told when to leave
+- THEN the app says that it could not be stored, and shows no new journey as followed
+
+### Requirement: Notifications show the journey on a locked phone
+
+On an Android phone, the notifications of a followed journey and of a trip SHALL show their full content on the lock screen, as far as the phone's settings allow. That can include the destination, the way and the times.
+
 ### Requirement: Location only on demand
 
 The app SHALL read the phone's location only while the user is using the app, when it shows the user's position on a map, plans a journey that the user starts or ends at the current location, or checks whether the user has moved since following one from there, or follows a trip that the user has started. During such a trip it MAY read the location while the phone's screen is off or another app is open, from when the user starts it until it ends, and SHALL show a notification for as long as it does, or on an iPhone, the iPhone's own sign of it. It MUST NOT request background location.
@@ -130,7 +147,7 @@ The app SHALL send the user's position only to TfL, and only to plan or follow a
 
 ### Requirement: Safety buffer setting
 
-The user SHALL be able to set the safety buffer added to every walk time. It SHALL default to 60 seconds.
+The user SHALL be able to set the safety buffer added to every walk time. It SHALL default to 60 seconds. It SHALL be a whole number of seconds from 0 to 600. When the user tries to save another value, the app SHALL save nothing and mark the field with the accepted range.
 
 #### Scenario: Larger buffer
 - GIVEN the buffer is changed to 120 seconds
