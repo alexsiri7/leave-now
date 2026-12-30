@@ -211,7 +211,7 @@ class JourneyOptionCardTest {
     fun `an option for a chosen time says all that is wrong with it beside the time to leave`() {
         val late = shownFor(onTheFifth(ChosenTime.Kind.ArriveBy, "08:50"), now = "2027-01-05T08:15:00Z")
         val expected =
-            listOf("Leave at 08:14", "The time to leave has passed, so you cannot make this.", "Arrives late.")
+            listOf("Leave at 08:14", "The time to leave has passed, so you cannot make this.", "Arrives 5 min after 08:50.")
         assertTrue("$late", late.containsAll(expected))
 
         val early = shownFor(onTheFifth(ChosenTime.Kind.LeaveAt, "08:15"), now = "2027-01-05T07:00:00Z")

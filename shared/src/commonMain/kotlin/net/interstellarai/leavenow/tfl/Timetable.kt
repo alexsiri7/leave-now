@@ -6,6 +6,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.minus
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** The trains that TfL's timetable has leaving one station, in one direction. */
@@ -27,7 +29,23 @@ data class Timetable(val trains: List<Train>) {
             trains.filter { day.dayOfWeek in it.days && it.leavesAtMinute * 60L in seconds }
         }
     }
+
+    /** About how often one that calls at [to] leaves around [time]. Null when there are too few to tell. */
+    fun everyMinutes(to: Stop, time: Instant): Int? {
+        val leaving = leavingBetween(time - AROUND, time + AROUND)
+            .filter { train -> to.ids.any { it in train.calls } }
+            // The nights of buses can be listed twice, once for each day that they touch.
+            .distinctBy { it.leavesAtMinute % MINUTES_IN_DAY }
+            .size
+        if (leaving < 2) return null
+        return ((AROUND * 2).inWholeMinutes.toDouble() / leaving).roundToInt().coerceAtLeast(1)
+    }
 }
+
+/** So that it covers an hour. */
+private val AROUND = 30.minutes
+
+private const val MINUTES_IN_DAY = 24 * 60
 
 private const val SECONDS_IN_DAY = 24 * 60 * 60L
 
@@ -70,11 +88,11 @@ data class TimetableResponse(val timetable: Routes? = null) {
     )
 }
 
-/** Names seen: `Monday - Thursday`, `Friday`, `Saturday (also Good Friday)`, `Sunday` and `Daily`. */
+/** Names seen: `Monday - Thursday`, `Monday to Friday`, `Friday`, `Saturday (also Good Friday)`, `Sunday` and `Daily`. */
 private fun daysOf(schedule: String): Set<DayOfWeek> {
     val name = schedule.substringBefore('(')
     val named = DayOfWeek.entries.filter { it.name.lowercase().replaceFirstChar(Char::uppercase) in name }
     // A name without a day could be for any.
     if (named.isEmpty()) return DayOfWeek.entries.toSet()
-    return if ('-' in name) DayOfWeek.entries.filter { it in named.first()..named.last() }.toSet() else named.toSet()
+    return if ('-' in name || " to " in name) DayOfWeek.entries.filter { it in named.first()..named.last() }.toSet() else named.toSet()
 }

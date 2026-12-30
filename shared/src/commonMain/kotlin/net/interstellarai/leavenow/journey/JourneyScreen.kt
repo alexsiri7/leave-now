@@ -121,15 +121,18 @@ import net.interstellarai.leavenow.journey_starts_at_stop
 import net.interstellarai.leavenow.journey_tell_me
 import net.interstellarai.leavenow.journey_there_by
 import net.interstellarai.leavenow.journey_time_done
+import net.interstellarai.leavenow.journey_time_late
 import net.interstellarai.leavenow.journey_time_passed
 import net.interstellarai.leavenow.journey_time_range
 import net.interstellarai.leavenow.journey_time_unreadable
 import net.interstellarai.leavenow.journey_times
+import net.interstellarai.leavenow.journey_times_late
 import net.interstellarai.leavenow.journey_to
 import net.interstellarai.leavenow.journey_to_place
 import net.interstellarai.leavenow.journey_today
 import net.interstellarai.leavenow.journey_too_late
 import net.interstellarai.leavenow.journey_walk
+import net.interstellarai.leavenow.journey_walk_leg
 import net.interstellarai.leavenow.journey_ways_missing
 import net.interstellarai.leavenow.journey_where_from
 import net.interstellarai.leavenow.location.Coordinates
@@ -178,6 +181,7 @@ import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.LineStatus
 import net.interstellarai.leavenow.tfl.StopService
 import net.interstellarai.leavenow.tfl.TflFailure
+import net.interstellarai.leavenow.tfl.Timetable
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.londonZone
 import net.interstellarai.leavenow.towards
@@ -726,7 +730,10 @@ private fun Results(
     var filter by rememberSaveable { mutableStateOf(WayFilter.All) }
     val allWays = options.waysAt(screen.plannedFor, now)
     val ways = allWays.filter(filter::shows)
-    val selected = screen.selectedOf(ways)
+    val best = screen.selectedOf(ways)
+    val selected = best?.let { screen.chosenOf(options.closeTo(it, screen.plannedFor, now), it) }
+    val sections = selected?.sections.orEmpty()
+    LaunchedEffect(sections, screen.askedAt) { viewModel.loadTimetables(sections) }
     val statuses by viewModel.statuses.collectAsState()
     val destination = label(screen.trip.to)
     var choosingTime by remember { mutableStateOf(false) }
@@ -791,7 +798,8 @@ private fun Results(
                         }
                     }
                 }
-                items(ways, key = { it.takenLines.joinToString("\n") }) { way ->
+                items(ways, key = { it.takenLines.joinToString("\n") }) { bestOfWay ->
+                    val way = if (bestOfWay == best && selected != null) selected else bestOfWay
                     OptionCard(
                         way,
                         isSelected = way == selected,
@@ -806,6 +814,9 @@ private fun Results(
                             )?.let(onStartAlarm)
                         },
                         screen.plannedFor,
+                        times = options.closeTo(bestOfWay, screen.plannedFor, now),
+                        onChooseTime = viewModel::select,
+                        screen.timetables,
                     ) {
                         if (way == selected && followed != null) {
                             AlarmTime(
@@ -961,7 +972,7 @@ private fun ChangeTrip(
 
 /**
  * [live] is null when the app does not look up live departures for the first ride. [chosen] is the time that the
- * journey was planned for, and null for now.
+ * journey was planned for, and null for now. [times] are of the same way, and [option] is one of them.
  */
 @Composable
 fun OptionCard(
@@ -974,6 +985,9 @@ fun OptionCard(
     onOpenSettings: () -> Unit,
     onFollow: (Departure) -> Unit,
     chosen: ChosenTime? = null,
+    times: List<JourneyOption> = emptyList(),
+    onChooseTime: (JourneyOption) -> Unit = {},
+    timetables: Map<LineSection, Timetable> = emptyMap(),
     timeToGetOut: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
@@ -998,21 +1012,56 @@ fun OptionCard(
                         color = colors.primary,
                         style = MaterialTheme.typography.titleLarge,
                     )
-                    Marks(option.marks(chosen, now), chosen)
+                    Marks(option, chosen, now)
                     Times(option, zone)
                 }
             }
+            if (chosen != null && times.size > 1) TimesToChoose(times, option, chosen, onChooseTime)
             LegBar(option.walkSeconds.seconds.takeIf { option.walks.isNotEmpty() }, option.legs)
             timeToGetOut()
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FirstWalk(option)
-                if (isSelected) option.legs.forEach { Leg(it, zone) }
+                if (isSelected) {
+                    // Live departures say it below for the first ride, when enough are listed.
+                    val isFirstKnown = live != null && (option as? JourneyOption.Transit)?.everyMinutes(now) != null
+                    for ((index, leg) in option.legs.withIndex()) {
+                        Leg(leg, zone, timetables.takeUnless { index == 0 && isFirstKnown }.orEmpty())
+                    }
+                }
             }
             LineStatusNotices(option.lines(now), statuses)
             if (option is JourneyOption.Transit && live != null) {
                 NextDepartures(option, isSelected, live, now, onOpenSettings, onFollow)
             }
         }
+    }
+}
+
+/** On one line, which scrolls when it is too long. */
+@Composable
+private fun TimesToChoose(
+    times: List<JourneyOption>,
+    shown: JourneyOption,
+    chosen: ChosenTime,
+    onChoose: (JourneyOption) -> Unit,
+) = Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+    for (option in times) {
+        val leave = clockTime(option.leaveAt, londonZone)
+        val arrive = clockTime(option.arrivesAt, londonZone)
+        val late = option.minutesLate(chosen)?.let { written(it) }
+        val description = if (late == null) {
+            stringResource(Res.string.journey_times, leave, arrive)
+        } else {
+            stringResource(Res.string.journey_times_late, leave, arrive, late)
+        }
+        val text = if (late == null) {
+            stringResource(Res.string.journey_time_range, leave, arrive)
+        } else {
+            stringResource(Res.string.journey_time_late, leave, arrive, late)
+        }
+        FilterChip(option.leaveAt == shown.leaveAt, { onChoose(option) }, {
+            Text(text, Modifier.semantics { contentDescription = description })
+        })
     }
 }
 
@@ -1033,14 +1082,19 @@ private fun WhenToLeave(option: JourneyOption, now: Instant) {
 }
 
 @Composable
-private fun Marks(marks: List<Mark>, chosen: ChosenTime) = marks.forEach { mark ->
+private fun Marks(option: JourneyOption, chosen: ChosenTime, now: Instant) = option.marks(chosen, now).forEach { mark ->
     Text(
         when (mark) {
             Mark.CannotMake -> stringResource(Res.string.journey_cannot_make)
             Mark.CannotCatch -> stringResource(Res.string.journey_cannot_catch, clockTime(chosen.instant, londonZone))
-            Mark.Late -> stringResource(Res.string.journey_late)
+            Mark.Late -> stringResource(
+                Res.string.journey_late,
+                written(option.minutesLate(chosen) ?: 0),
+                clockTime(chosen.instant, londonZone),
+            )
         },
-        color = MaterialTheme.colorScheme.error,
+        // A little late can be what the user wants.
+        color = if (mark == Mark.Late) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.titleMedium,
     )
 }
@@ -1091,14 +1145,29 @@ private fun FirstWalk(option: JourneyOption) = Text(
 )
 
 @Composable
-private fun Leg(leg: JourneyLeg, zone: TimeZone?) = when (leg) {
-    is JourneyLeg.Walk -> Text(leg.summary)
+private fun Leg(leg: JourneyLeg, zone: TimeZone?, timetables: Map<LineSection, Timetable>) = when (leg) {
+    is JourneyLeg.Walk -> {
+        val minutes = wholeMinutes(leg.duration.inWholeSeconds.toInt())
+        Text(stringResource(Res.string.journey_walk_leg, leg.summary, written(minutes)))
+    }
     is JourneyLeg.Ride -> {
         val departs = clockTime(leg.departsAt, zone)
         val ride = stringResource(Res.string.journey_ride, departs, clockTime(leg.arrivesAt, zone), leg.summary)
         when (val line = leg.line) {
             null -> Text(ride)
-            else -> LineBadges(listOf(line.name), line.mode) { Text(ride) }
+            else -> LineBadges(listOf(line.name), line.mode) {
+                Column {
+                    Text(ride)
+                    val every = remember(leg, timetables) { timetables[leg.section]?.everyMinutes(leg.to, leg.departsAt) }
+                    if (every != null) {
+                        Text(
+                            stringResource(Res.string.journey_every, written(every)),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
         }
     }
 }

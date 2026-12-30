@@ -360,7 +360,21 @@ class JourneyViewModel(
         plan(results.trip)
     }
 
-    fun select(way: JourneyOption) = updateScreen<Results> { it.copy(chosenLines = way.takenLines) }
+    fun select(way: JourneyOption) =
+        updateScreen<Results> { it.copy(chosenLines = way.takenLines, chosenLeaveAt = way.leaveAt) }
+
+    /** For how often each ride comes. A failure is not reported, because the journey is as good without. */
+    suspend fun loadTimetables(sections: Set<LineSection>) {
+        for (section in sections) {
+            val timetable = try {
+                tfl.timetable(section.lineId, section.from, section.to)
+            } catch (e: TflException) {
+                logWarning("JourneyViewModel", "No timetable for line ${section.lineId}", e)
+                continue
+            }
+            updateScreen<Results> { it.copy(timetables = it.timetables + (section to timetable)) }
+        }
+    }
 
     /** For the start of the journey that is shown, now and later. */
     fun changeTimeToGetOut(byMinutes: Int) {
@@ -404,7 +418,7 @@ class JourneyViewModel(
         }
         val from = trip.from.coordinates(here)
         val to = trip.to.coordinates(here)
-        val (journeys, failure) = tfl.plannedWays(from, to, time)
+        val (journeys, failure) = tfl.waysAround(from, to, time)
         if (journeys.isEmpty()) return failed(failure?.let(PlanningStatus::Failed) ?: PlanningStatus.NoJourney)
         val results = Results(trip, journeys, plannedAt = now(), time, position = here, missing = failure)
         return { it.copy(screen = results, status = null) }
@@ -446,7 +460,9 @@ class JourneyViewModel(
                     if (!isShown) return@updateScreen it
                     latest.copy(
                         chosenLines = it.chosenLines,
+                        chosenLeaveAt = it.chosenLeaveAt,
                         live = it.live,
+                        timetables = it.timetables,
                         askedAt = it.askedAt,
                         timeToGetOutNotStored = it.timeToGetOutNotStored,
                     )

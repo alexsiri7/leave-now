@@ -16,6 +16,7 @@ import net.interstellarai.leavenow.tfl.linesOf
 import net.interstellarai.leavenow.walk.Pace
 import net.interstellarai.leavenow.walk.isCatchable
 import net.interstellarai.leavenow.walk.walkSeconds
+import net.interstellarai.leavenow.walk.wholeMinutes
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -23,6 +24,9 @@ import kotlin.time.Instant
 
 /** The stop whose live departures can bring back what TfL left out of a journey. */
 data class BoardingStop(val naptanId: String, val mode: TransportMode)
+
+/** What TfL's timetable is asked for by. The stops are IDs. */
+data class LineSection(val lineId: String, val from: String, val to: String)
 
 /** What TfL last said about a [BoardingStop]. */
 data class LiveDepartures(
@@ -198,6 +202,16 @@ private fun List<Line>.withoutRepeats() = distinctBy { it.id ?: it.name }
 
 val Ride.boardingStop get() = service?.let { BoardingStop(from.ids.first(), it.mode) }
 
+val Ride.section: LineSection?
+    get() {
+        val lineId = service?.lineId ?: return null
+        return LineSection(lineId, from.ids.firstOrNull() ?: return null, to.ids.firstOrNull() ?: return null)
+    }
+
+/** The sections that the rides of this option take. */
+val JourneyOption.sections: Set<LineSection>
+    get() = legs.filterIsInstance<Ride>().mapNotNull { it.section }.toSet()
+
 val Journey.firstRide get() = legs.firstNotNullOfOrNull { it as? Ride }
 
 /** [chosen] is the time that it was planned for. Null means now. */
@@ -245,6 +259,10 @@ fun JourneyOption.marks(chosen: ChosenTime, now: Instant): List<Mark> = listOfNo
         ChosenTime.Kind.ArriveBy -> Mark.Late.takeIf { arrivesAt > chosen.instant }
     },
 )
+
+/** How long after a chosen arrival it arrives, in whole minutes rounded up. Null when it is not late. */
+fun JourneyOption.minutesLate(chosen: ChosenTime): Int? =
+    if (Mark.Late in marks(chosen, leaveAt)) wholeMinutes((arrivesAt - chosen.instant).inWholeSeconds.toInt()) else null
 
 /** What makes two journeys the same way: the lines of every ride, in order. Empty for a walk. */
 val JourneyOption.takenLines: List<String>
@@ -320,6 +338,23 @@ fun List<JourneyOption>.waysAt(chosen: ChosenTime?, now: Instant): List<JourneyO
     val goingOn = gone.filter { it.takenLines !in lines }.mapNotNull { it.withNextDeparture(now) }
     return (open + goingOn).sortedWith(bestFirst(chosen, now)).distinctBy { it.takenLines }
 }
+
+/**
+ * The journeys that take the same way as [way], which is among them, and that the user can also make: those that leave
+ * closest to it, in the order that they leave. Only for a [chosen] time, as live departures tell more about now.
+ */
+fun List<JourneyOption>.closeTo(way: JourneyOption, chosen: ChosenTime?, now: Instant): List<JourneyOption> {
+    if (chosen == null) return listOf(way)
+    val others = filter { it.takenLines == way.takenLines && it.canBeMade(chosen, now) }.sortedBy { it.arrivesAt }
+    return (listOf(way) + others)
+        .distinctBy { it.leaveAt.epochSeconds / 60 }
+        .sortedBy { (it.leaveAt - way.leaveAt).absoluteValue }
+        .take(TIMES_SHOWN)
+        .sortedBy { it.leaveAt }
+}
+
+/** As many as the user is likely to choose from. */
+private const val TIMES_SHOWN = 5
 
 fun JourneyOption.asOfNow(chosen: ChosenTime?, now: Instant): JourneyOption =
     if (this is JourneyOption.WalkOnly && leavesAnyTime(chosen)) copy(leaveAt = maxOf(leaveAt, now)) else this

@@ -18,6 +18,7 @@ import net.interstellarai.leavenow.tfl.Journey
 import net.interstellarai.leavenow.tfl.StopSearchResult
 import net.interstellarai.leavenow.tfl.TflException
 import net.interstellarai.leavenow.tfl.TflFailure
+import net.interstellarai.leavenow.tfl.Timetable
 import kotlin.time.Instant
 
 data class JourneyState(
@@ -260,7 +261,11 @@ sealed interface Screen {
         val missing: TflFailure? = null,
         /** The [takenLines] of a way. Null until the user chooses one, while the first is selected. */
         val chosenLines: List<String>? = null,
+        /** When the journey leaves that the user chose of that way. Null for its best. */
+        val chosenLeaveAt: Instant? = null,
         val live: Map<BoardingStop, Live> = emptyMap(),
+        /** Of the rides that the user has seen the details of. Without those that TfL has none for. */
+        val timetables: Map<LineSection, Timetable> = emptyMap(),
         /** When the user had these planned, which stays the same while the app plans them again by itself. */
         val askedAt: Instant = plannedAt,
         /** Whether the phone could not store the user's last change of the time to get out. */
@@ -293,6 +298,10 @@ sealed interface Screen {
         /** The one on the map, of the [ways] that are shown. */
         fun selectedOf(ways: List<JourneyOption>): JourneyOption? =
             ways.find { it.takenLines == chosenLines } ?: ways.firstOrNull()
+
+        /** The one of the [times] of the selected way that the user chose, or else its best, which is [way]. */
+        fun chosenOf(times: List<JourneyOption>, way: JourneyOption): JourneyOption =
+            times.find { it.takenLines == chosenLines && it.leaveAt == chosenLeaveAt } ?: way
 
         fun liveFor(journey: Journey): Live? = live[journey.firstRide?.boardingStop]
     }

@@ -8,6 +8,7 @@ import net.interstellarai.leavenow.stops.EVERYWHERE_ELSE
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
+import net.interstellarai.leavenow.tfl.toLondonTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -64,7 +65,8 @@ fun JourneyOption.toFollow(
             (trip.from as? Place.Named)?.name,
             start = trip.from.coordinates(results.position),
             end = trip.to.coordinates(results.position),
-            chosen,
+            // The user knows that a late one is late, so a check must not look for others because of that.
+            if (chosen != null && minutesLate(chosen) != null) chosen.copy(at = arrivesAt.toLondonTime()) else chosen,
             timeToGetOut.inWholeSeconds.toInt(),
         ),
         planned = way.planned(),

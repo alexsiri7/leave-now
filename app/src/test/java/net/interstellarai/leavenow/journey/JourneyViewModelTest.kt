@@ -1103,7 +1103,10 @@ class JourneyViewModelTest {
         try {
             val journey = plannedFor(ChosenTime.Kind.ArriveBy, "9:00")
 
-            assertEquals(listOf("20261222", "0900", "Arriving"), requests.oneJourney().timeAskedFor())
+            val (inTime, late) = requests.partition { it.parameters["time"] == "0900" }
+            assertEquals(listOf("20261222", "0900", "Arriving"), inTime.oneJourney().timeAskedFor())
+            // Not on foot, as a walk can be left for at any time.
+            assertEquals(List(3) { listOf("20261222", "0915", "Arriving") }, late.map { it.timeAskedFor() })
             val planned = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T09:00"))
             assertEquals(planned, (journey.screen as Screen.Results).plannedFor)
         } finally {

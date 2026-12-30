@@ -46,7 +46,7 @@ The app SHALL be offered by Android when the user opens a location from another 
 
 ### Requirement: Choose a way to get there
 
-The ways to get to the destination SHALL be shown on one page, each with its time to leave, its arrival and its legs, by Tube, bus, Overground, Elizabeth line, DLR or on foot. When TfL can plan them, they SHALL include a way by bus alone, a way by rail and a way on foot, even when TfL does not rank them among its first. Journeys that take the same lines in the same order SHALL be shown as one way. The first SHALL be selected until the user chooses another. Among the ways that the user can still make, it is the one that lets them leave last and still arrive by the arrival time, or the one that arrives first when there is no arrival time or none arrives by it. If only some ways could be looked up, the app SHALL show those and say that others may be missing.
+The ways to get to the destination SHALL be shown on one page, each with its time to leave, its arrival and its legs, by Tube, bus, Overground, Elizabeth line, DLR or on foot. When TfL can plan them, they SHALL include a way by bus alone, a way by rail and a way on foot, even when TfL does not rank them among its first. Journeys that take the same lines in the same order SHALL be shown as one way. For a chosen time, a way SHALL offer up to 5 of its journeys that leave closest to its best one, each with when it leaves and arrives, and with an arrival time these SHALL include journeys that arrive up to 15 minutes after it, with how late they are. The first SHALL be selected until the user chooses another. Among the ways that the user can still make, it is the one that lets them leave last and still arrive by the arrival time, or the one that arrives first when there is no arrival time or none arrives by it. If only some ways could be looked up, the app SHALL show those and say that others may be missing.
 
 #### Scenario: Comparing Tube and bus
 - GIVEN TfL ranks three Tube journeys first, and can also plan one by bus alone
@@ -62,6 +62,12 @@ The ways to get to the destination SHALL be shown on one page, each with its tim
 - GIVEN an arrival time of 19:00, a way that leaves at 18:24 and arrives at 18:50, and one that leaves at 18:04 and arrives at 18:55
 - WHEN the ways are shown
 - THEN the one that leaves at 18:24 is first and selected
+
+#### Scenario: A little late is fine
+- GIVEN an arrival time of 13:30, and journeys by the same buses that arrive at 13:13 and 13:38
+- WHEN the ways are shown
+- THEN the user can choose either on that way, and the later one says that it is 8 minutes late
+- AND the time to leave, the legs and the alarm are those of the one they chose
 
 #### Scenario: Choosing another
 - GIVEN several ways are shown
@@ -178,6 +184,15 @@ The first walking leg of each option SHALL be shown with the user's own walk tim
 - GIVEN a first leg of 700 metres to a bus stop and an active pace of 1.75 m/s
 - WHEN options are shown
 - THEN the first walk is shown as 7 minutes
+
+### Requirement: Walks and waits can be judged
+
+Every walk of a way SHALL be shown with its minutes. For the selected way, each ride SHALL say about how often it comes around that time, from TfL's timetable or its live departures, so that the user knows whether a missed one matters. When TfL does not tell, the app SHALL say nothing about it.
+
+#### Scenario: A change of buses
+- GIVEN a way by the 106 and then the 310, with a walk of 3 minutes between them
+- WHEN the way is selected and TfL's timetable has six of the 310 in the hour around its time
+- THEN the walk is shown as 3 minutes, and the 310 as coming about every 10 minutes
 
 ### Requirement: The next departures can be chosen from
 

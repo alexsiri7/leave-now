@@ -102,6 +102,14 @@ class ChooseWayOnScreenTest {
     private val hereToWork = "51.500000,-0.100000/to/51.545700,-0.055300"
     private val homeToWork = "51.540200,-0.143100/to/51.545700,-0.055300"
 
+    /** From A to B at 12 minutes past each hour and every 12 minutes from then. */
+    private val timetable = (0..23).flatMap { hour -> (0..48 step 12).map { hour to it } }
+        .joinToString { (hour, minute) -> """{"hour":"$hour","minute":"$minute","intervalId":0}""" }
+        .let {
+            """{"timetable":{"routes":[{"stationIntervals":[{"id":"0","intervals":[{"stopId":"B1","timeToArrival":9.0}]}],
+                "schedules":[{"name":"Monday to Sunday","knownJourneys":[$it]}]}]}}"""
+        }
+
     private val requests = mutableListOf<Url>()
     private val followed = mutableListOf<Alarm>()
 
@@ -111,6 +119,7 @@ class ChooseWayOnScreenTest {
             MockEngineConfig().apply {
                 dispatcher = Dispatchers.Main
                 addHandler {
+                    if ("/Timetable/" in it.url.encodedPath) return@addHandler respondJson(timetable)
                     requests += it.url
                     val ends = it.url.encodedPath.substringAfter("/JourneyResults/")
                     val ways = waysFor(ends, it.url.parameters["mode"]!!.split(","))
@@ -193,6 +202,33 @@ class ChooseWayOnScreenTest {
     }
 
     @Test
+    fun `a little late - a time just after the arrival can be chosen of the same way, and is followed as it is`() {
+        val inTime = Way("tube", "victoria", "18:24", "18:50")
+        val late = Way("tube", "victoria", "18:38", "19:04")
+        val journey = planned(ChosenTime.Kind.ArriveBy, "19:00", ranked(inTime, late))
+        assertWays(nodes(journey).cards(), inTime, selected = inTime)
+
+        nodes(journey).press("18:38 – 19:04, 4 min late")
+
+        val nodes = nodes(journey)
+        assertWays(nodes.cards(), late, selected = late)
+        assertTrue("Arrives 4 min after 19:00." in nodes.cards().single().texts())
+        nodes.press(context.getString(R.string.journey_tell_me))
+        val goal = (followed.single() as FollowedJourney).goal!!.chosen!!
+        assertEquals("19:04", goal.at.time.toString())
+    }
+
+    @Test
+    fun `the selected way says how often its ride comes`() {
+        val tube = Way("tube", "victoria", "18:24", "18:50")
+        val journey = planned(ChosenTime.Kind.ArriveBy, "19:00", ranked(tube))
+        nodes(journey)
+
+        val texts = shown.nodesAfter(Duration.ofSeconds(1)).cards().single().texts()
+        assertTrue("$texts", "About every 12 min" in texts)
+    }
+
+    @Test
     fun `the best for an arrival time - the last to leave of those in time is first and selected`() {
         val best = Way("tube", "victoria", "18:24", "18:50")
         val other = Way("bus", "73", "18:04", "18:55")
@@ -243,7 +279,7 @@ class ChooseWayOnScreenTest {
                 listOf("date", "time", "timeIs").map { url.parameters[it] }
         }
         val date = tomorrow.format(DateTimeFormatter.BASIC_ISO_DATE)
-        assertEquals(setOf(listOf(homeToWork, date, "1900", "Arriving")), asked.toSet())
+        assertEquals(setOf("1900", "1915").map { listOf(homeToWork, date, it, "Arriving") }.toSet(), asked.toSet())
     }
 
     @Test
@@ -277,7 +313,7 @@ class ChooseWayOnScreenTest {
         requests.clear()
         journey.changeTime("20:00")
         val planned = shown.nodesAfter(Duration.ofSeconds(2))
-        assertEquals(setOf("2000"), requests.map { it.parameters["time"] }.toSet())
+        assertEquals(setOf("2000", "2015"), requests.map { it.parameters["time"] }.toSet())
         assertTrue(planned.any { it.text == "Arriving by 20:00 tomorrow" })
         assertTrue(planned.any { it.text == field })
 
@@ -308,7 +344,7 @@ class ChooseWayOnScreenTest {
         shown.nodesAfter(Duration.ZERO)
         shadowOf(minute).onValueChangeListener.onValueChange(minute, 5, 40)
         shown.nodesAfter(Duration.ofSeconds(2))
-        assertEquals(setOf("2040"), requests.map { it.parameters["time"] }.toSet())
+        assertEquals(setOf("2040", "2055"), requests.map { it.parameters["time"] }.toSet())
     }
 
     @Test
