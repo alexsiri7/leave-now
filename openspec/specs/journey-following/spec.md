@@ -97,6 +97,29 @@ For a followed journey the alarm SHALL sound and vibrate the time to get out bef
 - WHEN the user asks to be told when to leave
 - THEN the alarm sounds in 2 minutes
 
+### Requirement: An unanswered alarm goes silent
+
+When the user has not stopped the alarm of a followed journey within 5 minutes of its start, the app SHALL stop the sound. That SHALL NOT end the journey. On an iPhone, the app can do so only while it runs.
+
+#### Scenario: Nobody stops it
+- GIVEN a followed journey with 10 minutes to get out, whose alarm has started to sound
+- WHEN 5 minutes pass and nobody stops it
+- THEN the sound stops and the journey is still followed
+
+### Requirement: A followed journey ends by itself
+
+A followed journey that the user has neither ended nor gone on with as a trip SHALL end 5 minutes after its time to leave, or as soon as the app next runs after that. Unless the user had stopped its alarm, a notification SHALL then say that they missed the time to leave, and for where.
+
+#### Scenario: Missed
+- GIVEN a followed journey to Work whose alarm nobody has stopped
+- WHEN 5 minutes have passed since its time to leave
+- THEN the journey ends, and a notification says that the user missed the time to leave for Work
+
+#### Scenario: Alarm stopped
+- GIVEN a followed journey whose alarm the user has stopped
+- WHEN 5 minutes have passed since its time to leave
+- THEN the journey ends without that notification
+
 ### Requirement: The time to get out can be changed
 
 The time to get out SHALL be 3 minutes until the user changes it. The user SHALL be able to change it where the way is chosen, from 0 to 60 minutes, and see the time of the alarm change with it. Beside that time the app SHALL say how long before the time to leave the alarm sounds, or that it sounds at the time to leave when it does. The user SHALL be able to do the same while the journey is followed, until the alarm sounds, and that counts for this journey alone. A change made where the way is chosen SHALL be remembered for the saved place where the journey starts, or for everywhere else when it starts at none. Whether the current location is at a saved place, within 150 metres of it, SHALL be worked out on the phone.

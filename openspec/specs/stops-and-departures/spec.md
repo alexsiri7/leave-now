@@ -29,3 +29,12 @@ When TfL answers with a rate limit or a server error, the app SHALL retry with i
 - WHEN the next requests fail with server errors
 - THEN the earlier departures stay on screen with their age shown
 - AND each retry waits longer than the one before
+
+### Requirement: A rejected key is not retried
+
+When TfL rejects the user's key as the user plans a journey, or as the page with the ways loads live departures, the app SHALL say so and offer to open the settings. While the page with the ways stays open, it SHALL NOT retry the refresh of live departures or line status that was rejected, because only the user can correct the key.
+
+#### Scenario: Wrong key
+- GIVEN the page with the ways is open, and a key that TfL rejects
+- WHEN TfL rejects a request for the live departures of a stop
+- THEN the app does not go on retrying them

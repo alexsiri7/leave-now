@@ -21,6 +21,20 @@ Where the ways to get to a place are shown, the user SHALL be able to start the 
 - WHEN the user starts the trip
 - THEN the trip page shows the same way, with its first step as the current one
 
+### Requirement: A trip needs notifications
+
+If notifications are not allowed when the user starts a trip, the app MUST NOT start it, and SHALL say what is missing and offer to allow it. A trip has no alarm, so it SHALL start without permission to set exact alarms.
+
+#### Scenario: Notifications not allowed
+- GIVEN notifications are not allowed
+- WHEN the user starts a trip
+- THEN the app says so and starts no trip
+
+#### Scenario: Only exact alarms not allowed
+- GIVEN notifications are allowed and exact alarms are not
+- WHEN the user starts a trip
+- THEN the trip starts
+
 ### Requirement: The trip shows where the user is
 
 Until the user arrives or ends the trip, the app SHALL show every step with the current one standing out, the expected arrival, and a map with the trip and the user's position. The current step SHALL follow the user's position on the way, and the expected times while there is no position, as in a tunnel. The user SHALL be able to move to the next step or back by hand. A notification SHALL show the current step and let the user end the trip. The trip SHALL end by itself when the user arrives.
@@ -39,6 +53,43 @@ Until the user arrives or ends the trip, the app SHALL show every step with the 
 - GIVEN a trip on its last walk
 - WHEN the user's position is at the destination
 - THEN the trip ends
+
+### Requirement: A forgotten trip ends by itself
+
+A trip in which the user has not been seen to arrive SHALL end by itself, and the app SHALL then stop reading the location for it. On the last step, without a recent position, that SHALL be 10 minutes after the expected arrival. In every case it SHALL be at the latest 1 hour after the arrival planned when the trip started, or as soon as the app next runs after that.
+
+#### Scenario: No position at the end
+- GIVEN a trip on its last walk, expected to arrive at 18:55, and no recent position
+- WHEN it is 19:05
+- THEN the trip ends
+
+#### Scenario: Somewhere else
+- GIVEN a trip planned to arrive at 18:55, and a user whose position is not at the destination
+- WHEN it is 19:55
+- THEN the trip ends and the app no longer reads the location for it
+
+### Requirement: A trip goes on after an interruption
+
+When Android has ended the app's process, the phone has restarted or the app has been updated during a trip, the Android app SHALL go on with the trip, unless it is over by then. After a restart of the phone it SHALL do so once the user has unlocked it. While Android does not let the app read the location, the trip SHALL go by the expected times. If Android does not let the trip run at all, a notification SHALL say that it is paused until the user opens the app.
+
+#### Scenario: Phone restarted
+- GIVEN a trip on an Android phone
+- WHEN the phone restarts and the user unlocks it
+- THEN the app goes on with the trip
+
+#### Scenario: Without the location
+- GIVEN a trip whose walk to the stop should have ended 3 minutes ago, and an app that may not read the location
+- WHEN the app goes on with the trip after its process was ended
+- THEN the ride is the current step
+
+### Requirement: Look-ups for a trip leave room for others
+
+While 30 or more requests have gone to TfL in the last minute, the app SHALL hold back its look-ups for the bus on its way, and for a trip's next ride and the routes of its lines. TfL allows 50 a minute without a key, so this leaves room for alarms, searches and planning, which SHALL NOT wait for it.
+
+#### Scenario: Many requests
+- GIVEN 30 requests have gone to TfL in the last minute
+- WHEN the trip page is about to ask where the bus is
+- THEN it asks only once fewer than 30 have gone in the last minute
 
 ### Requirement: The bus is shown on its way
 
