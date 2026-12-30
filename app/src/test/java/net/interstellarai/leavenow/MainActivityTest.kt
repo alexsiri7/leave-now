@@ -12,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.alarm.Cause
 import net.interstellarai.leavenow.alarm.Change
 import net.interstellarai.leavenow.alarm.ReadableAlarmApplication
+import net.interstellarai.leavenow.alarm.UNANSWERED_FOR
 import net.interstellarai.leavenow.alarm.journeyLeavingIn
 import net.interstellarai.leavenow.alarm.otherWaysIntent
 import net.interstellarai.leavenow.alarm.withGoal
@@ -132,6 +133,20 @@ class MainActivityTest {
         assertTrue(app.alarms.isStored)
 
         assertTrue("opened by it", toWork in shown.nodesOf(MainActivity::class.java, otherWays).texts())
+    }
+
+    /** A process that did not run for a while still has it until the next second. */
+    @Test
+    fun `Other ways does not plan a journey that is over`() {
+        runBlocking { app.alarms.start(journeyLeavingIn(129.minutes, Clock.System.now()).withGoal()) }
+        shown.nodesOf(MainActivity::class.java)
+        runBlocking {
+            app.alarms.changeJourney(app.alarms.current.value!!.startedAt) { it.copy(leaveAt = Clock.System.now() - UNANSWERED_FOR) }
+        }
+
+        val texts = shown.nodesAfter(otherWays).texts()
+        assertTrue(app.alarms.current.value != null)
+        assertFalse("$texts", toWork in texts)
     }
 
     @Test

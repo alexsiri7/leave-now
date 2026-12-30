@@ -54,8 +54,8 @@ final class AlarmsOfPhone: AlarmKeeper {
         let attributes = AlarmAttributes<NoMetadata>(
             presentation: AlarmPresentation(alert: alert),
             metadata: NoMetadata(),
-            // `darkGreen` in Theme.kt.
-            tintColor: Color(red: 0x08 / 255, green: 0x73 / 255, blue: 0x4A / 255)
+            // `lightGreen` in Theme.kt, because the iPhone writes with it on black.
+            tintColor: Color(red: 0x4F / 255, green: 0xE3 / 255, blue: 0xA3 / 255)
         )
         Task { @MainActor in
             do {
