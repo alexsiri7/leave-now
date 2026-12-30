@@ -56,29 +56,30 @@ class AlarmViewModel(
     /** Starts the [trip] of the followed journey in its place. */
     fun goOn(trip: ActiveTrip) = start(trip, mayReplace = true)
 
-    private val active: Active?
-        get() = when {
-            alarms.followsTrip -> Active.Trip
-            alarms.followsJourney -> Active.Journey
-            else -> null
-        }
-
     private fun start(requested: Alarm, mayReplace: Boolean) {
         val missing = missingPermissions().filterTo(mutableSetOf()) { requested !is ActiveTrip || it != AlarmPermission.ExactAlarms }
-        val replaced = active?.takeUnless { mayReplace }
-        mutableProblem.value = when {
-            missing.isNotEmpty() -> Problem.NotAllowed(requested, missing)
-            replaced != null -> Problem.WouldReplace(requested, replaced)
-            else -> null
+        if (missing.isNotEmpty()) {
+            mutableProblem.value = Problem.NotAllowed(requested, missing)
+            return
         }
-        if (mutableProblem.value != null) return
+        mutableProblem.value = null
         viewModelScope.launch {
             try {
+                val replaced = if (mayReplace) null else alarms.kind()?.asActive()
+                if (replaced != null) {
+                    mutableProblem.value = Problem.WouldReplace(requested, replaced)
+                    return@launch
+                }
                 if (alarms.start(requested)) startService() else mutableProblem.value = Problem.TimeToLeavePassed
             } catch (_: StorageException) {
                 mutableProblem.value = Problem.NotStored(requested)
             }
         }
+    }
+
+    private fun Alarms.Kind.asActive() = when (this) {
+        Alarms.Kind.Journey -> Active.Journey
+        Alarms.Kind.Trip -> Active.Trip
     }
 
     /** Call when the user may have changed what is allowed. */

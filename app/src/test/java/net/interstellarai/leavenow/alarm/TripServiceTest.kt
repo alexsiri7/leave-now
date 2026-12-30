@@ -215,13 +215,40 @@ class TripServiceTest {
         val alarmService = Robolectric.buildService(AlarmService::class.java, AlarmService.endIntent(app)).create().startCommand(0, 1)
         waitUntil { shadowOf(alarmService.get()).isStoppedBySelf }
         alarmService.destroy()
-        assertTrue(app.alarms.followsTrip)
+        assertEquals(Alarms.Kind.Trip, runBlocking { app.alarms.kind() })
 
         val service = service()
         runBlocking { app.alarms.start(journeyLeavingIn(40.minutes, Clock.System.now())) }
         waitUntil { shadowOf(service.get()).isStoppedBySelf }
         service.destroy()
-        assertTrue(app.alarms.followsJourney)
+        assertEquals(Alarms.Kind.Journey, runBlocking { app.alarms.kind() })
+    }
+
+    @Test
+    fun `with an older trip left behind, ending the trip service does not end a newer journey`() {
+        val now = Clock.System.now()
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
+        store(tripByBus(now))
+        runBlocking { journeyStore(directory, app.alarmCipher()).write(journeyLeavingIn(40.minutes, now + 1.minutes)) }
+
+        val service = Robolectric.buildService(TripService::class.java, TripService.endIntent(app)).create().startCommand(0, 1)
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        service.destroy()
+        assertEquals(Alarms.Kind.Journey, runBlocking { app.alarms.kind() })
+        assertTrue(app.alarms.isStored)
+    }
+
+    @Test
+    fun `with an older journey left behind, the trip goes on and clears the stale journey`() {
+        val now = Clock.System.now()
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
+        runBlocking { journeyStore(directory, app.alarmCipher()).write(journeyLeavingIn(40.minutes, now)) }
+        store(tripByBus(now + 1.minutes))
+
+        val service = service()
+        waitUntil { shownStep == "Walk to Angel, 5 min" }
+        assertFalse(directory.resolve("followed_journey").exists())
+        service.destroy()
     }
 
     @Test

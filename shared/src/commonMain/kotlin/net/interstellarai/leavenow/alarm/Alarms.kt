@@ -57,11 +57,68 @@ class Alarms(
 
     val isStored: Boolean get() = sessions?.exists() == true || journeys.exists() || trips.exists()
 
-    /** Whether the alarm is for a followed journey, including one that [restore] has not read yet. */
-    val followsJourney: Boolean get() = journeys.exists() || sessions?.exists() == true
+    /** What is active, or what [restore] would take up if it has not read it yet. */
+    enum class Kind { Journey, Trip }
 
-    /** Whether it is a trip, including one that [restore] has not read yet. */
-    val followsTrip: Boolean get() = trips.exists()
+    private enum class Inspection { Journey, Trip, Both, None }
+
+    private fun inspect(): Inspection {
+        when (current.value) {
+            is FollowedJourney -> return Inspection.Journey
+            is ActiveTrip -> return Inspection.Trip
+            null -> if (restored) return Inspection.None
+        }
+        val hasTrip = trips.exists()
+        val hasJourney = sessions?.exists() == true || journeys.exists()
+        return when {
+            hasTrip && hasJourney -> Inspection.Both
+            hasTrip -> Inspection.Trip
+            hasJourney -> Inspection.Journey
+            else -> Inspection.None
+        }
+    }
+
+    /**
+     * What is active, or what [restore] would take up if it has not read it yet. Null when there is none, or when
+     * both a journey and a trip are stored so that reading is needed to tell which is newer.
+     */
+    fun knownKind(): Kind? = when (inspect()) {
+        Inspection.Journey -> Kind.Journey
+        Inspection.Trip -> Kind.Trip
+        Inspection.Both, Inspection.None -> null
+    }
+
+    /** Whether both a journey and a trip are stored and [restore] has not yet read which is newer. */
+    val hasBothStored: Boolean get() = inspect() == Inspection.Both
+
+    /**
+     * What is active, or what [restore] would take up if it has not read it yet. Null when there is none.
+     *
+     * @throws StorageException when both a journey and a trip are stored and cannot be read now to tell which is newer.
+     */
+    suspend fun kind(): Kind? = when (inspect()) {
+        Inspection.Journey -> Kind.Journey
+        Inspection.Trip -> Kind.Trip
+        Inspection.None -> current.value?.kind
+        Inspection.Both -> mutex.withLock {
+            when (inspect()) {
+                Inspection.Journey -> Kind.Journey
+                Inspection.Trip -> Kind.Trip
+                Inspection.None -> null
+                Inspection.Both -> stored()?.kind
+            }
+        }
+    }
+
+    private val Alarm.kind
+        get() = when (this) {
+            is FollowedJourney -> Kind.Journey
+            is ActiveTrip -> Kind.Trip
+        }
+
+    // More than one is there if the process died while one replaced the other.
+    private suspend fun stored(): Alarm? =
+        listOfNotNull(sessions?.read()?.toJourney(), journeys.read(), trips.read()).maxByOrNull { it.startedAt }
 
     /**
      * Takes up the alarm of an earlier process, once in each process. If it is already over, it is cleared and
@@ -71,8 +128,7 @@ class Alarms(
      */
     suspend fun restore(): Alarm? = changing {
         if (restored) return@changing null
-        // More than one is there if the process died while one replaced the other.
-        val stored = listOfNotNull(sessions?.read()?.toJourney(), journeys.read(), trips.read()).maxByOrNull { it.startedAt }
+        val stored = stored()
         restored = true
         when {
             stored == null -> null

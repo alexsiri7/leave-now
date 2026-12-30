@@ -481,4 +481,39 @@ class AlarmServiceTest {
         assertTrue(check.triggerAtMs - now.toEpochMilliseconds() in 299_000..310_000)
         service.destroy()
     }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `with an older trip left behind, a due journey still sounds and can be cancelled`() {
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
+        val cipher = (app as ReadableAlarmApplication).alarmCipher()
+        val due = dueJourney()
+        runBlocking { tripStore(directory, cipher).write(tripByBus(due.startedAt - 1.minutes)) }
+        store(due)
+
+        val service = service(Intent().setAction(ACTION_ALARM_DUE))
+        waitUntil { vibrates && journey != null }
+        assertFalse(directory.resolve("trip").exists())
+
+        service.get().onStartCommand(AlarmService.endIntent(app), 0, 2)
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        service.destroy()
+        assertFalse(app.alarms.isStored)
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `with an older trip left behind, an over journey leaves the missed notification`() {
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
+        val cipher = (app as ReadableAlarmApplication).alarmCipher()
+        val over = journeyLeavingIn(40.minutes, startedAt = Clock.System.now() - 50.minutes)
+        runBlocking { tripStore(directory, cipher).write(tripByBus(over.startedAt - 1.minutes)) }
+        store(over)
+
+        val service = service(Intent())
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        assertEquals("Work", missedNotice?.extras?.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertFalse(app.alarms.isStored)
+        service.destroy()
+    }
 }

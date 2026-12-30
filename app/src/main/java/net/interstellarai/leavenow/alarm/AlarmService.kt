@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.LeaveNowApplication
+import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.ui.words
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -61,7 +62,10 @@ class AlarmService : Service() {
                 return START_NOT_STICKY
             }
         }
-        if (intent?.action == ACTION_END) scope.launch { if (!alarms.followsTrip) alarms.end() }
+        if (intent?.action == ACTION_END) scope.launch {
+            val kind = try { alarms.kind() } catch (_: StorageException) { null }
+            if (kind != Alarms.Kind.Trip) alarms.end()
+        }
         if (intent?.action == ACTION_SILENCE) onceRead { silence() }
         if (intent?.action == ACTION_ALARM_DUE) due.value = true
         latestStart.value = startId

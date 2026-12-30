@@ -226,6 +226,22 @@ class AlarmViewModelTest {
     }
 
     @Test
+    fun `with both a journey and a trip stored, a new request names the newer one as what it would replace`() = runTest {
+        val cipher = testCipher()
+        tripStore(folder.root, cipher).write(tripByBus(alarmStart))
+        journeyStore(folder.root, cipher).write(journeyLeavingIn(40.minutes, alarmStart + 1.minutes))
+
+        val journeyNewer = viewModel(alarms(cipher))
+        journeyNewer.start(tripByBus(alarmStart + 2.minutes))
+        assertEquals(Active.Journey, (journeyNewer.problem.value as Problem.WouldReplace).active)
+
+        tripStore(folder.root, cipher).write(tripByBus(alarmStart + 2.minutes))
+        val tripNewer = viewModel(alarms(cipher))
+        tripNewer.start(journeyLeavingIn(40.minutes, alarmStart + 3.minutes))
+        assertEquals(Active.Trip, (tripNewer.problem.value as Problem.WouldReplace).active)
+    }
+
+    @Test
     fun `with a permission missing no journey is followed until it is allowed, or once it is too late to leave`() {
         val viewModel = viewModel(alarms())
         missing = setOf(AlarmPermission.ExactAlarms)

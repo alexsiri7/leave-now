@@ -9,6 +9,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.location.hasPreciseLocation
+import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.tfl.REFRESH_EVERY
 import net.interstellarai.leavenow.ui.words
 import kotlin.time.Clock
@@ -54,7 +56,10 @@ class TripService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_END_TRIP) scope.launch { if (alarms.followsTrip) alarms.end() }
+        if (intent?.action == ACTION_END_TRIP) scope.launch {
+            val kind = try { alarms.kind() } catch (_: StorageException) { null }
+            if (kind == Alarms.Kind.Trip) alarms.end()
+        }
         if (intent?.action == ACTION_NEXT_STEP) scope.launch { nextStep() }
         latestStart.value = startId
         if (running == null) running = scope.launch { run() }
@@ -161,10 +166,37 @@ private val typeWithoutLocation
     get() = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) 0 else ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
 
 /** Runs the service of what is stored, if anything is, such as after the app was force-stopped. */
-internal fun resumeStored(context: Context) {
-    val alarms = (context.applicationContext as LeaveNowApplication).alarms
-    when {
-        alarms.followsTrip -> TripService.start(context)
-        alarms.isStored -> AlarmService.start(context)
+internal fun resumeStored(context: Context) =
+    withStoredKind(context.applicationContext as LeaveNowApplication) { startStored(it) }
+
+internal fun withStoredKind(
+    app: LeaveNowApplication,
+    onPending: () -> (() -> Unit)? = { null },
+    use: LeaveNowApplication.(Alarms.Kind?) -> Unit,
+) {
+    val alarms = app.alarms
+    if (!alarms.hasBothStored) {
+        app.use(alarms.knownKind())
+        return
     }
+    val finish = onPending()
+    CoroutineScope(Dispatchers.Main.immediate).launch {
+        try {
+            val kind = try {
+                alarms.kind()
+            } catch (_: StorageException) {
+                // Cannot tell which is newer yet; AlarmService keeps retrying and sets the alarm if a journey is newer.
+                Alarms.Kind.Journey
+            }
+            app.use(kind)
+        } finally {
+            finish?.invoke()
+        }
+    }
+}
+
+internal fun LeaveNowApplication.startStored(kind: Alarms.Kind?) = when (kind) {
+    Alarms.Kind.Trip -> TripService.start(this)
+    Alarms.Kind.Journey -> AlarmService.start(this)
+    null -> {}
 }
