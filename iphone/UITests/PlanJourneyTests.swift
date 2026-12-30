@@ -159,6 +159,8 @@ final class PlanJourneyTests: XCTestCase {
         let alarm = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Alarm at '")).firstMatch
         let earlier = labelled("More time to get out")
         while earlier.exists, earlier.isEnabled { earlier.tap() }
+        // That can leave only seconds, too few to end the app before it sounds.
+        tap(labelled("Less time to get out"))
         keepPicture("alarm-close")
         // Such as "Alarm at 4:45 PM", by the clock in London.
         let numbers = alarm.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap(Int.init)
