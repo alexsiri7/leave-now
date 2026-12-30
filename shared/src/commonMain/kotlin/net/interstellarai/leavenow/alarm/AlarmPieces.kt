@@ -49,7 +49,6 @@ import kotlinx.coroutines.delay
 import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.alarm_leave_now
 import net.interstellarai.leavenow.alarm_minutes_unit
-import net.interstellarai.leavenow.alarm_needs_exact_alarms
 import net.interstellarai.leavenow.alarm_not_allowed
 import net.interstellarai.leavenow.alarm_open
 import net.interstellarai.leavenow.alarm_under_a_minute
@@ -134,10 +133,10 @@ fun Ring(minutes: Long, title: String, left: Float, diameter: Dp) {
     }
 }
 
-/** Why the phone can delay the alarm, with the way to allow it. */
+/** What becomes of the alarm without the permission for it, with the way to allow it. */
 @Composable
 fun MayBeLate() = Column(Modifier.fillMaxWidth()) {
-    Text(stringResource(Res.string.alarm_needs_exact_alarms))
+    Text(stringResource(alarmNeedsExactAlarms))
     AllowExactAlarms()
 }
 

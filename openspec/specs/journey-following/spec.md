@@ -133,3 +133,27 @@ A journey followed from the current location SHALL be checked from the position 
 - GIVEN a journey followed from the current location, with an alarm due in an hour
 - WHEN the user opens the app 2 kilometres from there
 - THEN the time to leave is worked out from the new position
+
+### Requirement: On an iPhone, checks depend on the iPhone
+
+An iPhone suspends the app soon after the user leaves it. There, the app SHALL check a followed journey as this capability and `leave-alarm` say while it is open, and as the user opens it. Otherwise it SHALL ask the iPhone to run each check when it is due, and check whenever the iPhone does, which can be later or not at all. The alarm SHALL be kept by the iPhone itself, for the latest known time, and SHALL sound whether the app runs or not. In place of a persistent notification, the app itself SHALL show the followed journey and let the user cancel it.
+
+#### Scenario: App not open
+- GIVEN a followed journey on an iPhone whose alarm is due in 40 minutes, and an app that is not open
+- WHEN the iPhone does not let the app check in that time
+- THEN the alarm sounds in 40 minutes, also on silent
+
+#### Scenario: Alarm no longer allowed
+- GIVEN a followed journey on an iPhone that has accepted its alarm
+- WHEN the user no longer allows the app to set alarms
+- THEN the app says that alarms are not allowed, as soon as it runs, and does not take the alarm for stopped by the user
+
+#### Scenario: Opened after the time to leave
+- GIVEN a followed journey on an iPhone whose alarm the user has not stopped
+- WHEN the app first runs again 10 minutes after the time to leave
+- THEN a notification says that the user missed the time to leave, and that alarms are not allowed if that is so
+
+#### Scenario: Opened again
+- GIVEN a followed journey on an iPhone, last checked 30 minutes ago
+- WHEN the user opens the app
+- THEN the app checks the journey at once

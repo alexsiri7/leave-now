@@ -13,15 +13,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.location_allow
-import net.interstellarai.leavenow.location_allowed_iphone
 import net.interstellarai.leavenow.location_open_iphone_settings
-import org.jetbrains.compose.resources.StringResource
+import net.interstellarai.leavenow.openIphoneSettings
 import org.jetbrains.compose.resources.stringResource
 import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.CLLocationManagerDelegateProtocol
-import platform.Foundation.NSURL
-import platform.UIKit.UIApplication
-import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.darwin.NSObject
 
 @Composable
@@ -34,15 +30,10 @@ actual fun AllowLocation() {
             Text(stringResource(Res.string.location_allow))
         }
     } else {
-        Button(::openAppSettings, Modifier.heightIn(min = 48.dp)) {
+        Button(::openIphoneSettings, Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(Res.string.location_open_iphone_settings))
         }
     }
-}
-
-private fun openAppSettings() {
-    val settings = NSURL.URLWithString(UIApplicationOpenSettingsURLString) ?: return
-    UIApplication.sharedApplication.openURL(settings, emptyMap<Any?, Any>(), completionHandler = null)
 }
 
 @Composable
@@ -66,5 +57,3 @@ private class AuthorizationListener(private val onChange: () -> Unit) :
     NSObject(), CLLocationManagerDelegateProtocol {
     override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) = onChange()
 }
-
-actual val locationAllowedText: StringResource get() = Res.string.location_allowed_iphone

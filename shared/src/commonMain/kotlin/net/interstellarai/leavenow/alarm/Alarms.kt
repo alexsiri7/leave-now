@@ -5,6 +5,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -45,6 +47,10 @@ class Alarms(
 
     /** True while the phone refuses to keep the alarm, so only a process that keeps running can sound it. */
     val mayBeLate: StateFlow<Boolean> = mutableMayBeLate.asStateFlow()
+
+    /** [current], but waits until [restore] has read it. Null when there is none. */
+    suspend fun read(): Alarm? =
+        combine(current, isSet) { alarm, isSet -> alarm to isSet }.first { (alarm, isSet) -> alarm != null || !isSet }.first
 
     /** Whether there is an alarm, including one that [restore] has not read yet. */
     val isSet: StateFlow<Boolean> = mutableIsSet.asStateFlow()
@@ -153,9 +159,9 @@ class Alarms(
         journey?.let { update(it.unanswered()) }
     }
 
-    /** Ends a followed journey that the user has not ended. */
-    suspend fun endIfOver() = changing {
-        if (journey?.isOver(now()) == true) clear()
+    /** Ends a followed journey that the user has not ended, and returns it. Null if there is none that is over. */
+    suspend fun endIfOver(): FollowedJourney? = changing {
+        journey?.takeIf { it.isOver(now()) }?.also { clear() }
     }
 
     suspend fun tick() = changing {
@@ -166,6 +172,11 @@ class Alarms(
             // The user may have allowed it since.
             mayBeLate.value -> publish(current)
         }
+    }
+
+    /** Finds out whether the phone still keeps the alarm, for [mayBeLate]. */
+    suspend fun setAgain() = changing {
+        current.value?.let { publish(it) }
     }
 
     suspend fun end() = changing {

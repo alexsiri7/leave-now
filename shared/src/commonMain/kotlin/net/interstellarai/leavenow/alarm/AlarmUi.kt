@@ -13,7 +13,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.alarm.AlarmViewModel.Active
 import net.interstellarai.leavenow.alarm.AlarmViewModel.Problem
-import net.interstellarai.leavenow.alarm_needs_exact_alarms
 import net.interstellarai.leavenow.alarm_not_set
 import net.interstellarai.leavenow.alarm_not_stored
 import net.interstellarai.leavenow.alarm_replace
@@ -84,7 +83,7 @@ private fun NotAllowed(isTrip: Boolean, missing: Set<AlarmPermission>, onDismiss
                 if (AlarmPermission.Notifications in missing) {
                     Text(stringResource(if (isTrip) tripNeedsNotifications else alarmNeedsNotifications))
                 }
-                if (AlarmPermission.ExactAlarms in missing) Text(stringResource(Res.string.alarm_needs_exact_alarms))
+                if (AlarmPermission.ExactAlarms in missing) Text(stringResource(alarmNeedsExactAlarms))
             }
         },
         confirmButton = {

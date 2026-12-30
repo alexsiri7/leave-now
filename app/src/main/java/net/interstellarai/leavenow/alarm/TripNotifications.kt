@@ -19,7 +19,7 @@ private val GET_OFF_PATTERN = longArrayOf(0, 800)
 private val NEXT_RIDE_PATTERN = longArrayOf(0, 200, 200, 200)
 
 /** The step notification is silent and without vibration; each trip alert has its own vibrating channel. */
-class TripNotifications(private val context: Context) {
+class TripNotifications(private val context: Context) : TripAlertNotifications {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     init {
@@ -57,40 +57,33 @@ class TripNotifications(private val context: Context) {
         builder(TRIP_CHANNEL).setContentTitle(context.getString(R.string.trip_paused)).setAutoCancel(true).build(),
     )
 
-    fun showAlert(trip: ActiveTrip, alert: ActiveTrip.Alert) {
-        val step = trip.stepsNow()[alert.step]
-        val notification = when (alert.moment) {
-            ActiveTrip.Alert.Moment.GetOff -> builder(GET_OFF_CHANNEL)
-                .setContentTitle(context.getString(R.string.trip_get_off, step.to ?: trip.destination))
-            ActiveTrip.Alert.Moment.NextRide -> builder(NEXT_RIDE_CHANNEL)
-                .setContentTitle(context.getString(R.string.trip_next_ride, step.ride?.name ?: return))
-                .apply {
-                    step.from?.let {
-                        setContentText(context.getString(R.string.trip_leaves_from, it, context.words().clockTime(step.startsAt)))
-                    }
-                }
+    override fun showAlert(trip: ActiveTrip, alert: ActiveTrip.Alert) {
+        val says = trip.tripAlert(alert, context.words()) ?: return
+        val channel = when (alert.moment) {
+            ActiveTrip.Alert.Moment.GetOff -> GET_OFF_CHANNEL
+            ActiveTrip.Alert.Moment.NextRide -> NEXT_RIDE_CHANNEL
         }
+        val notification = builder(channel)
+            .setContentTitle(says.title)
+            .setContentText(says.text)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .build()
         manager.notify(alertTag(trip.startedAt, alert.step), alertId(alert.moment), notification)
     }
 
-    fun shownAlerts(trip: ActiveTrip): Set<ActiveTrip.Alert> {
+    override suspend fun shownAlerts(trip: ActiveTrip): Set<ActiveTrip.Alert> {
         val active = manager.activeNotifications.map { it.id to it.tag }.toSet()
-        return alertsOf(trip).filter { keyOf(trip, it) in active }.toSet()
+        return trip.possibleAlerts().filter { keyOf(trip, it) in active }.toSet()
     }
 
-    fun hideAlertsExcept(trip: ActiveTrip?) {
+    override suspend fun hideAlertsExcept(trip: ActiveTrip?) {
         val alertIds = ActiveTrip.Alert.Moment.entries.map(::alertId).toSet()
-        val keep = trip?.let { t -> alertsOf(t).filter(t::isCurrent).map { keyOf(t, it) } }.orEmpty().toSet()
+        val keep = trip?.let { t -> t.possibleAlerts().filter(t::isCurrent).map { keyOf(t, it) } }.orEmpty().toSet()
         manager.activeNotifications
             .filter { it.id in alertIds && (it.id to it.tag) !in keep }
             .forEach { manager.cancel(it.tag, it.id) }
     }
-
-    private fun alertsOf(trip: ActiveTrip) =
-        trip.steps.indices.flatMap { step -> ActiveTrip.Alert.Moment.entries.map { ActiveTrip.Alert(it, step) } }
 
     private fun keyOf(trip: ActiveTrip, alert: ActiveTrip.Alert) =
         alertId(alert.moment) to alertTag(trip.startedAt, alert.step)

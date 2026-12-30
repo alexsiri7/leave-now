@@ -43,7 +43,6 @@ import net.interstellarai.leavenow.trip_leaves
 import net.interstellarai.leavenow.trip_leaves_from
 import net.interstellarai.leavenow.trip_next_step
 import net.interstellarai.leavenow.trip_step_back
-import net.interstellarai.leavenow.trip_without_location
 import net.interstellarai.leavenow.ui.BackHandler
 import net.interstellarai.leavenow.ui.clockTime
 import net.interstellarai.leavenow.ui.words
@@ -108,7 +107,7 @@ private fun Details(
         if (!trip.isRiding) bus?.let { StopsAway(it.stopsAway) }
         ChangeStep(trip, onStepBack, onNextStep)
         if (!preciseLocationAllowed()) {
-            Text(stringResource(Res.string.trip_without_location))
+            Text(stringResource(tripWithoutLocation))
             AllowLocation()
         }
     }

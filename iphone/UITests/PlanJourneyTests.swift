@@ -8,8 +8,15 @@ final class PlanJourneyTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app.resetAuthorizationStatus(for: .location)
-        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 51.508, longitude: -0.128))
+        moveTo(start)
     }
+
+    /// Near Aldgate East, from where buses go to Stratford within the hour at night too.
+    private let start = CLLocation(latitude: 51.5152, longitude: -0.0722)
+    /// As TfL has it.
+    private let stratford = CLLocation(latitude: 51.541508, longitude: -0.00241)
+
+    private func moveTo(_ place: CLLocation) { XCUIDevice.shared.location = XCUILocation(location: place) }
 
     override func tearDown() { keepPicture("end") }
 
@@ -20,6 +27,8 @@ final class PlanJourneyTests: XCTestCase {
         expect("Nothing found.")
         keepPicture("nothing-found")
 
+        // By the time that is suggested, an hour away, there is time to answer the iPhone's questions.
+        tap(labelled("Arrive by"))
         clearSearch()
         search("Stratford")
         tap(result("Stratford"))
@@ -34,9 +43,7 @@ final class PlanJourneyTests: XCTestCase {
         // Compose does not name a button to iOS while it is off the screen.
         app.swipeUp()
         tap(labelled("Allow location"))
-        let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        XCTAssertTrue(question.waitForExistence(timeout: 20))
-        question.buttons["Allow While Using App"].tap()
+        answer("Allow While Using App")
         XCTAssertTrue(app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Precise location is allowed'")).firstMatch
             .waitForExistence(timeout: 20))
@@ -49,12 +56,35 @@ final class PlanJourneyTests: XCTestCase {
         expect("Start trip")
         checkMap()
 
-        // What the user chose is still there after the app was closed.
+        follow()
+
+        // The alarm goes on without the app.
+        let soundsAt = moveAlarmClose()
         app.terminate()
-        app.launch()
+        let stop = springboard.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'stop'")).firstMatch
+        // The page shows the minute but not the second. TfL can move the alarm just before the app ends, and a simulator
+        // took 8 seconds to show one that was on time.
+        XCTAssertTrue(
+            stop.waitForExistence(timeout: soundsAt.timeIntervalSinceNow + 240), "No alarm\n\(springboard.debugDescription)"
+        )
+        XCTAssertGreaterThan(Date(), soundsAt.addingTimeInterval(-61))
+        keepPicture("alarm")
+        stop.tap()
+        // A simulator can lose a tap.
+        if !stop.waitForNonExistence(timeout: 5) { stop.tap() }
+
+        // Not `launch`, which would end the app that the iPhone runs to tell it of the stop.
+        app.activate()
+        expect("Stop following")
+        keepPicture("alarm-stopped")
+        tap(labelled("Stop following"))
+
+        // What the user chose is still there.
         expect("Recent")
         XCTAssertTrue(result("Stratford").waitForExistence(timeout: 20))
         keepPicture("recent")
+
+        followTrip()
     }
 
     private func mapPicture() -> MapPicture { MapPicture(XCUIScreen.main.screenshot().image.cgImage!) }
@@ -77,6 +107,70 @@ final class PlanJourneyTests: XCTestCase {
         XCTAssertGreaterThan(moved.difference(from: opened), 0.02, "The map does not move")
         sleep(5)
         XCTAssertLessThan(mapPicture().difference(from: moved), 0.01, "The map does not stay where it was moved")
+    }
+
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    /// The iPhone's own question.
+    private func answer(_ button: String) {
+        let answer = springboard.alerts.firstMatch.buttons[button]
+        XCTAssertTrue(answer.waitForExistence(timeout: 20), "No question\n\(springboard.debugDescription)")
+        answer.tap()
+    }
+
+    private func follow() {
+        tap(labelled("Tell me when to leave"))
+        keepPicture("may-notify")
+        tap(labelled("Allow notifications"))
+        answer("Allow")
+        tap(labelled("Allow alarms"))
+        answer("Allow")
+        expect("Stop following")
+        keepPicture("followed")
+    }
+
+    /// The iPhone suspends an app soon after the user leaves it, but not while that follows a trip.
+    private func followTrip() {
+        tap(result("Stratford"))
+        // The app waits 30 seconds for TfL. A person would then also try again.
+        if !labelled("Start trip").waitForExistence(timeout: 40),
+           app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'reach TfL'")).firstMatch.exists {
+            tap(result("Stratford"))
+        }
+        tap(labelled("Start trip"))
+        expect("End trip")
+        let next = labelled("Next step")
+        while next.exists, next.isEnabled { next.tap() }
+        keepPicture("trip")
+        XCUIDevice.shared.press(.home)
+        // An app without anything to do is suspended well before this.
+        sleep(45)
+        keepPicture("trip-in-background")
+        // The trip ends at its destination. Back at the start, the app cannot tell that they were there unless it saw it.
+        moveTo(stratford)
+        sleep(20)
+        moveTo(start)
+        sleep(20)
+        app.activate()
+        // Behind it is the way that it was started from.
+        expect("Start trip")
+        XCTAssertFalse(labelled("End trip").exists)
+    }
+
+    /// Adds to the time to get out until the alarm is a minute or two away. Returns when it sounds, to the minute.
+    private func moveAlarmClose() -> Date {
+        let alarm = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Alarm at '")).firstMatch
+        let earlier = labelled("More time to get out")
+        while earlier.exists, earlier.isEnabled { earlier.tap() }
+        // That can leave only seconds, too few to end the app before it sounds.
+        tap(labelled("Less time to get out"))
+        keepPicture("alarm-close")
+        // Such as "Alarm at 4:45 PM", by the clock in London.
+        let numbers = alarm.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap(Int.init)
+        let hour = numbers[0] % 12 + (alarm.label.hasSuffix("PM") ? 12 : 0)
+        var london = Calendar(identifier: .gregorian)
+        london.timeZone = TimeZone(identifier: "Europe/London")!
+        return london.date(bySettingHour: hour, minute: numbers[1], second: 0, of: Date())!
     }
 
     /// Compose's text field is a text view to iOS.

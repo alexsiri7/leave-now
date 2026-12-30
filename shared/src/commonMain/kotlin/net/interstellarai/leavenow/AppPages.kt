@@ -23,7 +23,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import net.interstellarai.leavenow.alarm.ActiveTrip
 import net.interstellarai.leavenow.alarm.Alarm
 import net.interstellarai.leavenow.alarm.AlarmBar
@@ -49,11 +48,11 @@ class AppPages(
     val alarm: AlarmViewModel,
     val tripMap: TripMapViewModel,
 ) {
-    /** Plans the followed journey again, which goes on until the user chooses another way. */
+    /** Plans the followed journey again, which goes on until the user chooses another way. Does nothing if it is over. */
     suspend fun openOtherWays() {
-        // This process may have yet to read it.
-        val followed = alarm.current.first { it != null } as? FollowedJourney
-        val trip = followed?.tripAgain(Clock.System.now()) ?: return
+        val now = Clock.System.now()
+        val followed = (alarm.read() as? FollowedJourney)?.takeUnless { it.isOver(now) }
+        val trip = followed?.tripAgain(now) ?: return
         leaveOtherScreens()
         journey.open(trip)
     }
