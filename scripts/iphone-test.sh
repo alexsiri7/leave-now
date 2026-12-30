@@ -10,6 +10,8 @@ rm -rf build/result.xcresult build/pictures
 phone=$(xcrun simctl list devices available --json |
   jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
 
+# Booted here, so that it stays on for its log.
+xcrun simctl bootstatus "$phone" -b
 status=0
 xcodebuild test -project LeaveNow.xcodeproj -scheme LeaveNow -destination "id=$phone" -derivedDataPath build \
   -resultBundlePath build/result.xcresult || status=$?

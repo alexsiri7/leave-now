@@ -21,7 +21,10 @@ final class PlanJourneyTests: XCTestCase {
 
     func testAlarmsOfJourneys() {
         app.launch()
+        search("qqzzxx")
+        expect("Nothing found.")
         tap(labelled("Arrive by"))
+        clearSearch()
         search("Stratford")
         tap(result("Stratford"))
         expect("Where do you start?")
