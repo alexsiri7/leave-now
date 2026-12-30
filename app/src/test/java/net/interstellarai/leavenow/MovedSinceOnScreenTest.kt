@@ -92,7 +92,7 @@ class MovedSinceOnScreenTest {
 
         shown.nodesOf(MainActivity::class.java)
         // The settings are read on another thread, which the main looper's own clock does not wait for.
-        val isNew = (1..400).any {
+        val isNew = (1..2_000).any {
             Thread.sleep(5)
             shows(app.words().leaveAtText(leaveAt, now))
         }

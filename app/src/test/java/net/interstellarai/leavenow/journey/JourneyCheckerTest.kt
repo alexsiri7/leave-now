@@ -9,7 +9,7 @@ import io.ktor.http.Url
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -51,6 +51,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.time.Duration
@@ -70,6 +71,7 @@ class JourneyCheckerTest {
     private val requests = mutableListOf<Pair<Long, Url>>()
     private val asked get() = requests.map { it.second }.filter { "/Journey/" in it.encodedPath }
     private var suspended = emptySet<String>()
+    private var settingsFail = false
     private var journeysFor: (Url) -> String = { journeysToLeaveFor(planned) }
     private var arrivals = "[]"
     private val planned by lazy { followed.leaveAt + plannedLater }
@@ -112,7 +114,11 @@ class JourneyCheckerTest {
                 }
             },
         )
-        val checker = JourneyChecker(TflClient(engine), flowOf(briskSettings), { now })
+        val settings = flow {
+            if (settingsFail) throw IOException()
+            emit(briskSettings)
+        }
+        val checker = JourneyChecker(TflClient(engine), settings, { now })
         val alarms = newAlarms()
         backgroundScope.launch { keepChecking(alarms, checker::check) { now } }
         return alarms
@@ -186,6 +192,73 @@ class JourneyCheckerTest {
         suspended = emptySet()
         wait(4.minutes)
         assertNull(alarms.journey.staleSince(now))
+    }
+
+    @Test
+    fun `settings that cannot be read fail a check, which keeps the plan, and checking goes on`() = runTest {
+        val alarms = alarmsWithChecks()
+        alarms.start(followed)
+        wait(1.minutes)
+        val before = alarms.journey
+
+        settingsFail = true
+        wait(5.minutes)
+        assertEquals(before.copy(triedAt = alarmStart + 5.minutes), alarms.journey)
+
+        settingsFail = false
+        wait(5.minutes)
+        assertNull(alarms.journey.staleSince(now))
+    }
+
+    /** Checks that answer only once [answer] completes, and then move the time to leave to [newLeaveAt]. */
+    private fun TestScope.heldChecks(newLeaveAt: Instant, answer: CompletableDeferred<Unit>): Alarms {
+        val alarms = newAlarms()
+        backgroundScope.launch {
+            keepChecking(alarms, { journey ->
+                answer.await()
+                Found(
+                    Found.Way(journey.rides, journey.walkSeconds, newLeaveAt, journey.planned!!, tracked = null),
+                    Cause(Cause.Kind.Moved, "73"),
+                    emptyList(),
+                )
+            }) { now }
+        }
+        return alarms
+    }
+
+    @Test
+    fun `a time to get out that the user changes during a check is kept`() = runTest {
+        val answer = CompletableDeferred<Unit>()
+        val alarms = heldChecks(alarmStart + 44.minutes, answer)
+        alarms.start(followed)
+        runCurrent()
+
+        alarms.changeTimeToGetOut(5)
+        answer.complete(Unit)
+        runCurrent()
+
+        assertEquals(8, alarms.journey.minutesToGetOut)
+        assertEquals(alarmStart + 44.minutes, alarms.journey.leaveAt)
+        assertEquals(alarmStart + 36.minutes, alarms.journey.soundsAt)
+    }
+
+    @Test
+    fun `a sound that the user stops during a check stays stopped`() = runTest {
+        val answer = CompletableDeferred<Unit>()
+        val alarms = heldChecks(alarmStart + 6.minutes, answer)
+        alarms.start(journeyLeavingIn(5.minutes).withGoal())
+        wait(2.minutes)
+        alarms.tick()
+        assertTrue(alarms.journey.isSounding)
+
+        alarms.silence()
+        answer.complete(Unit)
+        runCurrent()
+
+        assertEquals(FollowedJourney.Sound.Stopped, alarms.journey.sound)
+        assertEquals(alarmStart + 6.minutes, alarms.journey.leaveAt)
+        alarms.tick()
+        assertFalse(alarms.journey.isSounding)
     }
 
     @Test

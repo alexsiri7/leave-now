@@ -27,6 +27,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -94,6 +95,26 @@ class AlarmTrackerTest {
         answer = { listOf(session.followed.departure) }
         wait(15.seconds)
         assertEquals(false, alarms.session!!.isStale(now))
+    }
+
+    @Test
+    fun `settings that cannot be read fail a refresh, and tracking goes on`() = runTest {
+        val session = alarmDueIn(4.minutes)
+        val alarms = tracked()
+        answer = { listOf(session.followed.departure) }
+        alarms.start(session.toJourney())
+        wait(15.seconds)
+        val leaveAt = alarms.session!!.leaveAt
+
+        answer = { throw IOException() }
+        wait(30.seconds)
+        assertTrue(alarms.session!!.lastRefreshFailed)
+        assertEquals(leaveAt, alarms.session!!.leaveAt)
+
+        answer = { listOf(session.followed.departure) }
+        wait(15.seconds)
+        assertEquals(false, alarms.session!!.lastRefreshFailed)
+        assertEquals(listOf(0L, 30L, 60L), requests)
     }
 
     @Test

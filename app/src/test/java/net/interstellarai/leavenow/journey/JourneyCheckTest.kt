@@ -88,7 +88,7 @@ class JourneyCheckTest {
         meanwhile: FollowedJourney.() -> FollowedJourney = { this },
     ): FollowedJourney {
         var answers = Answers(briskSettings, tfl.ways.toList(), disruptions = tfl.disruptions)
-        while (true) {
+        repeat(20) {
             val decision = decide(this, answers, at(now))
             answers = when (val missing = decision.missing) {
                 null -> return meanwhile().checked(decision.found, at(now), at(now))
@@ -102,6 +102,7 @@ class JourneyCheckTest {
                 }
             }
         }
+        throw AssertionError("decide still asks for more after 20 answers")
     }
 
     private fun assertSilent(journey: FollowedJourney) = assertNull(journey.change)
@@ -210,6 +211,21 @@ class JourneyCheckTest {
         val back = again.checked("17:50", Tfl(tube))
         assertFalse(back.noWay)
         assertSilent(back)
+    }
+
+    @Test
+    fun `a followed way that can no longer be caught is told as missed, with another if there is one`() {
+        val followed = follow(way("73", "18:04", "18:40"), "17:32")
+        val gone = way("73", "17:50", "18:26")
+        val missed = Cause(Cause.Kind.Missed, "73")
+
+        val lost = followed.checked("17:55", Tfl(gone))
+        assertTrue(lost.noWay)
+        assertEquals(Change.Kind.NoWay to missed, lost.change?.kind to lost.change?.cause)
+
+        val other = followed.checked("17:55", Tfl(gone, way("14", "18:00", "18:50")))
+        assertEquals(listOf("14"), other.takenLines)
+        assertEquals(Change.Kind.TakeOther to missed, other.change?.kind to other.change?.cause)
     }
 
     @Test
