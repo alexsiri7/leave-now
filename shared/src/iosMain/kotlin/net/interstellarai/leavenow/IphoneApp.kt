@@ -16,7 +16,6 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,7 +62,6 @@ import net.interstellarai.leavenow.settings.SettingsViewModel
 import net.interstellarai.leavenow.stops.PlacesInFile
 import net.interstellarai.leavenow.stops.SavedPlaces
 import net.interstellarai.leavenow.storage.ProtectedFile
-import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.storage.ValueInFile
 import net.interstellarai.leavenow.storage.decodeStored
 import net.interstellarai.leavenow.tfl.LineStatuses
@@ -170,7 +168,7 @@ class IphoneApp(private val maps: IphoneMaps, alarmKeeper: AlarmKeeper) {
                 onStopOrDispose {
                     // The next opening of the app shows the alarm again.
                     pages.alarm.openScreen()
-                    scope.launch(Dispatchers.Main.immediate) { askToCheck() }
+                    askToCheck()
                 }
             }
             val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -187,12 +185,11 @@ class IphoneApp(private val maps: IphoneMaps, alarmKeeper: AlarmKeeper) {
 
     /** Asks the iPhone to run [checkInBackground], which it does when it sees fit, if at all. */
     @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-    private suspend fun askToCheck() {
+    private fun askToCheck() {
         val journey = alarms.current.value as? FollowedJourney
         val now = Clock.System.now()
         // One that cannot be read yet may be due.
-        val followsJourney = try { alarms.kind() == Alarms.Kind.Journey } catch (_: StorageException) { true }
-        val checkAt = if (journey == null && followsJourney) now else journey?.nextCheckAt(now)
+        val checkAt = if (journey == null && alarms.followsJourney) now else journey?.nextCheckAt(now)
         if (checkAt == null) return BGTaskScheduler.sharedScheduler.cancelTaskRequestWithIdentifier(BACKGROUND_CHECK)
         val request = BGAppRefreshTaskRequest(BACKGROUND_CHECK)
         request.earliestBeginDate = maxOf(checkAt, now + 1.minutes).toNSDate()

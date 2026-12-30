@@ -16,7 +16,8 @@ import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.R
 import net.interstellarai.leavenow.location.Fix
-import net.interstellarai.leavenow.storage.testCipher
+import net.interstellarai.leavenow.storage.StorageCipher
+import net.interstellarai.leavenow.storage.testSecretKey
 import net.interstellarai.leavenow.tfl.LegPath
 import net.interstellarai.leavenow.tfl.TransportMode
 import net.interstellarai.leavenow.tfl.respondJson
@@ -34,16 +35,19 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import java.security.KeyStoreException
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
 class TripApplication : LeaveNowApplication() {
-    private val cipher = testCipher()
+    val key = testSecretKey()
+
+    @Volatile var cipherAvailable = true
     val fixes = MutableSharedFlow<Fix>(replay = 1)
 
-    public override fun alarmCipher() = cipher
+    public override fun alarmCipher() = StorageCipher { if (cipherAvailable) key else throw KeyStoreException() }
 
     /** How many more times reading the position ends at once, as when Play services fails. */
     var failingReads = 0
@@ -248,6 +252,24 @@ class TripServiceTest {
         val service = service()
         waitUntil { shownStep == "Walk to Angel, 5 min" }
         assertFalse(directory.resolve("followed_journey").exists())
+        service.destroy()
+    }
+
+    @Test
+    fun `when both files cannot be read yet, ending the trip service still ends a newer trip once readable`() {
+        val now = Clock.System.now()
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
+        val fileCipher = StorageCipher { app.key }
+        runBlocking { journeyStore(directory, fileCipher).write(journeyLeavingIn(40.minutes, now)) }
+        runBlocking { tripStore(directory, fileCipher).write(tripByBus(now + 1.minutes)) }
+        app.cipherAvailable = false
+
+        val service = Robolectric.buildService(TripService::class.java, TripService.endIntent(app)).create().startCommand(0, 1)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertTrue(app.alarms.isStored)
+
+        app.cipherAvailable = true
+        waitUntil { shadowOf(service.get()).isStoppedBySelf && !app.alarms.isStored }
         service.destroy()
     }
 

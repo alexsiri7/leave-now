@@ -59,6 +59,7 @@ apostrophe, so write ’ instead, and fills in only numbered values, such as %1$
     <string name="alarm_replace_title">Replace it?</string>
     <string name="alarm_replaces_journey">You already follow a journey. Only one trip, journey or alarm can be active.</string>
     <string name="alarm_replaces_trip">You are on a trip. Only one trip, journey or alarm can be active.</string>
+    <string name="alarm_replaces_unknown">Only one trip, journey or alarm can be active.</string>
     <string name="alarm_replace">Replace</string>
     <string name="alarm_time_to_leave_passed">The time to leave has passed. Plan again.</string>
     <string name="alarm_not_stored">This phone could not store the alarm. Try again.</string>

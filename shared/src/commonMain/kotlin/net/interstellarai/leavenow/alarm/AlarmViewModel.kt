@@ -15,15 +15,12 @@ class AlarmViewModel(
     private val missingPermissions: () -> Set<AlarmPermission>,
     private val startService: () -> Unit,
 ) : ViewModel() {
-    /** What is active already. */
-    enum class Active { Journey, Trip }
-
     /** Why the alarm or trip that the user asked for is not started. */
     sealed interface Problem {
         data class NotAllowed(val requested: Alarm, val missing: Set<AlarmPermission>) : Problem
 
-        /** Until the user agrees to replace what there is. */
-        data class WouldReplace(val requested: Alarm, val active: Active) : Problem
+        /** Until the user agrees to replace what there is. [active] is null when both kinds exist and cannot be read. */
+        data class WouldReplace(val requested: Alarm, val active: Alarms.Kind?) : Problem
         data class NotStored(val requested: Alarm) : Problem
         data object TimeToLeavePassed : Problem
     }
@@ -64,22 +61,23 @@ class AlarmViewModel(
         }
         mutableProblem.value = null
         viewModelScope.launch {
-            try {
-                val replaced = if (mayReplace) null else alarms.kind()?.asActive()
+            if (!mayReplace) {
+                val replaced = try {
+                    alarms.kind()?.let { Problem.WouldReplace(requested, it) }
+                } catch (_: StorageException) {
+                    Problem.WouldReplace(requested, active = null)
+                }
                 if (replaced != null) {
-                    mutableProblem.value = Problem.WouldReplace(requested, replaced)
+                    mutableProblem.value = replaced
                     return@launch
                 }
+            }
+            try {
                 if (alarms.start(requested)) startService() else mutableProblem.value = Problem.TimeToLeavePassed
             } catch (_: StorageException) {
                 mutableProblem.value = Problem.NotStored(requested)
             }
         }
-    }
-
-    private fun Alarms.Kind.asActive() = when (this) {
-        Alarms.Kind.Journey -> Active.Journey
-        Alarms.Kind.Trip -> Active.Trip
     }
 
     /** Call when the user may have changed what is allowed. */

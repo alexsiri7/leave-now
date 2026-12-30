@@ -57,8 +57,12 @@ class TripService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_END_TRIP) scope.launch {
-            val kind = try { alarms.kind() } catch (_: StorageException) { null }
-            if (kind == Alarms.Kind.Trip) alarms.end()
+            val end = try {
+                alarms.kind() == Alarms.Kind.Trip
+            } catch (_: StorageException) {
+                alarms.read() is ActiveTrip
+            }
+            if (end) alarms.end()
         }
         if (intent?.action == ACTION_NEXT_STEP) scope.launch { nextStep() }
         latestStart.value = startId
@@ -166,37 +170,28 @@ private val typeWithoutLocation
     get() = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) 0 else ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
 
 /** Runs the service of what is stored, if anything is, such as after the app was force-stopped. */
-internal fun resumeStored(context: Context) =
-    withStoredKind(context.applicationContext as LeaveNowApplication) { startStored(it) }
+internal fun resumeStored(context: Context) = withStoredKind(context) { startStored(context, it) }
 
-internal fun withStoredKind(
-    app: LeaveNowApplication,
-    onPending: () -> (() -> Unit)? = { null },
-    use: LeaveNowApplication.(Alarms.Kind?) -> Unit,
-) {
-    val alarms = app.alarms
-    if (!alarms.hasBothStored) {
-        app.use(alarms.knownKind())
-        return
-    }
-    val finish = onPending()
+/** Runs [use] before returning, unless a stored journey and a stored trip have to be read to tell which is newer. */
+internal fun withStoredKind(context: Context, done: () -> Unit = {}, use: (Alarms.Kind?) -> Unit) {
+    val alarms = (context.applicationContext as LeaveNowApplication).alarms
     CoroutineScope(Dispatchers.Main.immediate).launch {
         try {
             val kind = try {
                 alarms.kind()
             } catch (_: StorageException) {
-                // Cannot tell which is newer yet; AlarmService keeps retrying and sets the alarm if a journey is newer.
+                // Cannot tell which is newer yet; AlarmService keeps retrying and hands over to TripService if needed.
                 Alarms.Kind.Journey
             }
-            app.use(kind)
+            use(kind)
         } finally {
-            finish?.invoke()
+            done()
         }
     }
 }
 
-internal fun LeaveNowApplication.startStored(kind: Alarms.Kind?) = when (kind) {
-    Alarms.Kind.Trip -> TripService.start(this)
-    Alarms.Kind.Journey -> AlarmService.start(this)
+internal fun startStored(context: Context, kind: Alarms.Kind?) = when (kind) {
+    Alarms.Kind.Trip -> TripService.start(context)
+    Alarms.Kind.Journey -> AlarmService.start(context)
     null -> {}
 }

@@ -57,56 +57,28 @@ class Alarms(
 
     val isStored: Boolean get() = sessions?.exists() == true || journeys.exists() || trips.exists()
 
+    /** Whether a journey file is stored, even if a newer trip is also stored and [restore] has not read them yet. */
+    val followsJourney: Boolean get() = journeys.exists() || sessions?.exists() == true
+
     /** What is active, or what [restore] would take up if it has not read it yet. */
     enum class Kind { Journey, Trip }
 
-    private enum class Inspection { Journey, Trip, Both, None }
-
-    private fun inspect(): Inspection {
-        when (current.value) {
-            is FollowedJourney -> return Inspection.Journey
-            is ActiveTrip -> return Inspection.Trip
-            null -> if (restored) return Inspection.None
-        }
-        val hasTrip = trips.exists()
-        val hasJourney = sessions?.exists() == true || journeys.exists()
-        return when {
-            hasTrip && hasJourney -> Inspection.Both
-            hasTrip -> Inspection.Trip
-            hasJourney -> Inspection.Journey
-            else -> Inspection.None
-        }
-    }
-
     /**
-     * What is active, or what [restore] would take up if it has not read it yet. Null when there is none, or when
-     * both a journey and a trip are stored so that reading is needed to tell which is newer.
-     */
-    fun knownKind(): Kind? = when (inspect()) {
-        Inspection.Journey -> Kind.Journey
-        Inspection.Trip -> Kind.Trip
-        Inspection.Both, Inspection.None -> null
-    }
-
-    /** Whether both a journey and a trip are stored and [restore] has not yet read which is newer. */
-    val hasBothStored: Boolean get() = inspect() == Inspection.Both
-
-    /**
-     * What is active, or what [restore] would take up if it has not read it yet. Null when there is none.
+     * What is active, or what [restore] would take up if it has not read it yet. Null when there is none. Suspends
+     * while another change is running, or to read which of a stored journey and a stored trip is newer.
      *
      * @throws StorageException when both a journey and a trip are stored and cannot be read now to tell which is newer.
      */
-    suspend fun kind(): Kind? = when (inspect()) {
-        Inspection.Journey -> Kind.Journey
-        Inspection.Trip -> Kind.Trip
-        Inspection.None -> current.value?.kind
-        Inspection.Both -> mutex.withLock {
-            when (inspect()) {
-                Inspection.Journey -> Kind.Journey
-                Inspection.Trip -> Kind.Trip
-                Inspection.None -> null
-                Inspection.Both -> stored()?.kind
-            }
+    suspend fun kind(): Kind? = mutex.withLock {
+        current.value?.let { return@withLock it.kind }
+        if (restored) return@withLock null
+        val hasTrip = trips.exists()
+        val hasJourney = sessions?.exists() == true || journeys.exists()
+        when {
+            hasTrip && hasJourney -> stored()?.kind
+            hasTrip -> Kind.Trip
+            hasJourney -> Kind.Journey
+            else -> null
         }
     }
 
