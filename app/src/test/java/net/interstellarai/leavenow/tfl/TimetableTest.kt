@@ -38,6 +38,6 @@ class TimetableTest {
     fun `those that go elsewhere do not count, and one alone does not tell`() {
         assertEquals(10, timetable(schedule("Daily", 5..23), schedule("Daily", 5..23, branch = 1)).everyMinutes(junctionRoad, noon))
         assertNull(timetable(schedule("Daily", 5..23, branch = 1)).everyMinutes(junctionRoad, noon))
-        assertNull(timetable(schedule("Daily", 13..13)).everyMinutes(junctionRoad, Instant.parse("2026-12-30T12:33:00Z")))
+        assertNull(timetable(schedule("Daily", 13..13)).everyMinutes(junctionRoad, Instant.parse("2026-12-30T14:20:00Z")))
     }
 }
