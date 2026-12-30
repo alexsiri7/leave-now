@@ -32,7 +32,7 @@ When TfL answers with a rate limit or a server error, the app SHALL retry with i
 
 ### Requirement: A rejected key is not retried
 
-When TfL rejects the user's key while a journey is planned or live departures are loaded, the app SHALL say so and offer to open the settings. While the page with the ways stays open, it SHALL NOT retry the refresh of live departures or line status that was rejected, because only the user can correct the key.
+When TfL rejects the user's key as the user plans a journey, or as the page with the ways loads live departures, the app SHALL say so and offer to open the settings. While the page with the ways stays open, it SHALL NOT retry the refresh of live departures or line status that was rejected, because only the user can correct the key.
 
 #### Scenario: Wrong key
 - GIVEN the page with the ways is open, and a key that TfL rejects

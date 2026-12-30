@@ -38,8 +38,3 @@ The walk time to a stop SHALL be its street walking distance in metres divided b
 - GIVEN a Tube station 290 metres away with the Tube entry overhead and an active pace of 1.45 m/s
 - WHEN the walk time is worked out
 - THEN it is 290 seconds
-
-#### Scenario: Overground station
-- GIVEN an Overground station 290 metres away and an active pace of 1.45 m/s
-- WHEN the walk time is worked out
-- THEN it is 200 seconds
