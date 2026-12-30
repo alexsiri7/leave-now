@@ -1,7 +1,10 @@
 name: iPhone
 
+# Not for a pull request, which could then wait long for a Mac. CI compiles the iPhone's Kotlin code there, on Linux.
 on:
-  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
     paths:
       - shared/**
       - iphone/**
@@ -15,7 +18,8 @@ on:
 
 concurrency:
   group: iphone-${{ github.ref }}
-  cancel-in-progress: true
+  # A build that has started ends, so that merges close together cannot keep the app from being built.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -23,8 +27,9 @@ permissions:
 jobs:
   build:
     name: Build for iPhone
+    # There are more of these free than with an Apple processor, but they are slower: it took 28 minutes.
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

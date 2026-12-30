@@ -35,7 +35,7 @@ xcodegen
 open LeaveNow.xcodeproj
 ```
 
-Then run the `LeaveNow` scheme on an iPhone simulator. Xcode builds the shared code itself. When a pull request changes something the iPhone app is built from, CI builds it on a Mac with `scripts/iphone-build.sh`, but does not run it. To go through the app on a simulator, run `scripts/iphone-test.sh` on a Mac. It plans a journey with TfL's live answers, and puts pictures of that in `iphone/build/pictures`.
+Then run the `LeaveNow` scheme on an iPhone simulator. Xcode builds the shared code itself. For a pull request, CI compiles only the Kotlin code for the iPhone. After a merge that changes something the iPhone app is built from, it builds the whole app on a Mac with `scripts/iphone-build.sh`, but does not run it. To go through the app on a simulator, run `scripts/iphone-test.sh` on a Mac. It plans a journey with TfL's live answers, and puts pictures of that in `iphone/build/pictures`.
 
 ## Dependencies
 
