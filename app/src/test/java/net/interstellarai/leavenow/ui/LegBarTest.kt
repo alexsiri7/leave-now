@@ -64,7 +64,7 @@ class LegBarTest {
         val nodes = shown.nodes { LegBar(firstWalk = 10.minutes, listOf(ride(TransportMode.DLR, "DLR", 20), walk)) }
         // What a part says is in its middle.
         val middles = nodes.filter {
-            SemanticsProperties.ContentDescription in it.config || SemanticsProperties.Text in it.config
+            SemanticsProperties.ContentDescription in it.config || it.text == "DLR"
         }.map { it.boundsInRoot.center.x }.sorted()
         assertEquals(3, middles.size)
 

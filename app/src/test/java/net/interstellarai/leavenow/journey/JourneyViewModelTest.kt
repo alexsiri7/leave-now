@@ -143,10 +143,12 @@ class JourneyViewModelTest {
     /** Planning a journey once takes four requests: for all modes, for bus, for rail and on foot, each alone. */
     private val requestsToPlan = 4
 
-    /** What the [requestsToPlan] have in common. */
+    /** What the [requestsToPlan] have in common. After them, an arrival also asks for later ones, but not on foot. */
     private fun List<Url>.oneJourney(): Url {
-        assertEquals(requestsToPlan, size)
-        return distinctBy { it.encodedPath to it.timeAskedFor() }.single()
+        val alike = groupBy { it.encodedPath to it.timeAskedFor() }.values
+        val isArrival = first().parameters["timeIs"] == "Arriving"
+        assertEquals(if (isArrival) listOf(requestsToPlan, 3) else listOf(requestsToPlan), alike.map { it.size })
+        return alike.first().first()
     }
 
     @Test
@@ -256,7 +258,7 @@ class JourneyViewModelTest {
             journey.choosePlace(Place.CurrentLocation)
             runCurrent()
             assertEquals(Trip(museum, Place.CurrentLocation, time), journey.results.trip)
-            assertEquals(listOf("20261222", "0900", "Arriving"), requests.last().timeAskedFor())
+            assertEquals(listOf("20261222", "0900", "Arriving"), requests.takeLast(requestsToPlan + 3).oneJourney().timeAskedFor())
         }
 
     @Test
@@ -1103,10 +1105,8 @@ class JourneyViewModelTest {
         try {
             val journey = plannedFor(ChosenTime.Kind.ArriveBy, "9:00")
 
-            val (inTime, late) = requests.partition { it.parameters["time"] == "0900" }
-            assertEquals(listOf("20261222", "0900", "Arriving"), inTime.oneJourney().timeAskedFor())
-            // Not on foot, as a walk can be left for at any time.
-            assertEquals(List(3) { listOf("20261222", "0915", "Arriving") }, late.map { it.timeAskedFor() })
+            assertEquals(listOf("20261222", "0900", "Arriving"), requests.oneJourney().timeAskedFor())
+            assertEquals(listOf("20261222", "0915", "Arriving"), requests.last().timeAskedFor())
             val planned = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T09:00"))
             assertEquals(planned, (journey.screen as Screen.Results).plannedFor)
         } finally {

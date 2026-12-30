@@ -1016,8 +1016,8 @@ fun OptionCard(
                     Times(option, zone)
                 }
             }
-            if (chosen != null && times.size > 1) TimesToChoose(times, option, chosen, onChooseTime)
             LegBar(option.walkSeconds.seconds.takeIf { option.walks.isNotEmpty() }, option.legs)
+            if (chosen != null && times.size > 1) TimesToChoose(times, option, chosen, onChooseTime)
             timeToGetOut()
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FirstWalk(option)

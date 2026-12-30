@@ -32,9 +32,8 @@ class PlanningOnScreenTest : OnScreen() {
 
         findPart("Northern")
         findPart("Arriving by ${time.format("HH:mm")}")
-        val request = journeyRequests().last()
+        val request = journeyRequests().last { it.isFor("Arriving", time) }
         assertAsked(request, to = Address.MOCK_LANE.at)
-        assertTrue(request.isFor("Arriving", time))
     }
 
     @Test

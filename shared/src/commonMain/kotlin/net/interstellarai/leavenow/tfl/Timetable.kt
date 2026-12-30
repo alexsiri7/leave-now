@@ -32,7 +32,8 @@ data class Timetable(val trains: List<Train>) {
 
     /** About how often one that calls at [to] leaves around [time]. Null when there are too few to tell. */
     fun everyMinutes(to: Stop, time: Instant): Int? {
-        val leaving = leavingBetween(time - AROUND, time + AROUND)
+        // Without its last minute, so that it does not count one too many.
+        val leaving = leavingBetween(time - AROUND, time + AROUND - 1.minutes)
             .filter { train -> to.ids.any { it in train.calls } }
             // The nights of buses can be listed twice, once for each day that they touch.
             .distinctBy { it.leavesAtMinute % MINUTES_IN_DAY }
