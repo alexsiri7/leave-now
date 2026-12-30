@@ -29,6 +29,7 @@ targets:
         NSAlarmKitUsageDescription: To sound when it is time to leave, also on silent.
         # To check a followed journey, and to follow a trip.
         UIBackgroundModes: [fetch, location]
+        # BACKGROUND_CHECK in IphoneApp.kt.
         BGTaskSchedulerPermittedIdentifiers: [net.interstellarai.leavenow.check]
         NSLocationWhenInUseUsageDescription: To plan a journey from or to where you are, to show that on the map, and to follow a trip that you start.
         # Compose refuses to start without it.

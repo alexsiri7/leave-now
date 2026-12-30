@@ -36,12 +36,20 @@ class AlarmOfPhoneTest {
         var isFailing = false
         var timesSet = 0
         var title: String? = null
+        var id: String? = null
+        override var stopped: String? = null
 
-        override suspend fun set(at: Instant, title: String): Boolean {
+        fun stop() {
+            stopped = id
+            at = null
+        }
+
+        override suspend fun set(id: String, at: Instant, title: String): Boolean {
             val isSet = isAllowed && !isFailing
             if (isSet) {
                 this.at = at
                 this.title = title
+                this.id = id
             }
             timesSet++
             return isSet
@@ -100,7 +108,7 @@ class AlarmOfPhoneTest {
 
     @Test
     fun `it goes on sounding until the user stops it on the phone or in the app, and the journey goes on`() = runTest {
-        for (stop in listOf<suspend (Alarms) -> Unit>({ phone.at = null }, { it.silence() })) {
+        for (stop in listOf<suspend (Alarms) -> Unit>({ phone.stop() }, { it.silence() })) {
             val alarms = opened()
             alarms.start(journey.copy(leaveAt = now + 10.minutes, alarmAt = now + 7.minutes))
             advanceTimeBy(8.minutes)
@@ -120,7 +128,7 @@ class AlarmOfPhoneTest {
         opened().start(journey)
         process?.cancel()
         advanceTimeBy(18.minutes)
-        phone.at = null
+        phone.stop()
 
         val alarms = opened()
         advanceTimeBy(2.seconds)
@@ -225,9 +233,86 @@ class AlarmOfPhoneTest {
         phone.at = null
 
         val alarms = opened()
-        advanceTimeBy(2.seconds)
+        advanceTimeBy(5.seconds)
         assertEquals(FollowedJourney.Sound.Sounding, alarms.sound)
         assertTrue(alarms.mayBeLate.value)
+    }
+
+    @Test
+    fun `one that the phone dropped sounds once the phone allows it again, whether the app was closed or not`() = runTest {
+        for (isClosed in listOf(true, false)) {
+            var alarms = opened()
+            alarms.start(journeyLeavingIn(20.minutes, now).withGoal())
+            if (isClosed) process?.cancel()
+            advanceTimeBy(18.minutes)
+            phone.at = null
+
+            if (isClosed) alarms = opened()
+            advanceTimeBy(5.seconds)
+            assertEquals(FollowedJourney.Sound.Sounding, alarms.sound)
+            assertTrue("${phone.at}", phone.at!! in now - 5.seconds..now)
+            alarms.end()
+            process?.cancel()
+        }
+    }
+
+    @Test
+    fun `one that the phone dropped before its time is set again`() = runTest {
+        val alarms = opened()
+        alarms.start(journey)
+        phone.at = null
+        advanceTimeBy(2.seconds)
+
+        assertEquals(journey.alarmAt, phone.at)
+        assertFalse(alarms.mayBeLate.value)
+    }
+
+    @Test
+    fun `one that the user stopped does not sound again when the phone tells so a little later`() = runTest {
+        opened().start(journey)
+        process?.cancel()
+        advanceTimeBy(18.minutes)
+        phone.at = null
+
+        val alarms = opened()
+        advanceTimeBy(2.seconds)
+        phone.stop()
+        advanceTimeBy(2.seconds)
+        assertEquals(FollowedJourney.Sound.Stopped, alarms.sound)
+        assertNull(phone.at)
+        assertEquals(1, phone.timesSet)
+    }
+
+    @Test
+    fun `one that the user stopped stays stopped when the phone no longer allows it`() = runTest {
+        opened().start(journey)
+        process?.cancel()
+        advanceTimeBy(18.minutes)
+        phone.stop()
+        phone.isAllowed = false
+
+        val alarms = opened()
+        advanceTimeBy(2.seconds)
+        assertEquals(FollowedJourney.Sound.Stopped, alarms.sound)
+        assertFalse(alarms.mayBeLate.value)
+    }
+
+    @Test
+    fun `that the user stopped an earlier alarm of the journey says nothing about its next one`() = runTest {
+        val alarms = opened()
+        alarms.start(journey)
+        advanceTimeBy(18.minutes)
+        phone.stop()
+        advanceTimeBy(2.seconds)
+        assertEquals(FollowedJourney.Sound.Stopped, alarms.sound)
+
+        val again = now + 5.minutes
+        alarms.changeJourney(alarms.current.value!!.startedAt) {
+            it.copy(leaveAt = again + 3.minutes, alarmAt = again, sound = FollowedJourney.Sound.Waiting)
+        }
+        advanceTimeBy(6.minutes)
+        assertEquals(FollowedJourney.Sound.Sounding, alarms.sound)
+        assertEquals(again, phone.at)
     }
 
     @Test
@@ -301,7 +386,7 @@ class AlarmOfPhoneTest {
         opened().start(journey)
         process?.cancel()
         advanceTimeBy(18.minutes)
-        phone.at = null
+        phone.stop()
         phone.isFailing = true
         acceptedFile.isBroken = true
 

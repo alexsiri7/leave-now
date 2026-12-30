@@ -142,6 +142,15 @@ suspend fun keepChecking(
         }
     }
 
+/** Returns once [keepChecking] has done the check of the followed journey that is due now, or at once if none is. */
+suspend fun awaitDueCheck(alarms: Alarms, now: () -> Instant = Clock.System::now) {
+    val began = now()
+    alarms.current.first { alarm ->
+        val next = (alarm as? FollowedJourney)?.nextCheckAt(now())
+        next == null || next > began
+    }
+}
+
 private suspend fun changeAfter(
     check: suspend (FollowedJourney) -> Found,
     journey: FollowedJourney,
@@ -162,9 +171,7 @@ suspend fun noteWhereUserIs(
     readLocation: suspend () -> LocationResult,
     now: () -> Instant = Clock.System::now,
 ) {
-    if (!alarms.followsJourney) return
-    // This process may have yet to read it.
-    val journey = alarms.current.first { it != null } as? FollowedJourney ?: return
+    val journey = alarms.read() as? FollowedJourney ?: return
     if (!journey.startsWhereUserIs) return
     val here = (readLocation() as? LocationResult.Found)?.coordinates ?: return
     alarms.changeJourney(journey.startedAt) { it.openedAt(here, now()) }

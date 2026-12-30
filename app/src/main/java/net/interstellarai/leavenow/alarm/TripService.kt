@@ -40,6 +40,7 @@ class TripService : Service() {
     private var running: Job? = null
 
     private lateinit var notifications: TripNotifications
+    private val alerts by lazy { TripAlerts(notifications) }
 
     override fun onBind(intent: Intent?) = null
 
@@ -102,8 +103,7 @@ class TripService : Service() {
 
     private suspend fun CoroutineScope.run() {
         alarms.restoreWhenReadable()
-        // Keep alerts that outlived an earlier process from firing again.
-        change { trip -> trip.copy(alerts = trip.alerts + notifications.shownAlerts(trip)) }
+        alerts.takeUp(alarms)
         keepAwake()
         launch { keepPosition() }
         launch { TripFollower(alarms, app.tfl, app.tripPosition, app::departuresForAlarm).run() }
@@ -131,20 +131,16 @@ class TripService : Service() {
     /** Also stops the service once there is no trip, unless it has been started again for a new one. */
     private suspend fun showStep() {
         var shown: AlarmNotice? = null
-        var alerted = trip
         combine(alarms.current, latestStart, ::Pair).collect { (alarm, startId) ->
             if (alarm !is ActiveTrip) {
-                notifications.hideAlertsExcept(null)
+                alerts.show(null)
                 stopSelfResult(startId)
                 return@collect
             }
             val notice = alarm.notice()
             if (notice != shown) notifications.showStep(notice)
             shown = notice
-            val previous = alerted?.takeIf { it.startedAt == alarm.startedAt }?.alerts.orEmpty()
-            for (alert in alarm.alerts - previous) notifications.showAlert(alarm, alert)
-            alerted = alarm
-            notifications.hideAlertsExcept(alarm)
+            alerts.show(alarm)
         }
     }
 

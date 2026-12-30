@@ -21,7 +21,7 @@ internal const val CHANGED_ID = 5
  * Only the alert of a change makes a sound of their own, as the phone's settings allow. The alarm is left
  * to [AlarmSound], so that nothing sounds twice.
  */
-class AlarmNotifications(private val context: Context) {
+class AlarmNotifications(private val context: Context) : ChangeNotification {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     init {
@@ -74,7 +74,7 @@ class AlarmNotifications(private val context: Context) {
     fun hideSounding() = manager.cancel(SOUNDING_ID)
 
     /** [isNew] makes it alert, also when it takes the place of an earlier one. */
-    fun showChanged(alert: ChangeAlert, isNew: Boolean) {
+    override fun showChanged(alert: ChangeAlert, isNew: Boolean) {
         if (isNew) hideChanged()
         val otherWays = PendingIntent.getActivity(context, 0, otherWaysIntent(context), PendingIntent.FLAG_IMMUTABLE)
         val notification = builder(CHANGED_CHANNEL)
@@ -88,10 +88,9 @@ class AlarmNotifications(private val context: Context) {
         manager.notify(CHANGED_ID, notification)
     }
 
-    /** False once the user has dismissed it. */
-    val showsChanged get() = manager.activeNotifications.any { it.id == CHANGED_ID }
+    override suspend fun showsChanged() = manager.activeNotifications.any { it.id == CHANGED_ID }
 
-    fun hideChanged() = manager.cancel(CHANGED_ID)
+    override fun hideChanged() = manager.cancel(CHANGED_ID)
 
     /** [forWhat] is null if the alarm is unreadable. */
     fun showMissed(forWhat: String?) = manager.notify(
