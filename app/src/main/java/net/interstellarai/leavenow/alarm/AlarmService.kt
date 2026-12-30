@@ -90,7 +90,7 @@ class AlarmService : Service() {
         launch { track(alarms, app::departuresForAlarm) }
         launch { soundWhenTriggered() }
         launch { app.keepCheckingJourney() }
-        launch { showChange() }
+        launch { notifications.follow(alarms, ::words) }
         showCountdown()
     }
 
@@ -122,26 +122,6 @@ class AlarmService : Service() {
                 }
             }
         }
-
-    /** Alerts once for each change, also across processes, and leaves the alert away if the user dismisses it. */
-    private suspend fun showChange(): Nothing = alarms.current.collectLatest { alarm ->
-        val journey = alarm as? FollowedJourney
-        val change = journey?.changeToConfirm ?: return@collectLatest notifications.hideChanged()
-        var shown: ChangeAlert? = null
-        while (true) {
-            val alert = journey.changeAlert(words(), Clock.System.now()) ?: return@collectLatest
-            val isNew = !change.isTold
-            if (isNew || alert != shown && notifications.showsChanged) notifications.showChanged(alert, isNew)
-            if (isNew) {
-                // Emits the journey again, which ends this.
-                alarms.changeJourney(journey.startedAt) { latest ->
-                    if (latest.change == change) latest.copy(change = change.copy(isTold = true)) else latest
-                }
-            }
-            shown = alert
-            delay(1.seconds)
-        }
-    }
 
     private suspend fun soundUntilTimeout() {
         sound.start()

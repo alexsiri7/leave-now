@@ -8,7 +8,7 @@ struct LeaveNowApp: App {
 
     var body: some Scene {
         WindowGroup { Pages(app: app).ignoresSafeArea() }
-            .backgroundTask(.appRefresh("net.interstellarai.leavenow.check")) { await check() }
+            .backgroundTask(.appRefresh(IphoneAppKt.BACKGROUND_CHECK)) { await check() }
     }
 
     @MainActor

@@ -1,6 +1,25 @@
 import AlarmKit
+import AppIntents
 import Shared
 import SwiftUI
+
+/// What the button that stops the alarm does. The iPhone also runs the app for it.
+struct StopAlarm: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Stop the alarm"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Alarm") var alarm: String
+
+    init() {}
+
+    init(alarm: String) { self.alarm = alarm }
+
+    func perform() async throws -> some IntentResult {
+        StoppedAlarm.shared.write(id: alarm)
+        if let id = UUID(uuidString: alarm) { try? AlarmManager.shared.stop(id: id) }
+        return .result()
+    }
+}
 
 /// Keeps at most one alarm with the iPhone. When it sounds and what it says is decided in the shared code.
 final class AlarmsOfPhone: AlarmKeeper {
@@ -22,29 +41,30 @@ final class AlarmsOfPhone: AlarmKeeper {
     private var lastKnown: Date?
 
     func soundsAt() -> Date? {
-        // Without an answer, the last one stands: none would mean that the user has stopped it.
+        // Without an answer, the last one stands: with none, the alarm would be set again.
         guard let alarms = try? manager.alarms else { return lastKnown }
         if case .fixed(let date) = alarms.first?.schedule { lastKnown = date } else { lastKnown = nil }
         return lastKnown
     }
 
-    func set(at: Date, title: String, onDone: @escaping (KotlinBoolean) -> Void) {
+    func set(id: String, at: Date, title: String, onDone: @escaping (KotlinBoolean) -> Void) {
         let alert = AlarmPresentation.Alert(
             title: "\(title)", secondaryButton: nil, secondaryButtonBehavior: nil
         )
         let attributes = AlarmAttributes<NoMetadata>(
             presentation: AlarmPresentation(alert: alert),
             metadata: NoMetadata(),
-            tintColor: Color(red: 0.04, green: 0.45, blue: 0.29)
+            // `darkGreen` in Theme.kt.
+            tintColor: Color(red: 0x08 / 255, green: 0x73 / 255, blue: 0x4A / 255)
         )
         Task { @MainActor in
             do {
                 // Before the new one is there, so that no earlier one is left to sound as well.
                 let before = try manager.alarms.map(\.id)
                 _ = try await manager.schedule(
-                    id: UUID(),
+                    id: UUID(uuidString: id)!,
                     configuration: .alarm(
-                        schedule: .fixed(at), attributes: attributes, stopIntent: nil, secondaryIntent: nil, sound: .default
+                        schedule: .fixed(at), attributes: attributes, stopIntent: StopAlarm(alarm: id), secondaryIntent: nil, sound: .default
                     )
                 )
                 lastKnown = at

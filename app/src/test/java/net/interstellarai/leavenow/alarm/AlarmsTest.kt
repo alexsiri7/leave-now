@@ -1,6 +1,9 @@
 package net.interstellarai.leavenow.alarm
 
 import android.app.Application
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.interstellarai.leavenow.alarm.AlarmSession.State
 import net.interstellarai.leavenow.location.Fix
@@ -19,10 +22,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.security.KeyStoreException
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class AlarmsTest {
@@ -54,6 +59,28 @@ class AlarmsTest {
 
         alarms.refreshed(session.startedAt, listOf(session.arrivingLater(3.minutes)))
         assertEquals(alarmStart + 9.minutes, systemAlarm)
+    }
+
+    @Test
+    fun `whoever needs the alarm waits until it is read, and not for a later one when it is over`() = runTest {
+        alarms().start(trackedJourney)
+        val running = alarms()
+        val read = async { running.read() }
+        runCurrent()
+        assertFalse(read.isCompleted)
+        running.restore()
+        assertEquals(trackedJourney.startedAt, read.await()?.startedAt)
+
+        now += 1.days
+        val over = alarms()
+        val none = async { over.read() }
+        runCurrent()
+        assertFalse(none.isCompleted)
+        over.restore()
+        runCurrent()
+        assertTrue(none.isCompleted)
+        assertNull(none.await())
+        assertNull(over.read())
     }
 
     @Test

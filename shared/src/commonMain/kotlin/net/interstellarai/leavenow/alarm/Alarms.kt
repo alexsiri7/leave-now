@@ -5,6 +5,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -45,6 +47,10 @@ class Alarms(
 
     /** True while the phone refuses to keep the alarm, so only a process that keeps running can sound it. */
     val mayBeLate: StateFlow<Boolean> = mutableMayBeLate.asStateFlow()
+
+    /** [current], but waits until [restore] has read it. Null when there is none. */
+    suspend fun read(): Alarm? =
+        combine(current, isSet) { alarm, isSet -> alarm to isSet }.first { (alarm, isSet) -> alarm != null || !isSet }.first
 
     /** Whether there is an alarm, including one that [restore] has not read yet. */
     val isSet: StateFlow<Boolean> = mutableIsSet.asStateFlow()

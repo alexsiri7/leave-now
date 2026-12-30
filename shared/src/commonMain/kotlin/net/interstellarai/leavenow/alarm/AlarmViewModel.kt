@@ -34,6 +34,9 @@ class AlarmViewModel(
     val current: StateFlow<Alarm?> get() = alarms.current
     val mayBeLate: StateFlow<Boolean> get() = alarms.mayBeLate
 
+    /** See [Alarms.read]. */
+    suspend fun read(): Alarm? = alarms.read()
+
     /** An alarm as it was when the user went from its screen to the rest of the app. */
     data class Left(val startedAt: Instant, val hasSounded: Boolean)
 

@@ -8,6 +8,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -364,6 +365,26 @@ class JourneyCheckerTest {
         assertEquals(planned, alarms.journey.leaveAt)
         assertEquals(4, askedFromElsewhere.size)
         assertEquals(8, asked.size)
+    }
+
+    @Test
+    fun `a run in the background lasts until the check that is due has changed the journey, or ends at once`() = runTest {
+        val alarms = newAlarms()
+        alarms.start(followed)
+        backgroundScope.launch {
+            keepChecking(alarms, {
+                delay(8.seconds)
+                Found(way = null, Cause(Cause.Kind.NotPlanned, "73"), emptyList())
+            }) { now }
+        }
+        awaitDueCheck(alarms) { now }
+        assertEquals(8, currentTime / 1000)
+        assertTrue(alarms.journey.noWay)
+
+        awaitDueCheck(alarms) { now }
+        alarms.end()
+        awaitDueCheck(alarms) { now }
+        assertEquals(8, currentTime / 1000)
     }
 
     @Test

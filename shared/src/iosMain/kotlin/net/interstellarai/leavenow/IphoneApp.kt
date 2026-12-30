@@ -9,7 +9,13 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.ktor.client.engine.darwin.Darwin
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.value
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,15 +39,17 @@ import net.interstellarai.leavenow.alarm.IphoneAlarm
 import net.interstellarai.leavenow.alarm.IphoneNotifications
 import net.interstellarai.leavenow.alarm.IphonePermissions
 import net.interstellarai.leavenow.alarm.LocalPermissions
+import net.interstellarai.leavenow.alarm.TripAlerts
 import net.interstellarai.leavenow.alarm.TripFollower
 import net.interstellarai.leavenow.alarm.TripMapViewModel
-import net.interstellarai.leavenow.alarm.changeAlert
+import net.interstellarai.leavenow.alarm.follow
 import net.interstellarai.leavenow.alarm.refresh
 import net.interstellarai.leavenow.alarm.track
 import net.interstellarai.leavenow.journey.JourneyChecker
 import net.interstellarai.leavenow.journey.JourneyViewModel
 import net.interstellarai.leavenow.journey.RecentPlace
 import net.interstellarai.leavenow.journey.RecentPlaces
+import net.interstellarai.leavenow.journey.awaitDueCheck
 import net.interstellarai.leavenow.journey.keepChecking
 import net.interstellarai.leavenow.journey.noteWhereUserIs
 import net.interstellarai.leavenow.location.Fix
@@ -62,13 +70,14 @@ import net.interstellarai.leavenow.ui.IphoneWords
 import net.interstellarai.leavenow.ui.LeaveNowTheme
 import platform.BackgroundTasks.BGAppRefreshTaskRequest
 import platform.BackgroundTasks.BGTaskScheduler
+import platform.Foundation.NSError
 import platform.UIKit.UIViewController
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-/** What the iPhone runs [IphoneApp.checkInBackground] for. Also in iphone/project.yml. */
-private const val CHECK = "net.interstellarai.leavenow.check"
+/** What the iPhone runs [IphoneApp.checkInBackground] for. It must also be among those that iphone/project.yml permits. */
+const val BACKGROUND_CHECK = "net.interstellarai.leavenow.check"
 
 /** What lives as long as the app does. Make it, in Swift, before the app has finished launching. */
 @Suppress("unused") // Called from Swift.
@@ -122,8 +131,8 @@ class IphoneApp(private val maps: IphoneMaps, alarmKeeper: AlarmKeeper) {
             launch { phoneAlarm.keepUp(alarms) }
             launch { track(alarms, tfl::departures) }
             launch { keepChecking(alarms, checker::check) }
-            launch { showChange() }
-            launch { showTripAlerts() }
+            launch { notifications.follow(alarms, { IphoneWords }) }
+            launch { followTrip() }
             launch { keepTripPosition() }
         }
         scope.launch { permissions.answers.collect { pages.alarm.checkPermissions() } }
@@ -134,31 +143,12 @@ class IphoneApp(private val maps: IphoneMaps, alarmKeeper: AlarmKeeper) {
         write = { file.write(Json.encodeToString(it)) },
     )
 
-    /** Once for each change, also across processes. */
-    private suspend fun showChange(): Nothing = alarms.current.collect { alarm ->
-        val journey = alarm as? FollowedJourney
-        val change = journey?.changeToConfirm ?: return@collect notifications.hideChanged()
-        if (change.isTold) return@collect
-        journey.changeAlert(IphoneWords, Clock.System.now())?.let(notifications::showChanged)
-        alarms.changeJourney(journey.startedAt) { latest ->
-            if (latest.change == change) latest.copy(change = change.copy(isTold = true)) else latest
-        }
-    }
-
-    private suspend fun showTripAlerts() = coroutineScope {
-        // Keep alerts that outlived an earlier process from firing again.
-        (alarms.current.value as? ActiveTrip)?.let { trip ->
-            val shown = notifications.shownAlerts(trip)
-            alarms.changeTrip(trip.startedAt) { it.copy(alerts = it.alerts + shown) }
-        }
-        var alerted = alarms.current.value as? ActiveTrip
+    private suspend fun followTrip() = coroutineScope {
+        val alerts = TripAlerts(notifications)
+        // First, or a new alert could count as one of an earlier process.
+        alerts.takeUp(alarms)
         launch { TripFollower(alarms, tfl, tripPosition).run() }
-        alarms.current.map { it as? ActiveTrip }.distinctUntilChanged().collect { trip ->
-            val previous = alerted?.takeIf { it.startedAt == trip?.startedAt }?.alerts.orEmpty()
-            trip?.run { alerts - previous }?.forEach { notifications.showAlert(trip, it) }
-            alerted = trip
-            notifications.hideAlertsExcept(trip)
-        }
+        alarms.current.map { it as? ActiveTrip }.distinctUntilChanged().collect(alerts::show)
     }
 
     private suspend fun keepTripPosition() = alarms.current.map { it is ActiveTrip }.distinctUntilChanged()
@@ -193,29 +183,30 @@ class IphoneApp(private val maps: IphoneMaps, alarmKeeper: AlarmKeeper) {
     }
 
     /** Asks the iPhone to run [checkInBackground], which it does when it sees fit, if at all. */
-    @OptIn(ExperimentalForeignApi::class)
+    @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
     private fun askToCheck() {
         val journey = alarms.current.value as? FollowedJourney
         val now = Clock.System.now()
-        val checkAt = journey?.takeUnless { it.goal == null }?.nextCheckAt(now)
-        if (checkAt == null) return BGTaskScheduler.sharedScheduler.cancelTaskRequestWithIdentifier(CHECK)
-        val request = BGAppRefreshTaskRequest(CHECK)
+        // One that cannot be read yet may be due.
+        val checkAt = if (journey == null && alarms.followsJourney) now else journey?.nextCheckAt(now)
+        if (checkAt == null) return BGTaskScheduler.sharedScheduler.cancelTaskRequestWithIdentifier(BACKGROUND_CHECK)
+        val request = BGAppRefreshTaskRequest(BACKGROUND_CHECK)
         request.earliestBeginDate = maxOf(checkAt, now + 1.minutes).toNSDate()
-        // A simulator refuses it.
-        BGTaskScheduler.sharedScheduler.submitTaskRequest(request, error = null)
+        memScoped {
+            val error = alloc<ObjCObjectVar<NSError?>>()
+            if (!BGTaskScheduler.sharedScheduler.submitTaskRequest(request, error.ptr)) {
+                // As a simulator always does.
+                logWarning("IphoneApp", "The iPhone refuses to check: ${error.value?.domain} ${error.value?.code}")
+            }
+        }
     }
 
     /** The iPhone gives this about half a minute. */
     suspend fun checkInBackground() {
-        val began = Clock.System.now()
         withTimeoutOrNull(20.seconds) {
             alarms.restoreWhenReadable()
             refresh(alarms, tfl::departures)
-            // Which the running check does, if it is due.
-            alarms.current.first { alarm ->
-                val next = (alarm as? FollowedJourney)?.nextCheckAt(Clock.System.now())
-                next == null || next > began
-            }
+            awaitDueCheck(alarms)
         }
         askToCheck()
     }

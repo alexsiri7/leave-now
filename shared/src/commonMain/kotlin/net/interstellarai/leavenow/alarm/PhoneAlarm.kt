@@ -1,6 +1,7 @@
 package net.interstellarai.leavenow.alarm
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.alarm_leave_at_for
@@ -9,19 +10,24 @@ import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.storage.StoredValue
 import net.interstellarai.leavenow.ui.Words
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 /** An alarm that the phone itself keeps and sounds, whether the app runs or not, as an iPhone does. */
 interface PhoneAlarm {
     /** The user can withdraw this at any time. One that the phone has accepted may then be gone, or make no sound. */
     val isAllowed: Boolean
 
-    /** When it sounds, or since when it has. Null when there is none, as once the user has stopped it. */
+    /** When it sounds, or since when it has. Null when there is none. */
     val at: Instant?
 
+    /** The id of the last one that the user stopped on the phone, also while the app was closed. */
+    val stopped: String?
+
     /** In place of the one there was. Returns false, and changes nothing, if the phone refuses. */
-    suspend fun set(at: Instant, title: String): Boolean
+    suspend fun set(id: String, at: Instant, title: String): Boolean
 
     /** Also stops its sound. */
     fun end()
@@ -33,15 +39,19 @@ data class AcceptedAlarm(
     /** The [FollowedJourney.startedAt] of the journey that it is for. */
     val journey: Instant,
     val title: String,
+    /** A new one for each, as in [PhoneAlarm.stopped]. */
+    val id: String,
 )
+
+/** How long after the user has stopped an alarm the phone may take to tell. */
+private val STOP_IS_TOLD_WITHIN = 3.seconds
 
 /** Keeps the [phone]'s alarm in step with that of a followed journey. */
 class AlarmOfPhone(
     private val phone: PhoneAlarm,
     private val words: Words,
     /**
-     * The last one that the phone has accepted. Only for the journey of that one does no alarm mean that the user has
-     * stopped it. Stored, because they can do so while the app is closed.
+     * The last one that the phone has accepted. Stored, because the user can stop it while the app is closed.
      */
     private val stored: StoredValue<AcceptedAlarm>,
     private val now: () -> Instant = Clock.System::now,
@@ -65,8 +75,18 @@ class AlarmOfPhone(
     }
 
     /** False when it has yet to sound for that, as when a change leaves less than the time to get out. */
-    private suspend fun hasSounded(journey: FollowedJourney): Boolean =
-        phone.isAllowed && isFor(journey) && phone.at.let { it == null || it <= now() + 1.seconds }
+    private suspend fun hasSounded(journey: FollowedJourney): Boolean {
+        val at = phone.at
+        return when {
+            !isFor(journey) -> false
+            at != null -> phone.isAllowed && at <= now() + 1.seconds
+            // Gone, which it also is when the phone has dropped it.
+            else -> withTimeoutOrNull(STOP_IS_TOLD_WITHIN) { while (!isStopped(journey)) delay(100.milliseconds) } != null
+        }
+    }
+
+    /** Whether the user has stopped the alarm of the [journey] on the phone. */
+    private suspend fun isStopped(journey: FollowedJourney): Boolean = isFor(journey) && accepted()?.id == phone.stopped
 
     private suspend fun isFor(journey: FollowedJourney): Boolean = accepted()?.journey == journey.startedAt
 
@@ -74,11 +94,11 @@ class AlarmOfPhone(
         val title = with(journey) {
             if (noWay) noWayTitle(words) else words.text(Res.string.alarm_leave_at_for, words.clockTime(leaveAt), destination)
         }
-        val wanted = AcceptedAlarm(journey.startedAt, title)
         val isSet = phone.at?.let { (it - at).absoluteValue < 1.seconds } == true
-        if (phone.isAllowed && isSet && accepted() == wanted) return true
-        if (phone.set(at, title)) {
-            keep(wanted)
+        if (phone.isAllowed && isSet && isFor(journey) && accepted()?.title == title) return true
+        val id = Uuid.random().toString()
+        if (phone.set(id, at, title)) {
+            keep(AcceptedAlarm(journey.startedAt, title, id))
             return true
         }
         // One at an earlier known time is better than none, but not one for another journey.
@@ -115,17 +135,20 @@ class AlarmOfPhone(
     suspend fun keepUp(alarms: Alarms) {
         while (true) {
             alarms.tick()
-            if (!phone.isAllowed && !alarms.mayBeLate.value) alarms.setAgain()
-            val journey = alarms.current.value as? FollowedJourney
-            if (journey?.isSounding == true && isFor(journey)) {
-                val since = phone.at
-                when {
-                    since == null -> alarms.silence()
-                    now() >= since + UNANSWERED_FOR -> alarms.soundTimedOut()
-                }
-            }
+            (alarms.current.value as? FollowedJourney)?.let { keepUp(alarms, it) }
             alarms.endIfOver()
             delay(1.seconds)
+        }
+    }
+
+    private suspend fun keepUp(alarms: Alarms, journey: FollowedJourney) {
+        if (journey.soundsAt == null && !journey.isSounding) return
+        val at = phone.at
+        when {
+            journey.isSounding && isStopped(journey) -> alarms.silence()
+            // While it may be late, each tick does so.
+            !phone.isAllowed || at == null -> if (!alarms.mayBeLate.value) alarms.setAgain()
+            journey.isSounding && isFor(journey) && now() >= at + UNANSWERED_FOR -> alarms.soundTimedOut()
         }
     }
 }

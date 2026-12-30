@@ -70,7 +70,8 @@ final class PlanJourneyTests: XCTestCase {
         // A simulator can lose a tap.
         if !stop.waitForNonExistence(timeout: 5) { stop.tap() }
 
-        app.launch()
+        // Not `launch`, which would end the app that the iPhone runs to tell it of the stop.
+        app.activate()
         expect("Stop following")
         keepPicture("alarm-stopped")
         tap(labelled("Stop following"))

@@ -1,5 +1,6 @@
 package net.interstellarai.leavenow.alarm
 
+import kotlinx.coroutines.suspendCancellableCoroutine
 import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.journey_other_ways
 import net.interstellarai.leavenow.logWarning
@@ -10,6 +11,7 @@ import platform.UserNotifications.UNNotificationAction
 import platform.UserNotifications.UNNotificationActionOptionForeground
 import platform.UserNotifications.UNNotificationCategory
 import platform.UserNotifications.UNNotificationCategoryOptionNone
+import platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelPassive
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
 import platform.UserNotifications.UNNotificationPresentationOptionSound
@@ -21,7 +23,6 @@ import platform.UserNotifications.UNUserNotificationCenter
 import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
 import platform.darwin.NSObject
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 private const val CHANGED = "changed"
 private const val OTHER_WAYS = "other_ways"
@@ -30,7 +31,8 @@ private const val OTHER_WAYS = "other_ways"
 private const val TRIP = "trip:"
 
 /** Make it before the app has finished launching, or a tap that launches the app gets lost. */
-class IphoneNotifications(private val words: Words, private val onOtherWays: () -> Unit) {
+class IphoneNotifications(private val words: Words, private val onOtherWays: () -> Unit) :
+    ChangeNotification, TripAlertNotifications {
     private val center = UNUserNotificationCenter.currentNotificationCenter()
 
     /** Kept here, because the center does not keep it. */
@@ -41,8 +43,12 @@ class IphoneNotifications(private val words: Words, private val onOtherWays: () 
             willPresentNotification: UNNotification,
             withCompletionHandler: (UNNotificationPresentationOptions) -> Unit,
         ) = withCompletionHandler(
-            UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionList or
-                UNNotificationPresentationOptionSound,
+            if (willPresentNotification.request.content.interruptionLevel == UNNotificationInterruptionLevelPassive) {
+                UNNotificationPresentationOptionList
+            } else {
+                UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionList or
+                    UNNotificationPresentationOptionSound
+            },
         )
 
         override fun userNotificationCenter(
@@ -59,8 +65,16 @@ class IphoneNotifications(private val words: Words, private val onOtherWays: () 
         center.delegate = taps
     }
 
-    /** In place of an earlier one. Sounds as the phone's settings allow. */
-    fun showChanged(alert: ChangeAlert) {
+    /** The last one that this process has shown. */
+    private var changed: ChangeAlert? = null
+
+    override suspend fun showsChanged() = CHANGED in shownIds()
+
+    /** Sounds, if it [isNew], as the phone's settings allow. */
+    override fun showChanged(alert: ChangeAlert, isNew: Boolean) {
+        // It would take the place of the one that may be sounding right now.
+        if (!isNew && alert == changed) return
+        changed = alert
         val otherWays = UNNotificationAction.actionWithIdentifier(
             OTHER_WAYS,
             words.text(Res.string.journey_other_ways),
@@ -79,16 +93,16 @@ class IphoneNotifications(private val words: Words, private val onOtherWays: () 
         val content = UNMutableNotificationContent().apply {
             setTitle(alert.title)
             setBody(alert.text)
-            setSound(UNNotificationSound.defaultSound)
+            if (isNew) setSound(UNNotificationSound.defaultSound) else setInterruptionLevel(UNNotificationInterruptionLevelPassive)
             setCategoryIdentifier(CHANGED)
         }
         show(CHANGED, content)
     }
 
-    fun hideChanged() = center.removeDeliveredNotificationsWithIdentifiers(listOf(CHANGED))
+    override fun hideChanged() = center.removeDeliveredNotificationsWithIdentifiers(listOf(CHANGED))
 
     /** Vibrates or sounds as the phone's settings say: an app cannot ask for the one without the other. */
-    fun showAlert(trip: ActiveTrip, alert: ActiveTrip.Alert) {
+    override fun showAlert(trip: ActiveTrip, alert: ActiveTrip.Alert) {
         val says = trip.tripAlert(alert, words) ?: return
         val content = UNMutableNotificationContent().apply {
             setTitle(says.title)
@@ -98,18 +112,18 @@ class IphoneNotifications(private val words: Words, private val onOtherWays: () 
         show(idOf(trip, alert), content)
     }
 
-    suspend fun shownAlerts(trip: ActiveTrip): Set<ActiveTrip.Alert> {
+    override suspend fun shownAlerts(trip: ActiveTrip): Set<ActiveTrip.Alert> {
         val shown = shownIds()
         return trip.possibleAlerts().filter { idOf(trip, it) in shown }.toSet()
     }
 
-    suspend fun hideAlertsExcept(trip: ActiveTrip?) {
+    override suspend fun hideAlertsExcept(trip: ActiveTrip?) {
         val keep = trip?.let { t -> t.possibleAlerts().filter(t::isCurrent).map { idOf(t, it) } }.orEmpty().toSet()
         val old = shownIds().filter { it.startsWith(TRIP) && it !in keep }
         if (old.isNotEmpty()) center.removeDeliveredNotificationsWithIdentifiers(old)
     }
 
-    private suspend fun shownIds(): Set<String> = suspendCoroutine { answer ->
+    private suspend fun shownIds(): Set<String> = suspendCancellableCoroutine { answer ->
         center.getDeliveredNotificationsWithCompletionHandler { shown ->
             answer.resume(shown.orEmpty().mapNotNull { (it as? UNNotification)?.request?.identifier }.toSet())
         }
