@@ -11,6 +11,7 @@ import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
 import net.interstellarai.leavenow.tfl.toLondonTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -30,6 +31,9 @@ fun JourneyState.startId(results: Screen.Results): String {
     }
     return start?.id ?: EVERYWHERE_ELSE
 }
+
+/** How much later one that was late from the start can get before a check looks for another. */
+private val LATER_THAN_ACCEPTED = 10.minutes
 
 /** From hearing the alarm to being out of the door. */
 fun JourneyState.minutesToGetOut(results: Screen.Results): Int =
@@ -65,9 +69,11 @@ fun JourneyOption.toFollow(
             (trip.from as? Place.Named)?.name,
             start = trip.from.coordinates(results.position),
             end = trip.to.coordinates(results.position),
-            // The user knows that a late one is late, so a check must not look for others because of that.
-            if (chosen != null && minutesLate(chosen) != null) chosen.copy(at = arrivesAt.toLondonTime()) else chosen,
+            chosen,
             timeToGetOut.inWholeSeconds.toInt(),
+            isPicked = chosen != null && takenLines == results.chosenLines && leaveAt == results.chosenLeaveAt,
+            acceptedArrival = chosen?.takeIf { minutesLate(it) != null }
+                ?.copy(at = (arrivesAt + LATER_THAN_ACCEPTED).toLondonTime()),
         ),
         planned = way.planned(),
         checkedAt = results.plannedAt,

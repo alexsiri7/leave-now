@@ -217,11 +217,13 @@ class FollowJourneyTest {
     }
 
     @Test
-    fun `one that arrives after the chosen time is for when it arrives, as the user chose to be late`() {
+    fun `one that arrives after the chosen time says so, and a check accepts that it is late`() {
         val chosen = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T07:55"))
         val followed = byTrain().followed(chosen = chosen)!!
-        val arrival = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T08:00"))
-        assertEquals(arrival, followed.goal?.chosen)
+        assertEquals(chosen, followed.goal?.chosen)
+        assertEquals(5, followed.minutesLate)
+        val accepted = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T08:10"))
+        assertEquals(accepted, followed.goal?.judgedBy)
     }
 
     @Test

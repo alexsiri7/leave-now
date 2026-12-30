@@ -815,7 +815,7 @@ private fun Results(
                         },
                         screen.plannedFor,
                         times = options.closeTo(bestOfWay, screen.plannedFor, now),
-                        onChooseTime = viewModel::select,
+                        onChooseTime = viewModel::selectTime,
                         screen.timetables,
                     ) {
                         if (way == selected && followed != null) {
@@ -1023,7 +1023,8 @@ fun OptionCard(
                 FirstWalk(option)
                 if (isSelected) {
                     // Live departures say it below for the first ride, when enough are listed.
-                    val isFirstKnown = live != null && (option as? JourneyOption.Transit)?.everyMinutes(now) != null
+                    val isFirstKnown = live != null && option is JourneyOption.Transit &&
+                        option.everyMinutes(now) != null && option.departures(now).isNotEmpty()
                     for ((index, leg) in option.legs.withIndex()) {
                         Leg(leg, zone, timetables.takeUnless { index == 0 && isFirstKnown }.orEmpty())
                     }

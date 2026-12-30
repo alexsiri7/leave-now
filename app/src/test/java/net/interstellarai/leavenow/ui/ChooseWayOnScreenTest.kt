@@ -77,7 +77,14 @@ class ChooseWayOnScreenTest {
     private val tomorrow = LocalDate.now(london).plusDays(1)
 
     /** A journey of one ride. The user must leave at [leaves], with a walk and a buffer of 6 minutes together. */
-    private class Way(val mode: String, val line: String, val leaves: String, val arrives: String)
+    private class Way(
+        val mode: String,
+        val line: String,
+        val leaves: String,
+        val arrives: String,
+        /** In minutes, on the way from the ride to the end. */
+        val walkAfter: Int = 0,
+    )
 
     private fun json(way: Way): String {
         // At 1.75 m/s, with 60 s of buffer, and 90 s to get into a Tube station.
@@ -85,15 +92,19 @@ class ChooseWayOnScreenTest {
         val leaves = tomorrow.atTime(LocalTime.parse(way.leaves))
         val departs = leaves.plusMinutes(6)
         val arrives = tomorrow.atTime(LocalTime.parse(way.arrives))
+        val alights = arrives.minusMinutes(way.walkAfter.toLong())
+        val walkAfter = """,{"mode":{"id":"walking"},"instruction":{"summary":"Walk to work"},"distance":500.0,
+             "departureTime":"$alights","arrivalTime":"$arrives","duration":${way.walkAfter},
+             "departurePoint":{"commonName":"B"},"arrivalPoint":{"commonName":"Work"}}""".takeIf { way.walkAfter > 0 }.orEmpty()
         return """{"startDateTime":"$leaves","arrivalDateTime":"$arrives","legs":[
             {"mode":{"id":"walking"},"instruction":{"summary":"Walk to A"},"distance":$metres,
              "departureTime":"$leaves","arrivalTime":"$departs",
              "departurePoint":{"commonName":"Start"},"arrivalPoint":{"commonName":"A"}},
             {"mode":{"id":"${way.mode}"},"instruction":{"summary":"${way.line} to B"},
-             "departureTime":"$departs","arrivalTime":"$arrives",
+             "departureTime":"$departs","arrivalTime":"$alights",
              "departurePoint":{"commonName":"A","naptanId":"A1","individualStopId":"A1"},
              "arrivalPoint":{"commonName":"B","naptanId":"B1","individualStopId":"B1"},
-             "routeOptions":[{"lineIdentifier":{"id":"${way.line}","name":"${way.line}"}}]}]}"""
+             "routeOptions":[{"lineIdentifier":{"id":"${way.line}","name":"${way.line}"}}]}$walkAfter]}"""
     }
 
     private val here = Coordinates(51.5, -0.1)
@@ -214,8 +225,9 @@ class ChooseWayOnScreenTest {
         assertWays(nodes.cards(), late, selected = late)
         assertTrue("Arrives 4 min after 19:00." in nodes.cards().single().texts())
         nodes.press(context.getString(R.string.journey_tell_me))
-        val goal = (followed.single() as FollowedJourney).goal!!.chosen!!
-        assertEquals("19:04", goal.at.time.toString())
+        val journeyFollowed = followed.single() as FollowedJourney
+        assertEquals(4, journeyFollowed.minutesLate)
+        assertTrue(journeyFollowed.goal!!.isPicked)
     }
 
     @Test
@@ -226,6 +238,14 @@ class ChooseWayOnScreenTest {
 
         val texts = shown.nodesAfter(Duration.ofSeconds(1)).cards().single().texts()
         assertTrue("$texts", "About every 12 min" in texts)
+    }
+
+    @Test
+    fun `every walk says how many minutes it takes`() {
+        val card = nodes(planned(ChosenTime.Kind.ArriveBy, "19:00", { _, modes ->
+            listOf(Way("tube", "victoria", "18:24", "18:50", walkAfter = 7)).filter { it.mode in modes }
+        })).cards().single()
+        assertTrue("${card.texts()}", "Walk to work, 7 min" in card.texts())
     }
 
     @Test

@@ -35,6 +35,25 @@ class TimetableTest {
     }
 
     @Test
+    fun `a night bus counts only on the nights that its schedule names`() {
+        val nights = timetable(
+            schedule("Mo-Th Nights/Tu-Fr Morning", 24..28),
+            schedule("Friday Night/Saturday Morning", 24..28),
+            schedule("Saturday Night/Sunday Morning", 24..28),
+            schedule("Sunday Night/Monday Morning", 24..28),
+        )
+        // From a Monday to a Sunday.
+        for (day in listOf("2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03")) {
+            assertEquals(day, 10, nights.everyMinutes(junctionRoad, Instant.parse("${day}T02:30:00Z")))
+        }
+        val weekdays = timetable(schedule("Mo-Th Nights/Tu-Fr Morning", 24..28))
+        assertNull(weekdays.everyMinutes(junctionRoad, Instant.parse("2026-12-28T02:30:00Z")))
+        val overSunday = timetable(schedule("Su-Th Nights", 24..28))
+        assertEquals(10, overSunday.everyMinutes(junctionRoad, Instant.parse("2026-12-28T02:30:00Z")))
+        assertNull(overSunday.everyMinutes(junctionRoad, Instant.parse("2027-01-02T02:30:00Z")))
+    }
+
+    @Test
     fun `those that go elsewhere do not count, and one alone does not tell`() {
         assertEquals(10, timetable(schedule("Daily", 5..23), schedule("Daily", 5..23, branch = 1)).everyMinutes(junctionRoad, noon))
         assertNull(timetable(schedule("Daily", 5..23, branch = 1)).everyMinutes(junctionRoad, noon))

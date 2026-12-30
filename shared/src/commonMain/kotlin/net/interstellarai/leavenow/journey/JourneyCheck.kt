@@ -56,7 +56,7 @@ private class JourneyCheck(
     private val answers: Answers,
     private val now: Instant,
 ) {
-    private val chosen = followed.goal?.chosen
+    private val chosen = followed.goal?.judgedBy
     private val stopped = answers.disruptions.filterValues { all -> all.any { it.stopsLine } }
 
     private inner class Planned(val option: JourneyOption) {
@@ -140,7 +140,8 @@ private class JourneyCheck(
     fun decide(): Decision {
         val working = candidates.filter { it.planned.isFollowedWay && it.works }
         // A live departure is worth more than a later one that is only planned.
-        val followedWay = working.find { it.isFollowed } ?: bestOfFollowedWay(working)
+        val picked = if (followed.goal?.keepsJourney == true) working.find { it.isOwn } else null
+        val followedWay = working.find { it.isFollowed } ?: picked ?: bestOfFollowedWay(working)
         val best = followedWay ?: candidates.filter { it.canBeMade }.best(chosen)
         return Decision(Found(best?.toWay(), cause(works = followedWay != null), ghosts), missing(best, followedWay))
     }

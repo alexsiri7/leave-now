@@ -35,8 +35,6 @@ data class Timetable(val trains: List<Train>) {
         // Without its last minute, so that it does not count one too many.
         val leaving = leavingBetween(time - AROUND, time + AROUND - 1.minutes)
             .filter { train -> to.ids.any { it in train.calls } }
-            // The nights of buses can be listed twice, once for each day that they touch.
-            .distinctBy { it.leavesAtMinute % MINUTES_IN_DAY }
             .size
         if (leaving < 2) return null
         return ((AROUND * 2).inWholeMinutes.toDouble() / leaving).roundToInt().coerceAtLeast(1)
@@ -45,8 +43,6 @@ data class Timetable(val trains: List<Train>) {
 
 /** So that it covers an hour. */
 private val AROUND = 30.minutes
-
-private const val MINUTES_IN_DAY = 24 * 60
 
 private const val SECONDS_IN_DAY = 24 * 60 * 60L
 
@@ -89,11 +85,24 @@ data class TimetableResponse(val timetable: Routes? = null) {
     )
 }
 
-/** Names seen: `Monday - Thursday`, `Monday to Friday`, `Friday`, `Saturday (also Good Friday)`, `Sunday` and `Daily`. */
+/**
+ * Names seen: `Monday - Thursday`, `Monday to Friday`, `Friday`, `Saturday (also Good Friday)`, `Sunday` and `Daily`, and
+ * for night buses `Mo-Th Nights/Tu-Fr Morning` and `Sunday Night/Monday Morning`. Those belong to the day that the night
+ * begins on, with hours over 24.
+ */
 private fun daysOf(schedule: String): Set<DayOfWeek> {
-    val name = schedule.substringBefore('(')
-    val named = DayOfWeek.entries.filter { it.name.lowercase().replaceFirstChar(Char::uppercase) in name }
+    val name = schedule.substringBefore('(').substringBefore('/')
+    val named = DAY.findAll(name).map { found ->
+        DayOfWeek.entries.first { it.name.startsWith(found.groupValues[1], ignoreCase = true) }
+    }.toList()
     // A name without a day could be for any.
     if (named.isEmpty()) return DayOfWeek.entries.toSet()
-    return if ('-' in name || " to " in name) DayOfWeek.entries.filter { it in named.first()..named.last() }.toSet() else named.toSet()
+    if ('-' !in name && " to " !in name) return named.toSet()
+    // Which can go over the end of the week, as from Sunday to Thursday.
+    val from = named.first().ordinal
+    val length = (named.last().ordinal - from).mod(DayOfWeek.entries.size)
+    return (0..length).map { DayOfWeek.entries[(from + it) % DayOfWeek.entries.size] }.toSet()
 }
+
+/** In full or as its first two letters. */
+private val DAY = Regex("""\b(Mo|Tu|We|Th|Fr|Sa|Su)(?:[a-z]*day)?s?\b""")

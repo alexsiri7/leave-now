@@ -234,7 +234,7 @@ What the departures listed for a leg, and how often they come, cannot tell from 
 
 ## Timetable
 
-`/Line/{id}/Timetable/{from}/to/{to}` lists every train that leaves a station in the direction of another, with the stations it calls at (2026-12-25, about 10:37 UTC, Piccadilly line only). It works for buses and the Victoria line too, but was refused for the Elizabeth line (one request each, 2026-12-30). A bus route's schedules were called `Monday to Friday`, `Saturday` and `Sunday`.
+`/Line/{id}/Timetable/{from}/to/{to}` lists every train that leaves a station in the direction of another, with the stations it calls at (2026-12-25, about 10:37 UTC, Piccadilly line only). It works for buses and the Victoria line too, but was refused for the Elizabeth line (one request each, 2026-12-30). A bus route's schedules were called `Monday to Friday`, `Saturday` and `Sunday`. Those of night buses are called `Mo-Th Nights/Tu-Fr Morning` or `Sunday Night/Monday Morning`, and belong to the day that the night begins on.
 
 - **It includes trains that run past `to`**, but not those that run past `from`. To learn which trains call at Turnham Green, ask from a station before it.
 - `knownJourneys[]` has when each train leaves, and an `intervalId`. The `stationIntervals[]` entry with that `id` lists its calls, with `timeToArrival` in minutes after leaving.

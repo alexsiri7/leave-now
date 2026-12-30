@@ -37,12 +37,22 @@ The app SHALL check the followed way again with TfL, and the status of its lines
 
 ### Requirement: The user's choice is kept while it works
 
-The app SHALL stay with the lines the user chose for as long as TfL still plans that way and it can arrive by the arrival time, even when another way has become better. When the chosen way no longer works, because a line on it is suspended or closed, TfL no longer plans it, or it would arrive late, the app SHALL move to the way that `journey-planning` would select first. When a check finds no way at all, the app SHALL go on checking.
+The app SHALL stay with the lines the user chose for as long as TfL still plans that way and it can arrive by the arrival time, even when another way has become better. When the user chose one journey of a way, the app SHALL also stay with that one for as long as it works, even when another by the same lines is better. A journey that arrives after the arrival time SHALL be kept when the user follows it, with how late it is, until it would arrive more than 10 minutes later than it was planned to. When the chosen way no longer works, because a line on it is suspended or closed, TfL no longer plans it, or it would arrive late, the app SHALL move to the way that `journey-planning` would select first. When a check finds no way at all, the app SHALL go on checking.
 
 #### Scenario: Another way becomes faster
 - GIVEN the user follows a way by bus that arrives in time
 - WHEN a way by Tube now lets the user leave later
 - THEN the app stays with the bus and does not alert
+
+#### Scenario: The time that the user chose
+- GIVEN an arrival time of 19:00, and the user follows the 73 with 18:04 as the time to leave, though one at 18:24 is also in time
+- WHEN the way is checked
+- THEN the time to leave stays 18:04
+
+#### Scenario: Late from the start
+- GIVEN an arrival time of 19:00, and the user follows a bus that arrives at 19:06
+- WHEN a check finds that it now arrives at 19:09
+- THEN the app stays with it, says that it is 9 minutes late, and does not alert
 
 #### Scenario: The line is suspended
 - GIVEN the user follows a way by the Victoria line, and a way by the 73 bus also arrives in time
