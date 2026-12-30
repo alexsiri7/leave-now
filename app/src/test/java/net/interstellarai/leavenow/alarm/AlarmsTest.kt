@@ -252,7 +252,7 @@ class AlarmsTest {
 
             val alarms = alarms()
             assertTrue(alarms.isStored)
-            assertTrue(alarms.followsJourney)
+            assertEquals(Alarms.Kind.Journey, alarms.kind())
             assertNull(alarms.restore())
             assertEquals(session.leaveAt, systemAlarm)
             assertEquals(listOf("followed_journey"), folder.root.list()?.toList())
@@ -290,15 +290,48 @@ class AlarmsTest {
 
     @Test
     fun `when the process died while one replaced the other, the later one is taken up`() = runTest {
-        val old = journeyLeavingIn(40.minutes)
-        val new = tripByBus(startedAt = alarmStart + 1.minutes)
-        journeyStore(folder.root, cipher).write(old)
-        tripStore(folder.root, cipher).write(new)
+        val oldJourney = journeyLeavingIn(40.minutes)
+        val newTrip = tripByBus(startedAt = alarmStart + 1.minutes)
+        journeyStore(folder.root, cipher).write(oldJourney)
+        tripStore(folder.root, cipher).write(newTrip)
 
-        val alarms = alarms()
-        alarms.restore()
-        assertEquals(new, alarms.current.value)
+        val tripAlarms = alarms()
+        assertEquals(Alarms.Kind.Trip, tripAlarms.kind())
+        tripAlarms.restore()
+        assertEquals(newTrip, tripAlarms.current.value)
         assertEquals(listOf("trip"), folder.root.list()?.toList())
+
+        val newerJourney = journeyLeavingIn(40.minutes, startedAt = alarmStart + 2.minutes)
+        journeyStore(folder.root, cipher).write(newerJourney)
+        // Even before restore, kind() agrees with restore().
+        val journeyAlarms = alarms()
+        assertEquals(Alarms.Kind.Journey, journeyAlarms.kind())
+        journeyAlarms.restore()
+        assertEquals(newerJourney, journeyAlarms.current.value)
+        assertEquals(listOf("followed_journey"), folder.root.list()?.toList())
+    }
+
+    @Test
+    fun `kind follows the active alarm even when a stale file stays on disk`() = runTest {
+        val secretKey = testSecretKey()
+        var available = true
+        val fileCipher = StorageCipher { secretKey }
+        val alarms = alarms(StorageCipher { if (available) secretKey else throw KeyStoreException() })
+        val oldTrip = tripByBus(startedAt = alarmStart)
+        val newJourney = journeyLeavingIn(40.minutes, startedAt = alarmStart + 1.minutes)
+        tripStore(folder.root, fileCipher).write(oldTrip)
+        journeyStore(folder.root, fileCipher).write(newJourney)
+
+        // When update() fails to write during restore, the old trip file stays behind, yet current is the journey.
+        val restored = alarms(fileCipher)
+        restored.restore()
+        assertEquals(newJourney, restored.current.value)
+        tripStore(folder.root, StorageCipher { secretKey }).write(oldTrip)
+        assertEquals(Alarms.Kind.Journey, restored.kind())
+
+        // And when storage cannot be read at all while both exist, kind() says so instead of guessing.
+        available = false
+        assertTrue(runCatching { alarms.kind() }.exceptionOrNull() is StorageException)
     }
 
     @Test

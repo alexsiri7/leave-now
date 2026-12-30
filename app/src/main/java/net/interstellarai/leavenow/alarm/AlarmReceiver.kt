@@ -12,8 +12,14 @@ class AlarmReceiver : BroadcastReceiver() {
             ACTION_ALARM_DUE -> AlarmService.start(context, due = true)
             // Android forgets its alarms when it restarts. A trip needs TfL, whose key is locked until the next of these.
             Intent.ACTION_LOCKED_BOOT_COMPLETED ->
-                if (!(context.applicationContext as LeaveNowApplication).alarms.followsTrip) resumeStored(context)
-            ACTION_CHECK_DUE, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> resumeStored(context)
+                whenKnown(context) { if (it == Alarms.Kind.Journey) AlarmService.start(context) }
+            ACTION_CHECK_DUE, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED ->
+                whenKnown(context) { startStored(context, it) }
         }
+    }
+
+    private fun whenKnown(context: Context, use: (Alarms.Kind?) -> Unit) {
+        val result = goAsync()
+        withStoredKind(context, { result?.finish() }, use)
     }
 }

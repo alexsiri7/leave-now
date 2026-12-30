@@ -15,15 +15,12 @@ class AlarmViewModel(
     private val missingPermissions: () -> Set<AlarmPermission>,
     private val startService: () -> Unit,
 ) : ViewModel() {
-    /** What is active already. */
-    enum class Active { Journey, Trip }
-
     /** Why the alarm or trip that the user asked for is not started. */
     sealed interface Problem {
         data class NotAllowed(val requested: Alarm, val missing: Set<AlarmPermission>) : Problem
 
-        /** Until the user agrees to replace what there is. */
-        data class WouldReplace(val requested: Alarm, val active: Active) : Problem
+        /** Until the user agrees to replace what there is. [active] is null when both kinds exist and cannot be read. */
+        data class WouldReplace(val requested: Alarm, val active: Alarms.Kind?) : Problem
         data class NotStored(val requested: Alarm) : Problem
         data object TimeToLeavePassed : Problem
     }
@@ -56,23 +53,25 @@ class AlarmViewModel(
     /** Starts the [trip] of the followed journey in its place. */
     fun goOn(trip: ActiveTrip) = start(trip, mayReplace = true)
 
-    private val active: Active?
-        get() = when {
-            alarms.followsTrip -> Active.Trip
-            alarms.followsJourney -> Active.Journey
-            else -> null
-        }
-
     private fun start(requested: Alarm, mayReplace: Boolean) {
         val missing = missingPermissions().filterTo(mutableSetOf()) { requested !is ActiveTrip || it != AlarmPermission.ExactAlarms }
-        val replaced = active?.takeUnless { mayReplace }
-        mutableProblem.value = when {
-            missing.isNotEmpty() -> Problem.NotAllowed(requested, missing)
-            replaced != null -> Problem.WouldReplace(requested, replaced)
-            else -> null
+        if (missing.isNotEmpty()) {
+            mutableProblem.value = Problem.NotAllowed(requested, missing)
+            return
         }
-        if (mutableProblem.value != null) return
+        mutableProblem.value = null
         viewModelScope.launch {
+            if (!mayReplace) {
+                val replaced = try {
+                    alarms.kind()?.let { Problem.WouldReplace(requested, it) }
+                } catch (_: StorageException) {
+                    Problem.WouldReplace(requested, active = null)
+                }
+                if (replaced != null) {
+                    mutableProblem.value = replaced
+                    return@launch
+                }
+            }
             try {
                 if (alarms.start(requested)) startService() else mutableProblem.value = Problem.TimeToLeavePassed
             } catch (_: StorageException) {

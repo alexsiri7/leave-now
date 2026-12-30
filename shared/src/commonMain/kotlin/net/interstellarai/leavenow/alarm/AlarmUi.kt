@@ -11,7 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import net.interstellarai.leavenow.Res
-import net.interstellarai.leavenow.alarm.AlarmViewModel.Active
+import net.interstellarai.leavenow.alarm.Alarms.Kind
 import net.interstellarai.leavenow.alarm.AlarmViewModel.Problem
 import net.interstellarai.leavenow.alarm_not_set
 import net.interstellarai.leavenow.alarm_not_stored
@@ -19,6 +19,7 @@ import net.interstellarai.leavenow.alarm_replace
 import net.interstellarai.leavenow.alarm_replace_title
 import net.interstellarai.leavenow.alarm_replaces_journey
 import net.interstellarai.leavenow.alarm_replaces_trip
+import net.interstellarai.leavenow.alarm_replaces_unknown
 import net.interstellarai.leavenow.alarm_time_to_leave_passed
 import net.interstellarai.leavenow.cancel
 import net.interstellarai.leavenow.close
@@ -59,10 +60,11 @@ private fun NotSet(reason: StringResource, onDismiss: () -> Unit, title: StringR
 }
 
 @Composable
-private fun WouldReplace(active: Active, onReplace: () -> Unit, onDismiss: () -> Unit) {
+private fun WouldReplace(active: Kind?, onReplace: () -> Unit, onDismiss: () -> Unit) {
     val isActive = when (active) {
-        Active.Journey -> Res.string.alarm_replaces_journey
-        Active.Trip -> Res.string.alarm_replaces_trip
+        Kind.Journey -> Res.string.alarm_replaces_journey
+        Kind.Trip -> Res.string.alarm_replaces_trip
+        null -> Res.string.alarm_replaces_unknown
     }
     AlertDialog(
         onDismissRequest = onDismiss,

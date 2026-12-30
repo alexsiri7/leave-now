@@ -14,6 +14,7 @@ import net.interstellarai.leavenow.logWarning
 import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.storage.StoredValue
 import net.interstellarai.leavenow.tfl.Departure
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -41,6 +42,8 @@ class Alarms(
     private val mutableMayBeLate = MutableStateFlow(false)
     private val mutableIsSet = MutableStateFlow(isStored)
     private var restored = false
+    @Volatile
+    private var starts = 0
 
     /** Null when there is no alarm, or [restore] has not read it yet. */
     val current: StateFlow<Alarm?> = mutableCurrent.asStateFlow()
@@ -57,11 +60,43 @@ class Alarms(
 
     val isStored: Boolean get() = sessions?.exists() == true || journeys.exists() || trips.exists()
 
-    /** Whether the alarm is for a followed journey, including one that [restore] has not read yet. */
+    /** Changes whenever [start] replaces the alarm, so a delayed [end] does not clear a newer one. */
+    val generation: Int get() = starts
+
+    /** Whether a journey file is stored, even if a newer trip is also stored and [restore] has not read them yet. */
     val followsJourney: Boolean get() = journeys.exists() || sessions?.exists() == true
 
-    /** Whether it is a trip, including one that [restore] has not read yet. */
-    val followsTrip: Boolean get() = trips.exists()
+    /** What is active, or what [restore] would take up if it has not read it yet. */
+    enum class Kind { Journey, Trip }
+
+    /**
+     * What is active, or what [restore] would take up if it has not read it yet. Null when there is none. Suspends
+     * while another change is running, or to read which of a stored journey and a stored trip is newer.
+     *
+     * @throws StorageException when both a journey and a trip are stored and cannot be read now to tell which is newer.
+     */
+    suspend fun kind(): Kind? = mutex.withLock {
+        current.value?.let { return@withLock it.kind }
+        if (restored) return@withLock null
+        val hasTrip = trips.exists()
+        val hasJourney = followsJourney
+        when {
+            hasTrip && hasJourney -> stored()?.kind
+            hasTrip -> Kind.Trip
+            hasJourney -> Kind.Journey
+            else -> null
+        }
+    }
+
+    private val Alarm.kind
+        get() = when (this) {
+            is FollowedJourney -> Kind.Journey
+            is ActiveTrip -> Kind.Trip
+        }
+
+    // More than one is there if the process died while one replaced the other.
+    private suspend fun stored(): Alarm? =
+        listOfNotNull(sessions?.read()?.toJourney(), journeys.read(), trips.read()).maxByOrNull { it.startedAt }
 
     /**
      * Takes up the alarm of an earlier process, once in each process. If it is already over, it is cleared and
@@ -71,8 +106,7 @@ class Alarms(
      */
     suspend fun restore(): Alarm? = changing {
         if (restored) return@changing null
-        // More than one is there if the process died while one replaced the other.
-        val stored = listOfNotNull(sessions?.read()?.toJourney(), journeys.read(), trips.read()).maxByOrNull { it.startedAt }
+        val stored = stored()
         restored = true
         when {
             stored == null -> null
@@ -108,6 +142,7 @@ class Alarms(
         store(started)
         restored = true
         publish(started)
+        starts++
         true
     }
 
@@ -182,6 +217,24 @@ class Alarms(
     suspend fun end() = changing {
         restored = true
         clear()
+    }
+
+    /**
+     * Ends the alarm only if it is [kind] and nothing was [start]ed since [generation].
+     * When both a journey and a trip exist on disk and cannot be read yet, waits for [read] first.
+     */
+    suspend fun end(kind: Kind, generation: Int) {
+        val matches = try {
+            kind() == kind
+        } catch (_: StorageException) {
+            read()?.kind == kind
+        }
+        if (matches) changing {
+            if (starts == generation) {
+                restored = true
+                clear()
+            }
+        }
     }
 
     private suspend fun clear() {

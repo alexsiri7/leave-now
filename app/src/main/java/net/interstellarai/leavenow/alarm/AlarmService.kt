@@ -5,6 +5,7 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.os.UserManager
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -61,7 +62,10 @@ class AlarmService : Service() {
                 return START_NOT_STICKY
             }
         }
-        if (intent?.action == ACTION_END) scope.launch { if (!alarms.followsTrip) alarms.end() }
+        if (intent?.action == ACTION_END) {
+            val generation = alarms.generation
+            scope.launch { alarms.end(Alarms.Kind.Journey, generation) }
+        }
         if (intent?.action == ACTION_SILENCE) onceRead { silence() }
         if (intent?.action == ACTION_ALARM_DUE) due.value = true
         latestStart.value = startId
@@ -87,6 +91,9 @@ class AlarmService : Service() {
 
     private suspend fun CoroutineScope.run() {
         restore()?.let(::showIfMissed)
+        if (alarms.current.value is ActiveTrip && getSystemService(UserManager::class.java).isUserUnlocked) {
+            TripService.start(this@AlarmService)
+        }
         launch { track(alarms, app::departuresForAlarm) }
         launch { soundWhenTriggered() }
         launch { app.keepCheckingJourney() }
