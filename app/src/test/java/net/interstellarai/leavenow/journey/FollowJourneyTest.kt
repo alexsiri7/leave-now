@@ -18,6 +18,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -207,12 +208,22 @@ class FollowJourneyTest {
     @Test
     fun `a chosen time that has passed is planned again as soon as possible`() {
         for (kind in ChosenTime.Kind.entries) {
-            val chosen = ChosenTime(kind, LocalDateTime.parse("2026-12-22T07:21"))
+            val chosen = ChosenTime(kind, LocalDateTime.parse("2026-12-22T08:00"))
             val followed = byTrain().followed(chosen = chosen)!!
 
             assertEquals(chosen, followed.tripAgain(now)!!.time.toChosenTime())
-            assertEquals("$kind", TimeForm(), followed.tripAgain(now + 2.minutes)!!.time)
+            assertEquals("$kind", TimeForm(), followed.tripAgain(now + 1.hours)!!.time)
         }
+    }
+
+    @Test
+    fun `one that arrives after the chosen time says so, and a check accepts that it is late`() {
+        val chosen = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T07:55"))
+        val followed = byTrain().followed(chosen = chosen)!!
+        assertEquals(chosen, followed.goal?.chosen)
+        assertEquals(5, followed.minutesLate)
+        val accepted = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T08:10"))
+        assertEquals(accepted, followed.goal?.judgedBy)
     }
 
     @Test

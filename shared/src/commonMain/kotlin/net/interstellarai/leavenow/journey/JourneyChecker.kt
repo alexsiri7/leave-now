@@ -66,7 +66,7 @@ class JourneyChecker(
 
     /** Asking for now would not do: TfL walks at another pace, so it can leave out the followed departure. */
     private fun FollowedJourney.timeToFindAgain(goal: FollowedJourney.Goal): ChosenTime {
-        val arrival = goal.chosen?.takeIf { it.kind == ChosenTime.Kind.ArriveBy }
+        val arrival = goal.chosen?.takeIf { goal.isAskedByArrival }
         val startsAt = checkNotNull(planned) { "Not planned" }.startsAt
         return arrival ?: ChosenTime(ChosenTime.Kind.LeaveAt, startsAt.toLondonTime())
     }
@@ -76,11 +76,15 @@ class JourneyChecker(
      * such time: for an arrival it does not matter, and none of them may be the followed way.
      */
     private fun FollowedJourney.timeToFindRideAgain(ways: List<Journey>): ChosenTime? {
-        val departsAt = planned?.ride?.departsAt.takeIf { goal?.chosen?.kind != ChosenTime.Kind.ArriveBy } ?: return null
+        val departsAt = planned?.ride?.departsAt.takeIf { goal?.isAskedByArrival != true } ?: return null
         val toRide = ways.filter { it.takenLines == takenLines }
             .mapNotNull { way -> way.firstRide?.let { it.departsAt - way.startsAt } }
         return toRide.maxOrNull()?.let { ChosenTime(ChosenTime.Kind.LeaveAt, (departsAt - it).toLondonTime()) }
     }
+
+    /** TfL gives only the last ones before an arrival, which can leave out a journey that is to be kept. */
+    private val FollowedJourney.Goal.isAskedByArrival
+        get() = chosen?.kind == ChosenTime.Kind.ArriveBy && !keepsJourney
 
     private fun isAhead(chosen: ChosenTime) = chosen.kind == ChosenTime.Kind.LeaveAt && !chosen.hasPassed(now())
 

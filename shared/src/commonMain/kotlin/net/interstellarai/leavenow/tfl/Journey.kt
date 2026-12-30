@@ -59,6 +59,9 @@ sealed interface JourneyLeg {
     )
 }
 
+/** TfL also puts an arrow, a position or a house number where the letter goes, which no sign shows as one. */
+private val STOP_LETTER = Regex("[A-Z]{1,2}[0-9]?")
+
 /** TfL can know one station by several IDs, so two that share an ID or a name are the same place. */
 data class Stop(
     /** The one that live departures accept comes first. Empty when TfL gives none. */
@@ -66,7 +69,12 @@ data class Stop(
     val name: String,
     /** Null when TfL gives none. */
     val coordinates: Coordinates? = null,
+    /** On the sign of a bus stop. Null for a station, and for a stop without one. */
+    val letter: String? = null,
 ) {
+    /** With the [letter] in the words of the sign, which tells it from others of the same name. */
+    val nameWithLetter get() = if (letter == null) name else "$name (Stop $letter)"
+
     fun isSamePlaceAs(other: Stop) = name == other.name || ids.any { it in other.ids }
 }
 
@@ -134,6 +142,7 @@ data class PlannedLeg(
         val lon: Double? = null,
         val icsCode: String? = null,
         val placeType: String? = null,
+        val stopLetter: String? = null,
         /** TfL's own mode IDs, as in [MatchedStop]. */
         val modes: List<String> = emptyList(),
     ) {
@@ -147,6 +156,7 @@ data class PlannedLeg(
             },
             name = stationName(commonName),
             coordinates = coordinates,
+            letter = stopLetter?.takeIf { mode == TransportMode.BUS && STOP_LETTER.matches(it) },
         )
     }
 

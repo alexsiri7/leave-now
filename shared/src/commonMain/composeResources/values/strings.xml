@@ -171,13 +171,16 @@ apostrophe, so write ’ instead, and fills in only numbered values, such as %1$
     <string name="cause_missed">You can no longer catch %1$s</string>
     <string name="cause_moved">%1$s: you need to leave earlier</string>
     <string name="journey_walk">Walk %1$d min</string>
+    <string name="journey_walk_leg">%1$s, %2$d min</string>
     <string name="journey_starts_at_stop">Starts at %1$s, so only %2$d min is counted for getting to the departure.</string>
     <string name="journey_ride">%1$s to %2$s: %3$s</string>
     <string name="journey_too_late">You cannot catch this departure at your pace.</string>
     <string name="journey_leave_on_day">Leave %1$s at %2$s</string>
     <string name="journey_cannot_make">The time to leave has passed, so you cannot make this.</string>
     <string name="journey_cannot_catch">You cannot catch this if you leave at %1$s.</string>
-    <string name="journey_late">Arrives late.</string>
+    <string name="journey_late">Arrives %1$d min after %2$s.</string>
+    <string name="journey_time_late">%1$s – %2$s, %3$d min late</string>
+    <string name="journey_times_late">Leave %1$s, arrive %2$s, %3$d min late</string>
     <string name="journey_all_gone">It is too late to leave for any of these.</string>
     <string name="journey_all_gone_now">It is too late to leave for any of these. Looking for new ones.</string>
     <string name="journey_filter_all">All</string>

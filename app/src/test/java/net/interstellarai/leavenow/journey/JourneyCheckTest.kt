@@ -62,9 +62,12 @@ class JourneyCheckTest {
         scheduledTime = scheduled?.let(::at), destinationNaptanId = "END", lineIds = listOf(line),
     )
 
-    private fun follow(way: Journey, now: String, chosen: ChosenTime? = null, minutesToGetOut: Int = 3): FollowedJourney {
-        val results = Screen.Results(Trip(to = work), listOf(way), at(now), chosen, position = here)
+    private fun follow(way: Journey, now: String, chosen: ChosenTime? = null, minutesToGetOut: Int = 3, isPicked: Boolean = false): FollowedJourney {
         val option = way.judgedWith(briskSettings, live = null, chosen)
+        val results = Screen.Results(
+            Trip(to = work), listOf(way), at(now), chosen, position = here,
+            chosenLines = way.takenLines, chosenLeaveAt = option.leaveAt.takeIf { isPicked },
+        )
         return option.toFollow(results, "Work", minutesToGetOut.minutes, at(now))!!.start(at(now))!!
     }
 
@@ -124,6 +127,34 @@ class JourneyCheckTest {
         assertEquals(listOf("73"), followed.takenLines)
         assertEquals(at("18:10"), followed.leaveAt)
         assertSilent(followed)
+    }
+
+    @Test
+    fun `The very bus that the user chose is kept, though another of the way is better`() {
+        val early = way("73", "18:04", "18:36")
+        val late = way("73", "18:24", "18:56")
+        for (chosen in listOf(by1900, ChosenTime(ChosenTime.Kind.LeaveAt, day.atTime(18, 0)))) {
+            for (picked in listOf(early, late)) {
+                val followed = follow(picked, "17:32", chosen, isPicked = true).checked("17:40", Tfl(early, late))
+                assertEquals(picked.judgedWith(briskSettings, null, chosen).leaveAt, followed.leaveAt)
+                assertSilent(followed)
+            }
+        }
+        // One that would make the user late gives way to the other.
+        val held = follow(late, "17:32", by1900, isPicked = true)
+            .checked("17:50", Tfl(early, late, live = listOf(live("73", "18:37"), live("73", "18:11"))))
+        assertEquals(at("18:04"), held.leaveAt)
+    }
+
+    @Test
+    fun `One that was late from the start is kept until it is much later`() {
+        val inTime = way("73", "18:04", "18:36")
+        val late = way("73", "18:34", "19:06")
+        val followed = follow(late, "17:32", by1900, isPicked = true)
+        val checked = followed.checked("17:40", Tfl(inTime, late, live = listOf(live("73", "18:44"))))
+        assertEquals(at("18:37"), checked.leaveAt)
+        assertEquals(9, checked.minutesLate)
+        assertSilent(checked)
     }
 
     @Test

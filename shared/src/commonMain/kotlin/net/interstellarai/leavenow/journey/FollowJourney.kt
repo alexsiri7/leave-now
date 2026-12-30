@@ -8,8 +8,10 @@ import net.interstellarai.leavenow.stops.EVERYWHERE_ELSE
 import net.interstellarai.leavenow.tfl.Departure
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.JourneyLeg.Ride
+import net.interstellarai.leavenow.tfl.toLondonTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -29,6 +31,9 @@ fun JourneyState.startId(results: Screen.Results): String {
     }
     return start?.id ?: EVERYWHERE_ELSE
 }
+
+/** How much later one that was late from the start can get before a check looks for another. */
+private val LATER_THAN_ACCEPTED = 10.minutes
 
 /** From hearing the alarm to being out of the door. */
 fun JourneyState.minutesToGetOut(results: Screen.Results): Int =
@@ -66,6 +71,9 @@ fun JourneyOption.toFollow(
             end = trip.to.coordinates(results.position),
             chosen,
             timeToGetOut.inWholeSeconds.toInt(),
+            isPicked = chosen != null && takenLines == results.chosenLines && leaveAt == results.chosenLeaveAt,
+            acceptedArrival = chosen?.takeIf { minutesLate(it) != null }
+                ?.copy(at = (arrivesAt + LATER_THAN_ACCEPTED).toLondonTime()),
         ),
         planned = way.planned(),
         checkedAt = results.plannedAt,
@@ -83,17 +91,17 @@ fun Ride.followed() = FollowedJourney.Ride(name, line?.mode, line?.id)
 fun JourneyOption.steps(): List<FollowedJourney.Step> {
     val firstRide = legs.firstNotNullOfOrNull { it as? Ride }
     val walkPaths = walks.mapNotNull { it.path }
-    val firstWalk = FollowedJourney.Step(null, leaveAt, leaveAt + walkSeconds.seconds, null, firstRide?.from?.name, walkPaths)
+    val firstWalk = FollowedJourney.Step(null, leaveAt, leaveAt + walkSeconds.seconds, null, firstRide?.from?.nameWithLetter, walkPaths)
         .takeIf { walks.isNotEmpty() }
     var at = firstRide?.departsAt ?: leaveAt
     return listOfNotNull(firstWalk) + legs.mapIndexed { index, leg ->
         val paths = listOfNotNull(leg.path)
         val step = when (leg) {
             is Ride -> FollowedJourney.Step(
-                leg.followed(), leg.departsAt, leg.arrivesAt, leg.from.name, leg.to.name, paths, leg.from.ids, leg.to.ids,
+                leg.followed(), leg.departsAt, leg.arrivesAt, leg.from.nameWithLetter, leg.to.name, paths, leg.from.ids, leg.to.ids,
             )
             is JourneyLeg.Walk -> {
-                val to = (legs.getOrNull(index + 1) as? Ride)?.from?.name
+                val to = (legs.getOrNull(index + 1) as? Ride)?.from?.nameWithLetter
                 FollowedJourney.Step(null, at, at + leg.duration, null, to, paths)
             }
         }

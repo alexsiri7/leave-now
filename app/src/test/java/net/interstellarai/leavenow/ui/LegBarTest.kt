@@ -2,6 +2,7 @@ package net.interstellarai.leavenow.ui
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.Line
 import net.interstellarai.leavenow.tfl.Stop
@@ -62,9 +63,10 @@ class LegBarTest {
     fun `each part of the bar is as wide as its leg is long`() {
         val walk = JourneyLeg.Walk("Walk", 700.0, 10.minutes)
         val nodes = shown.nodes { LegBar(firstWalk = 10.minutes, listOf(ride(TransportMode.DLR, "DLR", 20), walk)) }
+        assertEquals(2, nodes.count { it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf("Walk 10 min") })
         // What a part says is in its middle.
         val middles = nodes.filter {
-            SemanticsProperties.ContentDescription in it.config || SemanticsProperties.Text in it.config
+            SemanticsProperties.ContentDescription in it.config || it.text == "DLR"
         }.map { it.boundsInRoot.center.x }.sorted()
         assertEquals(3, middles.size)
 

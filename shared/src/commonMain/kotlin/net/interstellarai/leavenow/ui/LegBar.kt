@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,15 +17,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import net.interstellarai.leavenow.Res
 import net.interstellarai.leavenow.ic_walk
+import net.interstellarai.leavenow.journey_walk
 import net.interstellarai.leavenow.tfl.JourneyLeg
 import net.interstellarai.leavenow.tfl.TransportMode
-import net.interstellarai.leavenow.walk
+import net.interstellarai.leavenow.walk.wholeMinutes
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
@@ -107,7 +111,7 @@ fun LegBar(journey: List<BarPart>, modifier: Modifier = Modifier) = Layout(
     {
         for (part in journey) {
             when (part) {
-                is BarPart.Walk -> WalkPart()
+                is BarPart.Walk -> WalkPart(part)
                 is BarPart.Ride -> RidePart(part)
             }
         }
@@ -148,9 +152,16 @@ private fun Part(colour: Color, modifier: Modifier = Modifier, content: @Composa
 ) { content() }
 
 @Composable
-private fun WalkPart() = Part(MaterialTheme.colorScheme.surfaceVariant) {
-    val colour = MaterialTheme.colorScheme.onSurface
-    Icon(painterResource(Res.drawable.ic_walk), stringResource(Res.string.walk), Modifier.size(18.dp), colour)
+private fun WalkPart(walk: BarPart.Walk) {
+    val minutes = written(wholeMinutes(walk.duration.inWholeSeconds.toInt()))
+    val description = stringResource(Res.string.journey_walk, minutes)
+    Part(MaterialTheme.colorScheme.surfaceVariant, Modifier.clearAndSetSemantics { contentDescription = description }) {
+        val colour = MaterialTheme.colorScheme.onSurface
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(Res.drawable.ic_walk), contentDescription = null, Modifier.size(18.dp), colour)
+            Text(minutes, color = colour, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+        }
+    }
 }
 
 @Composable

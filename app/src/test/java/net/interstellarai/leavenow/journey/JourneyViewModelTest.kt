@@ -143,10 +143,12 @@ class JourneyViewModelTest {
     /** Planning a journey once takes four requests: for all modes, for bus, for rail and on foot, each alone. */
     private val requestsToPlan = 4
 
-    /** What the [requestsToPlan] have in common. */
+    /** What the [requestsToPlan] have in common. After them, an arrival also asks for later ones, but not on foot. */
     private fun List<Url>.oneJourney(): Url {
-        assertEquals(requestsToPlan, size)
-        return distinctBy { it.encodedPath to it.timeAskedFor() }.single()
+        val alike = groupBy { it.encodedPath to it.timeAskedFor() }.values
+        val isArrival = first().parameters["timeIs"] == "Arriving"
+        assertEquals(if (isArrival) listOf(requestsToPlan, 3) else listOf(requestsToPlan), alike.map { it.size })
+        return alike.first().first()
     }
 
     @Test
@@ -256,7 +258,7 @@ class JourneyViewModelTest {
             journey.choosePlace(Place.CurrentLocation)
             runCurrent()
             assertEquals(Trip(museum, Place.CurrentLocation, time), journey.results.trip)
-            assertEquals(listOf("20261222", "0900", "Arriving"), requests.last().timeAskedFor())
+            assertEquals(listOf("20261222", "0900", "Arriving"), requests.takeLast(requestsToPlan + 3).oneJourney().timeAskedFor())
         }
 
     @Test
@@ -343,6 +345,11 @@ class JourneyViewModelTest {
             val journey = planned(Place.CurrentLocation, tower)
             val first = journey.results
             journey.select(journey.state.value.options(first).waysAt(chosen = null, start)[1])
+            val section = LineSection("14", "A", "B")
+            val others = answer
+            answer = { if ("/Timetable/" in it.encodedPath) respondJson("{}") else others(it) }
+            journey.loadTimetables(setOf(section))
+            assertEquals(setOf(section), journey.results.timetables.keys)
             backgroundScope.launch { journey.showResults() }
             fun plans() = requests.count { "/Journey/" in it.encodedPath } / requestsToPlan
             advanceTimeBy(59.seconds)
@@ -362,6 +369,7 @@ class JourneyViewModelTest {
             assertEquals(start + 2.minutes, journey.results.plannedAt)
             assertEquals(first.askedAt to listOf("14"), journey.results.askedAt to journey.results.chosenLines)
             assertTrue(journey.results.live.isNotEmpty())
+            assertEquals(setOf(section), journey.results.timetables.keys)
         }
 
     private val Url.isForBusAlone get() = parameters["mode"] == "bus,walking"
@@ -381,6 +389,16 @@ class JourneyViewModelTest {
                 assertNull(journey.status)
             }
         }
+
+    @Test
+    fun `when only the later arrivals cannot be looked up, some ways are missing`() = runTest(main) {
+        val found = answer
+        answer = { if (it.parameters["time"] == "0915") respondError(HttpStatusCode.BadGateway) else found(it) }
+        val journey = plannedFor(ChosenTime.Kind.ArriveBy, "9:00")
+
+        assertTrue(journey.results.journeys.isNotEmpty())
+        assertEquals(TflFailure.ServerError, journey.results.missing)
+    }
 
     @Test
     fun `no journey is not claimed when some ways could not be looked up`() = runTest(main) {
@@ -1104,6 +1122,7 @@ class JourneyViewModelTest {
             val journey = plannedFor(ChosenTime.Kind.ArriveBy, "9:00")
 
             assertEquals(listOf("20261222", "0900", "Arriving"), requests.oneJourney().timeAskedFor())
+            assertEquals(listOf("20261222", "0915", "Arriving"), requests.last().timeAskedFor())
             val planned = ChosenTime(ChosenTime.Kind.ArriveBy, LocalDateTime.parse("2026-12-22T09:00"))
             assertEquals(planned, (journey.screen as Screen.Results).plannedFor)
         } finally {

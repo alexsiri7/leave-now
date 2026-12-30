@@ -520,6 +520,19 @@ class JourneyOptionTest {
     }
 
     @Test
+    fun `a way offers the five journeys closest to its best that can still be made, in the order they leave`() {
+        val chosen = arriveBy("09:00")
+        val all = listOf("07:36", "07:46", "07:56", "08:06", "08:16", "08:26", "08:36", "08:46")
+            .map { departs -> optionFor(chosen, departs, at(departs).plus(24.minutes).toString().substring(11, 16)) }
+        fun offered(now: String) = all.closeTo(all[6], chosen, at(now)).map { it.leaveAt }
+
+        assertEquals(listOf("08:00", "08:10", "08:20", "08:30", "08:40").map(::at), offered("07:00"))
+        assertEquals(listOf("08:20", "08:30", "08:40").map(::at), offered("08:15"))
+        assertEquals(listOf(null, 10), listOf(all[6], all[7]).map { it.minutesLate(chosen) })
+        assertEquals(listOf(all[6]), all.closeTo(all[6], chosen = null, at("07:00")))
+    }
+
+    @Test
     fun `an option that arrives after the chosen time is marked as late, whatever else is wrong with it`() {
         val chosen = arriveBy("09:00")
         fun marks(arrives: String, now: String) =

@@ -161,6 +161,14 @@ class JourneyCheckerTest {
     }
 
     @Test
+    fun `for the very journey that the user chose it asks for the time that it leaves`() = runTest {
+        val alarms = alarmsWithChecks()
+        alarms.start(followed.withGoal(arriveBy = followed.arrivesAt + 20.minutes).run { copy(goal = goal!!.copy(isPicked = true)) })
+        wait(1.minutes)
+        assertEquals(List(4) { listOf("Departing", "20261222", "0758") }, asked.map { it.time() })
+    }
+
+    @Test
     fun `No network, or a part of it, keeps the plan and tells its age, until a check succeeds`() = runTest {
         val alarms = alarmsWithChecks()
         alarms.start(followed)

@@ -99,7 +99,16 @@ data class FollowedJourney(
         /** Null for now. */
         val chosen: ChosenTime?,
         val timeToGetOutSeconds: Int,
-    )
+        /** Whether the user chose this journey, and not just the best one of its way. */
+        val isPicked: Boolean = false,
+        /** The arrival that still counts as in time for a check, when the user follows one after [chosen]. */
+        val acceptedArrival: ChosenTime? = null,
+    ) {
+        val judgedBy: ChosenTime? get() = acceptedArrival ?: chosen
+
+        /** Whether a check stays with the very journey, and so asks for the time that it leaves. */
+        val keepsJourney get() = isPicked || acceptedArrival != null
+    }
 
     /** The way as TfL plans it, before live departures move it. */
     @Serializable
