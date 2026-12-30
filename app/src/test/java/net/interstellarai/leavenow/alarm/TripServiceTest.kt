@@ -47,9 +47,16 @@ class TripApplication : LeaveNowApplication() {
     val key = testSecretKey()
 
     @Volatile var cipherAvailable = true
+
+    @Volatile var readRefused = false
     val fixes = MutableSharedFlow<Fix>(replay = 1)
 
-    public override fun alarmCipher() = StorageCipher { if (cipherAvailable) key else throw KeyStoreException() }
+    public override fun alarmCipher() = StorageCipher {
+        if (cipherAvailable) key else {
+            readRefused = true
+            throw KeyStoreException()
+        }
+    }
 
     /** How many more times reading the position ends at once, as when Play services fails. */
     var failingReads = 0
@@ -267,7 +274,7 @@ class TripServiceTest {
         app.cipherAvailable = false
 
         val service = Robolectric.buildService(TripService::class.java, TripService.endIntent(app)).create().startCommand(0, 1)
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        waitUntil { app.readRefused }
         assertTrue(app.alarms.isStored)
 
         app.cipherAvailable = true
@@ -285,11 +292,13 @@ class TripServiceTest {
         app.cipherAvailable = false
 
         val service = Robolectric.buildService(TripService::class.java, TripService.endIntent(app)).create().startCommand(0, 1)
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        waitUntil { app.readRefused }
         assertTrue(app.alarms.isStored)
 
         app.cipherAvailable = true
         waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        val settled = MainScope().launch { app.alarms.kind() }
+        waitUntil { settled.isCompleted }
         service.destroy()
         assertTrue(app.alarms.current.value is FollowedJourney)
         assertTrue(app.alarms.isStored)

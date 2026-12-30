@@ -50,7 +50,14 @@ class ReadableAlarmApplication : LeaveNowApplication() {
 
     @Volatile var cipherAvailable = true
 
-    public override fun alarmCipher() = StorageCipher { if (cipherAvailable) key else throw KeyStoreException() }
+    @Volatile var readRefused = false
+
+    public override fun alarmCipher() = StorageCipher {
+        if (cipherAvailable) key else {
+            readRefused = true
+            throw KeyStoreException()
+        }
+    }
     override fun httpEngine() = MockEngine { respondError(HttpStatusCode.ServiceUnavailable) }
 }
 
@@ -548,11 +555,12 @@ class AlarmServiceTest {
         readable.cipherAvailable = false
 
         val service = service(AlarmService.endIntent(app))
-        passes(seconds = 2)
+        waitUntil { readable.readRefused }
         assertTrue(directory.resolve("trip").exists())
 
         readable.cipherAvailable = true
         waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        change { }
         service.destroy()
         assertTrue(app.alarms.current.value is ActiveTrip)
         assertTrue(app.alarms.isStored)
@@ -570,7 +578,7 @@ class AlarmServiceTest {
         readable.cipherAvailable = false
 
         val service = service(AlarmService.endIntent(app))
-        passes(seconds = 2)
+        waitUntil { readable.readRefused }
         assertTrue(app.alarms.isStored)
 
         readable.cipherAvailable = true
