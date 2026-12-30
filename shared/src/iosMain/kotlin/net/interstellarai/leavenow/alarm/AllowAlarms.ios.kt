@@ -13,6 +13,7 @@ import net.interstellarai.leavenow.alarm_needs_notifications_iphone
 import net.interstellarai.leavenow.location_open_iphone_settings
 import net.interstellarai.leavenow.openIphoneSettings
 import net.interstellarai.leavenow.trip_needs_notifications_iphone
+import net.interstellarai.leavenow.trip_without_location_iphone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -21,6 +22,8 @@ val LocalPermissions = staticCompositionLocalOf<IphonePermissions> { error("No p
 actual val alarmNeedsNotifications: StringResource get() = Res.string.alarm_needs_notifications_iphone
 
 actual val tripNeedsNotifications: StringResource get() = Res.string.trip_needs_notifications_iphone
+
+actual val tripWithoutLocation: StringResource get() = Res.string.trip_without_location_iphone
 
 @Composable
 actual fun AllowNotifications() = Allow(AlarmPermission.Notifications, Res.string.alarm_allow_notifications)

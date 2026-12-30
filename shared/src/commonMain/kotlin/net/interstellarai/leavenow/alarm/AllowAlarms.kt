@@ -9,6 +9,9 @@ expect val alarmNeedsNotifications: StringResource
 /** As [alarmNeedsNotifications], for a trip. */
 expect val tripNeedsNotifications: StringResource
 
+/** What a trip lacks without precise location. */
+expect val tripWithoutLocation: StringResource
+
 /** The button that asks for [AlarmPermission.Notifications], or opens the phone's settings once that is refused. */
 @Composable
 expect fun AllowNotifications()

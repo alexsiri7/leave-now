@@ -50,8 +50,9 @@ class AppPages(
 ) {
     /** Plans the followed journey again, which goes on until the user chooses another way. Does nothing if it is over. */
     suspend fun openOtherWays() {
-        val followed = alarm.read() as? FollowedJourney
-        val trip = followed?.tripAgain(Clock.System.now()) ?: return
+        val now = Clock.System.now()
+        val followed = (alarm.read() as? FollowedJourney)?.takeUnless { it.isOver(now) }
+        val trip = followed?.tripAgain(now) ?: return
         leaveOtherScreens()
         journey.open(trip)
     }
