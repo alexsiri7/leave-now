@@ -35,7 +35,7 @@ jobs:
         run: |
           VERSION_CODE=$(git rev-list --count HEAD)
           export VERSION_CODE
-          ./gradlew assembleRelease bundleRelease testDebugUnitTest lint --stacktrace
+          ./gradlew assembleRelease bundleRelease testDebugUnitTest lint :shared:compileKotlinIosArm64 --stacktrace
 
       - name: Upload the unsigned APK and bundle for signing
         if: github.event_name == 'push'
