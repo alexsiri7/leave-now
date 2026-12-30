@@ -80,7 +80,7 @@ During a trip with a change, once the user is off the ride before, the phone SHA
 
 ### Requirement: On an iPhone, a trip runs by its location
 
-An iPhone keeps the app running after the user leaves it only while a trip reads the location. There, a trip that the user has started with precise location allowed SHALL be followed until it ends, also with the screen off. Without precise location it SHALL be followed while the app is open, and brought up to date when the user opens the app. In place of the notification with the current step, the iPhone's own sign that the app reads the location SHALL be on. The notifications to get off and for the next ride SHALL vibrate or sound as the phone's settings say, because an app cannot choose only to vibrate.
+An iPhone keeps the app running after the user leaves it only while a trip reads the location. There, a trip that the user has started with precise location allowed SHALL be followed until it ends, also with the screen off. Without precise location it SHALL be followed while the app is open, and brought up to date when the user opens the app, and the trip SHALL say so. In place of the notification with the current step, the iPhone's own sign that the app reads the location SHALL be on. The notifications to get off and for the next ride SHALL vibrate or sound as the phone's settings say, because an app cannot choose only to vibrate.
 
 #### Scenario: Phone in the pocket
 - GIVEN a trip on the 73 bus on an iPhone, with precise location allowed and the screen off
