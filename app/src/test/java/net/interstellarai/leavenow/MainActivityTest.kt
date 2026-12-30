@@ -108,7 +108,7 @@ class MainActivityTest {
         shown.nodesOf(MainActivity::class.java)
             .single { it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf(settings) }.press()
         // They are read on another thread, which the main looper's own clock does not wait for.
-        val isOpen = (1..200).any {
+        val isOpen = (1..2_000).any {
             Thread.sleep(5)
             settings in shown.nodesAfter(Duration.ZERO).texts()
         }

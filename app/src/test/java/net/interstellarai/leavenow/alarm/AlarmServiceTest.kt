@@ -82,14 +82,6 @@ class AlarmServiceTest {
         Thread.sleep(5)
     }
 
-    private fun waitUntil(condition: () -> Boolean) {
-        repeat(200) {
-            if (condition()) return
-            passes(seconds = 1)
-        }
-        throw AssertionError("Waited in vain")
-    }
-
     @Test
     fun `an alarm that cannot be read sounds when Android's own goes off, until it is stopped`() {
         val service = service(Intent().setAction(ACTION_ALARM_DUE))
@@ -291,18 +283,21 @@ class AlarmServiceTest {
         service.destroy()
     }
 
-    /** Waits for the real clock, which the service reads. */
     @Test
     @Config(application = ReadableAlarmApplication::class)
     fun `a journey that nobody ends is over 5 minutes after the time to leave, with a notification for where`() {
-        val endsAt = Clock.System.now() + 4.seconds
-        val leaveAt = endsAt - 5.minutes
-        store(journeyLeavingIn(40.minutes, leaveAt - 40.minutes).copy(sound = FollowedJourney.Sound.Unanswered))
+        // 4 minutes past the time to leave.
+        val followed = journeyLeavingIn(40.minutes, startedAt = Clock.System.now() - 44.minutes)
+        store(followed.copy(sound = FollowedJourney.Sound.Unanswered))
         val service = service(Intent())
         waitUntil { journey != null }
+        passes(seconds = 3)
         assertNull(missedNotice)
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
 
-        Thread.sleep((endsAt - Clock.System.now()).inWholeMilliseconds.coerceAtLeast(0))
+        // As the real clock would get there, a minute later.
+        val startedAt = journey!!.startedAt
+        change { changeJourney(startedAt) { it.copy(leaveAt = Clock.System.now() - UNANSWERED_FOR) } }
         waitUntil { shadowOf(service.get()).isStoppedBySelf }
         assertEquals("Work", missedNotice?.extras?.getCharSequence(Notification.EXTRA_TEXT).toString())
         assertFalse(app.alarms.isStored)

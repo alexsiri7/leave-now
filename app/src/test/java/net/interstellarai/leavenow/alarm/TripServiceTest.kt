@@ -82,16 +82,6 @@ class TripServiceTest {
     private fun service(): ServiceController<TripService> =
         Robolectric.buildService(TripService::class.java, Intent()).create().startCommand(0, 1)
 
-    /** The trip is read on another thread, which the main looper's own clock does not wait for. */
-    private fun waitUntil(condition: () -> Boolean) {
-        repeat(200) {
-            if (condition()) return
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-            Thread.sleep(5)
-        }
-        throw AssertionError("Waited in vain")
-    }
-
     private fun ServiceController<TripService>.tap(label: Int) {
         val action = notifications.getNotification(TripNotifications.TRIP_ID).actions.single { it.title == app.getString(label) }
         get().onStartCommand(shadowOf(action.actionIntent).savedIntent, 0, 2)

@@ -88,7 +88,7 @@ class JourneyCheckTest {
         meanwhile: FollowedJourney.() -> FollowedJourney = { this },
     ): FollowedJourney {
         var answers = Answers(briskSettings, tfl.ways.toList(), disruptions = tfl.disruptions)
-        while (true) {
+        repeat(20) {
             val decision = decide(this, answers, at(now))
             answers = when (val missing = decision.missing) {
                 null -> return meanwhile().checked(decision.found, at(now), at(now))
@@ -102,6 +102,7 @@ class JourneyCheckTest {
                 }
             }
         }
+        throw AssertionError("decide still asks for more after 20 answers")
     }
 
     private fun assertSilent(journey: FollowedJourney) = assertNull(journey.change)

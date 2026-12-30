@@ -20,7 +20,7 @@ run() {
     "$app.devicetest/androidx.test.runner.AndroidJUnitRunner" | tee "$output" ||
     { echo "$2 did not finish (limit $1)" && return 1; }
   # am instrument itself succeeds even when tests fail.
-  grep -q '^OK (' "$output"
+  grep -q '^OK ([1-9]' "$output"
 }
 
 wait_until() {
