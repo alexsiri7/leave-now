@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.interstellarai.leavenow.LeaveNowApplication
-import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.ui.words
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -63,13 +62,9 @@ class AlarmService : Service() {
                 return START_NOT_STICKY
             }
         }
-        if (intent?.action == ACTION_END) scope.launch {
-            val end = try {
-                alarms.kind() == Alarms.Kind.Journey
-            } catch (_: StorageException) {
-                alarms.read() is FollowedJourney
-            }
-            if (end) alarms.end()
+        if (intent?.action == ACTION_END) {
+            val generation = alarms.generation
+            scope.launch { alarms.end(Alarms.Kind.Journey, generation) }
         }
         if (intent?.action == ACTION_SILENCE) onceRead { silence() }
         if (intent?.action == ACTION_ALARM_DUE) due.value = true
@@ -96,12 +91,8 @@ class AlarmService : Service() {
 
     private suspend fun CoroutineScope.run() {
         restore()?.let(::showIfMissed)
-        if (alarms.current.value is ActiveTrip) {
-            if (getSystemService(UserManager::class.java).isUserUnlocked) TripService.start(this@AlarmService)
-            notifications.hideSounding()
-            sound.stop()
-            stopSelfResult(latestStart.value)
-            return
+        if (alarms.current.value is ActiveTrip && getSystemService(UserManager::class.java).isUserUnlocked) {
+            TripService.start(this@AlarmService)
         }
         launch { track(alarms, app::departuresForAlarm) }
         launch { soundWhenTriggered() }

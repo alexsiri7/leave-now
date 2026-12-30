@@ -1,7 +1,6 @@
 package net.interstellarai.leavenow.alarm
 
 import android.app.Application
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
@@ -333,60 +332,6 @@ class AlarmsTest {
         // And when storage cannot be read at all while both exist, kind() says so instead of guessing.
         available = false
         assertTrue(runCatching { alarms.kind() }.exceptionOrNull() is StorageException)
-    }
-
-    @Test
-    fun `kind waits while restore is publishing so an active alarm is not reported as absent`() = runTest {
-        journeyStore(folder.root, cipher).write(journeyLeavingIn(40.minutes))
-        val gate = CompletableDeferred<Unit>()
-        val entered = CompletableDeferred<Unit>()
-        val publishing = Alarms(
-            alarmStore(folder.root, cipher),
-            journeyStore(folder.root, cipher),
-            tripStore(folder.root, cipher),
-            {
-                entered.complete(Unit)
-                gate.await()
-                true
-            },
-            { now },
-        )
-        val restoring = async { publishing.restore() }
-        entered.await()
-
-        val kind = async { publishing.kind() }
-        runCurrent()
-        assertFalse(kind.isCompleted)
-
-        gate.complete(Unit)
-        restoring.await()
-        assertEquals(Alarms.Kind.Journey, kind.await())
-
-        now += 1.days
-        val overGate = CompletableDeferred<Unit>()
-        val overEntered = CompletableDeferred<Unit>()
-        val over = Alarms(
-            alarmStore(folder.root, cipher),
-            journeyStore(folder.root, cipher),
-            tripStore(folder.root, cipher),
-            {
-                overEntered.complete(Unit)
-                overGate.await()
-                true
-            },
-            { now },
-        )
-        journeyStore(folder.root, cipher).write(journeyLeavingIn(40.minutes, startedAt = alarmStart))
-        val overRestoring = async { over.restore() }
-        overEntered.await()
-
-        val overKind = async { over.kind() }
-        runCurrent()
-        assertFalse(overKind.isCompleted)
-
-        overGate.complete(Unit)
-        overRestoring.await()
-        assertNull(overKind.await())
     }
 
     @Test

@@ -14,6 +14,7 @@ import net.interstellarai.leavenow.logWarning
 import net.interstellarai.leavenow.storage.StorageException
 import net.interstellarai.leavenow.storage.StoredValue
 import net.interstellarai.leavenow.tfl.Departure
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -41,6 +42,8 @@ class Alarms(
     private val mutableMayBeLate = MutableStateFlow(false)
     private val mutableIsSet = MutableStateFlow(isStored)
     private var restored = false
+    @Volatile
+    private var starts = 0
 
     /** Null when there is no alarm, or [restore] has not read it yet. */
     val current: StateFlow<Alarm?> = mutableCurrent.asStateFlow()
@@ -56,6 +59,9 @@ class Alarms(
     val isSet: StateFlow<Boolean> = mutableIsSet.asStateFlow()
 
     val isStored: Boolean get() = sessions?.exists() == true || journeys.exists() || trips.exists()
+
+    /** Changes whenever [start] replaces the alarm, so a delayed [end] does not clear a newer one. */
+    val generation: Int get() = starts
 
     /** Whether a journey file is stored, even if a newer trip is also stored and [restore] has not read them yet. */
     val followsJourney: Boolean get() = journeys.exists() || sessions?.exists() == true
@@ -73,7 +79,7 @@ class Alarms(
         current.value?.let { return@withLock it.kind }
         if (restored) return@withLock null
         val hasTrip = trips.exists()
-        val hasJourney = sessions?.exists() == true || journeys.exists()
+        val hasJourney = followsJourney
         when {
             hasTrip && hasJourney -> stored()?.kind
             hasTrip -> Kind.Trip
@@ -136,6 +142,7 @@ class Alarms(
         store(started)
         restored = true
         publish(started)
+        starts++
         true
     }
 
@@ -210,6 +217,24 @@ class Alarms(
     suspend fun end() = changing {
         restored = true
         clear()
+    }
+
+    /**
+     * Ends the alarm only if it is [kind] and nothing was [start]ed since [generation].
+     * When both a journey and a trip exist on disk and cannot be read yet, waits for [read] first.
+     */
+    suspend fun end(kind: Kind, generation: Int) {
+        val matches = try {
+            kind() == kind
+        } catch (_: StorageException) {
+            read()?.kind == kind
+        }
+        if (matches) changing {
+            if (starts == generation) {
+                restored = true
+                clear()
+            }
+        }
     }
 
     private suspend fun clear() {

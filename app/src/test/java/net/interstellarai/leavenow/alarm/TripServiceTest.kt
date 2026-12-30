@@ -10,8 +10,10 @@ import androidx.test.core.app.ApplicationProvider
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import net.interstellarai.leavenow.LeaveNowApplication
 import net.interstellarai.leavenow.R
@@ -270,6 +272,46 @@ class TripServiceTest {
 
         app.cipherAvailable = true
         waitUntil { shadowOf(service.get()).isStoppedBySelf && !app.alarms.isStored }
+        service.destroy()
+    }
+
+    @Test
+    fun `when both files cannot be read yet, ending the trip service keeps a newer journey once readable`() {
+        val now = Clock.System.now()
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
+        val fileCipher = StorageCipher { app.key }
+        runBlocking { tripStore(directory, fileCipher).write(tripByBus(now)) }
+        runBlocking { journeyStore(directory, fileCipher).write(journeyLeavingIn(40.minutes, now + 1.minutes)) }
+        app.cipherAvailable = false
+
+        val service = Robolectric.buildService(TripService::class.java, TripService.endIntent(app)).create().startCommand(0, 1)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertTrue(app.alarms.isStored)
+
+        app.cipherAvailable = true
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        service.destroy()
+        assertTrue(app.alarms.current.value is FollowedJourney)
+        assertTrue(app.alarms.isStored)
+    }
+
+    @Test
+    fun `an end tap waiting on unreadable files does not delete a replacement trip`() {
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
+        directory.resolve("followed_journey").writeText("not a journey at all")
+        store(tripByBus(Clock.System.now()))
+
+        val service = Robolectric.buildService(TripService::class.java, TripService.endIntent(app)).create().startCommand(0, 1)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+
+        val replacement = tripByBus(Clock.System.now())
+        val started = MainScope().launch { assertTrue(app.alarms.start(replacement)) }
+        waitUntil { started.isCompleted }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+
+        assertTrue(app.alarms.current.value is ActiveTrip)
+        assertTrue(app.alarms.isStored)
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
         service.destroy()
     }
 

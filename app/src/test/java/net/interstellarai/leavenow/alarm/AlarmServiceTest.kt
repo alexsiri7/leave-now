@@ -577,4 +577,42 @@ class AlarmServiceTest {
         waitUntil { shadowOf(service.get()).isStoppedBySelf && !app.alarms.isStored }
         service.destroy()
     }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `after handing over to a trip, a surviving alarm service still sounds a newly followed journey`() {
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
+        directory.resolve("alarm").delete()
+        val cipher = (app as ReadableAlarmApplication).alarmCipher()
+        runBlocking { tripStore(directory, cipher).write(tripByBus(Clock.System.now())) }
+
+        val service = service(Intent())
+        waitUntil { shadowOf(service.get()).isStoppedBySelf }
+        assertEquals(TripService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
+
+        change { assertTrue(start(journeyLeavingIn(3.minutes, startedAt = Clock.System.now() + 1.seconds))) }
+        service.get().onStartCommand(Intent(), 0, 2)
+        waitUntil { vibrates && journey != null }
+        service.destroy()
+    }
+
+    @Test
+    @Config(application = ReadableAlarmApplication::class)
+    fun `an end tap waiting on unreadable files does not delete a replacement journey`() {
+        val directory = app.createDeviceProtectedStorageContext().noBackupFilesDir
+        directory.resolve("trip").writeText("not a trip at all")
+        store(journeyLeavingIn(40.minutes, startedAt = Clock.System.now()))
+
+        val service = service(AlarmService.endIntent(app))
+        passes(seconds = 2)
+
+        val replacement = journeyLeavingIn(30.minutes, startedAt = Clock.System.now())
+        change { assertTrue(start(replacement)) }
+        passes(seconds = 2)
+
+        assertTrue(app.alarms.current.value is FollowedJourney)
+        assertTrue(app.alarms.isStored)
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+        service.destroy()
+    }
 }

@@ -56,13 +56,9 @@ class TripService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_END_TRIP) scope.launch {
-            val end = try {
-                alarms.kind() == Alarms.Kind.Trip
-            } catch (_: StorageException) {
-                alarms.read() is ActiveTrip
-            }
-            if (end) alarms.end()
+        if (intent?.action == ACTION_END_TRIP) {
+            val generation = alarms.generation
+            scope.launch { alarms.end(Alarms.Kind.Trip, generation) }
         }
         if (intent?.action == ACTION_NEXT_STEP) scope.launch { nextStep() }
         latestStart.value = startId
@@ -172,7 +168,10 @@ private val typeWithoutLocation
 /** Runs the service of what is stored, if anything is, such as after the app was force-stopped. */
 internal fun resumeStored(context: Context) = withStoredKind(context) { startStored(context, it) }
 
-/** Runs [use] before returning, unless a stored journey and a stored trip have to be read to tell which is newer. */
+/**
+ * Runs [use] before returning, unless a stored journey and a stored trip have to be read to tell which is newer or
+ * another change is running.
+ */
 internal fun withStoredKind(context: Context, done: () -> Unit = {}, use: (Alarms.Kind?) -> Unit) {
     val alarms = (context.applicationContext as LeaveNowApplication).alarms
     CoroutineScope(Dispatchers.Main.immediate).launch {
