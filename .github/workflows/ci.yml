@@ -211,7 +211,7 @@ jobs:
         id: first_try
         if: *upload_due
         continue-on-error: true
-        uses: &play_action r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        uses: &play_action r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5
         with: &play_upload
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: net.interstellarai.leavenow
@@ -226,7 +226,8 @@ jobs:
 
       - name: Upload to Play, second try
         if: *first_try_failed
-        uses: *play_action
+        # The version stands here because Dependabot would not update it beside the anchored pin.
+        uses: *play_action # v1.1.5
         with: *play_upload
 
       # Only reached once a try succeeded. Other runs look for this step by name, and a failed first try would
