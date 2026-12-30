@@ -61,8 +61,10 @@ final class PlanJourneyTests: XCTestCase {
         let soundsAt = moveAlarmClose()
         app.terminate()
         let stop = springboard.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'stop'")).firstMatch
+        // The page shows the minute but not the second. TfL can move the alarm just before the app ends, and a simulator
+        // took 8 seconds to show one that was on time.
         XCTAssertTrue(
-            stop.waitForExistence(timeout: soundsAt.timeIntervalSinceNow + 60), "No alarm\n\(springboard.debugDescription)"
+            stop.waitForExistence(timeout: soundsAt.timeIntervalSinceNow + 240), "No alarm\n\(springboard.debugDescription)"
         )
         XCTAssertGreaterThan(Date(), soundsAt.addingTimeInterval(-61))
         keepPicture("alarm")
