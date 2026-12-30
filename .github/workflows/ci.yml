@@ -205,13 +205,32 @@ jobs:
           name: leave-now-bundle-${{ github.sha }}
           path: ${{ runner.temp }}/bundle
 
-      - name: *upload_step
+      # Play's API is at times briefly unavailable, and the action asks it only once, so a failed upload gets one more try.
+      # Play takes an upload only at its last request, and refuses a version code it already has, so starting over is safe.
+      - name: Upload to Play, first try
+        id: first_try
         if: steps.account.outputs.present == 'true' && steps.play.outputs.up_to_date != 'true'
+        continue-on-error: true
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
-        with:
+        with: &play_upload
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: net.interstellarai.leavenow
           releaseFiles: ${{ runner.temp }}/bundle/leave-now.aab
           tracks: internal
           # Play takes only draft releases while the app itself is still a draft.
           status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+
+      - name: Wait before the second try
+        if: steps.first_try.outcome == 'failure'
+        run: sleep 180
+
+      - name: Upload to Play, second try
+        if: steps.first_try.outcome == 'failure'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with: *play_upload
+
+      # Only reached once a try succeeded. Other runs look for this step by name, and a failed first try would
+      # count as a success there, so the tries have names of their own.
+      - name: *upload_step
+        if: steps.account.outputs.present == 'true' && steps.play.outputs.up_to_date != 'true'
+        run: echo "Play took the bundle."
