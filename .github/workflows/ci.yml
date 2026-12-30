@@ -199,19 +199,39 @@ jobs:
           done
 
       - name: Download the bundle
-        if: steps.account.outputs.present == 'true' && steps.play.outputs.up_to_date != 'true'
+        if: &upload_due steps.account.outputs.present == 'true' && steps.play.outputs.up_to_date != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: leave-now-bundle-${{ github.sha }}
           path: ${{ runner.temp }}/bundle
 
-      - name: *upload_step
-        if: steps.account.outputs.present == 'true' && steps.play.outputs.up_to_date != 'true'
-        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
-        with:
+      # Play's API is at times briefly unavailable, and the action asks it only once, so a failed upload gets one more try.
+      # Play takes an upload only at its last request, and refuses a version code it already has, so starting over is safe.
+      - name: Upload to Play, first try
+        id: first_try
+        if: *upload_due
+        continue-on-error: true
+        uses: &play_action r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5
+        with: &play_upload
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: net.interstellarai.leavenow
           releaseFiles: ${{ runner.temp }}/bundle/leave-now.aab
           tracks: internal
           # Play takes only draft releases while the app itself is still a draft.
           status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+
+      - name: Wait before the second try
+        if: &first_try_failed steps.first_try.outcome == 'failure'
+        run: sleep 180
+
+      - name: Upload to Play, second try
+        if: *first_try_failed
+        # The version stands here because Dependabot would not update it beside the anchored pin.
+        uses: *play_action # v1.1.5
+        with: *play_upload
+
+      # Only reached once a try succeeded. Other runs look for this step by name, and a failed first try would
+      # count as a success there, so the tries have names of their own.
+      - name: *upload_step
+        if: *upload_due
+        run: echo "Play took the bundle."
